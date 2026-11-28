@@ -8,10 +8,13 @@ git tag v0.1.0-rc.1 && git push origin v0.1.0-rc.1
 
 `.github/workflows/release.yml` runs the tests, builds the universal
 (arm64 + x86_64) macOS input method, signs and notarizes it when credentials
-exist, builds the installer package, and publishes a GitHub pre-release with the
-`.pkg`, the app as a `.zip`, and their SHA-256 sums. A tag
+exist, builds the installer package, and builds the Windows MSIs for x64 and ARM64
+(on a native ARM64 runner). It then publishes a GitHub pre-release with the
+`.pkg`, the app as a `.zip`, the two MSIs and a `SHA256SUMS` covering them all. A tag
 without a `-` suffix (`v0.1.0`) is a full release. Tags are made by hand; CI never
-tags.
+tags. The release is published only if both platforms build.
+
+Then sign the Windows MSIs (next section).
 
 Continuous integration (`ci.yml`) runs on every push to `main` and every pull
 request: `cargo fmt`, `clippy -D warnings`, the whole test suite, the Wasm
@@ -82,6 +85,37 @@ package as root every 6 hours. macOS asks the user to approve it once under Syst
 Settings > Login Items & Extensions; until then the app asks before installing. The helper
 logs to `/var/log/TTimeUpdateHelper.log`. Settings are in the input method's menu.
 
+## Signing the Windows MSIs (manual, after publication)
+
+The MSIs are Authenticode-signed after the release is published, on the maintainer's
+machine, because the certificate (Certum, through SimplySign) needs an interactive
+login and cannot run in CI. This is the same procedure as marinaMoji's. With SimplySign
+Desktop running and logged in:
+
+```bash
+node scripts/sign-windows-release.mjs v0.1.0-rc.8            # dry run: download, sign, verify
+node scripts/sign-windows-release.mjs v0.1.0-rc.8 --upload   # replace the assets on GitHub
+```
+
+The script downloads `T-Time-<version>-windows-x64.msi`, `…-windows-arm64.msi` and
+`SHA256SUMS`. It refuses to go on if an MSI doesn't match `SHA256SUMS` or is already
+signed. It signs each MSI with the local `sign-windows` command (Certum SimplySign via
+PKCS#11) and verifies the signature and timestamp with `osslsigncode` against the
+pinned CA bundle in `~/.config/sign-windows/ca/verify-bundle.pem`. Then it rewrites
+the two MSI lines in `SHA256SUMS`. Without `--upload` nothing on GitHub changes: the
+result is in `<work-dir>/new` for review. With `--upload` it replaces the MSIs and
+then `SHA256SUMS`, downloads them again, and checks them against the staged files, the
+signatures and GitHub's per-asset digests. The originals stay in `<work-dir>/orig`.
+
+Needs `node`, `gh` (logged in with write access), `osslsigncode` and `sign-windows` on
+PATH. GitHub recomputes an asset's digest when it is replaced, and the macOS updater
+reads only the `.pkg` and its digest, so nothing else needs updating.
+
+Only the MSIs are signed, as marinaMoji and Mozc do; the DLLs and `TTime.exe` inside
+them are not. The signature shows the certificate's subject as the publisher. It is an
+individual open-source certificate, so SmartScreen may still warn until the publisher
+has a reputation.
+
 ## Windows (unsigned MSI in CI; MSIX for sideload tests)
 
 `scripts/build-windows-msi.ps1` builds the text service for each architecture, the
@@ -89,8 +123,8 @@ companion app, and an MSI for the PC it runs on (WiX 5):
 `build/windows/T-Time-<version>-x64.msi` on x64, `T-Time-<version>-arm64.msi` on ARM64
 (the latter adds the ARM64 DLL and the ARM64X forwarder). Continuous integration builds
 both, the ARM64 one on the native `windows-11-arm` runner, and uploads them as artifacts;
-they are not yet published from `release.yml`, and code signing / SmartScreen are not set
-up. A release should offer both, labelled for "Intel/AMD" and "ARM" PCs. After
+`release.yml` publishes them with each tag as `T-Time-<version>-windows-<arch>.msi`,
+for "Intel/AMD" and "ARM" PCs, and they are signed afterwards (above). After
 install, the user still adds Tibetan (PRC) and enables the T-Time keyboard in Windows
 Settings (see `windows/README.md`).
 
@@ -103,6 +137,8 @@ path for the TIP until Microsoft’s IME packaging story is clearer.
 
 ## Not covered yet
 
-- Windows and Linux release publishing (signed installers / MSIX on GitHub Releases).
-- Microsoft Store listing and production signing.
+- Linux release publishing (a `.deb`, as marinaMoji does).
+- Signing the DLLs and `TTime.exe` inside the MSIs (only the MSIs are signed).
+- Microsoft Store listing. As marinaMoji notes, an MSIX cannot host a text service,
+  so the Store would list the signed MSI.
 - Signing the Wasm site; it is deployed from the `playground` repository.

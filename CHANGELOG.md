@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Releases include the Windows MSIs for x64 and ARM64 and a `SHA256SUMS` over every
+  asset. `scripts/sign-windows-release.mjs` (ported from marinaMoji) then
+  Authenticode-signs the MSIs in place with Certum SimplySign, updates `SHA256SUMS`, and
+  verifies the result against GitHub's digests.
 - Windows on ARM64 and 32-bit applications: the text service is built for x86, x64 and
   ARM64, with an ARM64X forwarder (`TTimeTSF64X.dll`) so that both native ARM64 apps and
   x64 apps under emulation load the right DLL on ARM64 PCs, as Mozc and marinaMoji do.
