@@ -145,7 +145,7 @@ jobs:
             build/linux/ibus-engine-ttime
             build/linux/ttime.xml
             build/linux/libttime_ffi.a
-            build/linux/ibus-ttime_*-${{ matrix.deb_arch }}.deb
+            build/linux/ibus-ttime_*_${{ matrix.deb_arch }}.deb
           retention-days: 7
 
   ffi-windows:

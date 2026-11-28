@@ -238,7 +238,7 @@ jobs:
         run: |
           mkdir -p dist
           ver="${GITHUB_REF_NAME#v}"
-          src=$(echo build/linux/ibus-ttime_*-${{ matrix.deb_arch }}.deb)
+          src=$(echo build/linux/ibus-ttime_*_${{ matrix.deb_arch }}.deb)
           cp "$src" "dist/ibus-ttime_${ver}_${{ matrix.deb_arch }}.deb"
           ls -l dist
       - uses: actions/upload-artifact@v7
