@@ -1,0 +1,24 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: T-Time
+Label: T-Time
+Suite: unstable
+Codename: unstable
+Architectures: amd64 arm64
+Components: main
+Description: T-Time IBus packages (unstable / pre-release stream)
+Date: Sat, 28 Nov 2026 23:03:02 +0000
+Acquire-By-Hash: no
+SHA256:
+ e94e5f50e0ceff37b70c4c1a5f2ebb1995b9a114d95bcb3c874ec2bf16b0eaef      967 main/binary-amd64/Packages
+ 84b0b549afff0abdd4b477f81f445bb5d32c0074ececf261fcbd1ce88319ce6e      638 main/binary-amd64/Packages.gz
+ 04798a983bf475c1a8f39f51c9673d6e6389d94cfacd8cb79debc972756db1f7      967 main/binary-arm64/Packages
+ e510a59c78b61c0688760ccbf82652911dbcfbf3a78ede17ff4a46ebb635a646      640 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQRp2U1Z8fe8o9xVYv08rSjBsqkd+wUCawtdpgAKCRA8rSjBsqkd
++7nyAP9kWCJy/yGRp+S4kq28wu+Ve+mcYlZvbxslq8t0j3DyigEAu70NsRErB8Np
+M+gMtV/ecuV6dO7Ms9POMpkHH7n3JAw=
+=nUXo
+-----END PGP SIGNATURE-----
