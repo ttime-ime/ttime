@@ -16,6 +16,7 @@ add_library(TTimeTSF SHARED
   src/SuggestionPanel.cpp
   src/ModeToolbar.cpp
   src/SymbolsPanel.cpp
+  src/StackerPanel.cpp
   TTimeTSF.def
 )
 

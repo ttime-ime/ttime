@@ -3,8 +3,8 @@
 Composer-only T-Time input method for Windows 10/11. It links `ttime-ffi` and
 supports EWTS composition (underlined provisional text, commit on Space/Return,
 Backspace/Escape, Tibetan/Latin via left-Shift tap), a small floating toolbar,
-and a Symbols panel (toolbar ༄ or right-Shift double-tap). There is no Stacker or
-Dictionary UI yet.
+a Symbols panel (toolbar or right-Shift tap), and a Stacker panel (toolbar or
+Alt+Shift+`). There is no Dictionary UI yet.
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
 Start menu. It edits shared preferences and is the executable you can later
@@ -160,8 +160,9 @@ app) so a new DLL activation reloads them.
 | Escape | Cancels the preedit |
 | Return mid-syllable | Commits it, then a new line |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
-| Mode toolbar | Bottom-right strip: Tibetan / Latin / **Symbols** / Settings |
+| Mode toolbar | Bottom-right strip: Tibetan / Latin / **Symbols** / **Stacker** / Settings |
 | Symbols | Toolbar **Symbols**, or a quick right-Shift tap; arrows / Tab / Enter / click |
+| Stacker | Toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |
 | Your Latin layout (Dvorak, …) | EWTS keys follow Settings → Latin keyboard (`auto` = first Latin layout in the language list) |
@@ -169,8 +170,8 @@ app) so a new DLL activation reloads them.
 | Ctrl+S, Alt+F, … | Reach the application; Ctrl or Alt alone commits nothing |
 | Click another window mid-syllable | The syllable is committed where it was typed |
 
-Word should behave the same for basic composition. Floating UI beyond the
-suggestion list (Stacker, Symbols, accent strip, toolbar) is still out of scope.
+Word should behave the same for basic composition. Accent strip and Dictionary
+are still out of scope on Windows.
 
 ## FFI smoke (no IME)
 

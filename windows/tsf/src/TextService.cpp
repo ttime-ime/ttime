@@ -68,13 +68,16 @@ TextService::TextService() {
     SuggestionPanel::Instance().SetOnPick(&TextService::OnSuggestionPick, this);
     symbols_.SetOnInsert(&TextService::OnSymbolInsert, this);
     symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
+    stacker_.SetOnInsert(&TextService::OnStackerInsert, this);
+    stacker_.SetOnClose(&TextService::OnStackerClosed, this);
     toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarSettings,
-                          &TextService::OnToolbarSymbols, this);
+                          &TextService::OnToolbarSymbols, &TextService::OnToolbarStacker, this);
 }
 
 TextService::~TextService() {
     toolbar_.Hide();
     symbols_.Hide();
+    stacker_.Hide();
     SuggestionPanel::Instance().Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
@@ -83,6 +86,10 @@ TextService::~TextService() {
     if (symbolsCtx_) {
         symbolsCtx_->Release();
         symbolsCtx_ = nullptr;
+    }
+    if (stackerCtx_) {
+        stackerCtx_->Release();
+        stackerCtx_ = nullptr;
     }
     if (composition_) composition_->Release();
     DllRelease();
@@ -137,14 +144,18 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClie
     }
     InitDisplayAttributeAtom();
     host_.OnActivate();
+    activated_ = true;
     SyncToolbar();
     return S_OK;
 }
 
 STDMETHODIMP TextService::Deactivate() {
-    toolbar_.Hide();
+    // Clear first so symbols/stacker OnClose → RestoreHostFocus does not SyncToolbar.
+    activated_ = false;
     symbols_.Hide();
+    stacker_.Hide();
     SuggestionPanel::Instance().Hide();
+    toolbar_.Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
         suggestCtx_ = nullptr;
@@ -152,6 +163,10 @@ STDMETHODIMP TextService::Deactivate() {
     if (symbolsCtx_) {
         symbolsCtx_->Release();
         symbolsCtx_ = nullptr;
+    }
+    if (stackerCtx_) {
+        stackerCtx_->Release();
+        stackerCtx_ = nullptr;
     }
     if (threadMgr_) {
         ITfDocumentMgr *doc = nullptr;
@@ -231,11 +246,13 @@ void TextService::InitDisplayAttributeAtom() {
 // --- Keys ---------------------------------------------------------------------
 
 STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
-    // Clicks on the Symbols panel can briefly clear the key-sink "foreground" bit.
-    // Do not hide the toolbar then — otherwise it stays gone until the user Alt-Tabs.
+    // Clicks on Symbols/Stacker can briefly clear the key-sink "foreground" bit.
+    // Keep the toolbar then; otherwise hide it when T-Time is no longer foreground.
     if (fForeground) {
         host_.ReloadPrefs();
         SyncToolbar();
+    } else if (!symbols_.IsVisible() && !stacker_.IsVisible()) {
+        toolbar_.Hide();
     }
     return S_OK;
 }
@@ -276,7 +293,21 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
         return S_OK;
     }
 
-    // Symbols panel navigation (Esc / arrows / Tab / Enter) before the composer.
+    // Alt+Shift+` (VK_OEM_3, key left of 1) toggles the Stacker — macOS Option+Shift+`.
+    if (isDown && wParam == VK_OEM_3 && (GetKeyState(VK_MENU) & 0x8000) &&
+        (GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000)) {
+        ToggleStacker(pic);
+        *pfEaten = TRUE;
+        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
+        return S_OK;
+    }
+
+    // Stacker / Symbols take keys while open (before the composer).
+    if (isDown && stacker_.IsVisible() && stacker_.HandleKey(wParam, lParam)) {
+        *pfEaten = TRUE;
+        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
+        return S_OK;
+    }
     if (isDown && symbols_.IsVisible() && symbols_.HandleNavKey(wParam)) {
         *pfEaten = TRUE;
         if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
@@ -294,7 +325,7 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
     HRESULT hr = ApplyOutcome(pic, outcome);
     ttime_outcome_free(&outcome);
     if (host_.TakeSymbolsToggle()) ToggleSymbols(pic);
-    if (isDown && !symbols_.IsVisible()) RefreshSuggestions(pic);
+    if (isDown && !symbols_.IsVisible() && !stacker_.IsVisible()) RefreshSuggestions(pic);
     SyncToolbar();
     return hr;
 }
@@ -387,6 +418,10 @@ void TextService::PickSuggestion(int index) {
 }
 
 void TextService::SyncToolbar() {
+    if (!activated_) {
+        toolbar_.Hide();
+        return;
+    }
     toolbar_.Sync(ttime_settings::ShowToolbar(), host_.IsLatin());
 }
 
@@ -423,26 +458,43 @@ void TextService::OnToolbarSymbols(void *user) {
     if (pic) pic->Release();
 }
 
+void TextService::OnToolbarStacker(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    ITfContext *pic = nullptr;
+    if (self->threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(self->threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    }
+    self->ToggleStacker(pic);
+    if (pic) pic->Release();
+}
+
 void TextService::OnSymbolInsert(const wchar_t *utf16, void *user) {
     if (user) static_cast<TextService *>(user)->InsertSymbol(utf16);
 }
 
-void TextService::OnSymbolsClosed(void *user) {
-    auto *self = static_cast<TextService *>(user);
-    if (!self) return;
-    if (self->symbolsCtx_) {
-        self->symbolsCtx_->Release();
-        self->symbolsCtx_ = nullptr;
+void TextService::OnStackerInsert(const wchar_t *utf16, void *user) {
+    if (user) static_cast<TextService *>(user)->InsertStackerText(utf16);
+}
+
+void TextService::RememberHostFocus() {
+    panelHostHwnd_ = GetForegroundWindow();
+    panelHostFocus_ = GetFocus();
+}
+
+void TextService::RestoreHostFocus() {
+    if (activated_) {
+        host_.ReloadPrefs();
+        SyncToolbar();
     }
-    // Panel clicks can leave layout/toolbar stale; re-apply prefs and show the strip again.
-    self->host_.ReloadPrefs();
-    self->SyncToolbar();
-    // Electron (Cursor) often keeps the window foreground but drops the editor's
-    // inner focus; Notepad does not. Put focus back on the control that had it.
-    HWND focus = self->symbolsHostFocus_;
-    HWND top = self->symbolsHostHwnd_;
-    self->symbolsHostFocus_ = nullptr;
-    self->symbolsHostHwnd_ = nullptr;
+    HWND focus = panelHostFocus_;
+    HWND top = panelHostHwnd_;
+    panelHostFocus_ = nullptr;
+    panelHostHwnd_ = nullptr;
     if (top && IsWindow(top)) {
         SetForegroundWindow(top);
         if (focus && IsWindow(focus)) {
@@ -455,7 +507,28 @@ void TextService::OnSymbolsClosed(void *user) {
     }
 }
 
-POINT TextService::SymbolsAnchorPoint(ITfContext *pic) {
+void TextService::OnSymbolsClosed(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    if (self->symbolsCtx_) {
+        self->symbolsCtx_->Release();
+        self->symbolsCtx_ = nullptr;
+    }
+    // Only restore focus if Stacker did not take over (mutual exclusion).
+    if (!self->stacker_.IsVisible()) self->RestoreHostFocus();
+}
+
+void TextService::OnStackerClosed(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    if (self->stackerCtx_) {
+        self->stackerCtx_->Release();
+        self->stackerCtx_ = nullptr;
+    }
+    if (!self->symbols_.IsVisible()) self->RestoreHostFocus();
+}
+
+POINT TextService::PanelAnchorPoint(ITfContext *pic) {
     if (pic) return CaretScreenPoint(pic);
     POINT pt = {};
     GetCursorPos(&pt);
@@ -464,10 +537,10 @@ POINT TextService::SymbolsAnchorPoint(ITfContext *pic) {
 
 void TextService::ToggleSymbols(ITfContext *pic) {
     if (symbols_.IsVisible()) {
-        symbols_.Hide();  // OnSymbolsClosed restores toolbar / focus
+        symbols_.Hide();
         return;
     }
-    // Finish any pending syllable before the panel opens (same as macOS).
+    if (stacker_.IsVisible()) stacker_.Hide();
     CommitPendingInto(pic);
     SuggestionPanel::Instance().Hide();
     if (symbolsCtx_) {
@@ -476,14 +549,49 @@ void TextService::ToggleSymbols(ITfContext *pic) {
     }
     symbolsCtx_ = pic;
     if (symbolsCtx_) symbolsCtx_->AddRef();
-    symbolsHostHwnd_ = GetForegroundWindow();
-    symbolsHostFocus_ = GetFocus();  // editor child HWND (needed for Cursor / Electron)
-    symbols_.ShowNear(SymbolsAnchorPoint(pic));
+    RememberHostFocus();
+    symbols_.ShowNear(PanelAnchorPoint(pic));
+}
+
+void TextService::ToggleStacker(ITfContext *pic) {
+    if (stacker_.IsVisible()) {
+        stacker_.Hide();
+        return;
+    }
+    if (symbols_.IsVisible()) symbols_.Hide();
+    CommitPendingInto(pic);
+    SuggestionPanel::Instance().Hide();
+    if (stackerCtx_) {
+        stackerCtx_->Release();
+        stackerCtx_ = nullptr;
+    }
+    stackerCtx_ = pic;
+    if (stackerCtx_) stackerCtx_->AddRef();
+    RememberHostFocus();
+    stacker_.ShowNear(PanelAnchorPoint(pic));
 }
 
 void TextService::InsertSymbol(const wchar_t *utf16) {
     if (!utf16 || !utf16[0]) return;
     ITfContext *pic = symbolsCtx_;
+    if (!pic && threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    } else if (pic) {
+        pic->AddRef();
+    }
+    if (!pic) return;
+    CommitPendingInto(pic);
+    RequestCommit(pic, utf16, L"", nullptr);
+    pic->Release();
+}
+
+void TextService::InsertStackerText(const wchar_t *utf16) {
+    if (!utf16 || !utf16[0]) return;
+    ITfContext *pic = stackerCtx_;
     if (!pic && threadMgr_) {
         ITfDocumentMgr *doc = nullptr;
         if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
@@ -708,9 +816,9 @@ STDMETHODIMP TextService::OnUninitDocumentMgr(ITfDocumentMgr * /*pdim*/) { retur
 
 STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *pdimPrevFocus) {
     if (pdimFocus == pdimPrevFocus) return S_OK;
-    // Clicks on Symbols can clear document focus briefly; ignore so we do not
-    // reset the composer / hide the toolbar mid-palette.
-    if (!pdimFocus && symbols_.IsVisible()) return S_OK;
+    // Clicks on Symbols/Stacker can clear document focus briefly; ignore so we
+    // do not reset the composer / hide the toolbar mid-palette.
+    if (!pdimFocus && (symbols_.IsVisible() || stacker_.IsVisible())) return S_OK;
 
     // Finish what was being typed in the document being left, before anything is typed
     // in the next one.

@@ -10,15 +10,18 @@ constexpr wchar_t kClass[] = L"TTimeModeToolbar";
 constexpr int kH = 32;
 constexpr int kModeW = 44;
 constexpr int kSymbolsW = 64;
+constexpr int kStackerW = 64;
 constexpr int kSettingsW = 72;
 constexpr int kPad = 4;
 constexpr int kGap = 4;
-constexpr int kW = kPad * 2 + kModeW * 2 + kSymbolsW + kSettingsW + kGap * 3;
+constexpr int kW =
+    kPad * 2 + kModeW * 2 + kSymbolsW + kStackerW + kSettingsW + kGap * 4;
 
 constexpr int kIdTibetan = 1;
 constexpr int kIdLatin = 2;
 constexpr int kIdSymbols = 3;
 constexpr int kIdSettings = 4;
+constexpr int kIdStacker = 5;
 
 }  // namespace
 
@@ -27,10 +30,11 @@ ModeToolbar::~ModeToolbar() {
 }
 
 void ModeToolbar::SetCallbacks(ModeFn onMode, SettingsFn onSettings, SymbolsFn onSymbols,
-                               void *user) {
+                               StackerFn onStacker, void *user) {
     onMode_ = onMode;
     onSettings_ = onSettings;
     onSymbols_ = onSymbols;
+    onStacker_ = onStacker;
     user_ = user;
 }
 
@@ -80,6 +84,10 @@ void ModeToolbar::EnsureWindow() {
         CreateWindowExW(0, L"BUTTON", L"Symbols", style, x, kPad, kSymbolsW, kH - kPad * 2, hwnd_,
                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSymbols)), g_hInst, nullptr);
     x += kSymbolsW + kGap;
+    stackerBtn_ =
+        CreateWindowExW(0, L"BUTTON", L"Stacker", style, x, kPad, kStackerW, kH - kPad * 2, hwnd_,
+                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdStacker)), g_hInst, nullptr);
+    x += kStackerW + kGap;
     settingsBtn_ =
         CreateWindowExW(0, L"BUTTON", L"Settings", style, x, kPad, kSettingsW, kH - kPad * 2, hwnd_,
                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSettings)), g_hInst,
@@ -89,6 +97,7 @@ void ModeToolbar::EnsureWindow() {
     if (tibetanBtn_) SendMessageW(tibetanBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     if (latinBtn_) SendMessageW(latinBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     if (symbolsBtn_) SendMessageW(symbolsBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+    if (stackerBtn_) SendMessageW(stackerBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     if (settingsBtn_) SendMessageW(settingsBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
 }
 
@@ -128,6 +137,7 @@ LRESULT CALLBACK ModeToolbar::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         if (id == kIdTibetan && self->onMode_) self->onMode_(false, self->user_);
         else if (id == kIdLatin && self->onMode_) self->onMode_(true, self->user_);
         else if (id == kIdSymbols && self->onSymbols_) self->onSymbols_(self->user_);
+        else if (id == kIdStacker && self->onStacker_) self->onStacker_(self->user_);
         else if (id == kIdSettings && self->onSettings_) self->onSettings_(self->user_);
         return 0;
     }
@@ -138,6 +148,7 @@ LRESULT CALLBACK ModeToolbar::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         self->tibetanBtn_ = nullptr;
         self->latinBtn_ = nullptr;
         self->symbolsBtn_ = nullptr;
+        self->stackerBtn_ = nullptr;
         self->settingsBtn_ = nullptr;
         return 0;
     default:

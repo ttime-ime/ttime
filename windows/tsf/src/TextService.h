@@ -7,6 +7,7 @@
 
 #include "ComposerHost.h"
 #include "ModeToolbar.h"
+#include "StackerPanel.h"
 #include "SymbolsPanel.h"
 
 class TextService : public ITfTextInputProcessorEx,
@@ -69,6 +70,8 @@ private:
     ITfComposition *composition_ = nullptr;
     TfGuidAtom displayAtom_ = TF_INVALID_GUIDATOM;
     ComposerHost host_;
+    // False while deactivated so panel OnClose / SyncToolbar cannot re-show the strip.
+    bool activated_ = false;
 
     // TSF calls OnTestKey* first and OnKey* only for a key reported as eaten (including
     // Shift, which we eat so press/release both arrive for tap detection). Keys are
@@ -110,20 +113,29 @@ private:
 
     void SyncToolbar();
     void ToggleSymbols(ITfContext *pic);
+    void ToggleStacker(ITfContext *pic);
     void InsertSymbol(const wchar_t *utf16);
-    POINT SymbolsAnchorPoint(ITfContext *pic);
+    void InsertStackerText(const wchar_t *utf16);
+    POINT PanelAnchorPoint(ITfContext *pic);
+    void RememberHostFocus();
+    void RestoreHostFocus();
     static void OnToolbarMode(bool latin, void *user);
     static void OnToolbarSettings(void *user);
     static void OnToolbarSymbols(void *user);
+    static void OnToolbarStacker(void *user);
     static void OnSymbolInsert(const wchar_t *utf16, void *user);
     static void OnSymbolsClosed(void *user);
+    static void OnStackerInsert(const wchar_t *utf16, void *user);
+    static void OnStackerClosed(void *user);
 
     ITfContext *suggestCtx_ = nullptr;  // held while the suggestion panel is shown
     ITfContext *symbolsCtx_ = nullptr;  // document that was focused when Symbols opened
-    HWND symbolsHostHwnd_ = nullptr;    // restore foreground here after Symbols closes
-    HWND symbolsHostFocus_ = nullptr;   // child focus (important for Electron / Cursor)
+    ITfContext *stackerCtx_ = nullptr;  // document that was focused when Stacker opened
+    HWND panelHostHwnd_ = nullptr;      // restore foreground here after a panel closes
+    HWND panelHostFocus_ = nullptr;     // child focus (important for Electron / Cursor)
     ModeToolbar toolbar_;
     SymbolsPanel symbols_;
+    StackerPanel stacker_;
 };
 
 HRESULT CreateTextService(IUnknown **ppunk);

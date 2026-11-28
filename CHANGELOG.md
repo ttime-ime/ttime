@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Windows Stacker panel: build a Tibetan stack from the letter grid or by typing
+  EWTS (same `ttime_stacker_*` engine as macOS). Open from the toolbar **Stacker**
+  button or Alt+Shift+` ; mutually exclusive with Symbols; Enter / Insert commits
+  the built stack into the focused document.
 - Windows Symbols panel: floating glyph grid (catalogue from `ttime-core`), opened
   from the toolbar **Symbols** button or a quick right-Shift tap; arrows / Tab /
   Enter / click insert into the focused document after committing any pending syllable.
@@ -37,8 +41,8 @@
 - Windows text service (TSF), composer only: `windows/tsf/` builds `TTimeTSF.dll` over
   `ttime-ffi`, with underlined provisional EWTS, commit on Space and Return,
   Backspace/Escape, and the left-Shift Tibetan/Latin tap and lock. Register with
-  `windows/register.ps1` or the MSI; CI builds the DLL and MSI. Symbols panel is
-  present; no Stacker yet. It is registered under Tibetan (PRC), and the mode last chosen (or locked)
+  `windows/register.ps1` or the MSI; CI builds the DLL and MSI. Symbols and Stacker
+  panels are present. It is registered under Tibetan (PRC), and the mode last chosen (or locked)
   carries over to other applications, through `HKCU\Software\T-Time`.
 - The rule for the mode a field starts in (the lock, else the mode last chosen, else the
   start setting) is now in `ttime-core`'s mode lock, shared by macOS and Windows;
