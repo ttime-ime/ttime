@@ -113,8 +113,18 @@ void ComposerHost::SaveMode() {
 void ComposerHost::ResolveLatinHkl() { latinHkl_ = ttime_settings::ResolveLatinHkl(); }
 
 void ComposerHost::ReloadPrefs() {
+    ttime_settings::RefreshDebugLog();
     ResolveLatinHkl();
     ApplyTypingPrefs();
+}
+
+// The word list costs about 30 MB in each application that loads this DLL, so it is
+// read only once Latin mode is in use with suggestions on, and attached when ready.
+void ComposerHost::AttachLexiconIfWanted() {
+    if (!suggestions_ || !ttime_composer_is_latin(composer_)) return;
+    if (ttime_composer_has_suggester(composer_)) return;
+    SanskritLexicon::EnsureLoading();
+    if (const ttime_lexicon *lex = SanskritLexicon::Get()) ttime_composer_set_lexicon(composer_, lex);
 }
 
 void ComposerHost::SetLatin(bool latin, ttime_outcome *out) {
@@ -122,30 +132,26 @@ void ComposerHost::SetLatin(bool latin, ttime_outcome *out) {
     ttime_mode_lock_choose(modeLock_, latin);
     *out = ttime_composer_set_latin(composer_, latin);
     SaveMode();
+    AttachLexiconIfWanted();
 }
 
 void ComposerHost::ApplyTypingPrefs() {
     ttime_composer_set_precomposed(composer_, ttime_settings::OutputPrecomposed());
     ttime_composer_set_accents(composer_, ttime_settings::AccentPalette());
-    SanskritLexicon::EnsureLoading();
-    if (ttime_settings::SanskritSuggestions()) {
-        if (const ttime_lexicon *lex = SanskritLexicon::Get()) {
-            ttime_composer_set_lexicon(composer_, lex);
-        }
-        // If the list is still loading, the next key path / activate will attach it.
-    } else {
-        ttime_composer_set_lexicon(composer_, nullptr);
-    }
+    suggestions_ = ttime_settings::SanskritSuggestions();
+    if (!suggestions_) ttime_composer_set_lexicon(composer_, nullptr);
+    AttachLexiconIfWanted();
 }
 
 void ComposerHost::OnActivate() {
     Reset();
+    ttime_settings::RefreshDebugLog();
     LoadMode();
     ResolveLatinHkl();
-    ApplyTypingPrefs();
     // The locked mode, else the mode last chosen in any application, else the start mode.
     ttime_outcome o = ttime_composer_set_latin(composer_, ttime_mode_lock_mode_on_focus(modeLock_));
     ttime_outcome_free(&o);
+    ApplyTypingPrefs();  // after the mode, so the word list loads only for Latin
     ttime_settings::DebugLog(L"activate");
 }
 
@@ -233,14 +239,13 @@ bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_
             ttime_settings::DebugLog(want == 1 ? L"shift-tap latin" : L"shift-tap tibetan");
         }
         SaveMode();  // the last mode, and a lock set or cleared by a double tap
+        AttachLexiconIfWanted();
     } else if (kind != 0 && !left) {
-        // Right Shift: double-tap opens Symbols (macOS). Also accept a clean single
-        // tap on Windows — side detection and TSF delivery of right Shift are flaky,
-        // and a dedicated right-tap is easier to discover than double-tap alone.
-        if (kind == 2 || kind == 1) {
+        // Right Shift: a double tap opens or closes Symbols, as on macOS. A single tap
+        // does nothing, so a stray press of right Shift cannot open the panel.
+        if (kind == 2) {
             symbolsToggle_ = true;
-            ttime_settings::DebugLog(kind == 2 ? L"shift-tap symbols (double)"
-                                               : L"shift-tap symbols (single)");
+            ttime_settings::DebugLog(L"shift-tap symbols (double)");
         }
     }
     return false;  // the release goes to the application too
@@ -272,12 +277,8 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     ttime_shift_tap_key_down(shiftTap_);
     if (IsModifierOnly(wParam)) return false;
 
-    // Attach the lexicon when a background load finishes mid-session.
-    if (ttime_settings::SanskritSuggestions() && !ttime_composer_has_suggester(composer_)) {
-        if (const ttime_lexicon *lex = SanskritLexicon::Get()) {
-            ttime_composer_set_lexicon(composer_, lex);
-        }
-    }
+    // Attach the word list once its background load has finished.
+    AttachLexiconIfWanted();
 
     // Bit 30: previous key-state (auto-repeat). TSF often leaves it clear, so also
     // treat a second down of the same text VK with no key-up as a repeat.
@@ -290,9 +291,11 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
             textDownVk_ = wParam;
             strncpy_s(textDownUtf8_, utf8, _TRUNCATE);
         }
+        // Never the character itself: the log must not record what people type
+        // (passwords included), as on macOS.
         char line[80] = {};
-        wsprintfA(line, "key text=%s sc=%u repeat=%d", utf8,
-                  (unsigned)((lParam >> 16) & 0xFF), repeat ? 1 : 0);
+        wsprintfA(line, "key text sc=%u repeat=%d", (unsigned)((lParam >> 16) & 0xFF),
+                  repeat ? 1 : 0);
         ttime_settings::DebugLogA(line);
     } else {
         textDownVk_ = 0;

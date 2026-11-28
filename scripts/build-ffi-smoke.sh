@@ -27,3 +27,10 @@ OUT=build/ffi-smoke
 cc -std=c99 -Wall -Wextra -pedantic -Werror -O2 -o "$OUT" ffi-smoke/main.c -I "$INC" "$LIB" $NATIVE
 echo "built $OUT"
 "$OUT"
+
+# The Windows shell's JSON reader (standard C++) against the core's real output.
+JSON_TEST=build/json-test
+# shellcheck disable=SC2086
+c++ -std=c++17 -Wall -Wextra -pedantic -Werror -O2 -o "$JSON_TEST" \
+  windows/common/Json.cpp windows/tests/json_test.cpp -I windows/common -I "$INC" "$LIB" $NATIVE
+"$JSON_TEST"

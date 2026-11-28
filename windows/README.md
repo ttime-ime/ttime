@@ -3,7 +3,7 @@
 Composer-only T-Time input method for Windows 10/11. It links `ttime-ffi` and
 supports EWTS composition (underlined provisional text, commit on Space/Return,
 Backspace/Escape, Tibetan/Latin via left-Shift tap), a small floating toolbar,
-a Symbols panel (toolbar or right-Shift tap), and a Stacker panel (toolbar or
+a Symbols panel (toolbar or right-Shift double tap), and a Stacker panel (toolbar or
 Alt+Shift+`). There is no Dictionary UI yet.
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
@@ -26,11 +26,21 @@ component).
 
 Stable identifiers (do not change once published):
 
-- **CLSID:** `{B7E4C2A1-9F3D-4E8B-A1C6-2D5E8F0A1B3C}`
-- **Profile GUID:** `{C8F5D3B2-0A4E-5F9C-B2D7-3E6F9A1B2C4D}`
+- **CLSID:** `{AA6D6BE6-8DCF-474A-B89C-8FBE2256B2E2}`
+- **Profile GUID:** `{BCA9FF4E-C7B1-4FF5-85CA-002F2DE7F67F}`
 - **Language:** Tibetan (PRC), bo-CN, so typed text is tagged Tibetan; EWTS is typed
   on the Latin keys of whatever keyboard layout is in use
-- **MSI UpgradeCode:** `{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}`
+- **MSI UpgradeCode:** `{31DC682F-443A-41A7-9200-188F46C1F2F3}`
+- **Display attribute GUID:** `{3BA60885-83D8-43FE-8142-A6B7F987DBCA}` (the
+  underline style); the MSI component GUIDs in `windows/installer/Package.wxs` are
+  stable too
+
+These replaced hand-made placeholders before the first release. On a machine that ran
+a build from before the change, remove the old registration first, with that old build:
+`powershell -File windows\register.ps1 -Unregister`, or uninstall its MSI. Then register
+or install the new one. Otherwise the old T-Time entry stays in the input list,
+pointing at a text service that no longer answers. Settings in `HKCU\Software\T-Time`
+carry over.
 
 ## Prerequisites
 
@@ -38,12 +48,12 @@ Stable identifiers (do not change once published):
 - [Rust](https://rustup.rs/) (stable, MSVC toolchain)
 - Visual Studio 2022 Build Tools with the **Desktop development with C++** workload
 - CMake 3.20+ (comes with the VS installer)
-- For the MSI: [.NET SDK](https://dotnet.microsoft.com/download) 8+ (installs the WiX CLI)
+- For the MSI: [.NET SDK](https://dotnet.microsoft.com/download) 8+ (restores the pinned WiX 5 CLI)
 
 ## Build
 
 ```powershell
-# DLL + companion app (also refreshes the Start Menu shortcut)
+# DLL + companion app (installs nothing; register.ps1 adds the Start Menu entry)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-tsf.ps1
 
 # MSI (also builds the binaries)
@@ -60,8 +70,11 @@ Outputs under `build/windows/`:
 - `T-Time-<version>.msix` (from the MSIX script; signed with a local test cert)
 
 CI builds the MSI on `windows-latest` and uploads it as an artifact (unsigned).
-The WiX v7 CLI needs a one-time OSMF EULA accept (`wix eula accept wix7`); the
-build script does that for you.
+The MSI is built with WiX 5.0.2, pinned as a repo-local .NET tool
+(`.config/dotnet-tools.json`; the script runs `dotnet tool restore`), so a global WiX of
+another version is not used. WiX v5 is under the MS-RL only. WiX v6 and later add the
+[Open Source Maintenance Fee EULA](https://docs.firegiant.com/wix/osmf/), which would
+have to be read and accepted deliberately before moving up.
 
 ## Install
 
@@ -94,6 +107,13 @@ Then open **Start → T-Time → Register input method…** (UAC). That register
 TIP and enables **T-Time only** on your input list. Type in Notepad. Remove with
 `Get-AppxPackage TTime.TTime | Remove-AppxPackage` (then Unregister in the app
 or `regsvr32 /u` if the keyboard entry lingers).
+
+Treat the MSIX as experimental; the MSI is the install path. The registration records
+the DLL's path inside `WindowsApps`, which changes with every package version and
+disappears on uninstall, so after an update or removal Windows points at a DLL that is
+no longer there until you register again (or unregister). The test certificate lives in
+your user certificate store (no key file or password on disk); trusting its `.cer`
+lets the machine install anything signed with that key, so do it on a test machine.
 
 ### Local DLL (development)
 
@@ -130,9 +150,8 @@ Open **T-Time** from the Start menu (search “T-Time”), or:
 .\build\windows\TTime.exe --set StartMode=latin
 ```
 
-After a local build, `install-start-menu.ps1` (run by the build script) puts a
-shortcut under your user Start Menu. The MSI installs the same shortcut for all
-users. This `.exe` is what you will wrap later when trying Store / MSIX packaging.
+`register.ps1` puts a shortcut in the all-users Start Menu, as the MSI does;
+`install-start-menu.ps1` adds a per-user one for a build you only want to run. This `.exe` is what you will wrap later when trying Store / MSIX packaging.
 
 Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the DLL).
 
@@ -142,11 +161,11 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `LatinLayout` | `auto` or an 8-digit KLID (e.g. Dvorak `00010409`) | Yes |
 | `OutputPrecomposed` | 0/1 compatibility precomposed output | Yes |
 | `AccentPalette` | 0/1 long-press accents in Latin mode | Yes |
-| `SanskritSuggestions` | 0/1 IAST suggestions in Latin mode (Tab accepts) | Yes (needs `iast-lexicon.tsv` next to the DLL) |
+| `SanskritSuggestions` | 0/1 IAST suggestions in Latin mode (Tab accepts) | Yes (needs `iast-lexicon.tsv` next to the DLL; read only there, and only once Latin mode is used: about 30 MB in each application) |
 | `Style` | `bubblegum` / `brutal` | Stored for later UI |
 | `ShowToolbar` | 0/1 (default on) | Floating Tibetan / Latin / Settings strip |
-| `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` | Yes |
-| `UpdateInBackground` / `UpdateAutoCheck` / `UpdatePrereleases` | updater prefs | Stored; Check Now is a stub |
+| `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` (events and timing, never the characters typed) | Yes (next focus) |
+| `UpdateInBackground` / `UpdateAutoCheck` / `UpdatePrereleases` | updater prefs (no updater on Windows yet; not shown in Settings) | No |
 | `ModeLock` / `LastMode` | runtime mode memory (not Settings controls) | Yes |
 
 After changing typing prefs, switch away from T-Time and back (or restart the host
@@ -163,7 +182,7 @@ app) so a new DLL activation reloads them.
 | Return mid-syllable | Commits it, then a new line |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Mode toolbar | Bottom-right strip: Tibetan / Latin / **Symbols** / **Stacker** / Settings |
-| Symbols | Toolbar **Symbols**, or a quick right-Shift tap; arrows / Tab / Enter / click |
+| Symbols | Toolbar **Symbols**, or double-tap right Shift; arrows / Tab / Enter / click |
 | Stacker | Toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts |
 | Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |

@@ -30,12 +30,15 @@ public:
     // Returns true if the key was handled (caller should eat it).
     bool HandleKey(WPARAM vk, LPARAM lParam);
 
-private:
+    // One letter, vowel or mark from the core's alphabet (public so the JSON reading
+    // in StackerPanel.cpp can build them).
     struct Letter {
         std::string key;       // UTF-8 EWTS key for the FFI
         std::wstring example;  // Tibetan sample glyph
         std::wstring label;    // key as wide (button caption)
     };
+
+private:
 
     enum class HitKind { None, Close, Insert, Clear, Consonant, Vowel, Mark, Preset };
 

@@ -6,8 +6,9 @@ use std::ffi::{c_char, c_int, CStr, CString};
 use std::slice;
 use std::sync::Arc;
 use ttime_core::policy::{
-    dictionary_term, dictionary_url, Composer, KeyInput, ModeLock, Outcome, SanskritLexicon,
-    ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel, DICTIONARY_SITE,
+    dictionary_term, dictionary_url, AccentPalette, Composer, KeyInput, ModeLock, Outcome,
+    SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel,
+    DICTIONARY_SITE,
 };
 use ttime_core::{convert, unicode_to_ewts, Options, Session};
 
@@ -346,6 +347,13 @@ pub unsafe extern "C" fn ttime_lexicon_len(l: *const ttime_lexicon) -> usize {
     } else {
         (*l).0.len()
     }
+}
+
+/// # Safety
+/// `letter` must be null (no variants) or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_accent_has_variants(letter: *const c_char) -> bool {
+    AccentPalette::has_variants(&cstr(letter))
 }
 
 // --- Composer ---------------------------------------------------------------
@@ -1337,6 +1345,11 @@ mod tests {
             let blank = CString::new("  ").unwrap();
             assert_eq!(take(ttime_dictionary_url(blank.as_ptr())), "");
             assert!(take(ttime_dictionary_site()).starts_with("https://"));
+            for (letter, want) in [("a", true), ("S", true), ("k", false), ("ab", false)] {
+                let l = CString::new(letter).unwrap();
+                assert_eq!(ttime_accent_has_variants(l.as_ptr()), want, "{letter}");
+            }
+            assert!(!ttime_accent_has_variants(std::ptr::null()));
         }
     }
 

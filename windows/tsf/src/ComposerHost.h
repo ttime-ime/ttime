@@ -76,4 +76,7 @@ private:
     void SaveMode();
     void ResolveLatinHkl();
     void ApplyTypingPrefs();
+    void AttachLexiconIfWanted();
+    // SanskritSuggestions, read when prefs are (re)loaded rather than on every key.
+    bool suggestions_ = true;
 };

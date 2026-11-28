@@ -1,3 +1,6 @@
 .DS_Store
 build/
 target/
+
+# WiX extension cache (scripts/build-windows-msi.ps1)
+.wix/

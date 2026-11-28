@@ -6,6 +6,7 @@
 #include "EditSessions.h"
 #include "Globals.h"
 #include "Guids.h"
+#include "Json.h"
 #include "Settings.h"
 #include "SuggestionPanel.h"
 
@@ -31,88 +32,33 @@ HRESULT Request(TfClientId client, ITfContext *pic, ITfEditSession *session) {
 
 bool IsShift(WPARAM vk) { return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT; }
 
-// Letters the accent strip knows (IAST). Must match ttime-core AccentPalette::lower_table.
-bool IsAccentableUtf8(const char *utf8) {
-    if (!utf8 || !utf8[0] || utf8[1]) return false;
-    char c = utf8[0];
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    switch (c) {
-    case 'a':
-    case 'i':
-    case 'u':
-    case 'r':
-    case 'l':
-    case 'm':
-    case 'h':
-    case 'n':
-    case 't':
-    case 'd':
-    case 's':
-        return true;
-    default:
-        return false;
-    }
-}
-
-// Minimal parse of a JSON string array after `"key":[` into wide strings.
-bool ParseJsonStringArray(const char *json, const char *key, std::vector<std::wstring> *out) {
-    if (!json || !key || !out) return false;
-    out->clear();
-    std::string needle = std::string("\"") + key + "\":[";
-    const char *p = strstr(json, needle.c_str());
-    if (!p) return false;
-    p += needle.size();
-    while (*p && *p != ']') {
-        while (*p == ' ' || *p == ',') p++;
-        if (*p == ']') break;
-        if (*p != '"') return false;
-        p++;
-        std::string item;
-        while (*p && *p != '"') {
-            if (*p == '\\' && p[1]) {
-                p++;
-                item.push_back(*p++);
-            } else {
-                item.push_back(*p++);
-            }
-        }
-        if (*p != '"') return false;
-        p++;
-        out->push_back(Utf8ToWide(item.c_str()));
-    }
-    return !out->empty();
-}
-
-// Minimal parse of {"words":["a","b"],"selected":0,...} from ttime_composer_suggestion_json.
+// {"words":["a","b"],"selected":0,"buffer":"…"} from ttime_composer_suggestion_json.
 bool ParseSuggestionJson(const char *json, std::vector<std::wstring> *words, int *selected) {
-    if (!ParseJsonStringArray(json, "words", words)) return false;
-    *selected = 0;
-    if (const char *s = strstr(json, "\"selected\":")) {
-        s += 11;
-        while (*s == ' ') s++;
-        if (*s != 'n') *selected = atoi(s);  // not null
-    }
-    return true;
+    ttime_json::Value v;
+    if (!ttime_json::Parse(json, &v)) return false;
+    words->clear();
+    for (const std::string &w : v.Strings("words")) words->push_back(Utf8ToWide(w.c_str()));
+    *selected = v.Int("selected", 0);
+    return !words->empty();
 }
 
-// {"options":["ṛ","ṝ"],"selected":n|null} — selected -1 when null / absent.
+// {"options":["ṛ","ṝ"],"selected":n|null}; selected is -1 when null.
 bool ParseAccentJson(const char *json, std::vector<std::wstring> *options, int *selected) {
-    if (!ParseJsonStringArray(json, "options", options)) return false;
-    *selected = -1;
-    if (const char *s = strstr(json, "\"selected\":")) {
-        s += 11;
-        while (*s == ' ') s++;
-        if (*s != 'n') *selected = atoi(s);  // not null
-    }
-    return true;
+    ttime_json::Value v;
+    if (!ttime_json::Parse(json, &v)) return false;
+    options->clear();
+    for (const std::string &o : v.Strings("options")) options->push_back(Utf8ToWide(o.c_str()));
+    *selected = v.IsNull("selected") ? -1 : v.Int("selected", -1);
+    return !options->empty();
 }
 
 }  // namespace
 
 TextService::TextService() {
     DllAddRef();
-    SuggestionPanel::Instance().SetOnPick(&TextService::OnSuggestionPick, this);
-    AccentPanel::Instance().SetOnPick(&TextService::OnAccentPick, this);
+    // The per-thread suggestion and accent popups are wired when shown, not here: TSF
+    // also creates unactivated instances (to ask for display attributes), which must
+    // not take them over.
     symbols_.SetOnInsert(&TextService::OnSymbolInsert, this);
     symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
     stacker_.SetOnInsert(&TextService::OnStackerInsert, this);
@@ -130,8 +76,6 @@ TextService::~TextService() {
     toolbar_.Hide();
     symbols_.Hide();
     stacker_.Hide();
-    SuggestionPanel::Instance().Hide();
-    AccentPanel::Instance().Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
         suggestCtx_ = nullptr;
@@ -213,8 +157,9 @@ STDMETHODIMP TextService::Deactivate() {
     StopAccentHoldTimer();
     symbols_.Hide();
     stacker_.Hide();
-    SuggestionPanel::Instance().Hide();
-    AccentPanel::Instance().Hide();
+    // The popups belong to this thread; its text service is going away.
+    SuggestionPanel::DestroyForCurrentThread();
+    AccentPanel::DestroyForCurrentThread();
     toolbar_.Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
@@ -416,7 +361,7 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
             accentHeldVk_ = 0;
             // TSF often never sends auto-repeat; arm a hold timer after the first
             // letter so a long press still opens the strip.
-            if (host_.AccentHoldVk() == wParam && IsAccentableUtf8(host_.AccentHoldUtf8())) {
+            if (host_.AccentHoldVk() == wParam && ttime_accent_has_variants(host_.AccentHoldUtf8())) {
                 StartAccentHoldTimer(pic);
             } else {
                 StopAccentHoldTimer();
@@ -455,25 +400,77 @@ HRESULT TextService::ApplyOutcome(ITfContext *pic, const ttime_outcome &outcome)
     return hr;
 }
 
+namespace {
+
+// Reads the screen rectangle of the composition (or, with none, of the selection) through
+// TSF, which works in applications that draw their own caret (browsers, Electron, Word).
+class CaretRectEditSession : public EditSessionBase {
+public:
+    CaretRectEditSession(TextService *service, ITfContext *context, ITfComposition *composition,
+                         RECT *out)
+        : EditSessionBase(service, context), composition_(composition), out_(out) {}
+
+    STDMETHODIMP DoEditSession(TfEditCookie ec) override {
+        ITfRange *range = nullptr;
+        if (composition_) {
+            composition_->GetRange(&range);
+        } else {
+            TF_SELECTION sel = {};
+            ULONG fetched = 0;
+            if (SUCCEEDED(context_->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) &&
+                fetched == 1) {
+                range = sel.range;
+            }
+        }
+        if (!range) return E_FAIL;
+        ITfContextView *view = nullptr;
+        HRESULT hr = context_->GetActiveView(&view);
+        if (SUCCEEDED(hr) && view) {
+            BOOL clipped = FALSE;
+            hr = view->GetTextExt(ec, range, out_, &clipped);
+            view->Release();
+        }
+        range->Release();
+        if (SUCCEEDED(hr) && out_->left == 0 && out_->top == 0 && out_->right == 0 &&
+            out_->bottom == 0) {
+            hr = E_FAIL;  // the application does not know (yet)
+        }
+        return hr;
+    }
+
+private:
+    ITfComposition *composition_;
+    RECT *out_;
+};
+
+}  // namespace
+
+// Where to show popups: the bottom-left of the composition or caret, from TSF when the
+// application answers, else the system caret, else the mouse pointer.
 POINT TextService::CaretScreenPoint(ITfContext *pic) {
     POINT pt = {};
-    GetCursorPos(&pt);  // fallback
-    if (!pic) return pt;
-    ITfContextView *view = nullptr;
-    if (FAILED(pic->GetActiveView(&view)) || !view) return pt;
-    TF_SELECTION sel = {};
-    ULONG fetched = 0;
-    // Read-only cookie via a tiny sync session would be ideal; GetTextExt needs a
-    // cookie. Use screen caret if available.
+    if (pic) {
+        RECT rc = {};
+        auto *s = new (std::nothrow) CaretRectEditSession(this, pic, composition_, &rc);
+        if (s) {
+            HRESULT hrSession = E_FAIL;
+            HRESULT hr = pic->RequestEditSession(clientId_, s, TF_ES_SYNC | TF_ES_READ, &hrSession);
+            s->Release();
+            if (SUCCEEDED(hr) && SUCCEEDED(hrSession)) {
+                pt.x = rc.left;
+                pt.y = rc.bottom;
+                return pt;
+            }
+        }
+    }
     GUITHREADINFO gi = {sizeof(gi)};
     if (GetGUIThreadInfo(GetCurrentThreadId(), &gi) && gi.hwndCaret) {
         pt.x = gi.rcCaret.left;
         pt.y = gi.rcCaret.bottom;
         ClientToScreen(gi.hwndCaret, &pt);
+        return pt;
     }
-    view->Release();
-    (void)sel;
-    (void)fetched;
+    GetCursorPos(&pt);
     return pt;
 }
 
@@ -574,9 +571,7 @@ void TextService::RefreshAccents(ITfContext *pic) {
     std::vector<std::wstring> options;
     int selected = -1;
     if (!ParseAccentJson(json, &options, &selected)) {
-        char line[160] = {};
-        wsprintfA(line, "accent-json parse failed: %.120s", json);
-        ttime_settings::DebugLogA(line);
+        ttime_settings::DebugLogA("accent-json parse failed");  // not the JSON: it shows the letter
         ttime_string_free(json);
         AccentPanel::Instance().Hide();
         return;
@@ -636,7 +631,7 @@ void TextService::StartAccentHoldTimer(ITfContext *pic) {
     if (!host_.IsLatin() || host_.AccentOpen()) return;
     const char *utf8 = host_.AccentHoldUtf8();
     const WPARAM vk = host_.AccentHoldVk();
-    if (!utf8 || !vk || !IsAccentableUtf8(utf8)) return;
+    if (!utf8 || !vk || !ttime_accent_has_variants(utf8)) return;
 
     if (!accentTimerHwnd_) {
         WNDCLASSW wc = {};

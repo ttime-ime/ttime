@@ -4,11 +4,11 @@
 #include <guiddef.h>
 
 // T-Time Text Service CLSID (stable; do not change once published).
-// {B7E4C2A1-9F3D-4E8B-A1C6-2D5E8F0A1B3C}
+// {AA6D6BE6-8DCF-474A-B89C-8FBE2256B2E2}
 EXTERN_C const GUID CLSID_TTimeTextService;
 
 // Language profile under en-US (EWTS is typed on a Latin keyboard).
-// {C8F5D3B2-0A4E-5F9C-B2D7-3E6F9A1B2C4D}
+// {BCA9FF4E-C7B1-4FF5-85CA-002F2DE7F67F}
 EXTERN_C const GUID GUID_TTimeProfile;
 
 EXTERN_C const GUID GUID_TTimeDisplayAttribute;

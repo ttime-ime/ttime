@@ -1,5 +1,8 @@
 #include "AccentPanel.h"
 
+#include <mutex>
+#include <unordered_map>
+
 #include "DebugLog.h"
 #include "Globals.h"
 
@@ -23,9 +26,28 @@ const wchar_t *ClassName() {
 
 }  // namespace
 
+namespace {
+std::mutex g_AccentPanelMutex;
+std::unordered_map<DWORD, AccentPanel *> g_AccentPanels;
+}  // namespace
+
 AccentPanel &AccentPanel::Instance() {
-    static AccentPanel p;
-    return p;
+    std::lock_guard<std::mutex> lock(g_AccentPanelMutex);
+    AccentPanel *&p = g_AccentPanels[GetCurrentThreadId()];
+    if (!p) p = new AccentPanel();
+    return *p;
+}
+
+void AccentPanel::DestroyForCurrentThread() {
+    AccentPanel *p = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_AccentPanelMutex);
+        auto it = g_AccentPanels.find(GetCurrentThreadId());
+        if (it == g_AccentPanels.end()) return;
+        p = it->second;
+        g_AccentPanels.erase(it);
+    }
+    delete p;  // DestroyWindow, on the thread that created the window
 }
 
 AccentPanel::~AccentPanel() {

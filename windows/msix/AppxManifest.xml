@@ -3,6 +3,8 @@
   Sideload / Store-shaped package for the T-Time companion app + TIP DLL.
   TSF profile registration still needs one elevated regsvr32 (HKLM); the app's
   "Register input method" button does that. MSI remains the simplest full install.
+  Experimental: that registration records the DLL's path inside WindowsApps, which
+  changes with each package version and is removed on uninstall.
   Version/Identity are filled by scripts/build-windows-msix.ps1.
 -->
 <Package

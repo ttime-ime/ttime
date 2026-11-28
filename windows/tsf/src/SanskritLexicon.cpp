@@ -27,31 +27,17 @@ bool FileExists(const std::wstring &path) {
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
+// Only the DLL's own folder: this code runs inside every application, so it must not
+// read files from folders other users can create (..\..\data from Program Files is
+// C:\data). Development builds copy the list next to the DLL (build-windows-tsf.ps1).
 std::wstring FindLexiconFile() {
     const std::wstring dir = ModuleDir();
     if (dir.empty()) return {};
-
-    // Next to the DLL (MSI / local copy).
     std::wstring cand = dir + L"\\iast-lexicon.tsv";
-    if (FileExists(cand)) return cand;
-
-    // Dev layouts: build/windows/ninja → repo data/sanskrit/
-    const wchar_t *relatives[] = {
-        L"\\..\\..\\..\\data\\sanskrit\\iast-lexicon.tsv",
-        L"\\..\\..\\data\\sanskrit\\iast-lexicon.tsv",
-        L"\\..\\data\\sanskrit\\iast-lexicon.tsv",
-    };
-    for (const wchar_t *rel : relatives) {
-        cand = dir + rel;
-        wchar_t full[MAX_PATH] = {};
-        if (GetFullPathNameW(cand.c_str(), MAX_PATH, full, nullptr) && FileExists(full)) {
-            return full;
-        }
-    }
-    return {};
+    return FileExists(cand) ? cand : std::wstring();
 }
 
-DWORD WINAPI LoadThread(void *) {
+DWORD LoadLexicon() {
     std::wstring path = FindLexiconFile();
     if (path.empty()) return 0;
     wcsncpy_s(g_pathUsed, path.c_str(), _TRUNCATE);
@@ -80,13 +66,31 @@ DWORD WINAPI LoadThread(void *) {
     return 0;
 }
 
+// The thread holds a reference to this DLL (taken before it starts) and gives it back
+// as it exits, so COM cannot unload the DLL while the list is still being parsed.
+DWORD WINAPI LoadThread(void *) {
+    LoadLexicon();
+    FreeLibraryAndExitThread(g_hInst, 0);
+}
+
 }  // namespace
 
 void EnsureLoading() {
     bool expected = false;
     if (!g_started.compare_exchange_strong(expected, true)) return;
+    HMODULE self = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                            reinterpret_cast<LPCWSTR>(&LoadThread), &self)) {
+        g_started = false;
+        return;
+    }
     HANDLE th = CreateThread(nullptr, 0, LoadThread, nullptr, 0, nullptr);
-    if (th) CloseHandle(th);
+    if (th) {
+        CloseHandle(th);
+    } else {
+        FreeLibrary(self);
+        g_started = false;
+    }
 }
 
 const ttime_lexicon *Get() { return g_lex.load(); }

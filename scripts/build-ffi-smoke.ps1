@@ -68,4 +68,14 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "built $out"
 & $out
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# The Windows shell's JSON reader against the core's real output.
+$jsonTest = "build\json-test.exe"
+$jsonArgs = @("/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/MD", "/O2", "/Fe:$jsonTest",
+    "windows\common\Json.cpp", "windows\tests\json_test.cpp", "/Iwindows\common", "/I$inc",
+    "/link", $lib) + $nativeLibs
+& cl @jsonArgs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $jsonTest
 exit $LASTEXITCODE

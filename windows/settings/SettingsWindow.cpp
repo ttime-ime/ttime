@@ -27,11 +27,6 @@ enum Ids {
     IDC_STYLE,
     IDC_SANSKRIT,
     IDC_ACCENTS,
-    IDC_UPD_BG,
-    IDC_UPD_AUTO,
-    IDC_UPD_PRE,
-    IDC_UPD_CHECK,
-    IDC_UPD_STATUS,
     IDC_TOOLBAR,
     IDC_DEBUG,
     IDC_SHOW_LOG,
@@ -49,10 +44,6 @@ struct State {
     HWND style = nullptr;
     HWND sanskrit = nullptr;
     HWND accents = nullptr;
-    HWND updBg = nullptr;
-    HWND updAuto = nullptr;
-    HWND updPre = nullptr;
-    HWND updStatus = nullptr;
     HWND toolbar = nullptr;
     HWND debug = nullptr;
     HWND tipStatus = nullptr;
@@ -103,12 +94,6 @@ void LoadIntoUi() {
                  ttime_settings::SanskritSuggestions() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.accents, BM_SETCHECK,
                  ttime_settings::AccentPalette() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.updBg, BM_SETCHECK,
-                 ttime_settings::UpdateInBackground() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.updAuto, BM_SETCHECK,
-                 ttime_settings::UpdateAutoCheck() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.updPre, BM_SETCHECK,
-                 ttime_settings::UpdatePrereleases() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.toolbar, BM_SETCHECK,
                  ttime_settings::ShowToolbar() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.debug, BM_SETCHECK, ttime_settings::DebugKeys() ? BST_CHECKED : BST_UNCHECKED,
@@ -132,9 +117,6 @@ void SaveFromUi() {
     ttime_settings::SetSanskritSuggestions(SendMessageW(g.sanskrit, BM_GETCHECK, 0, 0) ==
                                            BST_CHECKED);
     ttime_settings::SetAccentPalette(SendMessageW(g.accents, BM_GETCHECK, 0, 0) == BST_CHECKED);
-    ttime_settings::SetUpdateInBackground(SendMessageW(g.updBg, BM_GETCHECK, 0, 0) == BST_CHECKED);
-    ttime_settings::SetUpdateAutoCheck(SendMessageW(g.updAuto, BM_GETCHECK, 0, 0) == BST_CHECKED);
-    ttime_settings::SetUpdatePrereleases(SendMessageW(g.updPre, BM_GETCHECK, 0, 0) == BST_CHECKED);
     ttime_settings::SetShowToolbar(SendMessageW(g.toolbar, BM_GETCHECK, 0, 0) == BST_CHECKED);
     ttime_settings::SetDebugKeys(SendMessageW(g.debug, BM_GETCHECK, 0, 0) == BST_CHECKED);
 }
@@ -229,11 +211,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             DestroyWindow(hwnd);
             return 0;
         }
-        if (id == IDC_UPD_CHECK) {
-            SetWindowTextW(g.updStatus,
-                           L"Automatic updates are not available on Windows yet.");
-            return 0;
-        }
         if (id == IDC_SHOW_LOG) {
             std::wstring dir = ttime_settings::DebugLogDir();
             if (!dir.empty()) {
@@ -281,7 +258,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
 
     int contentH = 0;
     // Rough height: headings + rows + notes + buttons.
-    contentH = kPad * 2 + (kRow + kGap) * 25 + 80;
+    contentH = kPad * 2 + (kRow + kGap) * 19 + 80;  // 25 before the Updates rows went
 
     HWND hwnd =
         CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
@@ -336,20 +313,8 @@ void ShowSettingsWindow(HINSTANCE instance) {
                           L"Hold a letter for accented variants in Latin mode", xLabel, yNext(y),
                           kWinW - 2 * kPad, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
 
-    y += kGap;
-    AddStatic(hwnd, inst, L"Updates", xLabel, yNext(y), 200, kRow);
-    g.updBg = AddButton(hwnd, inst, L"Install updates in the background", xLabel, yNext(y),
-                        kWinW - 2 * kPad, kRow, IDC_UPD_BG, BS_AUTOCHECKBOX);
-    g.updAuto = AddButton(hwnd, inst, L"Check for updates automatically", xLabel, yNext(y),
-                          kWinW - 2 * kPad, kRow, IDC_UPD_AUTO, BS_AUTOCHECKBOX);
-    g.updPre = AddButton(hwnd, inst, L"Include release candidates (pre-releases)", xLabel,
-                         yNext(y), kWinW - 2 * kPad, kRow, IDC_UPD_PRE, BS_AUTOCHECKBOX);
-    AddButton(hwnd, inst, L"Check Now", xLabel, y, 100, kRow, IDC_UPD_CHECK);
-    g.updStatus = AddStatic(hwnd, inst, L"", xLabel + 110, y, kWinW - 2 * kPad - 110, kRow,
-                            IDC_UPD_STATUS);
-    yNext(y);
-    AddStatic(hwnd, inst, L"(Updater prefs are stored; checking is not wired on Windows yet.)",
-              xLabel, yNext(y), kWinW - 2 * kPad, kRow);
+    // No Updates section: there is no updater on Windows yet. The UpdateInBackground /
+    // UpdateAutoCheck / UpdatePrereleases values stay in Settings.h for when there is.
 
     y += kGap;
     AddStatic(hwnd, inst, L"Other", xLabel, yNext(y), 200, kRow);

@@ -1,5 +1,8 @@
 #include "SuggestionPanel.h"
 
+#include <mutex>
+#include <unordered_map>
+
 #include "Globals.h"
 
 #include <windowsx.h>
@@ -12,9 +15,28 @@ constexpr wchar_t kClass[] = L"TTimeSuggestionPanel";
 
 }  // namespace
 
+namespace {
+std::mutex g_SuggestionPanelMutex;
+std::unordered_map<DWORD, SuggestionPanel *> g_SuggestionPanels;
+}  // namespace
+
 SuggestionPanel &SuggestionPanel::Instance() {
-    static SuggestionPanel p;
-    return p;
+    std::lock_guard<std::mutex> lock(g_SuggestionPanelMutex);
+    SuggestionPanel *&p = g_SuggestionPanels[GetCurrentThreadId()];
+    if (!p) p = new SuggestionPanel();
+    return *p;
+}
+
+void SuggestionPanel::DestroyForCurrentThread() {
+    SuggestionPanel *p = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_SuggestionPanelMutex);
+        auto it = g_SuggestionPanels.find(GetCurrentThreadId());
+        if (it == g_SuggestionPanels.end()) return;
+        p = it->second;
+        g_SuggestionPanels.erase(it);
+    }
+    delete p;  // DestroyWindow, on the thread that created the window
 }
 
 SuggestionPanel::~SuggestionPanel() {

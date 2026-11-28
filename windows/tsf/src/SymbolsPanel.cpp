@@ -1,6 +1,7 @@
 #include "SymbolsPanel.h"
 
 #include "Globals.h"
+#include "Json.h"
 
 #include <windowsx.h>
 
@@ -18,102 +19,6 @@ constexpr int kHeaderH = 28;
 constexpr int kFooterH = 36;
 constexpr int kGap = 4;
 constexpr UINT kMsgHide = WM_USER + 60;
-
-// Minimal JSON string-field reader: finds "key":"…" (handles \\ and \").
-bool JsonStringField(const char *json, const char *key, std::string *out) {
-    if (!json || !key || !out) return false;
-    std::string needle = std::string("\"") + key + "\":";
-    const char *p = strstr(json, needle.c_str());
-    if (!p) return false;
-    p += needle.size();
-    while (*p == ' ') p++;
-    if (*p == 'n' && strncmp(p, "null", 4) == 0) {
-        out->clear();
-        return true;
-    }
-    if (*p != '"') return false;
-    p++;
-    out->clear();
-    while (*p && *p != '"') {
-        if (*p == '\\' && p[1]) {
-            p++;
-            out->push_back(*p++);
-        } else {
-            out->push_back(*p++);
-        }
-    }
-    return true;
-}
-
-bool JsonIntField(const char *json, const char *key, int *out) {
-    if (!json || !key || !out) return false;
-    std::string needle = std::string("\"") + key + "\":";
-    const char *p = strstr(json, needle.c_str());
-    if (!p) return false;
-    p += needle.size();
-    while (*p == ' ') p++;
-    *out = atoi(p);
-    return true;
-}
-
-// Walk each object inside "results":[ … ] (brace depth; good enough for our flat objects).
-void ForEachResultObject(const char *json, void (*fn)(const char *obj, size_t len, void *user),
-                         void *user) {
-    const char *p = strstr(json, "\"results\":");
-    if (!p) return;
-    p = strchr(p, '[');
-    if (!p) return;
-    p++;
-    while (*p) {
-        while (*p == ' ' || *p == ',' || *p == '\n' || *p == '\r') p++;
-        if (*p == ']') break;
-        if (*p != '{') break;
-        const char *start = p;
-        int depth = 0;
-        do {
-            if (*p == '{') depth++;
-            else if (*p == '}') depth--;
-            else if (*p == '"') {
-                p++;
-                while (*p && *p != '"') {
-                    if (*p == '\\' && p[1]) p++;
-                    p++;
-                }
-            }
-            if (*p) p++;
-        } while (*p && depth > 0);
-        fn(start, static_cast<size_t>(p - start), user);
-    }
-}
-
-struct EntryBuild {
-    std::wstring text;
-    std::wstring display;
-    std::wstring ewts;
-    std::wstring name;
-};
-
-struct BuildCtx {
-    std::vector<EntryBuild> *out;
-};
-
-void OnResultObject(const char *obj, size_t len, void *user) {
-    auto *ctx = static_cast<BuildCtx *>(user);
-    std::string slice(obj, len);
-    std::string text, display, ewts, name;
-    JsonStringField(slice.c_str(), "text", &text);
-    JsonStringField(slice.c_str(), "display", &display);
-    JsonStringField(slice.c_str(), "ewts", &ewts);
-    JsonStringField(slice.c_str(), "name", &name);
-    if (text.empty()) return;
-    if (display.empty()) display = text;
-    EntryBuild e;
-    e.text = Utf8ToWide(text.c_str());
-    e.display = Utf8ToWide(display.c_str());
-    e.ewts = Utf8ToWide(ewts.c_str());
-    e.name = Utf8ToWide(name.c_str());
-    ctx->out->push_back(std::move(e));
-}
 
 }  // namespace
 
@@ -198,29 +103,26 @@ void SymbolsPanel::ReloadState() {
     char *json = ttime_symbols_model_state_json(model_);
     if (!json) return;
 
-    JsonIntField(json, "selected", &selected_);
-    std::string cat;
-    if (JsonStringField(json, "category", &cat) && !cat.empty()) {
-        categoryLabel_ = Utf8ToWide(cat.c_str());
-    } else {
-        categoryLabel_ = L"all";
-    }
-    std::string hint;
-    if (JsonStringField(json, "hint", &hint) && !hint.empty()) {
-        hint_ = Utf8ToWide(hint.c_str());
-    }
-
-    std::vector<EntryBuild> built;
-    BuildCtx ctx{&built};
-    ForEachResultObject(json, OnResultObject, &ctx);
+    ttime_json::Value state;
+    const bool parsed = ttime_json::Parse(json, &state);
     ttime_string_free(json);
+    if (!parsed) return;
 
-    for (auto &b : built) {
+    selected_ = state.Int("selected", 0);
+    const std::string cat = state.String("category");
+    categoryLabel_ = cat.empty() ? std::wstring(L"all") : Utf8ToWide(cat.c_str());
+    const std::string hint = state.String("hint");
+    if (!hint.empty()) hint_ = Utf8ToWide(hint.c_str());
+
+    for (const ttime_json::Value &r : state.Array("results")) {
+        const std::string text = r.String("text");
+        if (text.empty()) continue;
+        const std::string display = r.String("display", text);
         Entry e;
-        e.text = std::move(b.text);
-        e.display = std::move(b.display);
-        e.ewts = std::move(b.ewts);
-        e.name = std::move(b.name);
+        e.text = Utf8ToWide(text.c_str());
+        e.display = Utf8ToWide(display.empty() ? text.c_str() : display.c_str());
+        e.ewts = Utf8ToWide(r.String("ewts").c_str());  // "" when null
+        e.name = Utf8ToWide(r.String("name").c_str());
         entries_.push_back(std::move(e));
     }
     if (selected_ < 0) selected_ = 0;

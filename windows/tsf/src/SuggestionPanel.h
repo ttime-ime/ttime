@@ -10,7 +10,11 @@ class SuggestionPanel {
 public:
     using PickFn = void (*)(int index, void *user);
 
+    // This thread's panel. TSF creates a text service per UI thread, and a window
+    // belongs to the thread that made it, so each thread has its own.
     static SuggestionPanel &Instance();
+    // Destroys this thread's panel (from its own thread); for the text service's teardown.
+    static void DestroyForCurrentThread();
 
     void SetOnPick(PickFn fn, void *user);
     void Show(const std::vector<std::wstring> &words, int selected, POINT nearScreen);

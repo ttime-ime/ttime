@@ -114,8 +114,13 @@ if (Test-Path $lex) {
     Copy-Item -Force $lex "build\windows\iast-lexicon.tsv"
 }
 
-# Per-user Start Menu entry (no admin) so the app is findable after every build.
-powershell -NoProfile -ExecutionPolicy Bypass -File windows\install-start-menu.ps1 -Exe $app.FullName
+# A build installs nothing: register.ps1 (or the MSI) adds the Start Menu entry, and
+# windows\install-start-menu.ps1 does it on its own for a build you only want to run.
+
+# Old stamped tip-* folders pile up (one per configure); remove those no host has loaded.
+Get-ChildItem -Path $buildDir -Directory -Filter 'tip-*' -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -ne $built.DirectoryName } |
+    ForEach-Object { Remove-Item -Recurse -Force $_.FullName -ErrorAction SilentlyContinue }
 
 Write-Host "built $($built.FullName)"
 Write-Host "built build\windows\TTime.exe"

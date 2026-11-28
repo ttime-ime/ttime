@@ -42,35 +42,25 @@ if (-not (Test-Path $lex)) {
 Copy-Item -Force $lex "$payload\iast-lexicon.tsv"
 $payloadDir = (Resolve-Path $payload).Path
 
-# WiX CLI (v5+; current global tool is v7 and needs OSMF EULA acceptance once)
-$wix = Get-Command wix -ErrorAction SilentlyContinue
-if (-not $wix) {
-    Write-Host "Installing WiX CLI (dotnet tool)..."
-    dotnet tool update --global wix
-    if ($LASTEXITCODE -ne 0) {
-        dotnet tool install --global wix
-    }
-    $env:Path = "$env:USERPROFILE\.dotnet\tools;$env:Path"
-    $wix = Get-Command wix -ErrorAction SilentlyContinue
-}
-if (-not $wix) {
-    Write-Error "wix CLI not found. Install .NET SDK and run: dotnet tool install -g wix"
-}
-
-# WiX v7 OSMF EULA (https://wixtoolset.org/osmf/) — once per machine/user.
-& wix eula accept wix7
+# WiX is pinned to v5 (5.0.2) as a repo-local .NET tool (.config/dotnet-tools.json),
+# so a global WiX of another version is never used. v5 is under the MS-RL only; WiX v6
+# and later add the Open Source Maintenance Fee EULA, which this script must not accept
+# on anyone's behalf. The UI extension is pinned to the same version, in the repo-local
+# extension cache (.wix/, ignored by git).
+$wixVersion = "5.0.2"
+dotnet tool restore
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "Could not accept the WiX OSMF EULA (wix eula accept wix7)."
+    Write-Error "dotnet tool restore failed (install the .NET SDK 8 or later)."
 }
-
-# UI extension for WixUI_Minimal
-& wix extension add -g WixToolset.UI.wixext 2>$null
+& dotnet tool run wix extension add "WixToolset.UI.wixext/$wixVersion"
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "could not add WixToolset.UI.wixext/$wixVersion"
+}
 $installerDir = (Resolve-Path "windows\installer").Path
 $msiOut = "build\windows\T-Time-$version.msi"
-& wix build `
+& dotnet tool run wix build `
     "$installerDir\Package.wxs" `
-    -ext WixToolset.UI.wixext `
-    -acceptEula wix7 `
+    -ext "WixToolset.UI.wixext/$wixVersion" `
     -d "TTimeVersion=$version" `
     -d "TTimePayloadDir=$payloadDir" `
     -d "TTimeInstallerDir=$installerDir" `

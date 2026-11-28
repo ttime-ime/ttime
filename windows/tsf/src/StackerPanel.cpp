@@ -1,6 +1,7 @@
 #include "StackerPanel.h"
 
 #include "Globals.h"
+#include "Json.h"
 #include "LatinLayouts.h"
 #include "Settings.h"
 
@@ -37,115 +38,19 @@ constexpr Preset kPresets[] = {
     {L"rgya", "r g y"},   {L"bsgrub", "b s g r"},
 };
 
-bool JsonStringField(const char *json, const char *key, std::string *out) {
-    if (!json || !key || !out) return false;
-    std::string needle = std::string("\"") + key + "\":";
-    const char *p = strstr(json, needle.c_str());
-    if (!p) return false;
-    p += needle.size();
-    while (*p == ' ') p++;
-    if (*p == 'n' && strncmp(p, "null", 4) == 0) {
-        out->clear();
-        return true;
+// Letters of one alphabet array: [{"key":"k","example":"ཀ"}, …].
+void AppendLetters(const ttime_json::Value &alphabet, const char *name,
+                   std::vector<StackerPanel::Letter> *out) {
+    for (const ttime_json::Value &item : alphabet.Array(name)) {
+        const std::string key = item.String("key");
+        if (key.empty()) continue;
+        const std::string example = item.String("example", key);
+        StackerPanel::Letter L;
+        L.key = key;
+        L.example = Utf8ToWide(example.empty() ? key.c_str() : example.c_str());
+        L.label = Utf8ToWide(key.c_str());
+        out->push_back(std::move(L));
     }
-    if (*p != '"') return false;
-    p++;
-    out->clear();
-    while (*p && *p != '"') {
-        if (*p == '\\' && p[1]) {
-            p++;
-            out->push_back(*p++);
-        } else {
-            out->push_back(*p++);
-        }
-    }
-    return true;
-}
-
-// Walk each {"key","example"} object inside "name":[ … ].
-void ForEachLetterObject(const char *json, const char *arrayName,
-                         void (*fn)(const char *obj, size_t len, void *user), void *user) {
-    std::string needle = std::string("\"") + arrayName + "\":";
-    const char *p = strstr(json, needle.c_str());
-    if (!p) return;
-    p = strchr(p, '[');
-    if (!p) return;
-    p++;
-    while (*p) {
-        while (*p == ' ' || *p == ',' || *p == '\n' || *p == '\r') p++;
-        if (*p == ']') break;
-        if (*p != '{') break;
-        const char *start = p;
-        int depth = 0;
-        do {
-            if (*p == '{') depth++;
-            else if (*p == '}') depth--;
-            else if (*p == '"') {
-                p++;
-                while (*p && *p != '"') {
-                    if (*p == '\\' && p[1]) p++;
-                    p++;
-                }
-            }
-            if (*p) p++;
-        } while (*p && depth > 0);
-        fn(start, static_cast<size_t>(p - start), user);
-    }
-}
-
-// Walk string values inside "name":["a","b",…] (layers / marks in state JSON).
-void ForEachJsonString(const char *json, const char *arrayName,
-                       void (*fn)(const char *s, size_t len, void *user), void *user) {
-    std::string needle = std::string("\"") + arrayName + "\":";
-    const char *p = strstr(json, needle.c_str());
-    if (!p) return;
-    p = strchr(p, '[');
-    if (!p) return;
-    p++;
-    while (*p) {
-        while (*p == ' ' || *p == ',' || *p == '\n' || *p == '\r') p++;
-        if (*p == ']') break;
-        if (*p != '"') break;
-        p++;
-        const char *start = p;
-        while (*p && *p != '"') {
-            if (*p == '\\' && p[1]) p++;
-            p++;
-        }
-        fn(start, static_cast<size_t>(p - start), user);
-        if (*p == '"') p++;
-    }
-}
-
-// Local letter type for alphabet parse (mirrors StackerPanel::Letter fields).
-struct AlphaLetter {
-    std::string key;
-    std::wstring example;
-    std::wstring label;
-};
-
-struct AlphaCtx {
-    std::vector<AlphaLetter> *out;
-};
-
-void OnLetterObject(const char *obj, size_t len, void *user) {
-    auto *ctx = static_cast<AlphaCtx *>(user);
-    std::string slice(obj, len);
-    std::string key, example;
-    JsonStringField(slice.c_str(), "key", &key);
-    JsonStringField(slice.c_str(), "example", &example);
-    if (key.empty()) return;
-    AlphaLetter L;
-    L.key = key;
-    L.example = Utf8ToWide(example.empty() ? key.c_str() : example.c_str());
-    L.label = Utf8ToWide(key.c_str());
-    ctx->out->push_back(std::move(L));
-}
-
-void OnLayerString(const char *s, size_t len, void *user) {
-    auto *out = static_cast<std::vector<std::wstring> *>(user);
-    std::string slice(s, len);
-    out->push_back(Utf8ToWide(slice.c_str()));
 }
 
 bool Down(int vk) { return (GetKeyState(vk) & 0x8000) != 0; }
@@ -251,27 +156,14 @@ void StackerPanel::LoadAlphabet() {
     char *json = ttime_stack_alphabet_json();
     if (!json) return;
 
-    std::vector<AlphaLetter> cons, sub, vows, marks;
-    AlphaCtx cctx{&cons}, sctx{&sub}, vctx{&vows}, mctx{&marks};
-    ForEachLetterObject(json, "consonants", OnLetterObject, &cctx);
-    ForEachLetterObject(json, "subjoinedOnly", OnLetterObject, &sctx);
-    ForEachLetterObject(json, "vowels", OnLetterObject, &vctx);
-    ForEachLetterObject(json, "marks", OnLetterObject, &mctx);
+    ttime_json::Value alphabet;
+    const bool parsed = ttime_json::Parse(json, &alphabet);
     ttime_string_free(json);
-
-    auto toPanel = [](std::vector<AlphaLetter> &src, std::vector<Letter> *dst) {
-        for (auto &a : src) {
-            Letter L;
-            L.key = std::move(a.key);
-            L.example = std::move(a.example);
-            L.label = std::move(a.label);
-            dst->push_back(std::move(L));
-        }
-    };
-    toPanel(cons, &consonants_);
-    toPanel(sub, &consonants_);  // one grid, like macOS
-    toPanel(vows, &vowels_);
-    toPanel(marks, &marks_);
+    if (!parsed) return;
+    AppendLetters(alphabet, "consonants", &consonants_);
+    AppendLetters(alphabet, "subjoinedOnly", &consonants_);  // one grid, like macOS
+    AppendLetters(alphabet, "vowels", &vowels_);
+    AppendLetters(alphabet, "marks", &marks_);
 }
 
 void StackerPanel::ReloadState() {
@@ -286,39 +178,29 @@ void StackerPanel::ReloadState() {
     char *json = ttime_stacker_state_json(stacker_);
     if (!json) return;
 
-    std::vector<std::wstring> layers;
-    ForEachJsonString(json, "layers", OnLayerString, &layers);
-    for (size_t i = 0; i < layers.size(); i++) {
-        if (i) layersLine_ += L" + ";
-        layersLine_ += layers[i];
-    }
+    ttime_json::Value state;
+    const bool parsed = ttime_json::Parse(json, &state);
+    ttime_string_free(json);
+    if (parsed) {
+        const std::vector<std::string> layers = state.Strings("layers");
+        for (size_t i = 0; i < layers.size(); i++) {
+            if (i) layersLine_ += L" + ";
+            layersLine_ += Utf8ToWide(layers[i].c_str());
+        }
+        typed_ = Utf8ToWide(state.String("typed").c_str());
+        hint_ = Utf8ToWide(state.String("hint").c_str());
 
-    std::string typed, hint;
-    JsonStringField(json, "typed", &typed);
-    JsonStringField(json, "hint", &hint);
-    typed_ = Utf8ToWide(typed.c_str());
-    hint_ = Utf8ToWide(hint.c_str());
-
-    // result: {"kind":"built","text":…,"shortest":…} or empty/failed
-    const char *rp = strstr(json, "\"result\":");
-    if (rp) {
-        std::string kind;
-        JsonStringField(rp, "kind", &kind);
-        resultKind_ = kind;
-        if (kind == "built") {
-            std::string text, shortest;
-            JsonStringField(rp, "text", &text);
-            JsonStringField(rp, "shortest", &shortest);
-            preview_ = Utf8ToWide(text.c_str());
-            shortest_ = Utf8ToWide(shortest.c_str());
-        } else if (kind == "failed") {
-            std::string err;
-            JsonStringField(rp, "error", &err);
-            if (hint_.empty()) hint_ = Utf8ToWide(err.c_str());
+        // result: {"kind":"built","text":…,"shortest":…}, {"kind":"failed","error":…} or empty
+        if (const ttime_json::Value *r = state.Get("result")) {
+            resultKind_ = r->String("kind");
+            if (resultKind_ == "built") {
+                preview_ = Utf8ToWide(r->String("text").c_str());
+                shortest_ = Utf8ToWide(r->String("shortest").c_str());
+            } else if (resultKind_ == "failed" && hint_.empty()) {
+                hint_ = Utf8ToWide(r->String("error").c_str());
+            }
         }
     }
-
-    ttime_string_free(json);
 
     if (hint_.empty()) {
         hint_ = L"Click letters or type EWTS · Space confirms · Enter inserts · Esc closes";

@@ -4,6 +4,8 @@
 #include "Settings.h"
 
 #include <cwctype>
+#include <map>
+#include <mutex>
 
 namespace ttime_settings {
 namespace {
@@ -43,6 +45,19 @@ std::wstring LayoutDisplayName(const wchar_t *klid) {
         return name;
     }
     return klid;
+}
+
+// LoadKeyboardLayoutW at most once per layout per process. Focus changes ask for the
+// layout often, and each load can add the layout to the session's input list.
+HKL LoadLayoutOnce(const std::wstring &klid) {
+    static std::mutex mu;
+    static std::map<std::wstring, HKL> loaded;
+    std::lock_guard<std::mutex> lock(mu);
+    auto it = loaded.find(klid);
+    if (it != loaded.end()) return it->second;
+    HKL hkl = LoadKeyboardLayoutW(klid.c_str(), KLF_NOTELLSHELL);
+    loaded[klid] = hkl;  // a failure is remembered too
+    return hkl;
 }
 
 }  // namespace
@@ -106,7 +121,7 @@ std::vector<LatinLayoutInfo> EnumerateLatinLayouts() {
 HKL ResolveLatinHkl() {
     std::wstring chosen = LatinLayout();
     if (!chosen.empty() && _wcsicmp(chosen.c_str(), kLatinLayoutAuto) != 0) {
-        HKL hkl = LoadKeyboardLayoutW(chosen.c_str(), KLF_NOTELLSHELL);
+        HKL hkl = LoadLayoutOnce(chosen);
         if (hkl) {
             DebugLog((L"ResolveLatinHkl explicit " + chosen).c_str());
             return hkl;
@@ -117,7 +132,7 @@ HKL ResolveLatinHkl() {
     // still lists a leftover QWERTY KLID after the user switched to Dvorak/Colemak.
     auto list = EnumerateLatinLayouts();
     for (const auto &e : list) {
-        HKL hkl = LoadKeyboardLayoutW(e.klid.c_str(), KLF_NOTELLSHELL);
+        HKL hkl = LoadLayoutOnce(e.klid);
         if (hkl) {
             DebugLog((L"ResolveLatinHkl auto " + e.klid + L" (" + e.label + L")").c_str());
             return hkl;

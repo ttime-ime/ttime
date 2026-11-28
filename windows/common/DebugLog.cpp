@@ -2,9 +2,17 @@
 
 #include "Settings.h"
 
+#include <atomic>
 #include <string>
 
 namespace ttime_settings {
+
+namespace {
+// -1 not read yet, 0 off, 1 on.
+std::atomic<int> g_enabled{-1};
+}  // namespace
+
+void RefreshDebugLog() { g_enabled = DebugKeys() ? 1 : 0; }
 
 std::wstring DebugLogDir() {
     wchar_t base[MAX_PATH] = {};
@@ -22,7 +30,9 @@ std::wstring DebugLogPath() {
 }
 
 void DebugLogA(const char *line) {
-    if (!DebugKeys() || !line) return;
+    if (!line) return;
+    if (g_enabled.load() < 0) RefreshDebugLog();
+    if (g_enabled.load() == 0) return;
     std::wstring path = DebugLogPath();
     if (path.empty()) return;
     HANDLE h = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS,

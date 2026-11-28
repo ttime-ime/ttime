@@ -50,10 +50,13 @@ function Install-StartMenuShortcut {
     param([string]$Target)
     if (-not $Target -or -not (Test-Path $Target)) { return }
     $wsh = New-Object -ComObject WScript.Shell
+    # All users only (this script runs elevated and the input method is registered for
+    # the whole machine); one entry, not a second per-user copy beside it.
     $dirs = @(
-        (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\T-Time"),
-        (Join-Path $env:AppData "Microsoft\Windows\Start Menu\Programs\T-Time")
+        (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\T-Time")
     )
+    $perUser = Join-Path $env:AppData "Microsoft\Windows\Start Menu\Programs\T-Time"
+    if (Test-Path $perUser) { Remove-Item -Recurse -Force $perUser }  # from older versions
     foreach ($programs in $dirs) {
         try {
             New-Item -ItemType Directory -Force -Path $programs | Out-Null

@@ -12,7 +12,11 @@ class AccentPanel {
 public:
     using PickFn = void (*)(int index, void *user);
 
+    // This thread's panel. TSF creates a text service per UI thread, and a window
+    // belongs to the thread that made it, so each thread has its own.
     static AccentPanel &Instance();
+    // Destroys this thread's panel (from its own thread); for the text service's teardown.
+    static void DestroyForCurrentThread();
 
     void SetOnPick(PickFn fn, void *user);
     // `selected` may be -1 when nothing is highlighted yet.

@@ -120,6 +120,10 @@ ttime_lexicon *ttime_lexicon_new(const uint8_t *bytes, size_t len);
 void ttime_lexicon_free(ttime_lexicon *l);
 size_t ttime_lexicon_len(const ttime_lexicon *l);
 
+/* Whether holding `letter` (one character; capitals too) offers accented variants in
+ * Latin mode, e.g. "a" (ā) or "S" (Ś Ṣ). For a shell that times long presses itself. */
+bool ttime_accent_has_variants(const char *letter);
+
 /* --- Composer: the IME key policy --- */
 
 typedef struct ttime_composer ttime_composer;

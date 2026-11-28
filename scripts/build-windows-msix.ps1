@@ -97,14 +97,17 @@ if (Test-Path $msixOut) { Remove-Item -Force $msixOut }
 & $makeappx pack /d (Resolve-Path $root).Path /p (Join-Path (Resolve-Path 'build\windows').Path "T-Time-$version.msix") /o
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Self-signed test certificate (reused under build/windows/msix-cert/)
+# Self-signed test certificate, kept in the current user's certificate store and used
+# from there by thumbprint: no private-key file and no password on disk or in this
+# script. Only the public .cer is exported, for trusting it on a test machine. CI
+# creates a new one on every run, so a CI .msix needs that run's .cer.
 $certDir = "build\windows\msix-cert"
 New-Item -ItemType Directory -Force -Path $certDir | Out-Null
-$pfx = Join-Path $certDir "ttime-msix-test.pfx"
 $cer = Join-Path $certDir "ttime-msix-test.cer"
-$pwdPlain = "TTimeMsixTest"
-$pwd = ConvertTo-SecureString -String $pwdPlain -Force -AsPlainText
-if (-not (Test-Path $pfx)) {
+$cert = Get-ChildItem Cert:\CurrentUser\My |
+    Where-Object { $_.Subject -eq "CN=T-Time" -and $_.FriendlyName -eq "T-Time MSIX Test" -and $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date) } |
+    Sort-Object NotAfter -Descending | Select-Object -First 1
+if (-not $cert) {
     $cert = New-SelfSignedCertificate `
         -Type Custom `
         -Subject "CN=T-Time" `
@@ -112,13 +115,13 @@ if (-not (Test-Path $pfx)) {
         -FriendlyName "T-Time MSIX Test" `
         -CertStoreLocation "Cert:\CurrentUser\My" `
         -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-    Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pwd | Out-Null
-    Export-Certificate -Cert $cert -FilePath $cer | Out-Null
-    Write-Host "Created test certificate: $cer"
-    Write-Host "  Trust once (elevated): Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople"
+    Write-Host "Created test certificate $($cert.Thumbprint) in Cert:\CurrentUser\My"
 }
+Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+Write-Host "Test certificate (public part): $cer"
+Write-Host "  Trusting it lets this machine install anything signed with its key; use a test machine."
 
-& $signtool sign /fd SHA256 /f $pfx /p $pwdPlain $msixOut
+& $signtool sign /fd SHA256 /sha1 $cert.Thumbprint /s My $msixOut
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "built $msixOut"

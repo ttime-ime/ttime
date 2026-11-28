@@ -17,6 +17,7 @@ add_library(ttime_win_common STATIC
   common/Settings.cpp
   common/LatinLayouts.cpp
   common/DebugLog.cpp
+  common/Json.cpp
 )
 target_include_directories(ttime_win_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common)
 target_compile_definitions(ttime_win_common PUBLIC UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)

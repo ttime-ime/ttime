@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Windows MSI: WiX is pinned to 5.0.2 as a repo-local .NET tool, and the build no longer
+  accepts the WiX v7 Open Source Maintenance Fee EULA on the user's behalf.
+- Windows: the text service's CLSID, profile and display-attribute GUIDs and the MSI's
+  UpgradeCode and component GUIDs are now random; they were hand-made placeholders. A
+  machine with an older test build should unregister it (or uninstall its MSI) before
+  installing the new one.
+- Windows fixes after review: the key log no longer records typed characters; the
+  Sanskrit word list (about 30 MB per application) is read only from the DLL's folder and
+  only once Latin mode is used, and the DLL stays loaded while it is read; the accent
+  check comes from the core (`ttime_accent_has_variants`); popups follow the caret in
+  applications that draw their own (via TSF); suggestion and accent popups are per
+  thread; settings are no longer read from the registry on every key, and a keyboard
+  layout is loaded once per process; an MSI of the same version replaces the installed
+  one; a build installs nothing; the MSIX test certificate needs no password on disk;
+  the Updates section is gone from Windows Settings until there is an updater.
 - Windows install/register enables **T-Time only** for the current user
   (`InstallLayoutOrTip` with our tip id). MSI, `register.ps1`, and Settings
   **Register input method…** no longer require adding Tibetan (PRC) by hand —
@@ -14,7 +29,7 @@
   button or Alt+Shift+` ; mutually exclusive with Symbols; Enter / Insert commits
   the built stack into the focused document.
 - Windows Symbols panel: floating glyph grid (catalogue from `ttime-core`), opened
-  from the toolbar **Symbols** button or a quick right-Shift tap; arrows / Tab /
+  from the toolbar **Symbols** button or a right-Shift double tap; arrows / Tab /
   Enter / click insert into the focused document after committing any pending syllable.
 - Windows MSIX packaging: `scripts/build-windows-msix.ps1` builds a sideloadable
   `T-Time-<version>.msix` (companion app + TIP DLL, test-signed). After install,
