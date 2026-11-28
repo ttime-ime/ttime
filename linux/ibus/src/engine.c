@@ -1,6 +1,7 @@
 #include "engine.h"
 
 #include "composer_host.h"
+#include "mode_toolbar.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
 
@@ -79,6 +80,23 @@ static void toggle_stacker(IBusEngine *engine, TTimeEngine *self) {
     stacker_panel_toggle(engine, self->caret_x, self->caret_y);
 }
 
+/* Called from mode_toolbar.c (extern). */
+void ttime_engine_toolbar_set_latin(IBusEngine *engine, bool latin) {
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    ttime_outcome out = composer_host_set_latin(&self->host, latin);
+    apply_outcome(engine, self, &out);
+    ttime_outcome_free(&out);
+    mode_toolbar_set_latin(composer_host_is_latin(&self->host));
+}
+
+void ttime_engine_toolbar_open_symbols(IBusEngine *engine) {
+    toggle_symbols(engine, TTIME_ENGINE(engine));
+}
+
+void ttime_engine_toolbar_open_stacker(IBusEngine *engine) {
+    toggle_stacker(engine, TTIME_ENGINE(engine));
+}
+
 /* Alt+Shift+` — same chord as Windows/macOS Stacker (no Ctrl). */
 static gboolean is_stacker_shortcut(guint keyval, guint modifiers) {
     if (modifiers & IBUS_RELEASE_MASK) return FALSE;
@@ -119,6 +137,9 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
         toggle_symbols(engine, self);
     }
 
+    /* Left-Shift taps (and any other mode change) update the strip highlight. */
+    mode_toolbar_set_latin(composer_host_is_latin(&self->host));
+
     return handled ? TRUE : FALSE;
 }
 
@@ -145,12 +166,14 @@ static void ttime_engine_focus_in(IBusEngine *engine) {
     flush_queued_inserts(engine);
     composer_host_on_activate(&self->host);
     self->composing = FALSE;
+    mode_toolbar_sync(engine, composer_host_is_latin(&self->host));
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_in(engine);
 }
 
 static void ttime_engine_focus_out(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     commit_pending(engine, self);
+    mode_toolbar_on_focus_out();
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_out(engine);
 }
 
@@ -165,6 +188,7 @@ static void ttime_engine_disable(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     symbols_panel_hide();
     stacker_panel_hide();
+    mode_toolbar_hide();
     commit_pending(engine, self);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->disable(engine);
 }

@@ -39,19 +39,27 @@ GTK_CFLAGS=$(pkg-config --cflags gtk4)
 GTK_LIBS=$(pkg-config --libs gtk4)
 JSON_CFLAGS=$(pkg-config --cflags json-glib-1.0)
 JSON_LIBS=$(pkg-config --libs json-glib-1.0)
+# X11 for marinaMoji-style DOCK / move hints on the floating toolbar (optional).
+X11_CFLAGS=""
+X11_LIBS=""
+if pkg-config --exists x11; then
+  X11_CFLAGS=$(pkg-config --cflags x11)
+  X11_LIBS=$(pkg-config --libs x11)
+fi
 
-# Engine: IBus + GTK4 (Symbols palette) + json-glib + prefs
+# Engine: IBus + GTK4 (toolbar / Symbols / Stacker) + json-glib + prefs
 # shellcheck disable=SC2086
 cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ibus/src/main.c \
   linux/ibus/src/engine.c \
   linux/ibus/src/composer_host.c \
   linux/common/prefs.c \
+  linux/ui/mode_toolbar.c \
   linux/ui/symbols_panel.c \
   linux/ui/stacker_panel.c \
   -I "$INC" -I linux/ibus/src -I linux/common -I linux/ui \
-  $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS \
-  "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS
+  $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS $X11_CFLAGS \
+  "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $X11_LIBS
 
 # Preferences app (GTK4 + prefs only)
 # shellcheck disable=SC2086

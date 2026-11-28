@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "mode_toolbar.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
 
@@ -11,20 +12,43 @@
 static IBusBus *bus = NULL;
 static IBusFactory *factory = NULL;
 
+/*
+ * marinaMoji / mozc toolbar pattern: on GNOME Wayland, prefer the X11
+ * (XWayland) GDK backend so floating chrome can use DOCK / skip-taskbar
+ * hints and avoid stealing keyboard focus. Must run before gtk_init.
+ * Overwrite an existing GDK_BACKEND=wayland — a session-wide Wayland
+ * preference would otherwise keep the strip invisible / focus-stealing.
+ */
+static void maybe_force_x11_on_gnome_wayland(void) {
+    const char *session = g_getenv("XDG_SESSION_TYPE");
+    if (!session || g_ascii_strcasecmp(session, "wayland") != 0) return;
+    const char *desktop = g_getenv("XDG_CURRENT_DESKTOP");
+    if (!desktop || !strstr(desktop, "GNOME")) return;
+    const char *backend = g_getenv("GDK_BACKEND");
+    if (backend && g_ascii_strcasecmp(backend, "x11") == 0) return;
+    g_setenv("GDK_BACKEND", "x11", TRUE);
+#ifdef GDK_WINDOWING_X11
+    gdk_set_allowed_backends("x11");
+#endif
+}
+
 /* Executed as a component: ibus-daemon starts us with --ibus. */
 static void ibus_disconnected_cb(IBusBus *b, gpointer user_data) {
     (void)b;
     (void)user_data;
     symbols_panel_hide();
     stacker_panel_hide();
+    mode_toolbar_hide();
     ibus_quit();
 }
 
 static void start_component(void) {
-    /* GTK shares the GLib loop with IBus (Symbols / Stacker palettes). */
+    maybe_force_x11_on_gnome_wayland();
+    /* GTK shares the GLib loop with IBus (toolbar + Symbols / Stacker). */
     gtk_init();
     symbols_panel_ensure();
     stacker_panel_ensure();
+    mode_toolbar_ensure();
 
     ibus_init();
     bus = ibus_bus_new();

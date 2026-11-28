@@ -31,6 +31,10 @@ char *composer_host_commit_all(ComposerHost *h);
 
 bool composer_host_is_latin(const ComposerHost *h);
 
+/* Toolbar (or any UI) mode click: uses ttime_mode_lock_choose so a lock follows.
+ * Caller applies and frees the outcome (may commit a pending Tibetan run). */
+ttime_outcome composer_host_set_latin(ComposerHost *h, bool latin);
+
 /* True once after a right-Shift double tap; clears the latch. */
 bool composer_host_take_symbols_toggle(ComposerHost *h);
 

@@ -57,6 +57,18 @@ bool ttime_prefs_precomposed(void) {
     return on;
 }
 
+bool ttime_prefs_show_toolbar(void) {
+    GKeyFile *kf = load_keyfile();
+    GError *err = NULL;
+    const gboolean on = g_key_file_get_boolean(kf, "ui", "show_toolbar", &err);
+    g_key_file_unref(kf);
+    if (err) {
+        g_error_free(err);
+        return true; /* default on, like Windows */
+    }
+    return on;
+}
+
 bool ttime_prefs_debug_keys(void) {
     GKeyFile *kf = load_keyfile();
     GError *err = NULL;
@@ -79,6 +91,13 @@ void ttime_prefs_set_start_latin(bool latin) {
 void ttime_prefs_set_precomposed(bool on) {
     GKeyFile *kf = load_keyfile();
     g_key_file_set_boolean(kf, "output", "precomposed", on);
+    save_keyfile(kf);
+    g_key_file_unref(kf);
+}
+
+void ttime_prefs_set_show_toolbar(bool on) {
+    GKeyFile *kf = load_keyfile();
+    g_key_file_set_boolean(kf, "ui", "show_toolbar", on);
     save_keyfile(kf);
     g_key_file_unref(kf);
 }
@@ -115,6 +134,10 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
         *out_owned = g_strdup(ttime_prefs_precomposed() ? "true" : "false");
         return true;
     }
+    if (strcmp(name, "show_toolbar") == 0) {
+        *out_owned = g_strdup(ttime_prefs_show_toolbar() ? "true" : "false");
+        return true;
+    }
     if (strcmp(name, "debug_keys") == 0) {
         *out_owned = g_strdup(ttime_prefs_debug_keys() ? "true" : "false");
         return true;
@@ -141,6 +164,11 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         ttime_prefs_set_precomposed(on);
         return true;
     }
+    if (strcmp(name, "show_toolbar") == 0) {
+        if (!parse_bool(value, &on)) return false;
+        ttime_prefs_set_show_toolbar(on);
+        return true;
+    }
     if (strcmp(name, "debug_keys") == 0) {
         if (!parse_bool(value, &on)) return false;
         ttime_prefs_set_debug_keys(on);
@@ -152,5 +180,6 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
 void ttime_prefs_list_names(void) {
     puts("start");
     puts("precomposed");
+    puts("show_toolbar");
     puts("debug_keys");
 }

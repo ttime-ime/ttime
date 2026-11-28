@@ -166,6 +166,12 @@ char *composer_host_commit_all(ComposerHost *h) { return ttime_composer_commit_a
 
 bool composer_host_is_latin(const ComposerHost *h) { return ttime_composer_is_latin(h->composer); }
 
+ttime_outcome composer_host_set_latin(ComposerHost *h, bool latin) {
+    const bool want = ttime_mode_lock_choose(shared_mode_lock(), latin);
+    save_mode();
+    return ttime_composer_set_latin(h->composer, want);
+}
+
 static bool handle_shift(ComposerHost *h, bool left, bool is_key_down, uint32_t modifiers,
                          ttime_outcome *out) {
     const int side = left ? 0 : 1;

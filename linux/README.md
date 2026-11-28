@@ -2,14 +2,15 @@
 
 T-Time input method for IBus (GNOME and other IBus desktops). It links
 `ttime-ffi` and supports EWTS composition (underlined preedit, commit on
-Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap) plus a
-Custom GTK4 **Symbols** and **Stacker** palettes (same idea as macOS/Windows).
-There is no Dictionary or toolbar UI yet. **Fcitx5 is not included** in this MVP.
+Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap), a floating
+**mode toolbar**, and custom GTK4 **Symbols** / **Stacker** palettes (same idea
+as macOS/Windows). There is no Dictionary UI yet. **Fcitx5 is not included** in
+this MVP.
 
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `linux/ui/` | Floating Symbols + Stacker palettes (GTK4) |
+| `linux/ui/` | Floating toolbar + Symbols + Stacker (GTK4) |
 | `linux/settings/` | Preferences app (`ttime-settings`, GTK4) |
 | `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine + settings |
@@ -80,6 +81,7 @@ Open **T-Time Preferences** from the app menu, run
 |---|---|
 | Start mode | Tibetan or Latin when a field gains focus and no mode is locked |
 | Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
+| Show floating mode strip | Toolbar while T-Time is focused (Tibetan / Latin / Symbols / Stacker / Settings) |
 | Log keys | Reserved; stored but not used by the engine yet |
 
 Changes are written immediately to `~/.config/t-time/ibus.ini` and picked up the
@@ -105,6 +107,7 @@ ttime-settings --set precomposed=true
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Right Shift double tap | Opens / closes the Symbols palette |
 | Alt+Shift+` | Opens / closes the Stacker palette |
+| Toolbar buttons | Tibetan / Latin, Symbols, Stacker, Settings (if Show toolbar is on) |
 | Symbols: arrows / Tab / Enter / click | Move, change category, insert |
 | Stacker: click letters / type EWTS / Enter | Build a stack and insert |
 | Symbols or Stacker: Esc or × | Close |
@@ -112,8 +115,12 @@ ttime-settings --set precomposed=true
 | Ctrl+S, Alt+F, … | Reach the application |
 | Latin mode | ASCII passes through |
 
-Try gedit or LibreOffice. Accents, Sanskrit suggestions, and the toolbar are
+Try gedit or LibreOffice. Accents, Sanskrit suggestions, and Dictionary are
 not on Linux yet.
+
+On GNOME Wayland the engine prefers the X11 (XWayland) GDK backend for the
+floating strip—same idea as marinaMoji—so it can stay above apps without
+grabbing keyboard focus. You can override with `GDK_BACKEND=wayland` if needed.
 
 ## Mode memory and prefs file
 
@@ -129,6 +136,9 @@ start=0          ; 0 Tibetan, 1 Latin (preferences)
 
 [output]
 precomposed=false
+
+[ui]
+show_toolbar=true
 
 [debug]
 keys=false
