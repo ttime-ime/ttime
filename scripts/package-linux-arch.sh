@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds an Arch package (ibus-ttime-*.pkg.tar.zst) from the current tree.
-# pkgver is taken from packaging/VERSION. Needs: makepkg, rust, ibus/gtk4 headers.
+# pkgver comes from scripts/linux-version.sh, without "-" (0.1.0-rc.8 -> 0.1.0rc.8). Needs: makepkg, rust, ibus/gtk4 headers.
 # Output: build/linux/ibus-ttime-<ver>-<rel>-<arch>.pkg.tar.zst
 set -eu
 cd "$(dirname "$0")/.."
@@ -8,7 +8,7 @@ ROOT=$(pwd)
 OUT=build/linux
 mkdir -p "$OUT"
 
-VERSION=$(./scripts/linux-version.sh)
+VERSION=$(./scripts/linux-version.sh | tr -d '-')
 PKGBUILD_DIR=packaging/arch
 pkgrel=$(sed -n 's/^pkgrel=//p' "$PKGBUILD_DIR/PKGBUILD" | head -n1)
 name=ibus-ttime
@@ -42,7 +42,11 @@ cp "$STAGE/$archive" "$WORK/"
     -e "s|^sha256sums=.*|sha256sums=('SKIP')|" \
     PKGBUILD
   makepkg -f --noconfirm
-  pkg=$(ls -1 ${name}-${VERSION}-${pkgrel}-*.pkg.tar.* | head -n1)
+  pkg=""
+  for f in "${name}-${VERSION}-${pkgrel}"-*.pkg.tar.*; do
+    [ -f "$f" ] && pkg=$f && break
+  done
+  [ -n "$pkg" ] || { echo "makepkg produced no package" >&2; exit 1; }
   cp -f "$pkg" "$ROOT/$OUT/"
   echo "built $OUT/$pkg"
 )

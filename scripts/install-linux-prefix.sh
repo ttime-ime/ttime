@@ -12,8 +12,7 @@ DESTDIR="${DESTDIR:-}"
 ROOT="${DESTDIR}${PREFIX}"
 
 ENGINE=build/linux/ibus-engine-ttime
-SETTINGS=build/linux/ttime-settings
-if [ ! -x "$ENGINE" ] || [ ! -x "$SETTINGS" ]; then
+if [ ! -x "$ENGINE" ]; then
   echo "missing build output; run scripts/build-linux-ibus.sh first" >&2
   exit 1
 fi
@@ -22,10 +21,11 @@ LIBEXEC="${ROOT}/libexec"
 COMP="${ROOT}/share/ibus/component"
 APPS="${ROOT}/share/applications"
 SHARE="${ROOT}/share/ttime"
-mkdir -p "$LIBEXEC" "$COMP" "$APPS" "$SHARE"
+mkdir -p "$LIBEXEC" "$COMP" "$SHARE"
 
 install -m 755 "$ENGINE" "$LIBEXEC/ibus-engine-ttime"
-install -m 755 "$SETTINGS" "$LIBEXEC/ttime-settings"
+# Settings are in the input menu now; drop the old preferences app from earlier installs.
+rm -f "$LIBEXEC/ttime-settings" "$APPS/ttime-settings.desktop"
 
 if [ -f data/sanskrit/iast-lexicon.tsv ]; then
   install -m 644 data/sanskrit/iast-lexicon.tsv "$SHARE/iast-lexicon.tsv"
@@ -36,12 +36,9 @@ fi
 # Absolute paths as the installed machine will see them (no DESTDIR).
 VERSION=$(./scripts/linux-version.sh)
 EXEC_PATH="${PREFIX}/libexec/ibus-engine-ttime"
-SETTINGS_PATH="${PREFIX}/libexec/ttime-settings"
-sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" -e "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
+sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" \
   -e "s|@VERSION@|$VERSION|g" \
   linux/ibus/ttime.xml.in > "$COMP/ttime.xml"
-sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
-  linux/settings/ttime-settings.desktop.in > "$APPS/ttime-settings.desktop"
 
 # Doc + licence hygiene (system packages and user installs).
 DOC="${ROOT}/share/doc/ibus-ttime"
@@ -54,9 +51,7 @@ install -m 644 data/sanskrit/README.md "$DOC/README.sanskrit"
 if [ -z "$DESTDIR" ]; then
   echo "Installed under $PREFIX:"
   echo "  $LIBEXEC/ibus-engine-ttime"
-  echo "  $LIBEXEC/ttime-settings"
   echo "  $COMP/ttime.xml"
-  echo "  $APPS/ttime-settings.desktop"
   if [ -f "$SHARE/iast-lexicon.tsv" ]; then
     echo "  $SHARE/iast-lexicon.tsv"
   fi

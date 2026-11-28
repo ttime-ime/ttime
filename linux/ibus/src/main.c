@@ -2,9 +2,11 @@
 
 #include "lexicon_host.h"
 #include "mode_toolbar.h"
+#include "prefs.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -45,12 +47,18 @@ static void ibus_disconnected_cb(IBusBus *b, gpointer user_data) {
 
 static void start_component(void) {
     maybe_force_x11_on_gnome_wayland();
-    /* GTK shares the GLib loop with IBus (toolbar + Symbols / Stacker). */
-    gtk_init();
+    /* GTK shares the GLib loop with IBus (toolbar + Symbols / Stacker). Without a
+     * display (ibus-daemon started before the session's, or on a console) gtk_init
+     * would abort the engine; carry on without the toolbar and palettes instead. */
+    const gboolean ui = gtk_init_check();
+    if (!ui) g_warning("T-Time: no display for GTK; toolbar and palettes are off");
+    ttime_engine_set_ui_available(ui);
     lexicon_host_ensure_loading();
-    symbols_panel_ensure();
-    stacker_panel_ensure();
-    mode_toolbar_ensure();
+    if (ui) {
+        symbols_panel_ensure();
+        stacker_panel_ensure();
+        mode_toolbar_ensure();
+    }
 
     ibus_init();
     bus = ibus_bus_new();
@@ -75,6 +83,51 @@ static void start_component(void) {
     ibus_main();
 }
 
+/* Settings from a terminal or a script; the input menu edits the same file. */
+static void print_usage(void) {
+    fprintf(stderr,
+            "ibus-engine-ttime: the T-Time IBus engine (IBus starts it with --ibus).\n"
+            "Settings are in the input menu; from a terminal (~/.config/t-time/ibus.ini):\n"
+            "\n"
+            "  ibus-engine-ttime --list             list setting names\n"
+            "  ibus-engine-ttime --get NAME         print a setting\n"
+            "  ibus-engine-ttime --set NAME=VALUE   change a setting\n"
+            "\n"
+            "start: tibetan|latin. Others: on/off, true/false, 1/0.\n");
+}
+
+static int run_cli(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--list") == 0) {
+        ttime_prefs_list_names();
+        return 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--get") == 0) {
+        char *value = NULL;
+        if (!ttime_prefs_get_text(argv[2], &value)) {
+            fprintf(stderr, "unknown setting: %s\n", argv[2]);
+            return 1;
+        }
+        printf("%s\n", value);
+        g_free(value);
+        return 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--set") == 0) {
+        char *eq = strchr(argv[2], '=');
+        if (!eq || eq == argv[2]) {
+            fprintf(stderr, "expected NAME=VALUE\n");
+            return 1;
+        }
+        *eq = '\0';
+        if (!ttime_prefs_set_text(argv[2], eq + 1)) {
+            fprintf(stderr, "could not set %s (unknown name or bad value)\n", argv[2]);
+            return 1;
+        }
+        return 0;
+    }
+    print_usage();
+    return (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
     gboolean ibus = FALSE;
     for (int i = 1; i < argc; i++) {
@@ -86,7 +139,5 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    g_print("ibus-engine-ttime: run under IBus (component exec uses --ibus).\n");
-    g_print("See linux/README.md for install steps.\n");
-    return 0;
+    return run_cli(argc, argv);
 }

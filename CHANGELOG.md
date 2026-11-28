@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Linux settings are in the IBus input menu: Show Toolbar, Start In ▸ Tibetan / Latin,
+  Precomposed Letters, Accents on Long Press and Sanskrit Suggestions. A change applies
+  at once. The separate preferences app (`ttime-settings`, its desktop entry and the
+  IBus setup entry) and the toolbar's Settings button are gone; installing removes an
+  old `ttime-settings`. `ibus-engine-ttime --get / --set / --list` replaces its
+  command line.
+- Linux fixes after review:
+  - The release workflow now runs the apt-repository workflow itself. A release
+    created with `GITHUB_TOKEN` never fires "release published", so the repository
+    would not have updated.
+  - Packages take their version from the tag. A release candidate is `0.1.0~rc.8-1` in
+    Debian and `0.1.0rc.8` in Arch, so each candidate upgrades the one before and
+    `0.1.0` upgrades them all.
+  - Accents and Sanskrit suggestions are turned off in applications that cannot delete
+    text before the caret (most terminals). In those applications the replacement used
+    to land beside the original.
+  - Settings are read when a field gains focus, no longer on every key.
+  - The engine starts without a display, with no toolbar or palettes, instead of
+    aborting.
+  - Symbols or Stacker text reaches only the field the palette was opened from.
+  - Clicking a suggestion past the first page picks the right one.
+  - The toolbar can be dragged on X11.
+  - The "debug keys" setting logs key events.
+  - The new Linux files pass clang-format.
 - Releases include the Windows MSIs for x64 and ARM64 and a `SHA256SUMS` over every
   asset. `scripts/sign-windows-release.mjs` (ported from marinaMoji) then
   Authenticode-signs the MSIs in place with Certum SimplySign, updates `SHA256SUMS`, and

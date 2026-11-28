@@ -7,7 +7,9 @@ set -eu
 cd "$(dirname "$0")/.."
 
 VERSION=$(./scripts/linux-version.sh)
-DEBVER="${VERSION}-1"
+# Debian spelling of a pre-release: 0.1.0-rc.8 -> 0.1.0~rc.8 (sorts before 0.1.0).
+UPSTREAM=$(printf '%s' "$VERSION" | tr '-' '~')
+DEBVER="${UPSTREAM}-1"
 if command -v dpkg-architecture >/dev/null 2>&1; then
   ARCH=$(dpkg-architecture -qDEB_HOST_ARCH)
 else
@@ -32,7 +34,7 @@ gzip -9fn "$STAGE/root/usr/share/doc/ibus-ttime/changelog.Debian"
 
 mkdir -p "$STAGE/DEBIAN"
 SIZE=$(du -sk "$STAGE/root" | cut -f1)
-sed -e "s|@VERSION@|$VERSION|g" -e "s|@ARCH@|$ARCH|g" \
+sed -e "s|@VERSION@|$UPSTREAM|g" -e "s|@ARCH@|$ARCH|g" \
   packaging/debian/control.binary.in >"$STAGE/DEBIAN/control"
 tmp=$(mktemp)
 awk -v s="$SIZE" '

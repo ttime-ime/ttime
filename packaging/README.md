@@ -5,23 +5,21 @@ Debian upload yet.
 
 | Path | Role |
 |---|---|
-| `packaging/VERSION` | Single version string for component XML, PKGBUILD, and `.deb` |
+| `packaging/VERSION` | Version for local builds (releases take it from the tag) |
 | `packaging/arch/` | Arch `PKGBUILD` + `.install` |
 | `packaging/debian/` | Policy-shaped metadata (`copyright`, `changelog`, `control`, `rules`, …) |
 | `scripts/install-linux-prefix.sh` | `PREFIX` / `DESTDIR` install layout |
 | `scripts/package-linux-arch.sh` | Build `build/linux/ibus-ttime-*.pkg.tar.zst` |
 | `scripts/package-linux-deb.sh` | Build `build/linux/ibus-ttime_*.deb` |
 | `scripts/build-apt-repo.sh` | Build suite `unstable` apt tree from `.deb` files |
-| `scripts/linux-version.sh` | Print `packaging/VERSION` |
+| `scripts/linux-version.sh` | Print `$TTIME_VERSION`, else `packaging/VERSION` |
 
 ## Layout
 
 System packages install:
 
 - `/usr/libexec/ibus-engine-ttime`
-- `/usr/libexec/ttime-settings`
 - `/usr/share/ibus/component/ttime.xml`
-- `/usr/share/applications/ttime-settings.desktop`
 - `/usr/share/ttime/iast-lexicon.tsv`
 
 ## Licences
@@ -41,9 +39,13 @@ scripts/package-linux-arch.sh
 scripts/package-linux-deb.sh
 ```
 
-Bump the version in `packaging/VERSION` (and add a `packaging/debian/changelog`
-entry) when cutting a release. The Arch script rewrites `pkgver` from that file;
-the IBus component XML is filled at build time.
+Release builds take the version from the tag: the release workflow sets
+`TTIME_VERSION` (for example `0.1.0-rc.8`), which the `.deb` spells `0.1.0~rc.8-1`
+so that each release candidate upgrades the previous one and the final `0.1.0`
+upgrades them all. Arch spells it `0.1.0rc.8`. Local builds use
+`packaging/VERSION`; keep it at the next release's version, and add a
+`packaging/debian/changelog` entry when cutting a release. The IBus component
+XML is filled at build time.
 
 ## CI
 
@@ -53,7 +55,8 @@ runners). Arch `.pkg.tar.zst` is not built in CI (`makepkg` is Arch-only); use
 
 ## Apt repository (unstable)
 
-After each GitHub release, `.github/workflows/apt-repo.yml` rebuilds an apt
+After each GitHub release, the release workflow calls
+`.github/workflows/apt-repo.yml`, which rebuilds an apt
 repo on the `gh-pages` branch (suite **unstable**, amd64 + arm64). Enable
 **Settings → Pages → Deploy from branch → `gh-pages` / root**.
 

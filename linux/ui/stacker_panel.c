@@ -32,7 +32,8 @@ static struct {
     int n_marks;
     IBusEngine *engine;
     char *queued_insert;
-    char *built_text; /* last result.text when kind==built */
+    IBusEngine *queued_engine; /* the field the queued text belongs to */
+    char *built_text;          /* last result.text when kind==built */
     char *typed;
 } g;
 
@@ -87,6 +88,9 @@ static void queue_insert(const char *utf8) {
     if (!utf8 || !utf8[0]) return;
     g_free(g.queued_insert);
     g.queued_insert = g_strdup(utf8);
+    /* Remember which field the panel was opened from: only that one gets the text. */
+    g_clear_object(&g.queued_engine);
+    if (g.engine) g.queued_engine = g_object_ref(g.engine);
     stacker_panel_hide();
 }
 
@@ -154,8 +158,8 @@ static void reload_ui(void) {
             gtk_label_set_text(GTK_LABEL(g.preview), line);
             g_free(line);
         } else if (g_strcmp0(kind, "failed") == 0) {
-            gtk_label_set_text(GTK_LABEL(g.preview),
-                               json_object_get_string_member_with_default(res, "error", "(invalid)"));
+            gtk_label_set_text(GTK_LABEL(g.preview), json_object_get_string_member_with_default(
+                                                         res, "error", "(invalid)"));
         } else {
             gtk_label_set_text(GTK_LABEL(g.preview), "—");
         }
@@ -375,18 +379,23 @@ void stacker_panel_ensure(void) {
     g_object_ref_sink(g.win);
 }
 
-bool stacker_panel_is_visible(void) {
-    return g.win && gtk_widget_get_visible(g.win);
-}
+bool stacker_panel_is_visible(void) { return g.win && gtk_widget_get_visible(g.win); }
 
 void stacker_panel_hide(void) {
     if (g.win) gtk_widget_set_visible(g.win, FALSE);
     clear_engine_ref();
 }
 
-char *stacker_panel_take_queued_insert(void) {
+char *stacker_panel_take_queued_insert(IBusEngine *engine) {
     char *s = g.queued_insert;
+    const gboolean same_field = g.queued_engine && g.queued_engine == engine;
     g.queued_insert = NULL;
+    g_clear_object(&g.queued_engine);
+    if (!same_field) {
+        /* Focus went somewhere else first: drop the text rather than type it there. */
+        g_free(s);
+        return NULL;
+    }
     return s;
 }
 

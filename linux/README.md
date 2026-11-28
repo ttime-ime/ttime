@@ -12,9 +12,8 @@ Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap), a floating
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
 | `linux/ui/` | Floating toolbar + Symbols / Stacker (GTK4) |
-| `linux/settings/` | Preferences app (`ttime-settings`, GTK4) |
 | `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
-| `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine + settings |
+| `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine |
 | `scripts/install-linux-ibus.sh` | Install into `~/.local` for the current user |
 
 Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS uses Latin
@@ -45,8 +44,7 @@ scripts/build-linux-ibus.sh
 Output:
 
 - `build/linux/ibus-engine-ttime`
-- `build/linux/ttime-settings`
-- `build/linux/ttime.xml` (exec/setup paths point at the build tree)
+- `build/linux/ttime.xml` (the exec path points at the build tree)
 
 CI builds on native **x86_64** (`ubuntu-24.04`) and **arm64** (`ubuntu-24.04-arm`),
 uploads the binaries and a `.deb` for each, and does not start IBus. Release tags
@@ -78,7 +76,7 @@ System installs put the engine in `/usr/libexec`, the component in
 `/usr/share/ttime/`. Prefer one install method: if you previously used
 `~/.local`, remove that engine and component so they do not shadow the package.
 
-Version comes from `packaging/VERSION`. Metadata and licence split (code vs
+Version comes from the release tag, or `packaging/VERSION` for local builds. Metadata and licence split (code vs
 NC lexicon) live under `packaging/`; see `packaging/README.md`.
 
 **Arch / CachyOS** (`packaging/arch/`):
@@ -114,29 +112,32 @@ and `DESTDIR`. These are upstream packages, not an official Debian upload
 
 ## Preferences
 
-Open **T-Time Preferences** from the app menu, run
-`~/.local/libexec/ttime-settings`, or use the IBus engine’s setup entry.
+Settings live in the input menu (the GNOME top-bar input indicator, or the IBus
+panel on other desktops) while T-Time is the input source. There is no separate
+preferences app.
 
-| Control | Effect |
+| Menu item | Effect |
 |---|---|
-| Start mode | Tibetan or Latin when a field gains focus and no mode is locked |
-| Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
-| Show floating mode strip | Toolbar while T-Time is focused (Tibetan / Latin / Symbols / Stacker / Settings) |
-| Long-press accent candidates | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
-| Sanskrit suggestions | IAST completions from the bundled lexicon |
-| Log keys | Reserved; stored but not used by the engine yet |
+| Show Toolbar | Floating toolbar while T-Time is focused (Tibetan / Latin / Symbols / Stacker); hidden when there is no display |
+| Start In ▸ Tibetan / Latin | Mode when a field gains focus and no mode is locked |
+| Precomposed Letters | Compatibility precomposed code points (off = normalised default) |
+| Accents on Long Press | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
+| Sanskrit Suggestions | IAST completions from the bundled lexicon |
 
-Changes are written immediately to `~/.config/t-time/ibus.ini` and picked up the
-next time a field gains focus (no IBus restart needed for prefs).
+A change applies at once to the current field and is saved to
+`~/.config/t-time/ibus.ini`; other fields pick it up when they next gain focus.
 
-CLI (same file):
+From a terminal (same file; `debug_keys` is only set this way):
 
 ```sh
-ttime-settings --list
-ttime-settings --get start
-ttime-settings --set start=latin
-ttime-settings --set precomposed=true
+ibus-engine-ttime --list
+ibus-engine-ttime --get start
+ibus-engine-ttime --set start=latin
+ibus-engine-ttime --set debug_keys=on
 ```
+
+The engine is in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from
+a package.
 
 ## Test checklist
 
@@ -149,7 +150,9 @@ ttime-settings --set precomposed=true
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Right Shift double tap | Opens / closes the Symbols palette |
 | Alt+Shift+` | Opens / closes the Stacker palette |
-| Toolbar buttons | Tibetan / Latin, Symbols, Stacker, Settings (if Show toolbar is on) |
+| Toolbar buttons | Tibetan / Latin, Symbols, Stacker (if Show Toolbar is on) |
+| Input menu: Show Toolbar off / on | Toolbar hides / reappears at once |
+| Input menu: Start In ▸ Latin, then focus another field | Starts in Latin (no mode locked) |
 | Latin mode: hold a / i / u / r / … | IBus accent candidates; arrows / Tab / 1–9; release commits |
 | Latin mode: type a Sanskrit stem (e.g. `dhar`) | IBus suggestion list; arrows / Tab / click accept |
 | Symbols: arrows / Tab / Enter / click | Move, change category, insert |
@@ -180,7 +183,7 @@ live in `~/.config/t-time/ibus.ini`:
 [mode]
 lock=-1          ; -1 none, 0 Tibetan, 1 Latin (runtime)
 last=0
-start=0          ; 0 Tibetan, 1 Latin (preferences)
+start=0          ; 0 Tibetan, 1 Latin (input menu: Start In)
 
 [output]
 precomposed=false

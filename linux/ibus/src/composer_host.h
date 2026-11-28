@@ -20,6 +20,14 @@ typedef struct ComposerHost {
     bool accent_open;
     /* Latched by a right-Shift double tap; the engine consumes it with take_*. */
     bool symbols_toggle;
+    /* Settings, read when a field gains focus (never per key). */
+    bool accents_pref;
+    bool sanskrit_pref;
+    bool debug_keys;
+    /* Whether the application can delete text before the caret (IBus surrounding
+     * text); accents and suggestions need it. sanskrit_on is the result for both. */
+    bool can_replace;
+    bool sanskrit_on;
 } ComposerHost;
 
 void composer_host_init(ComposerHost *h);
@@ -29,6 +37,8 @@ void composer_host_reset(ComposerHost *h);
 /* A field gained focus: forget pending input and start in the locked mode, else the
  * mode last chosen anywhere, else Tibetan. */
 void composer_host_on_activate(ComposerHost *h);
+/* Apply the settings now (the input menu changed one) instead of at the next focus. */
+void composer_host_reload_prefs(ComposerHost *h);
 /* Caller frees the return value with ttime_string_free. */
 char *composer_host_commit_all(ComposerHost *h);
 
@@ -37,6 +47,10 @@ bool composer_host_is_latin(const ComposerHost *h);
 /* Toolbar (or any UI) mode click: uses ttime_mode_lock_choose so a lock follows.
  * Caller applies and frees the outcome (may commit a pending Tibetan run). */
 ttime_outcome composer_host_set_latin(ComposerHost *h, bool latin);
+
+/* The application can (or cannot) delete text before the caret: turns accents and
+ * Sanskrit suggestions on or off to match. */
+void composer_host_set_can_replace(ComposerHost *h, bool can_replace);
 
 /* True once after a right-Shift double tap; clears the latch. */
 bool composer_host_take_symbols_toggle(ComposerHost *h);

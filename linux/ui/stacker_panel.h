@@ -19,8 +19,9 @@ void stacker_panel_hide(void);
 
 gboolean stacker_panel_handle_key(guint keyval, guint modifiers);
 
-/* Queued insert for Wayland focus-return; caller g_free's. */
-char *stacker_panel_take_queued_insert(void);
+/* Queued insert for Wayland focus-return, for `engine` only (see the Symbols
+ * panel); caller g_free's. */
+char *stacker_panel_take_queued_insert(IBusEngine *engine);
 
 #ifdef __cplusplus
 }

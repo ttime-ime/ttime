@@ -1,4 +1,4 @@
-/* Shared T-Time preferences for the IBus engine and ttime-settings.
+/* T-Time preferences, set from the IBus input menu or `ibus-engine-ttime --set`.
  * File: $XDG_CONFIG_HOME/t-time/ibus.ini (same path the mode lock already uses). */
 #ifndef TTIME_LINUX_PREFS_H
 #define TTIME_LINUX_PREFS_H

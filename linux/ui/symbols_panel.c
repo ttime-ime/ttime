@@ -29,7 +29,8 @@ static struct {
     IBusEngine *engine; /* strong ref while open */
     int caret_x;
     int caret_y;
-    char *queued_insert; /* handed to the engine on next focus_in */
+    char *queued_insert;       /* handed to the engine on next focus_in */
+    IBusEngine *queued_engine; /* the field the queued text belongs to */
 } g;
 
 static void free_entries(void) {
@@ -56,6 +57,9 @@ static void queue_insert(const char *utf8) {
     if (!utf8 || !utf8[0]) return;
     g_free(g.queued_insert);
     g.queued_insert = g_strdup(utf8);
+    /* Remember which field the panel was opened from: only that one gets the text. */
+    g_clear_object(&g.queued_engine);
+    if (g.engine) g.queued_engine = g_object_ref(g.engine);
     /* Hide so focus returns to the document; engine focus_in commits the queue.
      * (Immediate commit_text after FocusOut is dropped on GNOME Wayland.) */
     symbols_panel_hide();
@@ -265,18 +269,23 @@ void symbols_panel_ensure(void) {
     g_object_ref_sink(g.win);
 }
 
-bool symbols_panel_is_visible(void) {
-    return g.win && gtk_widget_get_visible(g.win);
-}
+bool symbols_panel_is_visible(void) { return g.win && gtk_widget_get_visible(g.win); }
 
 void symbols_panel_hide(void) {
     if (g.win) gtk_widget_set_visible(g.win, FALSE);
     clear_engine_ref();
 }
 
-char *symbols_panel_take_queued_insert(void) {
+char *symbols_panel_take_queued_insert(IBusEngine *engine) {
     char *s = g.queued_insert;
+    const gboolean same_field = g.queued_engine && g.queued_engine == engine;
     g.queued_insert = NULL;
+    g_clear_object(&g.queued_engine);
+    if (!same_field) {
+        /* Focus went somewhere else first: drop the text rather than type it there. */
+        g_free(s);
+        return NULL;
+    }
     return s;
 }
 

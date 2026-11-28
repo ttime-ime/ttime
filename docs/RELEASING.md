@@ -16,8 +16,8 @@ covering them all. A tag without a `-` suffix (`v0.1.0`) is a full release. Tags
 are made by hand; CI never tags. The release is published only if all platforms
 build.
 
-Then sign the Windows MSIs (next section). After the release is published,
-`apt-repo.yml` adds the new `.deb`s to the **unstable** apt repo on `gh-pages`
+Then sign the Windows MSIs (next section). Once the release is published, the
+release workflow runs `apt-repo.yml`, which adds the new `.deb`s to the **unstable** apt repo on `gh-pages`
 (needs `APT_GPG_PRIVATE_KEY` and Pages enabled from that branch).
 
 Continuous integration (`ci.yml`) runs on every push to `main` and every pull

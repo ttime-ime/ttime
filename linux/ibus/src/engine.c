@@ -3,6 +3,7 @@
 #include "composer_host.h"
 #include "lexicon_host.h"
 #include "mode_toolbar.h"
+#include "prefs.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
 
@@ -25,7 +26,40 @@ struct _TTimeEngine {
     gint caret_y;
     gint caret_h;
     LookupKind lookup_kind;
+    /* Index of the first candidate on the page IBus shows: clicks count from it. */
+    guint lookup_page_start;
+    /* The input menu (GNOME top bar, IBus panel) holds every setting. */
+    IBusPropList *props;
+    IBusProperty *toggles[4]; /* one per kToggles entry */
+    IBusProperty *start_tibetan;
+    IBusProperty *start_latin;
 };
+
+/* On/off settings, in menu order. They live in ~/.config/t-time/ibus.ini (prefs.c);
+ * debug_keys has no menu item: `ibus-engine-ttime --set debug_keys=1`. */
+static const struct {
+    const char *key;
+    const char *label;
+    bool (*get)(void);
+    void (*set)(bool);
+} kToggles[] = {
+    {"ttime-toolbar", "Show Toolbar", ttime_prefs_show_toolbar, ttime_prefs_set_show_toolbar},
+    {"ttime-precomposed", "Precomposed Letters", ttime_prefs_precomposed,
+     ttime_prefs_set_precomposed},
+    {"ttime-accents", "Accents on Long Press", ttime_prefs_accents, ttime_prefs_set_accents},
+    {"ttime-sanskrit", "Sanskrit Suggestions", ttime_prefs_sanskrit, ttime_prefs_set_sanskrit},
+};
+enum { kToggleCount = G_N_ELEMENTS(kToggles) };
+
+static const char kPropStart[] = "ttime-start";
+static const char kPropStartTibetan[] = "ttime-start-tibetan";
+static const char kPropStartLatin[] = "ttime-start-latin";
+
+/* False when GTK could not open a display: typing still works, without the
+ * toolbar and the Symbols / Stacker palettes. Set once by main.c. */
+static gboolean ui_available = FALSE;
+
+void ttime_engine_set_ui_available(gboolean available) { ui_available = available; }
 
 struct _TTimeEngineClass {
     IBusEngineClass parent;
@@ -88,6 +122,8 @@ static void commit_pending(IBusEngine *engine, TTimeEngine *self) {
     }
 }
 
+enum { kPageSize = 9 };
+
 static void hide_lookup(IBusEngine *engine, TTimeEngine *self) {
     self->lookup_kind = LOOKUP_NONE;
     ibus_engine_hide_lookup_table(engine);
@@ -100,21 +136,25 @@ static void show_lookup_from_strings(IBusEngine *engine, TTimeEngine *self, Look
         hide_lookup(engine, self);
         return;
     }
-    const guint page = (guint)(n_items > 9 ? 9 : n_items);
+    const guint page = (guint)(n_items > kPageSize ? kPageSize : n_items);
     IBusLookupTable *table = ibus_lookup_table_new(page, 0, TRUE, TRUE);
     ibus_lookup_table_set_orientation(table, orientation);
     for (int i = 0; i < n_items; i++) {
         IBusText *t = ibus_text_new_from_string(items[i] ? items[i] : "");
         ibus_lookup_table_append_candidate(table, t);
     }
+    guint cursor = 0;
     if (sel_valid && selected >= 0 && selected < n_items) {
-        ibus_lookup_table_set_cursor_pos(table, (guint)selected);
+        cursor = (guint)selected;
+        ibus_lookup_table_set_cursor_pos(table, cursor);
         ibus_lookup_table_set_cursor_visible(table, TRUE);
     } else {
         ibus_lookup_table_set_cursor_pos(table, 0);
         /* Accents open with no highlight until arrows / Tab move onto one. */
         ibus_lookup_table_set_cursor_visible(table, kind != LOOKUP_ACCENT);
     }
+    /* IBus shows the page holding the cursor. */
+    self->lookup_page_start = cursor - cursor % page;
     self->lookup_kind = kind;
     ibus_engine_update_lookup_table(engine, table, TRUE);
 }
@@ -129,8 +169,7 @@ static gboolean parse_string_array(JsonObject *obj, const char *key, char ***out
     const guint n = json_array_get_length(arr);
     if (n == 0) return FALSE;
     char **items = g_new0(char *, n);
-    for (guint i = 0; i < n; i++)
-        items[i] = g_strdup(json_array_get_string_element(arr, i));
+    for (guint i = 0; i < n; i++) items[i] = g_strdup(json_array_get_string_element(arr, i));
     *out_items = items;
     *out_n = (int)n;
     return TRUE;
@@ -198,12 +237,14 @@ static void refresh_lookup(IBusEngine *engine, TTimeEngine *self) {
 }
 
 static void toggle_symbols(IBusEngine *engine, TTimeEngine *self) {
+    if (!ui_available) return;
     hide_lookup(engine, self);
     if (!symbols_panel_is_visible()) commit_pending(engine, self);
     symbols_panel_toggle(engine, self->caret_x, self->caret_y);
 }
 
 static void toggle_stacker(IBusEngine *engine, TTimeEngine *self) {
+    if (!ui_available) return;
     hide_lookup(engine, self);
     if (!stacker_panel_is_visible()) commit_pending(engine, self);
     stacker_panel_toggle(engine, self->caret_x, self->caret_y);
@@ -227,6 +268,43 @@ void ttime_engine_toolbar_open_stacker(IBusEngine *engine) {
     toggle_stacker(engine, TTIME_ENGINE(engine));
 }
 
+static IBusPropState prop_state(bool on) { return on ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED; }
+
+/* Menu items show the settings file; `update` also tells the panel (after registration). */
+static void sync_props(IBusEngine *engine, TTimeEngine *self, gboolean update) {
+    for (int i = 0; i < kToggleCount; i++) {
+        ibus_property_set_state(self->toggles[i], prop_state(kToggles[i].get()));
+        if (update) ibus_engine_update_property(engine, self->toggles[i]);
+    }
+    const bool latin = ttime_prefs_start_latin();
+    ibus_property_set_state(self->start_tibetan, prop_state(!latin));
+    ibus_property_set_state(self->start_latin, prop_state(latin));
+    if (update) {
+        ibus_engine_update_property(engine, self->start_tibetan);
+        ibus_engine_update_property(engine, self->start_latin);
+    }
+}
+
+static void ttime_engine_property_activate(IBusEngine *engine, const gchar *name, guint state) {
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    const bool on = state == PROP_STATE_CHECKED;
+    bool toolbar = false;
+    if (g_strcmp0(name, kPropStartTibetan) == 0 || g_strcmp0(name, kPropStartLatin) == 0) {
+        if (!on) return; /* a radio item reports only the one chosen */
+        ttime_prefs_set_start_latin(g_strcmp0(name, kPropStartLatin) == 0);
+    } else {
+        int i = 0;
+        while (i < kToggleCount && g_strcmp0(name, kToggles[i].key) != 0) i++;
+        if (i == kToggleCount) return;
+        kToggles[i].set(on);
+        toolbar = i == 0;
+    }
+    composer_host_reload_prefs(&self->host);
+    if (toolbar && ui_available) mode_toolbar_sync(engine, composer_host_is_latin(&self->host));
+    sync_props(engine, self, TRUE);
+    refresh_lookup(engine, self);
+}
+
 /* Alt+Shift+` — same chord as Windows/macOS Stacker (no Ctrl). */
 static gboolean is_stacker_shortcut(guint keyval, guint modifiers) {
     if (modifiers & IBUS_RELEASE_MASK) return FALSE;
@@ -239,7 +317,12 @@ static gboolean is_stacker_shortcut(guint keyval, guint modifiers) {
 static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
                                                guint modifiers) {
     TTimeEngine *self = TTIME_ENGINE(engine);
-    (void)keycode;
+
+    if (self->host.debug_keys) {
+        g_message("T-Time key: keyval 0x%04x (%s) keycode %u modifiers 0x%x%s", keyval,
+                  ibus_keyval_name(keyval) ? ibus_keyval_name(keyval) : "?", keycode, modifiers,
+                  (modifiers & IBUS_RELEASE_MASK) ? " release" : "");
+    }
 
     if (is_stacker_shortcut(keyval, modifiers)) {
         toggle_stacker(engine, self);
@@ -287,11 +370,13 @@ static void ttime_engine_candidate_clicked(IBusEngine *engine, guint index, guin
     TTimeEngine *self = TTIME_ENGINE(engine);
     (void)button;
     (void)state;
+    /* IBus gives the index within the page it shows. */
+    const int item = (int)(self->lookup_page_start + index);
     ttime_outcome out = {0};
     if (self->lookup_kind == LOOKUP_ACCENT) {
-        out = composer_host_choose_accent(&self->host, (int)index);
+        out = composer_host_choose_accent(&self->host, item);
     } else if (self->lookup_kind == LOOKUP_SUGGESTION) {
-        out = composer_host_choose_suggestion(&self->host, (int)index);
+        out = composer_host_choose_suggestion(&self->host, item);
     } else {
         return;
     }
@@ -315,13 +400,9 @@ static void ttime_engine_cursor_down(IBusEngine *engine) {
     feed_nav_key(engine, self, kv);
 }
 
-static void ttime_engine_page_up(IBusEngine *engine) {
-    ttime_engine_cursor_up(engine);
-}
+static void ttime_engine_page_up(IBusEngine *engine) { ttime_engine_cursor_up(engine); }
 
-static void ttime_engine_page_down(IBusEngine *engine) {
-    ttime_engine_cursor_down(engine);
-}
+static void ttime_engine_page_down(IBusEngine *engine) { ttime_engine_cursor_down(engine); }
 
 static void ttime_engine_set_cursor_location(IBusEngine *engine, gint x, gint y, gint w, gint h) {
     TTimeEngine *self = TTIME_ENGINE(engine);
@@ -335,21 +416,37 @@ static void ttime_engine_set_cursor_location(IBusEngine *engine, gint x, gint y,
 }
 
 static void flush_queued_inserts(IBusEngine *engine) {
-    char *queued = symbols_panel_take_queued_insert();
-    if (!queued) queued = stacker_panel_take_queued_insert();
+    char *queued = symbols_panel_take_queued_insert(engine);
+    if (!queued) queued = stacker_panel_take_queued_insert(engine);
     if (queued) {
         commit_utf8(engine, queued);
         g_free(queued);
     }
 }
 
+static gboolean can_replace(IBusEngine *engine) {
+    return (engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0;
+}
+
+static void ttime_engine_set_capabilities(IBusEngine *engine, guint caps) {
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    IBUS_ENGINE_CLASS(ttime_engine_parent_class)->set_capabilities(engine, caps);
+    composer_host_set_can_replace(&self->host, can_replace(engine));
+    refresh_lookup(engine, self);
+}
+
 static void ttime_engine_focus_in(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     flush_queued_inserts(engine);
+    composer_host_set_can_replace(&self->host, can_replace(engine));
     composer_host_on_activate(&self->host);
     self->composing = FALSE;
     hide_lookup(engine, self);
-    mode_toolbar_sync(engine, composer_host_is_latin(&self->host));
+    if (ui_available) mode_toolbar_sync(engine, composer_host_is_latin(&self->host));
+    /* IBus wants the menu registered on every focus_in; another field's menu may
+     * have changed a setting meanwhile. */
+    sync_props(engine, self, FALSE);
+    ibus_engine_register_properties(engine, self->props);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_in(engine);
 }
 
@@ -387,11 +484,43 @@ static void ttime_engine_init(TTimeEngine *self) {
     self->caret_y = 0;
     self->caret_h = 20;
     self->lookup_kind = LOOKUP_NONE;
+    self->lookup_page_start = 0;
+
+    self->props = g_object_ref_sink(ibus_prop_list_new());
+    for (int i = 0; i < kToggleCount; i++) {
+        self->toggles[i] = g_object_ref_sink(ibus_property_new(
+            kToggles[i].key, PROP_TYPE_TOGGLE, ibus_text_new_from_static_string(kToggles[i].label),
+            NULL, NULL, TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
+    }
+    /* Without a display there is no toolbar to show. */
+    ibus_property_set_visible(self->toggles[0], ui_available);
+
+    IBusPropList *start = ibus_prop_list_new();
+    self->start_tibetan = g_object_ref_sink(ibus_property_new(
+        kPropStartTibetan, PROP_TYPE_RADIO, ibus_text_new_from_static_string("Tibetan"), NULL, NULL,
+        TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
+    self->start_latin = g_object_ref_sink(ibus_property_new(
+        kPropStartLatin, PROP_TYPE_RADIO, ibus_text_new_from_static_string("Latin"), NULL, NULL,
+        TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
+    ibus_prop_list_append(start, self->start_tibetan);
+    ibus_prop_list_append(start, self->start_latin);
+
+    /* Show Toolbar, Start In > Tibetan / Latin, then the typing options. */
+    ibus_prop_list_append(self->props, self->toggles[0]);
+    ibus_prop_list_append(
+        self->props,
+        ibus_property_new(kPropStart, PROP_TYPE_MENU, ibus_text_new_from_static_string("Start In"),
+                          NULL, NULL, TRUE, TRUE, PROP_STATE_UNCHECKED, start));
+    for (int i = 1; i < kToggleCount; i++) ibus_prop_list_append(self->props, self->toggles[i]);
 }
 
 static void ttime_engine_finalize(GObject *object) {
     TTimeEngine *self = TTIME_ENGINE(object);
     composer_host_destroy(&self->host);
+    for (int i = 0; i < kToggleCount; i++) g_clear_object(&self->toggles[i]);
+    g_clear_object(&self->start_tibetan);
+    g_clear_object(&self->start_latin);
+    g_clear_object(&self->props);
     G_OBJECT_CLASS(ttime_engine_parent_class)->finalize(object);
 }
 
@@ -402,6 +531,7 @@ static void ttime_engine_class_init(TTimeEngineClass *klass) {
     object_class->finalize = ttime_engine_finalize;
     engine_class->process_key_event = ttime_engine_process_key_event;
     engine_class->set_cursor_location = ttime_engine_set_cursor_location;
+    engine_class->set_capabilities = ttime_engine_set_capabilities;
     engine_class->focus_in = ttime_engine_focus_in;
     engine_class->focus_out = ttime_engine_focus_out;
     engine_class->reset = ttime_engine_reset;
@@ -411,4 +541,5 @@ static void ttime_engine_class_init(TTimeEngineClass *klass) {
     engine_class->cursor_down = ttime_engine_cursor_down;
     engine_class->page_up = ttime_engine_page_up;
     engine_class->page_down = ttime_engine_page_down;
+    engine_class->property_activate = ttime_engine_property_activate;
 }

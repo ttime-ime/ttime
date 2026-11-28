@@ -26,10 +26,11 @@ gboolean symbols_panel_handle_key(guint keyval, guint modifiers);
 
 /*
  * Text chosen in the panel, waiting for the document to regain focus.
- * Caller owns the string (g_free). Returns NULL when nothing is queued.
+ * Returns it only when `engine` is the field the panel was opened from; text
+ * queued for another field is dropped. Caller owns the string (g_free).
  * Call from the engine's focus_in *before* resetting the composer.
  */
-char *symbols_panel_take_queued_insert(void);
+char *symbols_panel_take_queued_insert(IBusEngine *engine);
 
 #ifdef __cplusplus
 }

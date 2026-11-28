@@ -1,12 +1,17 @@
 name: Apt repository (unstable)
 
-# Rebuilds the GitHub Pages apt repo after a release publishes .deb assets.
+# Rebuilds the GitHub Pages apt repo from a release's .deb assets. The release
+# workflow calls it once the release is published (a release created with
+# GITHUB_TOKEN does not trigger "release: published"); run it by hand to redo a tag.
 # Requires repository secret APT_GPG_PRIVATE_KEY (ASCII-armored secret key).
 # Enable GitHub Pages from the gh-pages branch (Settings → Pages).
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       tag:
@@ -63,7 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="${{ github.event.release.tag_name || inputs.tag }}"
+          tag="${{ inputs.tag }}"
           mkdir -p debs
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "*.deb" --dir debs
           ls -l debs
@@ -87,7 +92,7 @@ jobs:
             echo "No apt-repo changes"
             exit 0
           fi
-          tag="${{ github.event.release.tag_name || inputs.tag }}"
+          tag="${{ inputs.tag }}"
           git commit -m "apt: unstable update for $tag"
           # First push of orphan branch needs -u; thereafter ordinary push.
           if git rev-parse --verify origin/gh-pages >/dev/null 2>&1; then

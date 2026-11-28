@@ -8,7 +8,7 @@ macOS has a working InputMethodKit shell (`macos/`). Windows has a composer-only
 TSF text service (`windows/tsf/`, Settings app, and WiX MSI via
 `scripts/build-windows-msi.ps1`; see `windows/README.md`). Linux has a composer-only
 IBus engine with a mode toolbar, Symbols, Stacker, long-press accents, and
-GTK4 preferences (`linux/ibus/`, `linux/ui/`, `linux/settings/`, build with
+settings in the input menu (`linux/ibus/`, `linux/ui/`, build with
 `scripts/build-linux-ibus.sh`; see `linux/README.md`); Fcitx5 is not included yet. The shared C ABI is also exercised
 by `ffi-smoke/` (`scripts/build-ffi-smoke.sh` / `.ps1`).
 

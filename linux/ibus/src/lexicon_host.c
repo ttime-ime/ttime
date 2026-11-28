@@ -22,8 +22,7 @@ static gchar *find_lexicon_path(void) {
     }
     /* 2) User install: ~/.local/share/ttime/iast-lexicon.tsv */
     {
-        char *cand =
-            g_build_filename(g_get_user_data_dir(), "ttime", "iast-lexicon.tsv", NULL);
+        char *cand = g_build_filename(g_get_user_data_dir(), "ttime", "iast-lexicon.tsv", NULL);
         if (g_file_test(cand, G_FILE_TEST_IS_REGULAR)) return cand;
         g_free(cand);
     }

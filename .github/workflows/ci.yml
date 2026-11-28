@@ -141,9 +141,7 @@ jobs:
           name: ibus-ttime-linux-${{ matrix.arch }}-ci
           path: |
             build/linux/ibus-engine-ttime
-            build/linux/ttime-settings
             build/linux/ttime.xml
-            build/linux/ttime-settings.desktop
             build/linux/libttime_ffi.a
             build/linux/ibus-ttime_*-${{ matrix.deb_arch }}.deb
           retention-days: 7

@@ -28,27 +28,35 @@ static ttime_mode_lock *shared_mode_lock(void) {
     }
     g_key_file_unref(kf);
     g_free(path);
-    /* start comes from prefs (settings panel); apply every time we create the lock */
+    /* start comes from prefs (input menu); apply every time we create the lock */
     ttime_mode_lock_set_start_latin(mode_lock, ttime_prefs_start_latin());
     return mode_lock;
 }
 
-static void apply_lexicon_pref(ComposerHost *h) {
-    lexicon_host_ensure_loading();
-    if (ttime_prefs_sanskrit()) {
-        const ttime_lexicon *lex = lexicon_host_get();
-        ttime_composer_set_lexicon(h->composer, lex); /* NULL until load finishes */
+/* Accents and Sanskrit suggestions replace text already in the document (the letter
+ * given an accent, the word being completed), so they are on only where the
+ * application can delete text before the caret; elsewhere (most terminals) the
+ * replacement would land next to the original instead of over it. */
+static void apply_features(ComposerHost *h) {
+    ttime_composer_set_accents(h->composer, h->accents_pref && h->can_replace);
+    h->sanskrit_on = h->sanskrit_pref && h->can_replace;
+    if (h->sanskrit_on) {
+        lexicon_host_ensure_loading();
+        ttime_composer_set_lexicon(h->composer, lexicon_host_get()); /* NULL until loaded */
     } else {
         ttime_composer_set_lexicon(h->composer, NULL);
     }
 }
 
-/* Re-read settings that the preferences window may have changed. */
+/* Re-read the settings (the input menu of another field may have changed them).
+ * Called when a field gains focus, so key handling itself never reads the file. */
 static void reload_prefs_into_host(ComposerHost *h) {
     ttime_mode_lock_set_start_latin(shared_mode_lock(), ttime_prefs_start_latin());
     ttime_composer_set_precomposed(h->composer, ttime_prefs_precomposed());
-    ttime_composer_set_accents(h->composer, ttime_prefs_accents());
-    apply_lexicon_pref(h);
+    h->accents_pref = ttime_prefs_accents();
+    h->sanskrit_pref = ttime_prefs_sanskrit();
+    h->debug_keys = ttime_prefs_debug_keys();
+    apply_features(h);
 }
 
 static void refresh_accent_state(ComposerHost *h, uint32_t opening_keyval) {
@@ -56,8 +64,7 @@ static void refresh_accent_state(ComposerHost *h, uint32_t opening_keyval) {
     char *json = ttime_composer_accent_json(h->composer);
     h->accent_open = json != NULL;
     ttime_string_free(json);
-    if (h->accent_open && !was)
-        h->accent_hold_keyval = opening_keyval;
+    if (h->accent_open && !was) h->accent_hold_keyval = opening_keyval;
     if (!h->accent_open) h->accent_hold_keyval = 0;
 }
 
@@ -150,8 +157,8 @@ static int map_key(uint32_t keyval, uint32_t modifiers, char *utf8, int utf8_cap
 
 void composer_host_init(ComposerHost *h) {
     h->composer = ttime_composer_new(ttime_prefs_precomposed());
-    ttime_composer_set_accents(h->composer, ttime_prefs_accents());
-    apply_lexicon_pref(h);
+    h->can_replace = false; /* until the application reports its capabilities */
+    reload_prefs_into_host(h);
     h->shift_tap = ttime_shift_tap_new();
     h->held_keyval = 0;
     h->accent_hold_keyval = 0;
@@ -177,11 +184,19 @@ void composer_host_reset(ComposerHost *h) {
     /* Keep symbols_toggle: a double-tap may arrive just as focus settles. */
 }
 
+void composer_host_set_can_replace(ComposerHost *h, bool can_replace) {
+    if (h->can_replace == can_replace) return;
+    h->can_replace = can_replace;
+    apply_features(h);
+}
+
 bool composer_host_take_symbols_toggle(ComposerHost *h) {
     const bool on = h->symbols_toggle;
     h->symbols_toggle = false;
     return on;
 }
+
+void composer_host_reload_prefs(ComposerHost *h) { reload_prefs_into_host(h); }
 
 void composer_host_on_activate(ComposerHost *h) {
     reload_prefs_into_host(h);
@@ -253,7 +268,7 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifie
     const bool is_key_down = (modifiers & IBUS_RELEASE_MASK) == 0;
 
     /* Attach the lexicon once the background load finishes. */
-    if (ttime_prefs_sanskrit() && !ttime_composer_has_suggester(h->composer)) {
+    if (h->sanskrit_on && !ttime_composer_has_suggester(h->composer)) {
         const ttime_lexicon *lex = lexicon_host_get();
         if (lex) ttime_composer_set_lexicon(h->composer, lex);
     }

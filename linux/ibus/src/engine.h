@@ -11,4 +11,7 @@ typedef struct _TTimeEngineClass TTimeEngineClass;
 
 GType ttime_engine_get_type(void);
 
+/* Whether GTK has a display for the toolbar and palettes (main.c sets it). */
+void ttime_engine_set_ui_available(gboolean available);
+
 #endif
