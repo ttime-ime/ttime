@@ -64,12 +64,16 @@
   installs to Program Files and registers the TIP. CI uploads the MSI artifact.
 - Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
   EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
+- Linux preferences: GTK4 `ttime-settings` edits start mode and precomposed output in
+  `~/.config/t-time/ibus.ini` (shared with the engine); IBus `<setup>` and a desktop
+  entry launch it; `--get` / `--set` / `--list` work from the CLI. The engine reloads
+  those prefs when a field gains focus.
 - Linux IBus engine, composer only: `linux/ibus/` builds `ibus-engine-ttime` over
   `ttime-ffi`, with underlined provisional EWTS, commit, Backspace/Escape, and the
   left-Shift Tibetan/Latin tap and lock. One mode lock serves every window and is saved
   in `~/.config/t-time/ibus.ini`. Install with `scripts/install-linux-ibus.sh`; CI builds
-  it (`scripts/build-linux-ibus.sh`) but it has not been run under IBus yet. Fcitx5 and
-  the Stacker/Symbols UI are not included yet.
+  it (`scripts/build-linux-ibus.sh`). Fcitx5 and the Stacker/Symbols UI are not included
+  yet.
 - Windows text service (TSF), composer only: `windows/tsf/` builds `TTimeTSF.dll` over
   `ttime-ffi`, with underlined provisional EWTS, commit on Space and Return,
   Backspace/Escape, and the left-Shift Tibetan/Latin tap and lock. Register with

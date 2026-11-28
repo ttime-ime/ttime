@@ -1,5 +1,7 @@
 #include "composer_host.h"
 
+#include "prefs.h"
+
 #include <ibus.h>
 
 /* --- The shared mode lock -------------------------------------------------------
@@ -9,14 +11,10 @@
 
 static ttime_mode_lock *mode_lock = NULL;
 
-static char *mode_file(void) {
-    return g_build_filename(g_get_user_config_dir(), "t-time", "ibus.ini", NULL);
-}
-
 static ttime_mode_lock *shared_mode_lock(void) {
     if (mode_lock) return mode_lock;
     mode_lock = ttime_mode_lock_new();
-    char *path = mode_file();
+    char *path = ttime_prefs_path();
     GKeyFile *kf = g_key_file_new();
     if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL)) {
         GError *err = NULL;
@@ -26,22 +24,27 @@ static ttime_mode_lock *shared_mode_lock(void) {
         int last = g_key_file_get_integer(kf, "mode", "last", &err);
         if (!err) ttime_mode_lock_set_last(mode_lock, last);
         g_clear_error(&err);
-        int start = g_key_file_get_integer(kf, "mode", "start", &err);
-        if (!err) ttime_mode_lock_set_start_latin(mode_lock, start == 1);
-        g_clear_error(&err);
     }
     g_key_file_unref(kf);
     g_free(path);
+    /* start comes from prefs (settings panel); apply every time we create the lock */
+    ttime_mode_lock_set_start_latin(mode_lock, ttime_prefs_start_latin());
     return mode_lock;
+}
+
+/* Re-read settings that the preferences window may have changed. */
+static void reload_prefs_into_host(ComposerHost *h) {
+    ttime_mode_lock_set_start_latin(shared_mode_lock(), ttime_prefs_start_latin());
+    ttime_composer_set_precomposed(h->composer, ttime_prefs_precomposed());
 }
 
 /* Values are -1 none, 0 Tibetan, 1 Latin, as in ttime.h. */
 static void save_mode(void) {
-    char *path = mode_file();
+    char *path = ttime_prefs_path();
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     GKeyFile *kf = g_key_file_new();
-    g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL); /* keep "start" */
+    g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL); /* keep start / output */
     g_key_file_set_integer(kf, "mode", "lock", ttime_mode_lock_get(mode_lock));
     g_key_file_set_integer(kf, "mode", "last", ttime_mode_lock_get_last(mode_lock));
     if (!g_key_file_save_to_file(kf, path, NULL)) g_warning("T-Time: could not save %s", path);
@@ -123,7 +126,7 @@ static int map_key(uint32_t keyval, uint32_t modifiers, char *utf8, int utf8_cap
 }
 
 void composer_host_init(ComposerHost *h) {
-    h->composer = ttime_composer_new(false);
+    h->composer = ttime_composer_new(ttime_prefs_precomposed());
     h->shift_tap = ttime_shift_tap_new();
     h->held_keyval = 0;
     (void)shared_mode_lock();
@@ -144,6 +147,7 @@ void composer_host_reset(ComposerHost *h) {
 }
 
 void composer_host_on_activate(ComposerHost *h) {
+    reload_prefs_into_host(h);
     composer_host_reset(h);
     ttime_outcome o =
         ttime_composer_set_latin(h->composer, ttime_mode_lock_mode_on_focus(shared_mode_lock()));

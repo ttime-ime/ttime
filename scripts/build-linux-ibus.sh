@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the T-Time IBus engine against ttime-ffi (Linux).
-# Output: build/linux/ibus-engine-ttime and build/linux/ttime.xml
+# Builds the T-Time IBus engine and preferences app against ttime-ffi (Linux).
+# Output: build/linux/ibus-engine-ttime, ttime-settings, ttime.xml
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="${HOME}/.cargo/bin:${PATH}"
@@ -20,28 +20,49 @@ if ! pkg-config --exists ibus-1.0; then
   echo "ibus-1.0 not found; install libibus-1.0-dev (Debian/Ubuntu) or ibus-devel" >&2
   exit 1
 fi
+if ! pkg-config --exists gtk4; then
+  echo "gtk4 not found; install libgtk-4-dev (Debian/Ubuntu) or gtk4" >&2
+  exit 1
+fi
 
 LIB="$TARGET_DIR/release/libttime_ffi.a"
 INC=crates/ttime-ffi/include
 OUT=build/linux/ibus-engine-ttime
+SETTINGS=build/linux/ttime-settings
 CFLAGS=$(pkg-config --cflags ibus-1.0)
 LIBS=$(pkg-config --libs ibus-1.0)
+GTK_CFLAGS=$(pkg-config --cflags gtk4)
+GTK_LIBS=$(pkg-config --libs gtk4)
 
 # shellcheck disable=SC2086
 cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ibus/src/main.c \
   linux/ibus/src/engine.c \
   linux/ibus/src/composer_host.c \
-  -I "$INC" -I linux/ibus/src \
+  linux/common/prefs.c \
+  -I "$INC" -I linux/ibus/src -I linux/common \
   $CFLAGS \
   "$LIB" $NATIVE $LIBS
 
-# Absolute path so a user-local component can find the binary without install.
+# shellcheck disable=SC2086
+cc -std=c11 -Wall -Wextra -O2 -o "$SETTINGS" \
+  linux/settings/main.c \
+  linux/common/prefs.c \
+  -I linux/common \
+  $GTK_CFLAGS \
+  $GTK_LIBS
+
+# Absolute paths so a user-local component can find the binaries without install.
 EXEC_PATH=$(cd build/linux && pwd)/ibus-engine-ttime
-sed "s|@EXEC_PATH@|$EXEC_PATH|g" linux/ibus/ttime.xml.in > build/linux/ttime.xml
+SETTINGS_PATH=$(cd build/linux && pwd)/ttime-settings
+sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" -e "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
+  linux/ibus/ttime.xml.in > build/linux/ttime.xml
+sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
+  linux/settings/ttime-settings.desktop.in > build/linux/ttime-settings.desktop
 
 cp -f "$LIB" build/linux/libttime_ffi.a
 
 echo "built $OUT"
+echo "built $SETTINGS"
 echo "component: build/linux/ttime.xml"
 echo "Install (user-local): scripts/install-linux-ibus.sh"

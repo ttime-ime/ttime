@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=T-Time Preferences
+Comment=Preferences for the T-Time Tibetan EWTS input method
+Exec=@SETTINGS_PATH@
+Icon=preferences-desktop-keyboard
+Categories=Settings;HardwareSettings;
+Keywords=Tibetan;EWTS;IME;IBus;
+StartupNotify=true
+Terminal=false

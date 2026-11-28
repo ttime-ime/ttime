@@ -9,7 +9,9 @@ this MVP.
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + the engine |
+| `linux/settings/` | Preferences app (`ttime-settings`, GTK4) |
+| `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
+| `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine + settings |
 | `scripts/install-linux-ibus.sh` | Install into `~/.local` for the current user |
 
 Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS uses Latin
@@ -26,10 +28,10 @@ you want to type those letters on.
 - Development packages, e.g. Debian/Ubuntu:
 
 ```sh
-sudo apt install build-essential pkg-config libibus-1.0-dev
+sudo apt install build-essential pkg-config libibus-1.0-dev libgtk-4-dev
 ```
 
-Fedora: `ibus-devel`. Arch: `ibus`.
+Fedora: `ibus-devel gtk4-devel`. Arch: `ibus gtk4`.
 
 ## Build
 
@@ -40,9 +42,10 @@ scripts/build-linux-ibus.sh
 Output:
 
 - `build/linux/ibus-engine-ttime`
-- `build/linux/ttime.xml` (exec path points at the build tree)
+- `build/linux/ttime-settings`
+- `build/linux/ttime.xml` (exec/setup paths point at the build tree)
 
-CI runs the same script on `ubuntu-latest` and uploads the binary; it does not
+CI runs the same script on `ubuntu-latest` and uploads the binaries; it does not
 start IBus.
 
 ## Install (user-local)
@@ -52,8 +55,10 @@ scripts/install-linux-ibus.sh
 ibus restart
 ```
 
-That copies the engine to `~/.local/libexec/ibus-engine-ttime` and the component
-to `~/.local/share/ibus/component/ttime.xml`. Not yet checked: whether your
+That copies the engine to `~/.local/libexec/ibus-engine-ttime`, the preferences
+app to `~/.local/libexec/ttime-settings`, a desktop entry under
+`~/.local/share/applications/`, and the component to
+`~/.local/share/ibus/component/ttime.xml`. Not yet checked: whether your
 `ibus-daemon` reads that folder. If `ibus list-engine | grep -i ttime` shows nothing
 after `ibus restart`, point IBus at it with `IBUS_COMPONENT_PATH` (it replaces the
 search path, so include the system folder too, for example
@@ -64,6 +69,29 @@ Then add the input source:
 
 1. Settings → Keyboard → **Input Sources** → Add → look for **T-Time** / Tibetan
 2. Or: `ibus list-engine | grep -i ttime` then enable it in your desktop’s IME UI
+
+## Preferences
+
+Open **T-Time Preferences** from the app menu, run
+`~/.local/libexec/ttime-settings`, or use the IBus engine’s setup entry.
+
+| Control | Effect |
+|---|---|
+| Start mode | Tibetan or Latin when a field gains focus and no mode is locked |
+| Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
+| Log keys | Reserved; stored but not used by the engine yet |
+
+Changes are written immediately to `~/.config/t-time/ibus.ini` and picked up the
+next time a field gains focus (no IBus restart needed for prefs).
+
+CLI (same file):
+
+```sh
+ttime-settings --list
+ttime-settings --get start
+ttime-settings --set start=latin
+ttime-settings --set precomposed=true
+```
 
 ## Test checklist
 
@@ -79,16 +107,28 @@ Then add the input source:
 | Latin mode | ASCII passes through |
 
 Try gedit or LibreOffice. Floating UI (Stacker, Symbols, accents, Sanskrit) is
-out of scope for this MVP. None of this has been run under IBus yet; CI only builds
-the engine.
+out of scope for this MVP.
 
-## Mode memory
+## Mode memory and prefs file
 
 One engine process serves every window, and the mode lock is shared by all of them,
-so a lock or the mode last chosen carries over, as on macOS. Both are saved in
-`~/.config/t-time/ibus.ini` (`[mode]` `lock`, `last`: -1 none, 0 Tibetan, 1 Latin);
-`start` (0 or 1) sets the mode before any choice. The rule is the core's
-`ttime_mode_lock_mode_on_focus`.
+so a lock or the mode last chosen carries over, as on macOS. State and preferences
+live in `~/.config/t-time/ibus.ini`:
+
+```ini
+[mode]
+lock=-1          ; -1 none, 0 Tibetan, 1 Latin (runtime)
+last=0
+start=0          ; 0 Tibetan, 1 Latin (preferences)
+
+[output]
+precomposed=false
+
+[debug]
+keys=false
+```
+
+The start-mode rule is the core's `ttime_mode_lock_mode_on_focus`.
 
 ## FFI smoke (no IME)
 
