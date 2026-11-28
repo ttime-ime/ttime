@@ -21,7 +21,9 @@
       <description>Tibetan EWTS (T-Time)</description>
       <setup>@SETTINGS_PATH@</setup>
       <rank>0</rank>
-      <symbol>བོ</symbol>
+      <!-- Latin on purpose. GNOME draws this string in the input menu, and a
+           Tibetan letter uses a line nearly three times as tall, so བོ sits high. -->
+      <symbol>tt</symbol>
     </engine>
   </engines>
 </component>

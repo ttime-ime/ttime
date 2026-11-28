@@ -15,10 +15,16 @@ fi
 LIBEXEC="${HOME}/.local/libexec"
 COMP="${HOME}/.local/share/ibus/component"
 APPS="${HOME}/.local/share/applications"
-mkdir -p "$LIBEXEC" "$COMP" "$APPS"
+SHARE="${HOME}/.local/share/ttime"
+mkdir -p "$LIBEXEC" "$COMP" "$APPS" "$SHARE"
 
 install -m 755 "$ENGINE" "$LIBEXEC/ibus-engine-ttime"
 install -m 755 "$SETTINGS" "$LIBEXEC/ttime-settings"
+if [ -f data/sanskrit/iast-lexicon.tsv ]; then
+  install -m 644 data/sanskrit/iast-lexicon.tsv "$SHARE/iast-lexicon.tsv"
+elif [ -f build/linux/iast-lexicon.tsv ]; then
+  install -m 644 build/linux/iast-lexicon.tsv "$SHARE/iast-lexicon.tsv"
+fi
 EXEC_PATH="$LIBEXEC/ibus-engine-ttime"
 SETTINGS_PATH="$LIBEXEC/ttime-settings"
 sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" -e "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
@@ -31,6 +37,9 @@ echo "  $LIBEXEC/ibus-engine-ttime"
 echo "  $LIBEXEC/ttime-settings"
 echo "  $COMP/ttime.xml"
 echo "  $APPS/ttime-settings.desktop"
+if [ -f "$SHARE/iast-lexicon.tsv" ]; then
+  echo "  $SHARE/iast-lexicon.tsv"
+fi
 echo ""
 echo "Next: ibus restart"
 echo "Preferences: $SETTINGS_PATH   (or search for “T-Time Preferences”)"

@@ -1,6 +1,6 @@
 #include "engine.h"
 
-#include "accent_panel.h"
+#include "lexicon_host.h"
 #include "mode_toolbar.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
@@ -39,7 +39,6 @@ static void ibus_disconnected_cb(IBusBus *b, gpointer user_data) {
     (void)user_data;
     symbols_panel_hide();
     stacker_panel_hide();
-    accent_panel_hide();
     mode_toolbar_hide();
     ibus_quit();
 }
@@ -48,9 +47,9 @@ static void start_component(void) {
     maybe_force_x11_on_gnome_wayland();
     /* GTK shares the GLib loop with IBus (toolbar + Symbols / Stacker). */
     gtk_init();
+    lexicon_host_ensure_loading();
     symbols_panel_ensure();
     stacker_panel_ensure();
-    accent_panel_ensure();
     mode_toolbar_ensure();
 
     ibus_init();

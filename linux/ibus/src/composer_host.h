@@ -47,6 +47,12 @@ char *composer_host_accent_json(const ComposerHost *h);
 /* Click on accent variant `index`. */
 ttime_outcome composer_host_choose_accent(ComposerHost *h, int index);
 
+/* Suggestion list JSON, or NULL. Free with ttime_string_free. */
+char *composer_host_suggestion_json(const ComposerHost *h);
+
+/* Click on suggestion `index` (replaces the typed buffer). */
+ttime_outcome composer_host_choose_suggestion(ComposerHost *h, int index);
+
 /*
  * Maps one IBus key event (press or release) into a ttime_outcome.
  * `keyval` is an IBus keysym; `modifiers` uses IBUS_*_MASK bits, including

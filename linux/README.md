@@ -3,14 +3,15 @@
 T-Time input method for IBus (GNOME and other IBus desktops). It links
 `ttime-ffi` and supports EWTS composition (underlined preedit, commit on
 Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap), a floating
-**mode toolbar**, and custom GTK4 **Symbols** / **Stacker** palettes (same idea
-as macOS/Windows). There is no Dictionary UI yet. **Fcitx5 is not included** in
-this MVP.
+**mode toolbar**, custom GTK4 **Symbols** / **Stacker** palettes, and Latin
+**accents** plus **Sanskrit suggestions** via the native IBus candidate panel
+(so they follow the caret on Wayland). There is no Dictionary UI yet.
+**Fcitx5 is not included** in this MVP.
 
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `linux/ui/` | Floating toolbar + Symbols + Stacker (GTK4) |
+| `linux/ui/` | Floating toolbar + Symbols / Stacker (GTK4) |
 | `linux/settings/` | Preferences app (`ttime-settings`, GTK4) |
 | `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine + settings |
@@ -109,7 +110,8 @@ ttime-settings --set precomposed=true
 | Right Shift double tap | Opens / closes the Symbols palette |
 | Alt+Shift+` | Opens / closes the Stacker palette |
 | Toolbar buttons | Tibetan / Latin, Symbols, Stacker, Settings (if Show toolbar is on) |
-| Latin mode: hold a / i / u / r / … | Accent strip; arrows / Tab / 1–9; release commits |
+| Latin mode: hold a / i / u / r / … | IBus accent candidates; arrows / Tab / 1–9; release commits |
+| Latin mode: type a Sanskrit stem (e.g. `dhar`) | IBus suggestion list; arrows / Tab / click accept |
 | Symbols: arrows / Tab / Enter / click | Move, change category, insert |
 | Stacker: click letters / type EWTS / Enter | Build a stack and insert |
 | Symbols or Stacker: Esc or × | Close |
@@ -117,12 +119,16 @@ ttime-settings --set precomposed=true
 | Ctrl+S, Alt+F, … | Reach the application |
 | Latin mode | ASCII passes through |
 
-Try gedit or LibreOffice. Sanskrit suggestions and Dictionary are not on Linux
-yet.
+Try gedit or LibreOffice. Dictionary lookup is not on Linux yet.
+
+Accents and Sanskrit suggestions use IBus’s built-in candidate panel (the same
+popup Mozc and pinyin use), which GNOME positions from relative caret
+coordinates that custom engine windows never see on Wayland.
 
 On GNOME Wayland the engine prefers the X11 (XWayland) GDK backend for the
-floating strip—same idea as marinaMoji—so it can stay above apps without
-grabbing keyboard focus. You can override with `GDK_BACKEND=wayland` if needed.
+floating toolbar / Symbols / Stacker—same idea as marinaMoji—so those can stay
+above apps without grabbing keyboard focus. You can override with
+`GDK_BACKEND=wayland` if needed.
 
 ## Mode memory and prefs file
 
@@ -144,10 +150,15 @@ show_toolbar=true
 
 [input]
 accents=true
+sanskrit=true
 
 [debug]
 keys=false
 ```
+
+Sanskrit suggestions load `iast-lexicon.tsv` from next to the engine binary, or from
+`~/.local/share/ttime/` after `scripts/install-linux-ibus.sh`. The list is parsed once
+in a background thread when the engine starts (about 3.5 MB on disk).
 
 The start-mode rule is the core's `ttime_mode_lock_mode_on_focus`.
 

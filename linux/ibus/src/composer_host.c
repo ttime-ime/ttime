@@ -1,5 +1,6 @@
 #include "composer_host.h"
 
+#include "lexicon_host.h"
 #include "prefs.h"
 
 #include <ibus.h>
@@ -32,11 +33,22 @@ static ttime_mode_lock *shared_mode_lock(void) {
     return mode_lock;
 }
 
+static void apply_lexicon_pref(ComposerHost *h) {
+    lexicon_host_ensure_loading();
+    if (ttime_prefs_sanskrit()) {
+        const ttime_lexicon *lex = lexicon_host_get();
+        ttime_composer_set_lexicon(h->composer, lex); /* NULL until load finishes */
+    } else {
+        ttime_composer_set_lexicon(h->composer, NULL);
+    }
+}
+
 /* Re-read settings that the preferences window may have changed. */
 static void reload_prefs_into_host(ComposerHost *h) {
     ttime_mode_lock_set_start_latin(shared_mode_lock(), ttime_prefs_start_latin());
     ttime_composer_set_precomposed(h->composer, ttime_prefs_precomposed());
     ttime_composer_set_accents(h->composer, ttime_prefs_accents());
+    apply_lexicon_pref(h);
 }
 
 static void refresh_accent_state(ComposerHost *h, uint32_t opening_keyval) {
@@ -139,6 +151,7 @@ static int map_key(uint32_t keyval, uint32_t modifiers, char *utf8, int utf8_cap
 void composer_host_init(ComposerHost *h) {
     h->composer = ttime_composer_new(ttime_prefs_precomposed());
     ttime_composer_set_accents(h->composer, ttime_prefs_accents());
+    apply_lexicon_pref(h);
     h->shift_tap = ttime_shift_tap_new();
     h->held_keyval = 0;
     h->accent_hold_keyval = 0;
@@ -200,6 +213,14 @@ ttime_outcome composer_host_choose_accent(ComposerHost *h, int index) {
     return out;
 }
 
+char *composer_host_suggestion_json(const ComposerHost *h) {
+    return ttime_composer_suggestion_json(h->composer);
+}
+
+ttime_outcome composer_host_choose_suggestion(ComposerHost *h, int index) {
+    return ttime_composer_choose_suggestion(h->composer, index);
+}
+
 static bool handle_shift(ComposerHost *h, bool left, bool is_key_down, uint32_t modifiers,
                          ttime_outcome *out) {
     const int side = left ? 0 : 1;
@@ -230,6 +251,12 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifie
                               ttime_outcome *out) {
     *out = (ttime_outcome){0};
     const bool is_key_down = (modifiers & IBUS_RELEASE_MASK) == 0;
+
+    /* Attach the lexicon once the background load finishes. */
+    if (ttime_prefs_sanskrit() && !ttime_composer_has_suggester(h->composer)) {
+        const ttime_lexicon *lex = lexicon_host_get();
+        if (lex) ttime_composer_set_lexicon(h->composer, lex);
+    }
 
     if (keyval == IBUS_KEY_Shift_L || keyval == IBUS_KEY_Shift_R) {
         return handle_shift(h, keyval == IBUS_KEY_Shift_L, is_key_down, modifiers, out);

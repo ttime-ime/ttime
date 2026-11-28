@@ -64,10 +64,17 @@
   installs to Program Files and registers the TIP. CI uploads the MSI artifact.
 - Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
   EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
+- Linux Sanskrit suggestions: loads `iast-lexicon.tsv` (install copies it to
+  `~/.local/share/ttime/`), attaches when Preferences has Sanskrit on (default),
+  and shows candidates through the native IBus lookup table in Latin mode
+  (arrows / Tab / click). Accept replaces the typed buffer via
+  `delete_surrounding_text`, same composer path as macOS/Windows. Pref
+  `sanskrit` in Preferences / `ttime-settings`.
 - Linux accents: long-press a Latin letter for IAST variants (same
-  `ttime_composer_*` palette as macOS/Windows); arrows / Tab / number keys /
-  click; release commits the highlight. Pref `accents` (default on) in
-  Preferences / `ttime-settings`.
+  `ttime_composer_*` palette as macOS/Windows), drawn with the native IBus
+  candidate panel so placement follows the caret on Wayland; arrows / Tab /
+  number keys / click; release commits the highlight. Pref `accents`
+  (default on) in Preferences / `ttime-settings`.
 - Linux mode toolbar: floating GTK4 strip (Tibetan / Latin / Symbols / Stacker /
   Settings) while T-Time is focused when `show_toolbar` is on (Preferences or
   `ttime-settings --set show_toolbar=…`). Focus behaviour follows marinaMoji

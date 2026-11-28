@@ -53,11 +53,11 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ibus/src/main.c \
   linux/ibus/src/engine.c \
   linux/ibus/src/composer_host.c \
+  linux/ibus/src/lexicon_host.c \
   linux/common/prefs.c \
   linux/ui/mode_toolbar.c \
   linux/ui/symbols_panel.c \
   linux/ui/stacker_panel.c \
-  linux/ui/accent_panel.c \
   -I "$INC" -I linux/ibus/src -I linux/common -I linux/ui \
   $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS $X11_CFLAGS \
   "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $X11_LIBS
@@ -80,6 +80,10 @@ sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
   linux/settings/ttime-settings.desktop.in > build/linux/ttime-settings.desktop
 
 cp -f "$LIB" build/linux/libttime_ffi.a
+# Lexicon next to the engine for local runs; install script also copies it.
+if [ -f data/sanskrit/iast-lexicon.tsv ]; then
+  cp -f data/sanskrit/iast-lexicon.tsv build/linux/iast-lexicon.tsv
+fi
 
 echo "built $OUT"
 echo "built $SETTINGS"
