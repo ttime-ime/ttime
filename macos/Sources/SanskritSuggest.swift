@@ -35,7 +35,10 @@ final class SanskritLexicon {
             loading = true
             DispatchQueue.global(qos: .utility).async {
                 let l = SanskritLexicon(contentsOf: url)
-                DispatchQueue.main.async { loaded = l; loading = false }
+                DispatchQueue.main.async {
+                    loaded = l
+                    loading = false
+                }
             }
         }
         return nil

@@ -23,7 +23,7 @@ public:
     bool AsBool(bool def = false) const { return type_ == Type::Bool ? bool_ : def; }
     double AsNumber(double def = 0) const { return type_ == Type::Number ? number_ : def; }
     int AsInt(int def = 0) const { return type_ == Type::Number ? static_cast<int>(number_) : def; }
-    const std::string &AsString() const;  // "" unless a string
+    const std::string &AsString() const;        // "" unless a string
     const std::vector<Value> &AsArray() const;  // empty unless an array
 
     // An object's member, or nullptr when this is not an object or has no such key.

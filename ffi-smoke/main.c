@@ -53,8 +53,8 @@ int main(void) {
 
     /* Same answer as the batch converter for "bkra " (composer must match). */
     char *want = ttime_convert("bkra ", false);
-    int ok = space.insert != NULL && want != NULL && strcmp(space.insert, want) == 0
-             && space.handled;
+    int ok =
+        space.insert != NULL && want != NULL && strcmp(space.insert, want) == 0 && space.handled;
 
     ttime_string_free(want);
     ttime_outcome_free(&space);

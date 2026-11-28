@@ -125,16 +125,19 @@ struct Theme {
 
     static var systemSettingIsDark: Bool {
         CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-        let v = CFPreferencesCopyValue("AppleInterfaceStyle" as CFString, kCFPreferencesAnyApplication,
-                                       kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String
+        let v =
+            CFPreferencesCopyValue(
+                "AppleInterfaceStyle" as CFString, kCFPreferencesAnyApplication,
+                kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String
         return v == "Dark"
     }
 
     static var current: Theme { Prefs.style == .brutal ? brutalTheme : bubblegumTheme }
 
     private static func srgb(_ hex: UInt32, _ a: CGFloat = 1) -> NSColor {
-        NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255, alpha: a)
+        NSColor(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: a)
     }
 
     private static func dynamic(light: NSColor, dark: NSColor) -> NSColor {
@@ -231,7 +234,9 @@ struct Theme {
     func serif(_ size: CGFloat, bold: Bool = false, italic: Bool = false) -> NSFont {
         let name = bold ? "Didot-Bold" : (italic ? "Didot-Italic" : "Didot")
         if let f = NSFont(name: name, size: size) { return f }
-        if let f = NSFont(name: italic ? "Georgia-Italic" : (bold ? "Georgia-Bold" : "Georgia"), size: size) { return f }
+        if let f = NSFont(name: italic ? "Georgia-Italic" : (bold ? "Georgia-Bold" : "Georgia"), size: size) {
+            return f
+        }
         let base = NSFont.systemFont(ofSize: size)
         return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? base
     }
@@ -241,9 +246,12 @@ struct Theme {
         let l: NSTextField
         if brutal {
             l = NSTextField(labelWithString: "")
-            l.attributedStringValue = NSAttributedString(string: s.uppercased(), attributes: [
-                .font: NSFont.systemFont(ofSize: railSize, weight: .medium), .kern: railTracking,
-                .foregroundColor: secondaryText])
+            l.attributedStringValue = NSAttributedString(
+                string: s.uppercased(),
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: railSize, weight: .medium), .kern: railTracking,
+                    .foregroundColor: secondaryText,
+                ])
         } else {
             l = NSTextField(labelWithString: s)
             l.font = BubblegumFonts.ui(railSize, weight: .bold)
@@ -292,7 +300,8 @@ struct Theme {
         guard !observing else { return }
         observing = true
         DistributedNotificationCenter.default().addObserver(
-            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { _ in
+            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
+        ) { _ in
             // Both refined themes follow system light/dark.
             restyleAll()
         }
@@ -315,8 +324,11 @@ final class RuleView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         translatesAutoresizingMaskIntoConstraints = false
-        if vertical { widthAnchor.constraint(equalToConstant: 1).isActive = true }
-        else { heightAnchor.constraint(equalToConstant: 1).isActive = true }
+        if vertical {
+            widthAnchor.constraint(equalToConstant: 1).isActive = true
+        } else {
+            heightAnchor.constraint(equalToConstant: 1).isActive = true
+        }
     }
     required init?(coder: NSCoder) { fatalError() }
 

@@ -14,9 +14,11 @@ private final class BannerView: NSView {
     /// When true with `fixedHeight`, scale to fill the banner and crop overflow.
     private let aspectFill: Bool
 
-    init(image: NSImage?, width: CGFloat, aspect: CGFloat, fixedHeight: CGFloat? = nil,
-         aspectFill: Bool = false,
-         accessibilityDescription: String = "A cat-maid icing Tibetan symbol cookies, and a yak sniffing them") {
+    init(
+        image: NSImage?, width: CGFloat, aspect: CGFloat, fixedHeight: CGFloat? = nil,
+        aspectFill: Bool = false,
+        accessibilityDescription: String = "A cat-maid icing Tibetan symbol cookies, and a yak sniffing them"
+    ) {
         self.image = image
         self.aspect = aspect
         self.fixedHeight = fixedHeight
@@ -61,7 +63,10 @@ private final class BannerView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let image = image, image.size.width > 0 else {
-            if fixedHeight != nil { Theme.current.paper.setFill(); bounds.fill() }
+            if fixedHeight != nil {
+                Theme.current.paper.setFill()
+                bounds.fill()
+            }
             return
         }
         if aspectFill, fixedHeight != nil {
@@ -69,8 +74,9 @@ private final class BannerView: NSView {
             let scale = max(bounds.width / image.size.width, bounds.height / image.size.height)
             let drawW = image.size.width * scale
             let drawH = image.size.height * scale
-            let draw = NSRect(x: (bounds.width - drawW) / 2, y: (bounds.height - drawH) / 2,
-                              width: drawW, height: drawH)
+            let draw = NSRect(
+                x: (bounds.width - drawW) / 2, y: (bounds.height - drawH) / 2,
+                width: drawW, height: drawH)
             image.draw(in: draw, from: .zero, operation: .sourceOver, fraction: 1)
         } else if fixedHeight != nil {
             Theme.current.paper.setFill()
@@ -183,8 +189,11 @@ final class SymbolsPanel: NSObject {
         // Header + banner + document + footer + root insets/spacing.
         let measured = ceil(root.fittingSize.height)
         // Guard against a stale oversized scrollHeight leaking into fittingSize.
-        return min(measured, ceil(PanelTabs.insets.top + PanelTabs.insets.bottom
-                                  + 38 + Theme.current.symbolsBannerHeight + docH + 70 + Theme.current.rootSpacing * 4))
+        return min(
+            measured,
+            ceil(
+                PanelTabs.insets.top + PanelTabs.insets.bottom
+                    + 38 + Theme.current.symbolsBannerHeight + docH + 70 + Theme.current.rootSpacing * 4))
     }
 
     func close() {
@@ -258,7 +267,8 @@ final class SymbolsPanel: NSObject {
             if let url = Bundle.main.url(forResource: "symbols-brutal", withExtension: "png") {
                 art = NSImage(contentsOf: url)
             }
-            artAspect = art.flatMap { $0.size.width > 0 ? $0.size.height / $0.size.width : nil }
+            artAspect =
+                art.flatMap { $0.size.width > 0 ? $0.size.height / $0.size.width : nil }
                 ?? (t0.symbolsBannerHeight / max(PanelTabs.innerWidth, 1))
             fixed = t0.symbolsBannerHeight
             fill = true
@@ -272,11 +282,14 @@ final class SymbolsPanel: NSObject {
             fill = false
             artLabel = "A cat-maid icing Tibetan symbol cookies, and a yak sniffing them"
         }
-        banner = BannerView(image: art, width: Self.bannerWide, aspect: artAspect, fixedHeight: fixed,
-                            aspectFill: fill, accessibilityDescription: artLabel)
+        banner = BannerView(
+            image: art, width: Self.bannerWide, aspect: artAspect, fixedHeight: fixed,
+            aspectFill: fill, accessibilityDescription: artLabel)
 
         // The same title, tabs and close button as the other panels.
-        header = PanelTabs.makeHeader(selected: .symbols, panel: { [weak self] in self?.panel }) { [weak self] in self?.close() }
+        header = PanelTabs.makeHeader(selected: .symbols, panel: { [weak self] in self?.panel }) { [weak self] in
+            self?.close()
+        }
 
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
@@ -341,9 +354,10 @@ final class SymbolsPanel: NSObject {
         var size = container.fittingSize
         if !compact { size.height = max(size.height, leftColumn.fittingSize.height + 40) }
 
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size),
-                            styleMask: [.borderless, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
+        let panel = NSPanel(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
         panel.contentView = container
         panel.isFloatingPanel = true
         panel.level = .floating
@@ -447,17 +461,20 @@ final class SymbolsPanel: NSObject {
         let originX: CGFloat = 0
         for (i, e) in model.results.enumerated() {
             let name = e.label.isEmpty ? e.name.capitalized : e.label
-            let b = BubbleButton(glyph: e.display, caption: Self.shown(e.ewts), glyphSize: t.symbolsGlyphSize,
-                                 tip: name, label: name) { [weak self] in
+            let b = BubbleButton(
+                glyph: e.display, caption: Self.shown(e.ewts), glyphSize: t.symbolsGlyphSize,
+                tip: name, label: name
+            ) { [weak self] in
                 self?.model.select(i)
                 self?.insertSelected()
                 self?.refresh()
             }
             b.inventory = .symbols
             b.translatesAutoresizingMaskIntoConstraints = true
-            b.frame = NSRect(x: originX + CGFloat(i % columns) * step,
-                             y: CGFloat(i / columns) * rowPitch,
-                             width: cell.width, height: cell.height)
+            b.frame = NSRect(
+                x: originX + CGFloat(i % columns) * step,
+                y: CGFloat(i / columns) * rowPitch,
+                width: cell.width, height: cell.height)
             b.filled = i == model.selected
             documentView.addSubview(b)
             cells.append(b)
@@ -465,7 +482,9 @@ final class SymbolsPanel: NSObject {
         let rows = (model.results.count + columns - 1) / columns
         let height = max(CGFloat(rows) * rowPitch - Self.gapY, 1)
         documentView.frame = NSRect(x: 0, y: 0, width: PanelTabs.innerWidth, height: height)
-        if cells.indices.contains(model.selected) { documentView.scrollToVisible(cells[model.selected].frame.insetBy(dx: 0, dy: -4)) }
+        if cells.indices.contains(model.selected) {
+            documentView.scrollToVisible(cells[model.selected].frame.insetBy(dx: 0, dy: -4))
+        }
 
         // One line on the selected symbol (or what was just done), one on the keys.
         var first = model.hint
@@ -473,13 +492,23 @@ final class SymbolsPanel: NSObject {
             let name = e.label.isEmpty ? e.name.capitalized : e.label
             first = name + (e.ewts.map { "  ·  type \(Self.shown($0))" } ?? "") + "  ·  " + e.codePoints
         }
-        let titleFont: NSFont = t.brutal ? t.serif(14)
-            : (t.bubblegum ? BubblegumFonts.ui(11, weight: .semibold) : NSFont.systemFont(ofSize: 11, weight: .semibold))
+        let titleFont: NSFont =
+            t.brutal
+            ? t.serif(14)
+            : (t.bubblegum
+                ? BubblegumFonts.ui(11, weight: .semibold) : NSFont.systemFont(ofSize: 11, weight: .semibold))
         let metaFont: NSFont = t.bubblegum ? BubblegumFonts.ui(10, weight: .medium) : NSFont.systemFont(ofSize: 10)
-        let text = NSMutableAttributedString(string: first, attributes: [
-            .font: titleFont, .foregroundColor: t.ink])
-        text.append(NSAttributedString(string: "\nClick or Return inserts · arrows move · Tab: next panel · Esc closes", attributes: [
-            .font: metaFont, .foregroundColor: t.secondaryText]))
+        let text = NSMutableAttributedString(
+            string: first,
+            attributes: [
+                .font: titleFont, .foregroundColor: t.ink,
+            ])
+        text.append(
+            NSAttributedString(
+                string: "\nClick or Return inserts · arrows move · Tab: next panel · Esc closes",
+                attributes: [
+                    .font: metaFont, .foregroundColor: t.secondaryText,
+                ]))
         hintLabel.attributedStringValue = text
         panel?.invalidateShadow()
     }

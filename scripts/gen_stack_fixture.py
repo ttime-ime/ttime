@@ -4,14 +4,37 @@
 Expected values are computed from code points here, not from the Rust tables,
 so the fixture is an independent check of the converter's stack output.
 """
+
 import pathlib
 
 BASE = {
-    "k": 0x0F40, "kh": 0x0F41, "g": 0x0F42, "ng": 0x0F44, "c": 0x0F45, "j": 0x0F47,
-    "ny": 0x0F49, "t": 0x0F4F, "th": 0x0F50, "d": 0x0F51, "n": 0x0F53, "p": 0x0F54,
-    "ph": 0x0F55, "b": 0x0F56, "m": 0x0F58, "ts": 0x0F59, "tsh": 0x0F5A, "dz": 0x0F5B,
-    "w": 0x0F5D, "zh": 0x0F5E, "z": 0x0F5F, "y": 0x0F61, "r": 0x0F62, "l": 0x0F63,
-    "sh": 0x0F64, "s": 0x0F66, "h": 0x0F67,
+    "k": 0x0F40,
+    "kh": 0x0F41,
+    "g": 0x0F42,
+    "ng": 0x0F44,
+    "c": 0x0F45,
+    "j": 0x0F47,
+    "ny": 0x0F49,
+    "t": 0x0F4F,
+    "th": 0x0F50,
+    "d": 0x0F51,
+    "n": 0x0F53,
+    "p": 0x0F54,
+    "ph": 0x0F55,
+    "b": 0x0F56,
+    "m": 0x0F58,
+    "ts": 0x0F59,
+    "tsh": 0x0F5A,
+    "dz": 0x0F5B,
+    "w": 0x0F5D,
+    "zh": 0x0F5E,
+    "z": 0x0F5F,
+    "y": 0x0F61,
+    "r": 0x0F62,
+    "l": 0x0F63,
+    "sh": 0x0F64,
+    "s": 0x0F66,
+    "h": 0x0F67,
 }
 
 STACKS = """rk rg rng rj rny rt rd rn rb rm rts rdz
@@ -39,7 +62,7 @@ def split(s):
     while s:
         k = next(k for k in keys if s.startswith(k))
         out.append(k)
-        s = s[len(k):]
+        s = s[len(k) :]
     return out
 
 

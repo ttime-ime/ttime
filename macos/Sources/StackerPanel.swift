@@ -26,8 +26,10 @@ final class BubbleButton: NSButton {
     /// Borderless, clear chrome (Brutalist close control).
     var quietChrome = false
 
-    convenience init(glyph: String, caption: String = "", glyphSize: CGFloat = 18, tip: String, label: String,
-                     onClick: @escaping () -> Void) {
+    convenience init(
+        glyph: String, caption: String = "", glyphSize: CGFloat = 18, tip: String, label: String,
+        onClick: @escaping () -> Void
+    ) {
         self.init(frame: .zero)
         self.glyph = glyph
         self.caption = caption
@@ -115,8 +117,11 @@ final class BubbleButton: NSButton {
             if t.bubblegum { layer?.cornerRadius = 13 }
         case .tile: layer?.cornerRadius = t.tileRadius
         case .soft:
-            if isCell { layer?.cornerRadius = t.cellRadius }
-            else { layer?.cornerRadius = presetChrome ? t.presetRadius : t.actionRadius }
+            if isCell {
+                layer?.cornerRadius = t.cellRadius
+            } else {
+                layer?.cornerRadius = presetChrome ? t.presetRadius : t.actionRadius
+            }
         }
         needsDisplay = true
     }
@@ -134,8 +139,9 @@ final class BubbleButton: NSButton {
         if filled, t.brutal {
             // Asymmetric inset: keep ~5 pt below the caption inside the selection fill.
             // Bubblegum selection is the layer fill (same outer size as unselected tiles).
-            let inset = NSRect(x: bounds.minX + 3, y: bounds.minY + 1,
-                               width: bounds.width - 6, height: bounds.height - 4)
+            let inset = NSRect(
+                x: bounds.minX + 3, y: bounds.minY + 1,
+                width: bounds.width - 6, height: bounds.height - 4)
             let path = NSBezierPath(roundedRect: inset, xRadius: t.cellRadius, yRadius: t.cellRadius)
             t.selection.setFill()
             path.fill()
@@ -173,27 +179,35 @@ final class BubbleButton: NSButton {
         } else {
             font = GlyphCaptionLayout.tibetan(glyphSize)
         }
-        let gLine = CTLineCreateWithAttributedString(NSAttributedString(string: glyph, attributes: [
-            .font: font, .foregroundColor: ink,
-        ]))
+        let gLine = CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: glyph,
+                attributes: [
+                    .font: font, .foregroundColor: ink,
+                ]))
 
         if caption.isEmpty {
             // Inherent “a”: centre the Roman ink inside the selection inset (≈5 pt pad).
-            let area = NSRect(x: bounds.minX + 3, y: bounds.minY + 5,
-                              width: bounds.width - 6, height: bounds.height - 8)
-            var a: CGFloat = 0, d: CGFloat = 0, l: CGFloat = 0
+            let area = NSRect(
+                x: bounds.minX + 3, y: bounds.minY + 5,
+                width: bounds.width - 6, height: bounds.height - 8)
+            var a: CGFloat = 0
+            var d: CGFloat = 0
+            var l: CGFloat = 0
             let tw = CTLineGetTypographicBounds(gLine, &a, &d, &l)
             let inkH = a + d
             ctx.saveGState()
             ctx.textMatrix = .identity
-            ctx.translateBy(x: area.midX - tw / 2,
-                            y: area.minY + (area.height - inkH) / 2 + d)
+            ctx.translateBy(
+                x: area.midX - tw / 2,
+                y: area.minY + (area.height - inkH) / 2 + d)
             CTLineDraw(gLine, ctx)
             ctx.restoreGState()
             return
         }
 
-        let env = GlyphCaptionLayout.cached(inventory)
+        let env =
+            GlyphCaptionLayout.cached(inventory)
             ?? GlyphCaptionLayout.InkEnvelope(above: glyphSize * 1.15, below: glyphSize * 0.55, width: glyphSize)
         // Bubblegum: slightly larger pad so captions keep ~4–5 pt optical air above the tile edge.
         let layoutPad: CGFloat = t.bubblegum ? 3.5 : 2
@@ -209,18 +223,26 @@ final class BubbleButton: NSButton {
         ctx.restoreGState()
 
         var capSize = t.glyphCaptionSize
-        var capLine = CTLineCreateWithAttributedString(NSAttributedString(string: caption, attributes: [
-            .font: GlyphCaptionLayout.captionFont(capSize), .foregroundColor: captionInk,
-        ]))
-        var a: CGFloat = 0, d: CGFloat = 0, l: CGFloat = 0
+        var capLine = CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: caption,
+                attributes: [
+                    .font: GlyphCaptionLayout.captionFont(capSize), .foregroundColor: captionInk,
+                ]))
+        var a: CGFloat = 0
+        var d: CGFloat = 0
+        var l: CGFloat = 0
         var cw = CTLineGetTypographicBounds(capLine, &a, &d, &l)
         // A long caption (the digits, "0123456789") is shrunk to fit its cell, not clipped.
         let room = bounds.width - 6
         if cw > room {
             capSize = max(6.5, capSize * room / cw)
-            capLine = CTLineCreateWithAttributedString(NSAttributedString(string: caption, attributes: [
-                .font: GlyphCaptionLayout.captionFont(capSize), .foregroundColor: captionInk,
-            ]))
+            capLine = CTLineCreateWithAttributedString(
+                NSAttributedString(
+                    string: caption,
+                    attributes: [
+                        .font: GlyphCaptionLayout.captionFont(capSize), .foregroundColor: captionInk,
+                    ]))
             cw = CTLineGetTypographicBounds(capLine, &a, &d, &l)
         }
         // Brutalist: ~5 pt under captions inside inset selection.
@@ -373,12 +395,19 @@ final class BubbleButton: NSButton {
             captionLabel?.isHidden = true
             needsDisplay = true
         } else if caption.isEmpty || inlineCaption {
-            let text = NSMutableAttributedString(string: glyph, attributes: [
-                .font: font, .foregroundColor: ink, .paragraphStyle: para])
+            let text = NSMutableAttributedString(
+                string: glyph,
+                attributes: [
+                    .font: font, .foregroundColor: ink, .paragraphStyle: para,
+                ])
             if inlineCaption {
                 let capColor = filled ? t.selectedCaption.withAlphaComponent(0.9) : t.secondaryText
-                text.append(NSAttributedString(string: "  " + caption, attributes: [
-                    .font: captionFont, .foregroundColor: capColor, .paragraphStyle: para]))
+                text.append(
+                    NSAttributedString(
+                        string: "  " + caption,
+                        attributes: [
+                            .font: captionFont, .foregroundColor: capColor, .paragraphStyle: para,
+                        ]))
             }
             attributedTitle = text
             glyphLabel?.isHidden = true
@@ -388,11 +417,17 @@ final class BubbleButton: NSButton {
             let g = ensureLabels()
             g.0.isHidden = false
             g.1.isHidden = false
-            g.0.attributedStringValue = NSAttributedString(string: glyph, attributes: [
-                .font: font, .foregroundColor: ink, .paragraphStyle: para])
-            g.1.attributedStringValue = NSAttributedString(string: caption, attributes: [
-                .font: captionFont,
-                .foregroundColor: t.glyphCaption, .paragraphStyle: para])
+            g.0.attributedStringValue = NSAttributedString(
+                string: glyph,
+                attributes: [
+                    .font: font, .foregroundColor: ink, .paragraphStyle: para,
+                ])
+            g.1.attributedStringValue = NSAttributedString(
+                string: caption,
+                attributes: [
+                    .font: captionFont,
+                    .foregroundColor: t.glyphCaption, .paragraphStyle: para,
+                ])
         }
         setAccessibilityValue(filled ? "selected" : "not selected")
     }
@@ -497,7 +532,7 @@ final class StackerPanel: NSObject {
     private var previewRowWidth: NSLayoutConstraint!
     private var cellHeights: [NSLayoutConstraint] = []
     private var presetHeights: [NSLayoutConstraint] = []
-    private var wideOnly: [NSLayoutConstraint] = []     // controls that fill the card
+    private var wideOnly: [NSLayoutConstraint] = []  // controls that fill the card
     private var compactOnly: [NSLayoutConstraint] = []  // controls in the footer
     private let lettersColumn = NSStackView()
     private let lettersScroll = NSScrollView()
@@ -563,7 +598,13 @@ final class StackerPanel: NSObject {
             close()
             return true
         case .enter:
-            if !model.typed.isEmpty { model.confirmTyped() } else if model.built != nil { insertBuilt() } else { return false }
+            if !model.typed.isEmpty {
+                model.confirmTyped()
+            } else if model.built != nil {
+                insertBuilt()
+            } else {
+                return false
+            }
         case .backspace:
             guard model.backspace() else { return false }
         case .text(let s):
@@ -600,7 +641,8 @@ final class StackerPanel: NSObject {
         if Theme.current.brutal {
             // Prefer the dedicated 4:3 PNG; fall back to the older webp.
             if let url = Bundle.main.url(forResource: "stacker-art-brutal", withExtension: "png")
-                ?? Bundle.main.url(forResource: "stacker-art-brutal", withExtension: "webp") {
+                ?? Bundle.main.url(forResource: "stacker-art-brutal", withExtension: "webp")
+            {
                 art.image = NSImage(contentsOf: url)
             }
             art.imageScaling = .scaleProportionallyUpOrDown
@@ -624,7 +666,9 @@ final class StackerPanel: NSObject {
         card = resultCard()
 
         // The same title, tabs and close button as the other panels.
-        header = PanelTabs.makeHeader(selected: .stacker, panel: { [weak self] in self?.panel }) { [weak self] in self?.close() }
+        header = PanelTabs.makeHeader(selected: .stacker, panel: { [weak self] in self?.panel }) { [weak self] in
+            self?.close()
+        }
         typedRowWidth = typedRow.widthAnchor.constraint(equalToConstant: 100)
         typedRowWidth.isActive = true
 
@@ -633,7 +677,8 @@ final class StackerPanel: NSObject {
         layersRow.spacing = Theme.current.usesComposeLayout ? 4 : 3
         layersRow.alignment = Theme.current.usesComposeLayout ? .centerY : .centerX
         emptyHint.stringValue = "Add letters top to bottom: the first goes on top."
-        emptyHint.font = Theme.current.bubblegum
+        emptyHint.font =
+            Theme.current.bubblegum
             ? BubblegumFonts.ui(10, weight: .medium)
             : NSFont.systemFont(ofSize: 10)
         emptyHint.textColor = Theme.current.mutedText
@@ -656,7 +701,8 @@ final class StackerPanel: NSObject {
         layersScroll.heightAnchor.constraint(equalToConstant: 24).isActive = true
         layersScroll.documentView = layersRow
 
-        typedLabel.font = Theme.current.usesComposeLayout
+        typedLabel.font =
+            Theme.current.usesComposeLayout
             ? NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
             : NSFont.monospacedSystemFont(ofSize: 13, weight: .semibold)
         typedLabel.textColor = Theme.current.secondaryText
@@ -674,7 +720,8 @@ final class StackerPanel: NSObject {
         grid.alignment = .leading
         grid.spacing = t.stackerGapY
         let known = Set(alphabet.consonants.map(\.key))
-        let example = Dictionary(uniqueKeysWithValues: (alphabet.consonants + alphabet.subjoinedOnly).map { ($0.key, $0.example) })
+        let example = Dictionary(
+            uniqueKeysWithValues: (alphabet.consonants + alphabet.subjoinedOnly).map { ($0.key, $0.example) })
         var rows: [(String, [String])] = Self.rows.map { ($0.0, $0.1.filter { known.contains($0) }) }
         let placed = Set(Self.rows.flatMap(\.1))
         let rest = alphabet.consonants.map(\.key).filter { !placed.contains($0) }
@@ -685,8 +732,10 @@ final class StackerPanel: NSObject {
             var cellViews: [NSView] = []
             let isSubjoined = name == "Subjoined"
             for key in keys {
-                let b = BubbleButton(glyph: example[key] ?? key, caption: key, glyphSize: t.stackerGlyphSize,
-                                     tip: "Add \(key)", label: "Add \(key)") { [weak self] in
+                let b = BubbleButton(
+                    glyph: example[key] ?? key, caption: key, glyphSize: t.stackerGlyphSize,
+                    tip: "Add \(key)", label: "Add \(key)"
+                ) { [weak self] in
                     self?.model.addLayer(key)
                     self?.refresh()
                 }
@@ -711,14 +760,19 @@ final class StackerPanel: NSObject {
         let vowelOrder = ["i", "I", "u", "U", "e", "o", "ai", "au", "A", "-i", "-I", "ui", "ue", "uo"]
         let rank = { (k: String) in vowelOrder.firstIndex(of: k) ?? vowelOrder.count }
         var vowelRow: [NSView] = []
-        let inherent = BubbleButton(glyph: "a", glyphSize: t.stackerGlyphSize, tip: "Inherent vowel a (no sign)", label: "Vowel a") { [weak self] in
+        let inherent = BubbleButton(
+            glyph: "a", glyphSize: t.stackerGlyphSize, tip: "Inherent vowel a (no sign)", label: "Vowel a"
+        ) { [weak self] in
             self?.model.setVowel("")
             self?.refresh()
         }
         vowelButtons[""] = inherent
         vowelRow.append(inherent)
         for v in alphabet.vowels.sorted(by: { rank($0.key) < rank($1.key) }) {
-            let b = BubbleButton(glyph: v.example, caption: v.key, glyphSize: t.stackerGlyphSize, tip: "Vowel \(v.key)", label: "Vowel \(v.key)") { [weak self] in
+            let b = BubbleButton(
+                glyph: v.example, caption: v.key, glyphSize: t.stackerGlyphSize, tip: "Vowel \(v.key)",
+                label: "Vowel \(v.key)"
+            ) { [weak self] in
                 self?.model.setVowel(v.key)
                 self?.refresh()
             }
@@ -728,7 +782,10 @@ final class StackerPanel: NSObject {
         }
         var markRow: [NSView] = []
         for m in alphabet.marks {
-            let b = BubbleButton(glyph: m.example, caption: m.key, glyphSize: t.stackerGlyphSize, tip: "Mark \(m.key)", label: "Mark \(m.key)") { [weak self] in
+            let b = BubbleButton(
+                glyph: m.example, caption: m.key, glyphSize: t.stackerGlyphSize, tip: "Mark \(m.key)",
+                label: "Mark \(m.key)"
+            ) { [weak self] in
                 self?.model.toggleMark(m.key)
                 self?.refresh()
             }
@@ -828,9 +885,10 @@ final class StackerPanel: NSObject {
         applyLayout()
         container.layoutSubtreeIfNeeded()
 
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: container.fittingSize),
-                            styleMask: [.borderless, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
+        let panel = NSPanel(
+            contentRect: NSRect(origin: .zero, size: container.fittingSize),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
         panel.contentView = container
         panel.isFloatingPanel = true
         panel.level = .floating
@@ -898,7 +956,8 @@ final class StackerPanel: NSObject {
         codesLabel.textColor = meta.mutedText
         notesLabel.font = meta.bubblegum ? BubblegumFonts.ui(10, weight: .medium) : NSFont.systemFont(ofSize: 10)
         notesLabel.textColor = meta.secondaryText
-        hintLabel.font = meta.bubblegum ? BubblegumFonts.ui(11, weight: .medium) : NSFont.systemFont(ofSize: 10, weight: .regular)
+        hintLabel.font =
+            meta.bubblegum ? BubblegumFonts.ui(11, weight: .medium) : NSFont.systemFont(ofSize: 10, weight: .regular)
         hintLabel.textColor = meta.mutedText
         hintLabel.preferredMaxLayoutWidth = Self.columnWidth - 24
         if meta.usesComposeLayout {
@@ -906,19 +965,23 @@ final class StackerPanel: NSObject {
         }
 
         let actionSize: CGFloat = meta.usesComposeLayout ? (meta.bubblegum ? 12 : 10) : 13
-        insertButton = BubbleButton(glyph: "Insert  ⏎", glyphSize: actionSize, tip: "Put it in the document (Return)", label: "Insert") { [weak self] in
+        insertButton = BubbleButton(
+            glyph: "Insert  ⏎", glyphSize: actionSize, tip: "Put it in the document (Return)", label: "Insert"
+        ) { [weak self] in
             self?.insertBuilt()
             self?.refresh()
         }
         insertButton.filled = true
-        copyButton = BubbleButton(glyph: "Copy", glyphSize: actionSize, tip: "Copy the stack", label: "Copy") { [weak self] in
+        copyButton = BubbleButton(glyph: "Copy", glyphSize: actionSize, tip: "Copy the stack", label: "Copy") {
+            [weak self] in
             guard let b = self?.model.built else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(b.text, forType: .string)
             self?.model.setHint("Copied \(b.text).")
             self?.refresh()
         }
-        clearButton = BubbleButton(glyph: "Clear", glyphSize: actionSize, tip: "Start over", label: "Clear") { [weak self] in
+        clearButton = BubbleButton(glyph: "Clear", glyphSize: actionSize, tip: "Start over", label: "Clear") {
+            [weak self] in
             self?.model.clear()
             self?.refresh()
         }
@@ -927,7 +990,9 @@ final class StackerPanel: NSObject {
         buttonsRow.spacing = 6
         for (b, w) in zip([insertButton!, copyButton!, clearButton!], [104, 104, 104] as [CGFloat]) {
             // Brutalist composition wants equal-height actions without a tall Bubblegum strip.
-            b.heightAnchor.constraint(equalToConstant: Theme.current.usesComposeLayout ? Theme.current.actionButtonHeight : 32).isActive = true
+            b.heightAnchor.constraint(
+                equalToConstant: Theme.current.usesComposeLayout ? Theme.current.actionButtonHeight : 32
+            ).isActive = true
             let c = b.widthAnchor.constraint(equalToConstant: w)
             compactOnly.append(c)
         }
@@ -939,7 +1004,9 @@ final class StackerPanel: NSObject {
         presetLabel = label("Start from", 10)
         let presetGlyph: CGFloat = meta.usesComposeLayout ? 11 : 12
         for p in StackerModel.presets {
-            let b = BubbleButton(glyph: p.label, glyphSize: presetGlyph, tip: "Start from \(p.label)", label: "Start from \(p.label)") { [weak self] in
+            let b = BubbleButton(
+                glyph: p.label, glyphSize: presetGlyph, tip: "Start from \(p.label)", label: "Start from \(p.label)"
+            ) { [weak self] in
                 self?.model.usePreset(p.letters)
                 self?.refresh()
             }
@@ -1015,7 +1082,10 @@ final class StackerPanel: NSObject {
     private func label(_ s: String, _ size: CGFloat) -> NSTextField {
         let t = Theme.current
         let l = NSTextField(labelWithString: s)
-        l.font = t.bubblegum ? BubblegumFonts.ui(size, weight: .semibold) : NSFont.systemFont(ofSize: size, weight: t.brutal ? .regular : .semibold)
+        l.font =
+            t.bubblegum
+            ? BubblegumFonts.ui(size, weight: .semibold)
+            : NSFont.systemFont(ofSize: size, weight: t.brutal ? .regular : .semibold)
         l.textColor = t.secondaryText
         return l
     }
@@ -1227,7 +1297,9 @@ final class StackerPanel: NSObject {
             presetsWide.arrange([presetLabel] + presetLines)
             presetChips.arrange([])
             presetsCompact.arrange([])
-            cardStack.arrange([previewRow, typeRowView!, canonicalLabel, codesLabel, notesLabel, hintLabel, buttonsRow, presetsWide])
+            cardStack.arrange([
+                previewRow, typeRowView!, canonicalLabel, codesLabel, notesLabel, hintLabel, buttonsRow, presetsWide,
+            ])
             cardStack.setCustomSpacing(10, after: hintLabel)
             cardStack.setCustomSpacing(12, after: buttonsRow)
             typedRow.arrange([])
@@ -1276,7 +1348,8 @@ final class StackerPanel: NSObject {
         let t = Theme.current
         let cellH = t.stackerCell.height
         let gridRows = max(grid.arrangedSubviews.count, Self.rows.count + 1)
-        let contentH = CGFloat(gridRows) * cellH + CGFloat(max(gridRows - 1, 0)) * t.stackerGapY
+        let contentH =
+            CGFloat(gridRows) * cellH + CGFloat(max(gridRows - 1, 0)) * t.stackerGapY
             + 2 * cellH + t.stackerGapY + cellH + 2 * t.sectionSpacing
         let docH = contentH + Self.lettersDocTopPad + Self.lettersDocBottomPad
 
@@ -1296,8 +1369,9 @@ final class StackerPanel: NSObject {
             NSLayoutConstraint.activate([
                 lettersColumn.leadingAnchor.constraint(equalTo: lettersDocument.leadingAnchor),
                 lettersColumn.trailingAnchor.constraint(equalTo: lettersDocument.trailingAnchor),
-                lettersColumn.topAnchor.constraint(equalTo: lettersDocument.topAnchor,
-                                                   constant: Self.lettersDocTopPad),
+                lettersColumn.topAnchor.constraint(
+                    equalTo: lettersDocument.topAnchor,
+                    constant: Self.lettersDocTopPad),
             ])
         }
         if lettersScroll.documentView !== lettersDocument {
@@ -1412,12 +1486,20 @@ final class StackerPanel: NSObject {
     func refresh() {
         guard panel != nil else { return }
         // Chosen letters, top to bottom; clicking one removes it.
-        for v in layersRow.arrangedSubviews { layersRow.removeArrangedSubview(v); v.removeFromSuperview() }
-        let example = Dictionary(uniqueKeysWithValues: (model.alphabet.consonants + model.alphabet.subjoinedOnly).map { ($0.key, $0.example) })
+        for v in layersRow.arrangedSubviews {
+            layersRow.removeArrangedSubview(v)
+            v.removeFromSuperview()
+        }
+        let example = Dictionary(
+            uniqueKeysWithValues: (model.alphabet.consonants + model.alphabet.subjoinedOnly).map {
+                ($0.key, $0.example)
+            })
         let compose = Theme.current.usesComposeLayout
         for (i, key) in model.layers.enumerated() {
-            let b = BubbleButton(glyph: example[key] ?? key, caption: key, glyphSize: compose ? 12 : (compact ? 15 : 17),
-                                 tip: "Remove \(key)", label: "Remove \(key), position \(i + 1)") { [weak self] in
+            let b = BubbleButton(
+                glyph: example[key] ?? key, caption: key, glyphSize: compose ? 12 : (compact ? 15 : 17),
+                tip: "Remove \(key)", label: "Remove \(key), position \(i + 1)"
+            ) { [weak self] in
                 self?.model.removeLayer(at: i)
                 self?.refresh()
             }
@@ -1432,7 +1514,8 @@ final class StackerPanel: NSObject {
         layersRow.isHidden = model.layers.isEmpty
         layersScroll.isHidden = compose && model.layers.isEmpty
         if compose {
-            layersRow.frame = NSRect(x: 0, y: 0, width: max(layersRow.fittingSize.width, Theme.current.composeColumnWidth), height: 22)
+            layersRow.frame = NSRect(
+                x: 0, y: 0, width: max(layersRow.fittingSize.width, Theme.current.composeColumnWidth), height: 22)
             layersScroll.documentView = layersRow
         }
         typedRowHidden = model.typed.isEmpty
@@ -1446,23 +1529,35 @@ final class StackerPanel: NSObject {
             b.paint()
             if compose, b.filled { revealAlphabetCell(b) }
         }
-        for (v, b) in vowelButtons { b.filled = v == model.vowel; b.paint() }
-        for (m, b) in markButtons { b.filled = model.marks.contains(m); b.paint() }
+        for (v, b) in vowelButtons {
+            b.filled = v == model.vowel
+            b.paint()
+        }
+        for (m, b) in markButtons {
+            b.filled = model.marks.contains(m)
+            b.paint()
+        }
 
-        var shortest = "", canonical = "", codes = "", notes = "", shown = ""
+        var shortest = ""
+        var canonical = ""
+        var codes = ""
+        var notes = ""
+        var shown = ""
         var previewInk = Theme.current.ink
         switch model.result {
         case .empty:
             shown = "ཀྵ"
             previewInk = Theme.current.ink.withAlphaComponent(0.25)
         case .built(let b):
-            shown = b.text; shortest = b.shortest
+            shown = b.text
+            shortest = b.shortest
             canonical = b.shortest == b.canonical ? "" : "full: \(b.canonical)"
             codes = b.codePoints
             notes = b.notes.prefix(2).joined(separator: "\n")
             previewInk = Theme.current.ink
         case .failed(let why):
-            shown = "∅"; notes = why
+            shown = "∅"
+            notes = why
             previewInk = Theme.current.ink.withAlphaComponent(0.25)
         }
         preview.stringValue = shown
@@ -1474,7 +1569,8 @@ final class StackerPanel: NSObject {
         canonicalLabel.stringValue = canonical
         codesLabel.stringValue = codes
         notesLabel.stringValue = notes
-        let defaultHint = compose
+        let defaultHint =
+            compose
             ? "Type a letter · Space adds · Return inserts · Esc closes"
             : "Type a letter, Space adds it, Return inserts, Esc closes."
         let hint = model.hint.isEmpty && model.result == .empty ? defaultHint : model.hint

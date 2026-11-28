@@ -27,8 +27,7 @@ void SetDword(const wchar_t *name, DWORD value) {
 std::wstring GetString(const wchar_t *name, const wchar_t *defaultValue) {
     wchar_t buf[256] = {};
     DWORD size = sizeof(buf);
-    LONG err =
-        RegGetValueW(HKEY_CURRENT_USER, kRoot, name, RRF_RT_REG_SZ, nullptr, buf, &size);
+    LONG err = RegGetValueW(HKEY_CURRENT_USER, kRoot, name, RRF_RT_REG_SZ, nullptr, buf, &size);
     if (err != ERROR_SUCCESS || buf[0] == 0) return defaultValue ? defaultValue : L"";
     return buf;
 }
@@ -173,14 +172,19 @@ bool GetSettingText(const wchar_t *name, std::wstring *out) {
     }
     case NamedSetting::Kind::Tri: {
         int t = GetTri(name);
-        if (t < 0) *out = L"0";
-        else *out = t == 1 ? L"2" : L"1";
+        if (t < 0)
+            *out = L"0";
+        else
+            *out = t == 1 ? L"2" : L"1";
         return true;
     }
     case NamedSetting::Kind::String:
-        if (_wcsicmp(name, kStyle) == 0) *out = Style();
-        else if (_wcsicmp(name, kLatinLayout) == 0) *out = LatinLayout();
-        else *out = GetString(name, L"");
+        if (_wcsicmp(name, kStyle) == 0)
+            *out = Style();
+        else if (_wcsicmp(name, kLatinLayout) == 0)
+            *out = LatinLayout();
+        else
+            *out = GetString(name, L"");
         return true;
     }
     return false;

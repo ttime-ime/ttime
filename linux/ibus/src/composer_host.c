@@ -41,7 +41,7 @@ static void save_mode(void) {
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     GKeyFile *kf = g_key_file_new();
-    g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);  /* keep "start" */
+    g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL); /* keep "start" */
     g_key_file_set_integer(kf, "mode", "lock", ttime_mode_lock_get(mode_lock));
     g_key_file_set_integer(kf, "mode", "last", ttime_mode_lock_get_last(mode_lock));
     if (!g_key_file_save_to_file(kf, path, NULL)) g_warning("T-Time: could not save %s", path);
@@ -57,13 +57,20 @@ static double now_sec(void) { return (double)g_get_monotonic_time() / 1e6; }
 /* Modifier and lock keys on their own: they change no text and must not commit. */
 static bool is_modifier_only(uint32_t keyval) {
     switch (keyval) {
-    case IBUS_KEY_Control_L: case IBUS_KEY_Control_R:
-    case IBUS_KEY_Alt_L: case IBUS_KEY_Alt_R:
-    case IBUS_KEY_Meta_L: case IBUS_KEY_Meta_R:
-    case IBUS_KEY_Super_L: case IBUS_KEY_Super_R:
-    case IBUS_KEY_Hyper_L: case IBUS_KEY_Hyper_R:
+    case IBUS_KEY_Control_L:
+    case IBUS_KEY_Control_R:
+    case IBUS_KEY_Alt_L:
+    case IBUS_KEY_Alt_R:
+    case IBUS_KEY_Meta_L:
+    case IBUS_KEY_Meta_R:
+    case IBUS_KEY_Super_L:
+    case IBUS_KEY_Super_R:
+    case IBUS_KEY_Hyper_L:
+    case IBUS_KEY_Hyper_R:
     case IBUS_KEY_ISO_Level3_Shift:
-    case IBUS_KEY_Caps_Lock: case IBUS_KEY_Num_Lock: case IBUS_KEY_Scroll_Lock:
+    case IBUS_KEY_Caps_Lock:
+    case IBUS_KEY_Num_Lock:
+    case IBUS_KEY_Scroll_Lock:
         return true;
     default:
         return false;
@@ -76,15 +83,26 @@ static const guint kChordMask =
 /* Maps a keysym to a TTIME_KEY_* kind; for TTIME_KEY_TEXT writes one character. */
 static int map_key(uint32_t keyval, uint32_t modifiers, char *utf8, int utf8_cap) {
     switch (keyval) {
-    case IBUS_KEY_BackSpace: return TTIME_KEY_BACKSPACE;
-    case IBUS_KEY_Escape: return TTIME_KEY_ESCAPE;
-    case IBUS_KEY_Return: case IBUS_KEY_KP_Enter: return TTIME_KEY_ENTER;
-    case IBUS_KEY_Tab: case IBUS_KEY_ISO_Left_Tab: return TTIME_KEY_TAB;
-    case IBUS_KEY_Up: return TTIME_KEY_UP;
-    case IBUS_KEY_Down: return TTIME_KEY_DOWN;
-    case IBUS_KEY_Left: return TTIME_KEY_LEFT;
-    case IBUS_KEY_Right: return TTIME_KEY_RIGHT;
-    default: break;
+    case IBUS_KEY_BackSpace:
+        return TTIME_KEY_BACKSPACE;
+    case IBUS_KEY_Escape:
+        return TTIME_KEY_ESCAPE;
+    case IBUS_KEY_Return:
+    case IBUS_KEY_KP_Enter:
+        return TTIME_KEY_ENTER;
+    case IBUS_KEY_Tab:
+    case IBUS_KEY_ISO_Left_Tab:
+        return TTIME_KEY_TAB;
+    case IBUS_KEY_Up:
+        return TTIME_KEY_UP;
+    case IBUS_KEY_Down:
+        return TTIME_KEY_DOWN;
+    case IBUS_KEY_Left:
+        return TTIME_KEY_LEFT;
+    case IBUS_KEY_Right:
+        return TTIME_KEY_RIGHT;
+    default:
+        break;
     }
 
     /* Shortcuts belong to the application. Ctrl+Alt together is AltGr on some
@@ -154,9 +172,9 @@ static bool handle_shift(ComposerHost *h, bool left, bool is_key_down, uint32_t 
         ttime_mode_lock *lock = shared_mode_lock();
         const int want = ttime_mode_lock_left_tap(lock, kind, ttime_composer_is_latin(h->composer));
         if (want >= 0) *out = ttime_composer_set_latin(h->composer, want == 1);
-        save_mode();  /* the last mode, and a lock set or cleared by a double tap */
+        save_mode(); /* the last mode, and a lock set or cleared by a double tap */
     }
-    return false;  /* the application sees every Shift event */
+    return false; /* the application sees every Shift event */
 }
 
 bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifiers,

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SWIFTFLAGS, BINS, HELPERS and TOOL_BINS are space-separated lists, split on purpose.
+# shellcheck disable=SC2086
 # Builds the macOS input method into build/macos/T-Time.app, T-Time Tools into
 # build/macos/T-Time Tools.app, and runs the Swift tests. Needs Xcode command
 # line tools and a Rust toolchain. Does not install anything; see macos/README.md.

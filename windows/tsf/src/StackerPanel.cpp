@@ -33,9 +33,8 @@ struct Preset {
 };
 
 constexpr Preset kPresets[] = {
-    {L"kṣa", "k Sh"},     {L"jña", "j ny"},      {L"ṣṭha", "Sh Th"},
-    {L"stra", "s t r"},   {L"ddhya", "d dh y"},  {L"kṣma", "k Sh m"},
-    {L"rgya", "r g y"},   {L"bsgrub", "b s g r"},
+    {L"kṣa", "k Sh"},     {L"jña", "j ny"},    {L"ṣṭha", "Sh Th"}, {L"stra", "s t r"},
+    {L"ddhya", "d dh y"}, {L"kṣma", "k Sh m"}, {L"rgya", "r g y"}, {L"bsgrub", "b s g r"},
 };
 
 // Letters of one alphabet array: [{"key":"k","example":"ཀ"}, …].
@@ -81,8 +80,7 @@ void DrawFramed(HDC hdc, const RECT &rc, bool fillHighlight) {
 
 StackerPanel *StackerPanel::hookOwner_ = nullptr;
 
-StackerPanel::StackerPanel()
-    : stacker_(ttime_stacker_new(ttime_settings::OutputPrecomposed())) {}
+StackerPanel::StackerPanel() : stacker_(ttime_stacker_new(ttime_settings::OutputPrecomposed())) {}
 
 StackerPanel::~StackerPanel() {
     RemoveKeyHook();
@@ -134,8 +132,10 @@ void StackerPanel::Hide() {
 }
 
 void StackerPanel::ToggleNear(POINT nearScreen) {
-    if (IsVisible()) Hide();
-    else ShowNear(nearScreen);
+    if (IsVisible())
+        Hide();
+    else
+        ShowNear(nearScreen);
 }
 
 void StackerPanel::EnsureWindow() {
@@ -306,9 +306,8 @@ void StackerPanel::Place(POINT nearScreen) {
     const int gridW = kPad * 2 + kCols * kCellW + (kCols - 1) * kGap;
     const int vowelRows = 1;
     const int markRows = marks_.empty() ? 0 : 1;
-    const int h = kHeaderH + kPreviewH + kPresetH + kPad +
-                  consRows * (kCellH + kGap) + kPad + vowelRows * (kCellH + kGap) + 4 +
-                  markRows * (kCellH + kGap) + kFooterH + kPad;
+    const int h = kHeaderH + kPreviewH + kPresetH + kPad + consRows * (kCellH + kGap) + kPad +
+                  vowelRows * (kCellH + kGap) + 4 + markRows * (kCellH + kGap) + kFooterH + kPad;
     const int w = gridW;
 
     RebuildHits(w);
@@ -482,8 +481,7 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
         RECT header = {kPad, 4, rc.right - 60, kHeaderH};
         SetTextColor(hdc, GetSysColor(COLOR_GRAYTEXT));
-        DrawTextW(hdc, L"Stacker", -1, &header,
-                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        DrawTextW(hdc, L"Stacker", -1, &header, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
         HFONT glyphFont = MakeGlyphFont(26);
         HFONT smallGlyph = MakeGlyphFont(20);
@@ -531,8 +529,8 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                 const bool match =
                     !self->stacker_ || ttime_stacker_matches(self->stacker_, L.key.c_str());
                 DrawFramed(hdc, h.rc, false);
-                SetTextColor(hdc, match ? GetSysColor(COLOR_WINDOWTEXT)
-                                        : GetSysColor(COLOR_GRAYTEXT));
+                SetTextColor(hdc,
+                             match ? GetSysColor(COLOR_WINDOWTEXT) : GetSysColor(COLOR_GRAYTEXT));
                 RECT glyphRc = h.rc;
                 glyphRc.bottom = h.rc.top + 30;
                 if (glyphFont) SelectObject(hdc, glyphFont);
@@ -612,8 +610,7 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         SelectObject(hdc, uiFont);
         SetTextColor(hdc, GetSysColor(COLOR_GRAYTEXT));
         RECT layerRc = {kPad, kHeaderH + 28, rc.right - 230, kHeaderH + kPreviewH};
-        std::wstring layerText =
-            self->layersLine_.empty() ? L"(empty)" : self->layersLine_;
+        std::wstring layerText = self->layersLine_.empty() ? L"(empty)" : self->layersLine_;
         if (!self->shortest_.empty()) {
             layerText += L"  ·  ";
             layerText += self->shortest_;

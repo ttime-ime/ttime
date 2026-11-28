@@ -18,7 +18,8 @@ final class DraggableView: NSView {
         guard let hit = super.hitTest(point) else { return nil }
         var v: NSView? = hit
         while let view = v, view !== self {
-            if view is NSButton || view is ResizeGrip || view is OwnsMouse { return hit }  // buttons and the grip keep their clicks
+            // Buttons and the grip keep their clicks.
+            if view is NSButton || view is ResizeGrip || view is OwnsMouse { return hit }
             v = view.superview
         }
         return self
@@ -32,8 +33,10 @@ final class DraggableView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard let window = window, let start = dragStart else { return }
         let now = NSEvent.mouseLocation
-        window.setFrameOrigin(NSPoint(x: start.origin.x + now.x - start.mouse.x,
-                                      y: start.origin.y + now.y - start.mouse.y))
+        window.setFrameOrigin(
+            NSPoint(
+                x: start.origin.x + now.x - start.mouse.x,
+                y: start.origin.y + now.y - start.mouse.y))
     }
 
     override func mouseUp(with event: NSEvent) { dragStart = nil }
@@ -115,7 +118,10 @@ final class Toolbar: NSObject {
     func show(_ state: State) {
         pendingHide?.cancel()
         self.state = state
-        guard !Self.isHidden else { hideNow(); return }
+        guard !Self.isHidden else {
+            hideNow()
+            return
+        }
         let panel = ensurePanel()
         render()
         if !panel.isVisible { place(panel) }
@@ -161,15 +167,19 @@ final class Toolbar: NSObject {
         bar.translatesAutoresizingMaskIntoConstraints = false
 
         let logo = NSImageView()
-        logo.image = Bundle.main.image(forResource: t.brutal ? (Theme.systemIsDark ? "toolbar-logo-brutal-dark" : "toolbar-logo-brutal") : "toolbar-logo")
+        logo.image = Bundle.main.image(
+            forResource: t.brutal
+                ? (Theme.systemIsDark ? "toolbar-logo-brutal-dark" : "toolbar-logo-brutal") : "toolbar-logo")
         logo.imageScaling = .scaleProportionallyUpOrDown
         logo.setAccessibilityLabel("T-Time, Tibetan input method")
         logo.translatesAutoresizingMaskIntoConstraints = false
 
-        tibetanButton = modeButton("བོད", action: #selector(tibetanClicked),
-                                   tip: "Tibetan (EWTS)", label: "Tibetan")
-        latinButton = modeButton("A", action: #selector(latinClicked),
-                                 tip: "Latin: typed text passes through unchanged", label: "Latin")
+        tibetanButton = modeButton(
+            "བོད", action: #selector(tibetanClicked),
+            tip: "Tibetan (EWTS)", label: "Tibetan")
+        latinButton = modeButton(
+            "A", action: #selector(latinClicked),
+            tip: "Latin: typed text passes through unchanged", label: "Latin")
         // A custom pill, not NSSegmentedControl: this panel never becomes key, and
         // native segmented controls draw their selection grey in a non-key window.
         let pill = NSStackView(views: [tibetanButton, latinButton])
@@ -180,7 +190,8 @@ final class Toolbar: NSObject {
         pillBox.wantsLayer = true
         pillBox.layer?.cornerRadius = t.brutal ? t.toolbarRadius : 12 * Self.c
         pillBox.layer?.borderWidth = 1
-        pillBox.layer?.borderColor = t.brutal ? pillBox.resolved(t.controlBorder) : Self.plum.withAlphaComponent(0.4).cgColor
+        pillBox.layer?.borderColor =
+            t.brutal ? pillBox.resolved(t.controlBorder) : Self.plum.withAlphaComponent(0.4).cgColor
         pillBox.layer?.backgroundColor = t.brutal ? NSColor.clear.cgColor : Self.cream.withAlphaComponent(0.55).cgColor
         pillBox.addSubview(pill)
         NSLayoutConstraint.activate([
@@ -198,13 +209,16 @@ final class Toolbar: NSObject {
         lockButton.action = #selector(lockClicked)
         lockButton.setAccessibilityLabel("Lock the input mode")
 
-        symbolsButton = toolButton("༄", action: #selector(symbolsClicked),
-                                   tip: "Symbols (double-tap right Shift)", label: "Symbols")
-        stackerButton = toolButton("ཀྵ", action: #selector(stackerClicked),
-                                   tip: "Stacker", label: "Stacker")
+        symbolsButton = toolButton(
+            "༄", action: #selector(symbolsClicked),
+            tip: "Symbols (double-tap right Shift)", label: "Symbols")
+        stackerButton = toolButton(
+            "ཀྵ", action: #selector(stackerClicked),
+            tip: "Stacker", label: "Stacker")
 
-        dictionaryButton = toolButton("ཚིག", action: #selector(dictionaryClicked),
-                                      tip: "Dictionary (looks up the selection or the last syllable online)", label: "Dictionary")
+        dictionaryButton = toolButton(
+            "ཚིག", action: #selector(dictionaryClicked),
+            tip: "Dictionary (looks up the selection or the last syllable online)", label: "Dictionary")
 
         let controls = NSStackView(views: [pillBox, lockButton, symbolsButton, stackerButton, dictionaryButton])
         controls.orientation = .horizontal
@@ -219,10 +233,12 @@ final class Toolbar: NSObject {
         NSLayoutConstraint.activate([
             logo.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: t.brutal ? 8 : 0),
             // Bubblegum hangs the paw below the bar; brutalist centres the logo on it.
-            t.brutal ? logo.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
-                     : logo.topAnchor.constraint(equalTo: container.topAnchor),
-            t.brutal ? container.bottomAnchor.constraint(equalTo: bar.bottomAnchor)
-                     : logo.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            t.brutal
+                ? logo.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
+                : logo.topAnchor.constraint(equalTo: container.topAnchor),
+            t.brutal
+                ? container.bottomAnchor.constraint(equalTo: bar.bottomAnchor)
+                : logo.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             logo.widthAnchor.constraint(equalToConstant: logoW),
             logo.heightAnchor.constraint(equalToConstant: logoH),
 
@@ -237,9 +253,10 @@ final class Toolbar: NSObject {
         ])
         container.layoutSubtreeIfNeeded()
 
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: container.fittingSize),
-                            styleMask: [.borderless, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
+        let panel = NSPanel(
+            contentRect: NSRect(origin: .zero, size: container.fittingSize),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
         panel.contentView = container
         panel.isFloatingPanel = true
         panel.level = .floating
@@ -251,8 +268,9 @@ final class Toolbar: NSObject {
         panel.appearance = t.appearance
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.setAccessibilityLabel("T-Time toolbar")
-        NotificationCenter.default.addObserver(self, selector: #selector(panelMoved),
-                                               name: NSWindow.didMoveNotification, object: panel)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(panelMoved),
+            name: NSWindow.didMoveNotification, object: panel)
         self.panel = panel
         render()
         return panel
@@ -285,10 +303,12 @@ final class Toolbar: NSObject {
         } else {
             b.layer?.backgroundColor = Self.cream.withAlphaComponent(0.75).cgColor
         }
-        b.attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: 18 * Self.c),
-            .foregroundColor: t.brutal ? t.ink : Self.plum,
-        ])
+        b.attributedTitle = NSAttributedString(
+            string: title,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 18 * Self.c),
+                .foregroundColor: t.brutal ? t.ink : Self.plum,
+            ])
         b.toolTip = tip
         b.setAccessibilityLabel(label)
         b.translatesAutoresizingMaskIntoConstraints = false
@@ -301,10 +321,12 @@ final class Toolbar: NSObject {
         let t = Theme.current
         b.layer?.backgroundColor = selected ? b.resolved(t.brutal ? t.ink : Self.plum) : NSColor.clear.cgColor
         if t.brutal { b.layer?.cornerRadius = t.actionRadius }
-        b.attributedTitle = NSAttributedString(string: b.title, attributes: [
-            .font: NSFont.systemFont(ofSize: 16 * Self.c, weight: .semibold),
-            .foregroundColor: selected ? (t.brutal ? t.paper : NSColor.white) : (t.brutal ? t.ink : Self.plum),
-        ])
+        b.attributedTitle = NSAttributedString(
+            string: b.title,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 16 * Self.c, weight: .semibold),
+                .foregroundColor: selected ? (t.brutal ? t.paper : NSColor.white) : (t.brutal ? t.ink : Self.plum),
+            ])
         b.setAccessibilityValue(selected ? "selected" : "not selected")
     }
 
@@ -316,7 +338,8 @@ final class Toolbar: NSObject {
         lockButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         let tint = Theme.current.brutal ? Theme.current.ink : Self.plum
         lockButton.contentTintColor = state.locked ? tint : tint.withAlphaComponent(0.6)
-        lockButton.toolTip = state.locked
+        lockButton.toolTip =
+            state.locked
             ? "Locked: Shift taps do not switch, and \(state.latin ? "Latin" : "Tibetan") stays across fields and apps. The mode buttons still work. Click to unlock."
             : "Lock this mode across fields and apps (or double-tap left Shift)"
         symbolsButton.isEnabled = openSymbols != nil
@@ -329,8 +352,14 @@ final class Toolbar: NSObject {
 
     // MARK: Actions
 
-    @objc private func tibetanClicked() { chooseMode?(false); render() }
-    @objc private func latinClicked() { chooseMode?(true); render() }
+    @objc private func tibetanClicked() {
+        chooseMode?(false)
+        render()
+    }
+    @objc private func latinClicked() {
+        chooseMode?(true)
+        render()
+    }
     @objc private func lockClicked() { toggleLock?() }
     @objc private func symbolsClicked() { openSymbols?() }
     @objc private func stackerClicked() { openStacker?() }

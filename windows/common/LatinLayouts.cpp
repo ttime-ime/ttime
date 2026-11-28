@@ -39,8 +39,8 @@ std::wstring LayoutDisplayName(const wchar_t *klid) {
     path += klid;
     wchar_t name[256] = {};
     DWORD size = sizeof(name);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, path.c_str(), L"Layout Text", RRF_RT_REG_SZ, nullptr,
-                     name, &size) == ERROR_SUCCESS &&
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, path.c_str(), L"Layout Text", RRF_RT_REG_SZ, nullptr, name,
+                     &size) == ERROR_SUCCESS &&
         name[0]) {
         return name;
     }
@@ -65,8 +65,8 @@ HKL LoadLayoutOnce(const std::wstring &klid) {
 std::vector<LatinLayoutInfo> EnumerateLatinLayouts() {
     std::vector<LatinLayoutInfo> out;
     HKEY profile = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\International\\User Profile", 0,
-                      KEY_READ, &profile) != ERROR_SUCCESS) {
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\International\\User Profile", 0, KEY_READ,
+                      &profile) != ERROR_SUCCESS) {
         return out;
     }
 

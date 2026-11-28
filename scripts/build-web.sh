@@ -25,7 +25,7 @@ wasm-bindgen --target web --out-dir "$OUT/pkg" --no-typescript \
   target/wasm32-unknown-unknown/release/ttime_wasm.wasm
 mkdir -p "$OUT/fixtures"
 cp crates/ttime-core/tests/fixtures/*.tsv "$OUT/fixtures/"
-ls "$OUT/fixtures" | grep '\.tsv$' > "$OUT/fixtures/index.txt"
+(cd "$OUT/fixtures" && printf '%s\n' *.tsv) > "$OUT/fixtures/index.txt"
 printf 'ttime commit: %s\nbuilt: %s\n' "$TTIME_GIT_SHA" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$OUT/BUILD_INFO"
 # The playground repository stamps its own pages; a scratch directory (CI) has no stamp.py.
 [ ! -f "$OUT/stamp.py" ] || python3 -I "$OUT/stamp.py"

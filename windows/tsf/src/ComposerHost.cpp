@@ -19,10 +19,17 @@ bool Down(int vk) { return (GetKeyState(vk) & 0x8000) != 0; }
 // the composition (on macOS they arrive as flag changes, not keys).
 bool IsModifierOnly(WPARAM vk) {
     switch (vk) {
-    case VK_CONTROL: case VK_LCONTROL: case VK_RCONTROL:
-    case VK_MENU: case VK_LMENU: case VK_RMENU:
-    case VK_LWIN: case VK_RWIN:
-    case VK_CAPITAL: case VK_NUMLOCK: case VK_SCROLL:
+    case VK_CONTROL:
+    case VK_LCONTROL:
+    case VK_RCONTROL:
+    case VK_MENU:
+    case VK_LMENU:
+    case VK_RMENU:
+    case VK_LWIN:
+    case VK_RWIN:
+    case VK_CAPITAL:
+    case VK_NUMLOCK:
+    case VK_SCROLL:
         return true;
     default:
         return false;
@@ -37,15 +44,24 @@ bool IsModifierOnly(WPARAM vk) {
 // from lParam (the physical key) and map it through the Latin HKL first.
 int MapKey(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, char *utf8, int utf8Cap) {
     switch (vkMsg) {
-    case VK_BACK: return TTIME_KEY_BACKSPACE;
-    case VK_ESCAPE: return TTIME_KEY_ESCAPE;
-    case VK_RETURN: return TTIME_KEY_ENTER;
-    case VK_TAB: return TTIME_KEY_TAB;
-    case VK_UP: return TTIME_KEY_UP;
-    case VK_DOWN: return TTIME_KEY_DOWN;
-    case VK_LEFT: return TTIME_KEY_LEFT;
-    case VK_RIGHT: return TTIME_KEY_RIGHT;
-    default: break;
+    case VK_BACK:
+        return TTIME_KEY_BACKSPACE;
+    case VK_ESCAPE:
+        return TTIME_KEY_ESCAPE;
+    case VK_RETURN:
+        return TTIME_KEY_ENTER;
+    case VK_TAB:
+        return TTIME_KEY_TAB;
+    case VK_UP:
+        return TTIME_KEY_UP;
+    case VK_DOWN:
+        return TTIME_KEY_DOWN;
+    case VK_LEFT:
+        return TTIME_KEY_LEFT;
+    case VK_RIGHT:
+        return TTIME_KEY_RIGHT;
+    default:
+        break;
     }
 
     // Shortcuts (Ctrl+S, Alt+F) belong to the application. Ctrl+Alt together is
@@ -124,7 +140,8 @@ void ComposerHost::AttachLexiconIfWanted() {
     if (!suggestions_ || !ttime_composer_is_latin(composer_)) return;
     if (ttime_composer_has_suggester(composer_)) return;
     SanskritLexicon::EnsureLoading();
-    if (const ttime_lexicon *lex = SanskritLexicon::Get()) ttime_composer_set_lexicon(composer_, lex);
+    if (const ttime_lexicon *lex = SanskritLexicon::Get())
+        ttime_composer_set_lexicon(composer_, lex);
 }
 
 void ComposerHost::SetLatin(bool latin, ttime_outcome *out) {
@@ -222,7 +239,8 @@ bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_
     if (isKeyDown) {
         // An auto-repeat of a Shift already down is not a new press.
         if (!ttime_shift_tap_held(shiftTap_, side)) {
-            ttime_shift_tap_press(shiftTap_, side, timeSec, chord, ttime_shift_tap_held(shiftTap_, 1 - side));
+            ttime_shift_tap_press(shiftTap_, side, timeSec, chord,
+                                  ttime_shift_tap_held(shiftTap_, 1 - side));
         }
         return false;  // never take Shift: the application must see it
     }
@@ -233,7 +251,8 @@ bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_
         ttime_settings::DebugLogA(line);
     }
     if (kind != 0 && left) {
-        const int want = ttime_mode_lock_left_tap(modeLock_, kind, ttime_composer_is_latin(composer_));
+        const int want =
+            ttime_mode_lock_left_tap(modeLock_, kind, ttime_composer_is_latin(composer_));
         if (want >= 0) {
             *out = ttime_composer_set_latin(composer_, want == 1);
             ttime_settings::DebugLog(want == 1 ? L"shift-tap latin" : L"shift-tap tibetan");

@@ -16,12 +16,14 @@ This is evidence, not authority: the interpreter covers only what the
 keyboard uses, and Keyman converts at vowels and spaces while T-Time converts
 a whole string, so partial-input behaviour is not compared.
 """
+
 import re
 import subprocess
 import sys
 
 TOKEN = re.compile(
-    r'''"[^"]*"|'[^']*'|any\(\w+\)|index\(\w+\s*,\s*\d+\)|U\+[0-9A-Fa-f]+|\[[^\]]*\]|nul|\+|>|\w+\(\w+\)''')
+    r""""[^"]*"|'[^']*'|any\(\w+\)|index\(\w+\s*,\s*\d+\)|U\+[0-9A-Fa-f]+|\[[^\]]*\]|nul|\+|>|\w+\(\w+\)"""
+)
 
 
 def unquote(tok):
@@ -54,7 +56,7 @@ def load(path):
         if "+" not in toks or ">" not in toks:
             continue
         plus, gt = toks.index("+"), toks.index(">")
-        ctx, key, out = toks[:plus], toks[plus + 1:gt], toks[gt + 1:]
+        ctx, key, out = toks[:plus], toks[plus + 1 : gt], toks[gt + 1 :]
         if len(key) != 1 or not key[0].startswith('"') or '"' in unquote(key[0]):
             continue  # virtual keys and the Backspace help rules
         rules.append((ctx, unquote(key[0]), out))
@@ -94,11 +96,11 @@ def type_keys(compiled, text):
         for items, length, outs in compiled.get(ch, []):
             if length > len(buf):
                 continue
-            window = buf[len(buf) - length:] if length else ""
+            window = buf[len(buf) - length :] if length else ""
             matched, picks = True, {}
             for kind, val, pos in items:
                 if kind == "str":
-                    if window[pos:pos + len(val)] != val:
+                    if window[pos : pos + len(val)] != val:
                         matched = False
                         break
                 else:
@@ -116,7 +118,7 @@ def type_keys(compiled, text):
                 else:
                     ref = picks[o[1]] if o[1] is not None else next(iter(picks.values()))
                     produced += ref[0][ref[1]]
-            buf = buf[:len(buf) - length] + produced
+            buf = buf[: len(buf) - length] + produced
             break
         else:
             buf += ch
@@ -128,11 +130,12 @@ def main():
     stores, rules = load(kmn)
     compiled = compile_rules(stores, rules)
     words = [l.rstrip("\n") for l in sys.stdin if l.strip()]
-    ours = subprocess.run([cli], input="\n".join(w + " " for w in words) + "\n",
-                          capture_output=True, text=True).stdout.split("\n")
+    ours = subprocess.run(
+        [cli], input="\n".join(w + " " for w in words) + "\n", capture_output=True, text=True
+    ).stdout.split("\n")
     esc = lambda s: " ".join(f"{ord(c):04X}" for c in s)
     same = 0
-    for w, o in zip(words, ours):
+    for w, o in zip(words, ours, strict=False):
         k = type_keys(compiled, w + " ")
         if k == o:
             same += 1

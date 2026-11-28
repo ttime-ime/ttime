@@ -47,8 +47,11 @@ final class SymbolsModel {
 
     func setCategory(_ c: String?) {
         change {
-            if let c = c { c.withCString { ttime_symbols_model_set_category(ptr, $0) } }
-            else { ttime_symbols_model_set_category(ptr, nil) }
+            if let c = c {
+                c.withCString { ttime_symbols_model_set_category(ptr, $0) }
+            } else {
+                ttime_symbols_model_set_category(ptr, nil)
+            }
         }
     }
 
@@ -80,11 +83,13 @@ final class SymbolsModel {
         hint = obj["hint"] as? String ?? ""
         results = (obj["results"] as? [[String: Any]] ?? []).compactMap { d in
             guard let id = d["id"] as? String, let cat = d["category"] as? String,
-                  let text = d["text"] as? String else { return nil }
-            return SymbolEntry(id: id, category: cat, text: text, ewts: d["ewts"] as? String,
-                               name: d["name"] as? String ?? "", label: d["label"] as? String ?? "",
-                               note: d["note"] as? String ?? "", codePoints: d["codePoints"] as? String ?? "",
-                               display: d["display"] as? String ?? text)
+                let text = d["text"] as? String
+            else { return nil }
+            return SymbolEntry(
+                id: id, category: cat, text: text, ewts: d["ewts"] as? String,
+                name: d["name"] as? String ?? "", label: d["label"] as? String ?? "",
+                note: d["note"] as? String ?? "", codePoints: d["codePoints"] as? String ?? "",
+                display: d["display"] as? String ?? text)
         }
     }
 }

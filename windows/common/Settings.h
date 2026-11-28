@@ -47,16 +47,16 @@ bool GetBool(const wchar_t *name, bool defaultValue);
 void SetBool(const wchar_t *name, bool value);
 
 // Convenience getters with macOS-matching defaults.
-bool StartLatin();          // StartMode == Latin
-bool OutputPrecomposed();   // default false
-bool SanskritSuggestions(); // default true
-bool AccentPalette();       // default true
-bool ShowToolbar();         // default true
-bool DebugKeys();           // default false
-bool UpdateInBackground();  // default true
-bool UpdateAutoCheck();     // default true
-bool UpdatePrereleases();   // default false
-std::wstring Style();       // "bubblegum" or "brutal"
+bool StartLatin();           // StartMode == Latin
+bool OutputPrecomposed();    // default false
+bool SanskritSuggestions();  // default true
+bool AccentPalette();        // default true
+bool ShowToolbar();          // default true
+bool DebugKeys();            // default false
+bool UpdateInBackground();   // default true
+bool UpdateAutoCheck();      // default true
+bool UpdatePrereleases();    // default false
+std::wstring Style();        // "bubblegum" or "brutal"
 // Empty or "auto" means pick from the language list; otherwise an 8-digit KLID.
 std::wstring LatinLayout();
 

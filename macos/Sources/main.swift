@@ -1,6 +1,6 @@
+import Carbon
 import Cocoa
 import InputMethodKit
-import Carbon
 
 /// `TTime --register`: tells macOS about the installed input source and enables it,
 /// without selecting it, so an install or update shows up without a logout. Run by the

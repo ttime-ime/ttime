@@ -21,8 +21,9 @@ final class AccentPanel {
 
     private func ensurePanel() -> NSPanel {
         if let p = panel { return p }
-        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                        backing: .buffered, defer: true)
+        let p = NSPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true)
         p.level = .popUpMenu
         p.isFloatingPanel = true
         p.hidesOnDeactivate = false
@@ -45,7 +46,9 @@ final class AccentPanel {
     func show(_ options: [String], selected: Int?, near rect: NSRect) {
         let p = ensurePanel()
         content.subviews.forEach { $0.removeFromSuperview() }
-        let cellW: CGFloat = 40, cellH: CGFloat = 52, pad: CGFloat = 4
+        let cellW: CGFloat = 40
+        let cellH: CGFloat = 52
+        let pad: CGFloat = 4
         let width = cellW * CGFloat(options.count) + pad * 2
         let height = cellH + pad * 2
         for (i, o) in options.enumerated() {
@@ -66,7 +69,8 @@ final class AccentPanel {
             number.alignment = .center
             number.textColor = on ? .white : .secondaryLabelColor
             number.frame = NSRect(x: 0, y: 3, width: cellW, height: 14)
-            cell.addSubview(letter); cell.addSubview(number)
+            cell.addSubview(letter)
+            cell.addSubview(number)
             content.addSubview(cell)
             // The click catcher sits over the letter and number, so they cannot swallow it.
             let hit = ClickableView(frame: cell.frame)

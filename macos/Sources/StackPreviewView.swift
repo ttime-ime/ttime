@@ -65,9 +65,12 @@ final class StackPreviewView: NSView {
         fittedInk = inkSize
 
         let font = TibetanFont.font(best)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
-            .font: font, .foregroundColor: ink,
-        ]))
+        let line = CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: text,
+                attributes: [
+                    .font: font, .foregroundColor: ink,
+                ]))
         // Ink bounds relative to the typographic origin (baseline at 0,0), measured offscreen.
         let inkRect = measureInkRect(text, size: best)
         let slack = max(0, area.height - inkRect.height)
@@ -92,16 +95,21 @@ final class StackPreviewView: NSView {
     /// Ink image bounds relative to baseline origin (0,0) in an identity CTM.
     private func measureInkRect(_ s: String, size: CGFloat) -> CGRect {
         let font = TibetanFont.font(size)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [
-            .font: font, .foregroundColor: NSColor.black,
-        ]))
+        let line = CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: s,
+                attributes: [
+                    .font: font, .foregroundColor: NSColor.black,
+                ]))
         let w = max(ceil(size * 8), 160)
         let h = max(ceil(size * 6), 160)
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(w * 2), pixelsHigh: Int(h * 2),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ) else { return .zero }
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(w * 2), pixelsHigh: Int(h * 2),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            )
+        else { return .zero }
         rep.size = NSSize(width: w, height: h)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
@@ -111,7 +119,8 @@ final class StackPreviewView: NSView {
         ctx.scaleBy(x: 2, y: 2)
         ctx.textMatrix = .identity
         // Baseline at a known point; return bounds relative to that point.
-        let ox = w * 0.5, oy = h * 0.45
+        let ox = w * 0.5
+        let oy = h * 0.45
         ctx.translateBy(x: ox, y: oy)
         let b = CTLineGetImageBounds(line, ctx)
         return CGRect(x: b.minX, y: b.minY, width: b.width, height: b.height)
@@ -119,17 +128,22 @@ final class StackPreviewView: NSView {
 
     private func measureInk(_ s: String, size: CGFloat) -> CGSize {
         let font = TibetanFont.font(size)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [
-            .font: font, .foregroundColor: NSColor.black,
-        ]))
+        let line = CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: s,
+                attributes: [
+                    .font: font, .foregroundColor: NSColor.black,
+                ]))
         // Offscreen context so image bounds are meaningful.
         let w = max(ceil(size * 8), 120)
         let h = max(ceil(size * 6), 120)
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(w * 2), pixelsHigh: Int(h * 2),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ) else { return .zero }
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(w * 2), pixelsHigh: Int(h * 2),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            )
+        else { return .zero }
         rep.size = NSSize(width: w, height: h)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }

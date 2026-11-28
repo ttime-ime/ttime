@@ -5,15 +5,21 @@ import AppKit
 final class ConvertService: NSObject {
     static let shared = ConvertService()
 
-    @objc func convertAuto(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+    @objc func convertAuto(
+        _ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
         run(.auto, pboard: pboard, error: error)
     }
 
-    @objc func convertToTibetan(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+    @objc func convertToTibetan(
+        _ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
         run(.toTibetan, pboard: pboard, error: error)
     }
 
-    @objc func convertToWylie(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+    @objc func convertToWylie(
+        _ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
         run(.toWylie, pboard: pboard, error: error)
     }
 
@@ -25,9 +31,12 @@ final class ConvertService: NSObject {
         }
     }
 
-    private func run(_ direction: ConvertDirection, pboard: NSPasteboard,
-                     error: AutoreleasingUnsafeMutablePointer<NSString?>) {
-        guard let input = pboard.string(forType: .string) ?? pboard.string(forType: .init("public.utf8-plain-text")) else {
+    private func run(
+        _ direction: ConvertDirection, pboard: NSPasteboard,
+        error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
+        guard let input = pboard.string(forType: .string) ?? pboard.string(forType: .init("public.utf8-plain-text"))
+        else {
             error.pointee = "T-Time Tools: no text on the pasteboard." as NSString
             return
         }

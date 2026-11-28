@@ -1,5 +1,5 @@
-import Foundation
 import CryptoKit
+import Foundation
 
 /// Update logic shared by the input method (which offers updates) and the background
 /// helper (which installs them unattended). Foundation only, so it is testable.
@@ -64,14 +64,17 @@ enum Updater {
         return list.compactMap { d in
             guard let tag = d["tag_name"] as? String else { return nil }
             let assets = (d["assets"] as? [[String: Any]] ?? []).compactMap { a -> ReleaseAsset? in
-                guard let name = a["name"] as? String, let url = a["browser_download_url"] as? String else { return nil }
+                guard let name = a["name"] as? String, let url = a["browser_download_url"] as? String else {
+                    return nil
+                }
                 var digest = (a["digest"] as? String) ?? ""
                 if digest.hasPrefix("sha256:") { digest.removeFirst(7) }
                 return ReleaseAsset(name: name, url: url, sha256: digest.lowercased())
             }
-            return Release(tag: tag, page: d["html_url"] as? String ?? "",
-                           prerelease: d["prerelease"] as? Bool ?? false,
-                           draft: d["draft"] as? Bool ?? false, assets: assets)
+            return Release(
+                tag: tag, page: d["html_url"] as? String ?? "",
+                prerelease: d["prerelease"] as? Bool ?? false,
+                draft: d["draft"] as? Bool ?? false, assets: assets)
         }
     }
 
@@ -81,7 +84,8 @@ enum Updater {
     static func newest(in releases: [Release], than current: String, includePrereleases: Bool = false) -> Release? {
         guard let cur = AppVersion(current) else { return nil }
         let allowPre = cur.isPrerelease || includePrereleases
-        return releases
+        return
+            releases
             .filter { !$0.draft }
             .compactMap { r -> (AppVersion, Release)? in
                 guard let v = AppVersion(r.tag), v > cur else { return nil }
@@ -144,7 +148,8 @@ enum Updater {
     }
 
     static func fetchReleases() throws -> [Release] {
-        let r = run("/usr/bin/curl", ["-fsSL", "--max-time", "30", "-H", "Accept: application/vnd.github+json", releasesURL])
+        let r = run(
+            "/usr/bin/curl", ["-fsSL", "--max-time", "30", "-H", "Accept: application/vnd.github+json", releasesURL])
         guard r.status == 0 else { throw Failure.network("curl exit \(r.status)") }
         return parse(r.out)
     }

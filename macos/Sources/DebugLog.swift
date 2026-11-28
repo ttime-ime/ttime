@@ -46,6 +46,8 @@ final class KeyTiming {
     func report(keyCode: UInt16, marked: Int, state: String) {
         let total = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
         func f(_ v: Double) -> String { String(format: "%.2f", v) }
-        DebugLog.log("timing keyCode=\(keyCode) queue=\(f(queue)) compose=\(f(compose)) insert=\(f(insert)) mark=\(f(mark)) caret=\(f(caret)) panel=\(f(panel)) ours=\(f(total))ms markedLen=\(marked) \(state)")
+        DebugLog.log(
+            "timing keyCode=\(keyCode) queue=\(f(queue)) compose=\(f(compose)) insert=\(f(insert)) mark=\(f(mark)) caret=\(f(caret)) panel=\(f(panel)) ours=\(f(total))ms markedLen=\(marked) \(state)"
+        )
     }
 }

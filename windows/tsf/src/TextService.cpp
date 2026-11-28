@@ -271,7 +271,8 @@ STDMETHODIMP TextService::OnTestKeyDown(ITfContext *pic, WPARAM wParam, LPARAM l
     return HandleKey(pic, wParam, lParam, TRUE, pfEaten, true);
 }
 
-STDMETHODIMP TextService::OnTestKeyUp(ITfContext *pic, WPARAM wParam, LPARAM lParam, BOOL *pfEaten) {
+STDMETHODIMP TextService::OnTestKeyUp(ITfContext *pic, WPARAM wParam, LPARAM lParam,
+                                      BOOL *pfEaten) {
     return HandleKey(pic, wParam, lParam, FALSE, pfEaten, true);
 }
 
@@ -361,7 +362,8 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
             accentHeldVk_ = 0;
             // TSF often never sends auto-repeat; arm a hold timer after the first
             // letter so a long press still opens the strip.
-            if (host_.AccentHoldVk() == wParam && ttime_accent_has_variants(host_.AccentHoldUtf8())) {
+            if (host_.AccentHoldVk() == wParam &&
+                ttime_accent_has_variants(host_.AccentHoldUtf8())) {
                 StartAccentHoldTimer(pic);
             } else {
                 StopAccentHoldTimer();
@@ -618,7 +620,8 @@ int KeyboardHoldDelayMs() {
 }
 }  // namespace
 
-LRESULT CALLBACK TextService::AccentTimerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+LRESULT CALLBACK TextService::AccentTimerWndProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                                 LPARAM lParam) {
     if (msg == WM_TIMER) {
         auto *self = reinterpret_cast<TextService *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         if (self) self->OnAccentHoldTimer();
@@ -639,9 +642,8 @@ void TextService::StartAccentHoldTimer(ITfContext *pic) {
         wc.hInstance = g_hInst;
         wc.lpszClassName = kAccentTimerClass;
         RegisterClassW(&wc);
-        accentTimerHwnd_ =
-            CreateWindowExW(0, kAccentTimerClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
-                            g_hInst, nullptr);
+        accentTimerHwnd_ = CreateWindowExW(0, kAccentTimerClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                                           nullptr, g_hInst, nullptr);
         if (accentTimerHwnd_) {
             SetWindowLongPtrW(accentTimerHwnd_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
         }
@@ -658,9 +660,8 @@ void TextService::StartAccentHoldTimer(ITfContext *pic) {
     accentTimerCtx_ = pic;
     if (accentTimerCtx_) accentTimerCtx_->AddRef();
 
-    accentTimerId_ =
-        SetTimer(accentTimerHwnd_, kAccentHoldTimerId, static_cast<UINT>(KeyboardHoldDelayMs()),
-                 nullptr);
+    accentTimerId_ = SetTimer(accentTimerHwnd_, kAccentHoldTimerId,
+                              static_cast<UINT>(KeyboardHoldDelayMs()), nullptr);
 }
 
 void TextService::StopAccentHoldTimer() {
@@ -1013,7 +1014,8 @@ HRESULT TextService::CommitAt(TfEditCookie ec, ITfContext *pic, const std::wstri
     if (!replacing.empty()) {
         TF_SELECTION sel = {};
         ULONG fetched = 0;
-        if (FAILED(pic->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) || fetched != 1) {
+        if (FAILED(pic->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) ||
+            fetched != 1) {
             return E_FAIL;
         }
         ITfRange *range = sel.range;
@@ -1038,8 +1040,8 @@ HRESULT TextService::CommitAt(TfEditCookie ec, ITfContext *pic, const std::wstri
     ITfInsertAtSelection *insert = nullptr;
     if (FAILED(pic->QueryInterface(IID_ITfInsertAtSelection, (void **)&insert))) return E_FAIL;
     ITfRange *range = nullptr;
-    HRESULT hr = insert->InsertTextAtSelection(ec, 0, text.c_str(), static_cast<LONG>(text.size()),
-                                               &range);
+    HRESULT hr =
+        insert->InsertTextAtSelection(ec, 0, text.c_str(), static_cast<LONG>(text.size()), &range);
     insert->Release();
     if (SUCCEEDED(hr) && range) {
         SelectEnd(ec, pic, range);
@@ -1132,9 +1134,8 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *
     if (pdimFocus == pdimPrevFocus) return S_OK;
     // Clicks on Symbols/Stacker/accents can clear document focus briefly; ignore
     // so we do not reset the composer / hide the toolbar mid-palette.
-    if (!pdimFocus &&
-        (symbols_.IsVisible() || stacker_.IsVisible() || AccentPanel::Instance().IsVisible() ||
-         host_.AccentOpen())) {
+    if (!pdimFocus && (symbols_.IsVisible() || stacker_.IsVisible() ||
+                       AccentPanel::Instance().IsVisible() || host_.AccentOpen())) {
         return S_OK;
     }
 

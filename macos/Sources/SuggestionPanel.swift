@@ -12,8 +12,9 @@ final class SuggestionPanel {
 
     private func ensurePanel() -> NSPanel {
         if let p = panel { return p }
-        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                        backing: .buffered, defer: true)
+        let p = NSPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true)
         p.level = .popUpMenu
         p.isFloatingPanel = true
         p.hidesOnDeactivate = false
@@ -56,7 +57,9 @@ final class SuggestionPanel {
             hint.font = .systemFont(ofSize: 11)
             hint.textColor = .white
             hint.frame = NSRect(x: 8, y: y + 4, width: 16, height: 16)
-            content.addSubview(bg); content.addSubview(label); content.addSubview(hint)
+            content.addSubview(bg)
+            content.addSubview(label)
+            content.addSubview(hint)
             let hit = ClickableView(frame: bg.frame)
             hit.index = i
             hit.onClick = { [weak self] in self?.onPick?($0) }

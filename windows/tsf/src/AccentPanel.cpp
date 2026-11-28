@@ -102,8 +102,8 @@ void AccentPanel::RebuildButtons() {
         wchar_t caption[32] = {};
         swprintf_s(caption, L"%s  %d", options_[i].c_str(), static_cast<int>(i) + 1);
         HWND btn = CreateWindowExW(
-            0, L"BUTTON", caption, WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, kPad + static_cast<int>(i) * kCellW,
-            kPad, kCellW - 2, kCellH - 2, hwnd_,
+            0, L"BUTTON", caption, WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            kPad + static_cast<int>(i) * kCellW, kPad, kCellW - 2, kCellH - 2, hwnd_,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdBase + static_cast<int>(i))), g_hInst,
             nullptr);
         if (btn) {
@@ -121,8 +121,8 @@ void AccentPanel::Show(const std::vector<std::wstring> &options, int selected, P
     EnsureWindow();
     if (!hwnd_) return;
 
-    const bool same = options_ == options && selected_ == selected && !buttons_.empty() &&
-                      IsWindowVisible(hwnd_);
+    const bool same =
+        options_ == options && selected_ == selected && !buttons_.empty() && IsWindowVisible(hwnd_);
     options_ = options;
     selected_ = selected;
     if (selected_ >= static_cast<int>(options_.size())) {

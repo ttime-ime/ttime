@@ -37,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for url in urls where url.scheme == "ttime-tools" {
             var seed: String?
             if let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
-               let item = comps.queryItems?.first(where: { $0.name == "text" }) {
+                let item = comps.queryItems?.first(where: { $0.name == "text" })
+            {
                 seed = item.value
             }
             ConvertWindow.shared.show(seed: seed)

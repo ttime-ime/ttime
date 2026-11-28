@@ -7,6 +7,7 @@ syllables: a consonant run, an optional vowel, suffixes and an optional mark.
 
 Usage: python3 -I scripts/check_nfc.py [count]
 """
+
 import pathlib
 import random
 import subprocess
@@ -14,9 +15,45 @@ import sys
 import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CONS = ["k", "kh", "g", "ng", "c", "ch", "j", "ny", "t", "th", "d", "n", "p", "ph", "b",
-        "m", "ts", "tsh", "dz", "w", "zh", "z", "'", "y", "r", "l", "sh", "s", "h",
-        "T", "D", "N", "gh", "dh", "bh", "f", "v"]
+CONS = [
+    "k",
+    "kh",
+    "g",
+    "ng",
+    "c",
+    "ch",
+    "j",
+    "ny",
+    "t",
+    "th",
+    "d",
+    "n",
+    "p",
+    "ph",
+    "b",
+    "m",
+    "ts",
+    "tsh",
+    "dz",
+    "w",
+    "zh",
+    "z",
+    "'",
+    "y",
+    "r",
+    "l",
+    "sh",
+    "s",
+    "h",
+    "T",
+    "D",
+    "N",
+    "gh",
+    "dh",
+    "bh",
+    "f",
+    "v",
+]
 VOWELS = ["a", "i", "u", "e", "o", "A", "I", "U", "ai", "au", "-i", "-I", "uo", "ui", "ue"]
 MARKS = ["M", "H", "~M", "~M`", "X", "^", "?"]
 
@@ -35,7 +72,11 @@ def syllable(rng):
 def convert(lines, *flags):
     proc = subprocess.run(
         ["cargo", "run", "-q", "-p", "ttime-cli", "--", *flags],
-        input="\n".join(lines) + "\n", capture_output=True, text=True, cwd=ROOT, check=True,
+        input="\n".join(lines) + "\n",
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        check=True,
     )
     return proc.stdout.split("\n")[:-1]
 
@@ -47,7 +88,7 @@ def main():
     default = convert(lines)
     precomposed = convert(lines, "--precomposed")
     bad = 0
-    for src, d, p in zip(lines, default, precomposed):
+    for src, d, p in zip(lines, default, precomposed, strict=False):
         problems = []
         if unicodedata.normalize("NFC", d) != d:
             problems.append("default output is not NFC")

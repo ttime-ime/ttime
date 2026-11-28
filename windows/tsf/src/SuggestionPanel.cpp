@@ -60,9 +60,8 @@ void SuggestionPanel::EnsureWindow() {
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     RegisterClassW(&wc);
 
-    hwnd_ = CreateWindowExW(
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP | WS_BORDER, 0, 0,
-        100, 100, nullptr, nullptr, g_hInst, this);
+    hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"",
+                            WS_POPUP | WS_BORDER, 0, 0, 100, 100, nullptr, nullptr, g_hInst, this);
 }
 
 void SuggestionPanel::Hide() {
@@ -106,8 +105,7 @@ void SuggestionPanel::Show(const std::vector<std::wstring> &words, int selected,
         if (y < mi.rcWork.top) y = mi.rcWork.top;
     }
 
-    SetWindowPos(hwnd_, HWND_TOPMOST, x, y, maxW, height,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(hwnd_, HWND_TOPMOST, x, y, maxW, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(hwnd_, nullptr, TRUE);
 }
 

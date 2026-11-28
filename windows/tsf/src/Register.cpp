@@ -91,8 +91,8 @@ HRESULT RegisterClsid(const wchar_t *clsidStr, const wchar_t *dllPath) {
     RegCloseKey(hKey);
 
     std::wstring inproc = key + L"\\InProcServer32";
-    err = RegCreateKeyExW(HKEY_CLASSES_ROOT, inproc.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &hKey,
-                          nullptr);
+    err = RegCreateKeyExW(HKEY_CLASSES_ROOT, inproc.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr,
+                          &hKey, nullptr);
     if (err != ERROR_SUCCESS) return HRESULT_FROM_WIN32(err);
 
     RegSetValueExW(hKey, nullptr, 0, REG_SZ, (const BYTE *)dllPath,
@@ -116,7 +116,7 @@ HRESULT GuidToString(REFGUID guid, wchar_t *buf, size_t cch) {
     return S_OK;
 }
 
-} // namespace
+}  // namespace
 
 HRESULT RegisterServer() {
     wchar_t clsidStr[64] = {};

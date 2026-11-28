@@ -66,10 +66,9 @@ HWND AddButton(HWND parent, HINSTANCE inst, const wchar_t *text, int x, int y, i
 }
 
 HWND AddCombo(HWND parent, HINSTANCE inst, int x, int y, int w, int h, int id) {
-    return CreateWindowExW(0, L"COMBOBOX", L"",
-                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, x, y,
-                           w, h * 8, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-                           inst, nullptr);
+    return CreateWindowExW(
+        0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, x,
+        y, w, h * 8, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst, nullptr);
 }
 
 void LoadIntoUi() {
@@ -140,7 +139,8 @@ bool TipDllPath(wchar_t *out, size_t cch) {
 // Current-user only: enable/disable this tip in the input list (not other Tibetan IMEs).
 void RunUserTipRundll(HWND hwnd, const wchar_t *dll, bool enable) {
     wchar_t args[MAX_PATH + 40] = {};
-    swprintf_s(args, L"\"%s\",%s", dll, enable ? L"EnableLanguageForUser" : L"DisableLanguageForUser");
+    swprintf_s(args, L"\"%s\",%s", dll,
+               enable ? L"EnableLanguageForUser" : L"DisableLanguageForUser");
     ShellExecuteW(hwnd, L"open", L"rundll32.exe", args, nullptr, SW_HIDE);
 }
 
@@ -261,9 +261,8 @@ void ShowSettingsWindow(HINSTANCE instance) {
     contentH = kPad * 2 + (kRow + kGap) * 19 + 80;  // 25 before the Updates rows went
 
     HWND hwnd =
-        CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
-                        CW_USEDEFAULT, CW_USEDEFAULT, kWinW, contentH, nullptr, nullptr, instance,
-                        nullptr);
+        CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT,
+                        CW_USEDEFAULT, kWinW, contentH, nullptr, nullptr, instance, nullptr);
     if (!hwnd) return;
 
     HINSTANCE inst = instance;
@@ -275,8 +274,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
     AddStatic(hwnd, inst, L"Output form:", xLabel, y, kLabelW, kRow);
     g.output = AddCombo(hwnd, inst, xCtrl, y, kCtrlW, kRow, IDC_OUTPUT);
     yNext(y);
-    SendMessageW(g.output, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Normalised (recommended)"));
+    SendMessageW(g.output, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Normalised (recommended)"));
     SendMessageW(g.output, CB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(L"Precomposed compatibility characters"));
 
@@ -306,12 +304,10 @@ void ShowSettingsWindow(HINSTANCE instance) {
     AddStatic(hwnd, inst, L"(Style applies when panels use it; toolbar is already available.)",
               xLabel, yNext(y), kWinW - 2 * kPad, kRow);
 
-    g.sanskrit =
-        AddButton(hwnd, inst, L"Suggest Sanskrit (IAST) words in Latin mode", xLabel, yNext(y),
-                  kWinW - 2 * kPad, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);
-    g.accents = AddButton(hwnd, inst,
-                          L"Hold a letter for accented variants in Latin mode", xLabel, yNext(y),
-                          kWinW - 2 * kPad, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
+    g.sanskrit = AddButton(hwnd, inst, L"Suggest Sanskrit (IAST) words in Latin mode", xLabel,
+                           yNext(y), kWinW - 2 * kPad, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);
+    g.accents = AddButton(hwnd, inst, L"Hold a letter for accented variants in Latin mode", xLabel,
+                          yNext(y), kWinW - 2 * kPad, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
 
     // No Updates section: there is no updater on Windows yet. The UpdateInBackground /
     // UpdateAutoCheck / UpdatePrereleases values stay in Settings.h for when there is.
@@ -320,8 +316,8 @@ void ShowSettingsWindow(HINSTANCE instance) {
     AddStatic(hwnd, inst, L"Other", xLabel, yNext(y), 200, kRow);
     g.toolbar = AddButton(hwnd, inst, L"Show the floating toolbar", xLabel, yNext(y),
                           kWinW - 2 * kPad, kRow, IDC_TOOLBAR, BS_AUTOCHECKBOX);
-    g.debug = AddButton(hwnd, inst, L"Record a key log (for troubleshooting)", xLabel, y, 280,
-                        kRow, IDC_DEBUG, BS_AUTOCHECKBOX);
+    g.debug = AddButton(hwnd, inst, L"Record a key log (for troubleshooting)", xLabel, y, 280, kRow,
+                        IDC_DEBUG, BS_AUTOCHECKBOX);
     AddButton(hwnd, inst, L"Show Log", xLabel + 290, y, 90, kRow, IDC_SHOW_LOG);
     yNext(y);
 
@@ -330,9 +326,9 @@ void ShowSettingsWindow(HINSTANCE instance) {
     AddButton(hwnd, inst, L"Register input method…", xLabel, y, 180, kRow, IDC_REG_TIP);
     AddButton(hwnd, inst, L"Unregister…", xLabel + 190, y, 110, kRow, IDC_UNREG_TIP);
     yNext(y);
-    g.tipStatus = AddStatic(hwnd, inst,
-                            L"Needed after an MSIX install. The MSI registers automatically.",
-                            xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_TIP_STATUS);
+    g.tipStatus =
+        AddStatic(hwnd, inst, L"Needed after an MSIX install. The MSI registers automatically.",
+                  xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_TIP_STATUS);
 
     std::wstring ver = L"T-Time ";
 #ifndef TTIME_VERSION_STRING

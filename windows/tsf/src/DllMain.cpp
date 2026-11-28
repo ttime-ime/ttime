@@ -16,9 +16,7 @@ BOOL APIENTRY DllMain(HINSTANCE hInstance, DWORD dwReason, LPVOID /*lpReserved*/
     return TRUE;
 }
 
-STDAPI DllCanUnloadNow() {
-    return g_dllRefCount.load() == 0 ? S_OK : S_FALSE;
-}
+STDAPI DllCanUnloadNow() { return g_dllRefCount.load() == 0 ? S_OK : S_FALSE; }
 
 STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void **ppvObj) {
     if (ppvObj) *ppvObj = nullptr;

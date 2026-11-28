@@ -14,8 +14,7 @@ constexpr int kStackerW = 64;
 constexpr int kSettingsW = 72;
 constexpr int kPad = 4;
 constexpr int kGap = 4;
-constexpr int kW =
-    kPad * 2 + kModeW * 2 + kSymbolsW + kStackerW + kSettingsW + kGap * 4;
+constexpr int kW = kPad * 2 + kModeW * 2 + kSymbolsW + kStackerW + kSettingsW + kGap * 4;
 
 constexpr int kIdTibetan = 1;
 constexpr int kIdLatin = 2;
@@ -71,27 +70,25 @@ void ModeToolbar::EnsureWindow() {
 
     const DWORD style = WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON;
     int x = kPad;
-    tibetanBtn_ = CreateWindowExW(0, L"BUTTON", L"\x0F56\x0F7C\x0F51", style, x, kPad, kModeW,
-                                  kH - kPad * 2, hwnd_,
-                                  reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdTibetan)),
-                                  g_hInst, nullptr);
+    tibetanBtn_ = CreateWindowExW(
+        0, L"BUTTON", L"\x0F56\x0F7C\x0F51", style, x, kPad, kModeW, kH - kPad * 2, hwnd_,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdTibetan)), g_hInst, nullptr);
     x += kModeW + kGap;
-    latinBtn_ = CreateWindowExW(0, L"BUTTON", L"A", style, x, kPad, kModeW, kH - kPad * 2, hwnd_,
-                                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdLatin)), g_hInst,
-                                nullptr);
+    latinBtn_ =
+        CreateWindowExW(0, L"BUTTON", L"A", style, x, kPad, kModeW, kH - kPad * 2, hwnd_,
+                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdLatin)), g_hInst, nullptr);
     x += kModeW + kGap;
-    symbolsBtn_ =
-        CreateWindowExW(0, L"BUTTON", L"Symbols", style, x, kPad, kSymbolsW, kH - kPad * 2, hwnd_,
-                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSymbols)), g_hInst, nullptr);
+    symbolsBtn_ = CreateWindowExW(
+        0, L"BUTTON", L"Symbols", style, x, kPad, kSymbolsW, kH - kPad * 2, hwnd_,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSymbols)), g_hInst, nullptr);
     x += kSymbolsW + kGap;
-    stackerBtn_ =
-        CreateWindowExW(0, L"BUTTON", L"Stacker", style, x, kPad, kStackerW, kH - kPad * 2, hwnd_,
-                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdStacker)), g_hInst, nullptr);
+    stackerBtn_ = CreateWindowExW(
+        0, L"BUTTON", L"Stacker", style, x, kPad, kStackerW, kH - kPad * 2, hwnd_,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdStacker)), g_hInst, nullptr);
     x += kStackerW + kGap;
-    settingsBtn_ =
-        CreateWindowExW(0, L"BUTTON", L"Settings", style, x, kPad, kSettingsW, kH - kPad * 2, hwnd_,
-                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSettings)), g_hInst,
-                        nullptr);
+    settingsBtn_ = CreateWindowExW(
+        0, L"BUTTON", L"Settings", style, x, kPad, kSettingsW, kH - kPad * 2, hwnd_,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSettings)), g_hInst, nullptr);
 
     HFONT font = reinterpret_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
     if (tibetanBtn_) SendMessageW(tibetanBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
@@ -134,11 +131,16 @@ LRESULT CALLBACK ModeToolbar::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
     switch (msg) {
     case WM_COMMAND: {
         const int id = LOWORD(wParam);
-        if (id == kIdTibetan && self->onMode_) self->onMode_(false, self->user_);
-        else if (id == kIdLatin && self->onMode_) self->onMode_(true, self->user_);
-        else if (id == kIdSymbols && self->onSymbols_) self->onSymbols_(self->user_);
-        else if (id == kIdStacker && self->onStacker_) self->onStacker_(self->user_);
-        else if (id == kIdSettings && self->onSettings_) self->onSettings_(self->user_);
+        if (id == kIdTibetan && self->onMode_)
+            self->onMode_(false, self->user_);
+        else if (id == kIdLatin && self->onMode_)
+            self->onMode_(true, self->user_);
+        else if (id == kIdSymbols && self->onSymbols_)
+            self->onSymbols_(self->user_);
+        else if (id == kIdStacker && self->onStacker_)
+            self->onStacker_(self->user_);
+        else if (id == kIdSettings && self->onSettings_)
+            self->onSettings_(self->user_);
         return 0;
     }
     case WM_MOUSEACTIVATE:

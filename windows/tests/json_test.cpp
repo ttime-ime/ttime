@@ -36,7 +36,8 @@ int main() {
     // Plain JSON: nesting, escapes, numbers, order.
     {
         Value v;
-        Check(Parse(R"({"b":[1,2,{"x":null}],"a":"q\"\\\n\u0f40\ud83d\ude00","n":-2.5e1,"t":true})", &v),
+        Check(Parse(R"({"b":[1,2,{"x":null}],"a":"q\"\\\n\u0f40\ud83d\ude00","n":-2.5e1,"t":true})",
+                    &v),
               "parse mixed document");
         Check(v.String("a") == "q\"\\\n\xE0\xBD\x80\xF0\x9F\x98\x80", "escapes and surrogate pair");
         Check(v.Array("b").size() == 3 && v.Array("b")[2].IsNull("x"), "nested array and null");
@@ -48,8 +49,15 @@ int main() {
               "key order does not matter");
     }
     {
-        const char *bad[] = {"", "{", "{\"a\":}", "[1,]", "\"unterminated", "{\"a\":1} x",
-                             "\"\\ud800\"", "\"raw\ncontrol\"", "nul"};
+        const char *bad[] = {"",
+                             "{",
+                             "{\"a\":}",
+                             "[1,]",
+                             "\"unterminated",
+                             "{\"a\":1} x",
+                             "\"\\ud800\"",
+                             "\"raw\ncontrol\"",
+                             "nul"};
         for (const char *b : bad) {
             Value v;
             Check(!Parse(b, &v) && v.IsNull(), b);
@@ -67,7 +75,8 @@ int main() {
     // Suggestions and accents from a real composer.
     {
         const char tsv[] = "prajñā\t100\tb\nprajña\t10\t-\n";
-        ttime_lexicon *lex = ttime_lexicon_new(reinterpret_cast<const uint8_t *>(tsv), sizeof(tsv) - 1);
+        ttime_lexicon *lex =
+            ttime_lexicon_new(reinterpret_cast<const uint8_t *>(tsv), sizeof(tsv) - 1);
         ttime_composer *c = ttime_composer_new(false);
         ttime_composer_set_lexicon(c, lex);
         ttime_composer_set_accents(c, true);
@@ -78,7 +87,8 @@ int main() {
             ttime_outcome_free(&o);
         }
         Value s = ParseOwned(ttime_composer_suggestion_json(c), "suggestion json");
-        Check(s.Strings("words").size() == 2 && s.Strings("words")[0] == "Prajñā", "suggested words");
+        Check(s.Strings("words").size() == 2 && s.Strings("words")[0] == "Prajñā",
+              "suggested words");
         Check(s.Int("selected", -1) == 0 && s.String("buffer") == "Pra", "selected and buffer");
 
         o = ttime_composer_handle(c, TTIME_KEY_TEXT, "a", true);  // hold "a"

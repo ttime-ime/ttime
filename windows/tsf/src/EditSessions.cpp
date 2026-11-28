@@ -61,7 +61,8 @@ STDMETHODIMP SetCompositionEditSession::DoEditSession(TfEditCookie ec) {
     return service_->SetCompositionAt(ec, context_, text_);
 }
 
-CancelCompositionEditSession::CancelCompositionEditSession(TextService *service, ITfContext *context)
+CancelCompositionEditSession::CancelCompositionEditSession(TextService *service,
+                                                           ITfContext *context)
     : EditSessionBase(service, context) {}
 
 STDMETHODIMP CancelCompositionEditSession::DoEditSession(TfEditCookie ec) {

@@ -39,7 +39,6 @@ public:
     };
 
 private:
-
     enum class HitKind { None, Close, Insert, Clear, Consonant, Vowel, Mark, Preset };
 
     struct Hit {

@@ -62,7 +62,11 @@ final class UpdateManager {
         check(manual: false) { _ in }
     }
 
-    enum Result { case upToDate, available(String), failed }
+    enum Result {
+        case upToDate
+        case available(String)
+        case failed
+    }
 
     /// Looks for an update. A manual check always answers; an automatic one only
     /// speaks up for a release not offered recently, and leaves it to the helper
@@ -73,18 +77,30 @@ final class UpdateManager {
         UpdatePrefs.lastCheck = Date()
         DispatchQueue.global(qos: .utility).async {
             let releases = try? Updater.fetchReleases()
-            let found = releases.flatMap { Updater.newest(in: $0, than: self.currentVersion, includePrereleases: UpdatePrefs.prereleases) }
+            let found = releases.flatMap {
+                Updater.newest(in: $0, than: self.currentVersion, includePrereleases: UpdatePrefs.prereleases)
+            }
             DispatchQueue.main.async {
                 self.checking = false
-                guard releases != nil else { done(.failed); return }
-                guard let release = found else { done(.upToDate); return }
+                guard releases != nil else {
+                    done(.failed)
+                    return
+                }
+                guard let release = found else {
+                    done(.upToDate)
+                    return
+                }
                 done(.available(release.tag))
                 if !manual {
                     let now = Date()
-                    guard Updater.offerDue(lastTag: UpdatePrefs.offeredTag, lastOffered: UpdatePrefs.offeredAt,
-                                           tag: release.tag, now: now) else { return }
+                    guard
+                        Updater.offerDue(
+                            lastTag: UpdatePrefs.offeredTag, lastOffered: UpdatePrefs.offeredAt,
+                            tag: release.tag, now: now)
+                    else { return }
                     // Hold the prompt back for a day when the helper will install it.
-                    let leave = UpdatePrefs.background && self.helperStatus == .enabled
+                    let leave =
+                        UpdatePrefs.background && self.helperStatus == .enabled
                         && UpdatePrefs.offeredTag != release.tag
                     UpdatePrefs.offeredTag = release.tag
                     UpdatePrefs.offeredAt = now
@@ -99,8 +115,11 @@ final class UpdateManager {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "T-Time update available"
-        alert.informativeText = "Version \(release.tag) is available (you have \(currentVersion))."
-            + (Updater.installer(of: release) != nil ? "\n\nInstall it now? You'll be asked for your password once. Typing is not interrupted and nothing needs restarting." : "")
+        alert.informativeText =
+            "Version \(release.tag) is available (you have \(currentVersion))."
+            + (Updater.installer(of: release) != nil
+                ? "\n\nInstall it now? You'll be asked for your password once. Typing is not interrupted and nothing needs restarting."
+                : "")
         if Updater.installer(of: release) != nil { _ = alert.addButton(withTitle: "Download & Install") }
         _ = alert.addButton(withTitle: "Release Notes")
         _ = alert.addButton(withTitle: "Later")
@@ -109,7 +128,8 @@ final class UpdateManager {
         if canInstall && r == .alertFirstButtonReturn {
             install(release)
         } else if (canInstall && r == .alertSecondButtonReturn) || (!canInstall && r == .alertFirstButtonReturn),
-                  let url = URL(string: release.page) {
+            let url = URL(string: release.page)
+        {
             NSWorkspace.shared.open(url)
         }
     }
@@ -122,7 +142,8 @@ final class UpdateManager {
                 let pkg = try Updater.download(asset, into: NSTemporaryDirectory())
                 defer { try? FileManager.default.removeItem(atPath: pkg) }
                 // One administrator prompt; the installer replaces the app in place.
-                let script = "do shell script \"/usr/sbin/installer -pkg '\(pkg)' -target /\" with administrator privileges"
+                let script =
+                    "do shell script \"/usr/sbin/installer -pkg '\(pkg)' -target /\" with administrator privileges"
                 var err: NSDictionary?
                 NSAppleScript(source: script)?.executeAndReturnError(&err)
                 if let err = err {
@@ -165,8 +186,10 @@ final class SettingsWindow: NSObject {
     private let output = NSPopUpButton(frame: .zero, pullsDown: false)
     private let startMode = NSPopUpButton(frame: .zero, pullsDown: false)
     private let styleMenu = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let sanskrit = NSButton(checkboxWithTitle: "Suggest Sanskrit (IAST) words in Latin mode", target: nil, action: nil)
-    private let accents = NSButton(checkboxWithTitle: "Hold a letter for accented variants in Latin mode", target: nil, action: nil)
+    private let sanskrit = NSButton(
+        checkboxWithTitle: "Suggest Sanskrit (IAST) words in Latin mode", target: nil, action: nil)
+    private let accents = NSButton(
+        checkboxWithTitle: "Hold a letter for accented variants in Latin mode", target: nil, action: nil)
     private let toolbarBox = NSButton(checkboxWithTitle: "Show the floating toolbar", target: nil, action: nil)
     private let debug = NSButton(checkboxWithTitle: "Record a key log (for troubleshooting)", target: nil, action: nil)
     private let showLog = NSButton(title: "Show Log", target: nil, action: nil)
@@ -191,47 +214,71 @@ final class SettingsWindow: NSObject {
     }
 
     private func build() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
-                         styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let w = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = "T-Time Settings"
         w.isReleasedWhenClosed = false
 
         output.addItems(withTitles: ["Normalised (recommended)", "Precomposed compatibility characters"])
-        output.target = self; output.action = #selector(outputChanged)
+        output.target = self
+        output.action = #selector(outputChanged)
         startMode.addItems(withTitles: ["Tibetan", "Latin"])
         styleMenu.addItems(withTitles: StyleID.allCases.map(\.title))
-        styleMenu.target = self; styleMenu.action = #selector(styleChanged)
-        startMode.target = self; startMode.action = #selector(startChanged)
-        sanskrit.target = self; sanskrit.action = #selector(toggleSanskrit)
-        accents.target = self; accents.action = #selector(toggleAccents)
-        toolbarBox.target = self; toolbarBox.action = #selector(toggleToolbarBox)
-        debug.target = self; debug.action = #selector(toggleDebug)
-        showLog.target = self; showLog.action = #selector(revealLog)
-        background.target = self; background.action = #selector(toggleBackground)
-        auto.target = self; auto.action = #selector(toggleAuto)
-        pre.target = self; pre.action = #selector(togglePre)
-        approval.target = self; approval.action = #selector(openLoginItems)
-        checkNow.target = self; checkNow.action = #selector(checkTapped)
+        styleMenu.target = self
+        styleMenu.action = #selector(styleChanged)
+        startMode.target = self
+        startMode.action = #selector(startChanged)
+        sanskrit.target = self
+        sanskrit.action = #selector(toggleSanskrit)
+        accents.target = self
+        accents.action = #selector(toggleAccents)
+        toolbarBox.target = self
+        toolbarBox.action = #selector(toggleToolbarBox)
+        debug.target = self
+        debug.action = #selector(toggleDebug)
+        showLog.target = self
+        showLog.action = #selector(revealLog)
+        background.target = self
+        background.action = #selector(toggleBackground)
+        auto.target = self
+        auto.action = #selector(toggleAuto)
+        pre.target = self
+        pre.action = #selector(togglePre)
+        approval.target = self
+        approval.action = #selector(openLoginItems)
+        checkNow.target = self
+        checkNow.action = #selector(checkTapped)
         status.font = .systemFont(ofSize: 11)
         status.textColor = .secondaryLabelColor
         status.preferredMaxLayoutWidth = 390
         result.font = .systemFont(ofSize: 11)
         result.textColor = .secondaryLabelColor
 
-        let check = NSStackView(views: [checkNow, result]); check.spacing = 10
-        let logRow = NSStackView(views: [debug, showLog]); logRow.spacing = 10
-        let version = note("T-Time \(UpdateManager.shared.currentVersion). To remove T-Time, run uninstall.sh from the project's macos/installer folder with sudo.")
+        let check = NSStackView(views: [checkNow, result])
+        check.spacing = 10
+        let logRow = NSStackView(views: [debug, showLog])
+        logRow.spacing = 10
+        let version = note(
+            "T-Time \(UpdateManager.shared.currentVersion). To remove T-Time, run uninstall.sh from the project's macos/installer folder with sudo."
+        )
 
         let views: [NSView] = [
             heading("Typing"),
             labelled("Output form:", output),
-            note("Normalised is the Unicode standard form. Precomposed uses the single compatibility characters some older fonts and tools expect."),
+            note(
+                "Normalised is the Unicode standard form. Precomposed uses the single compatibility characters some older fonts and tools expect."
+            ),
             labelled("T-Time starts in:", startMode),
             labelled("Look of the toolbar and panels:", styleMenu),
             sanskrit,
-            note("Offers accented Sanskrit words as you type Latin letters; Tab accepts, arrows move, you can click one, nothing is replaced unless you choose it. Takes effect the next time a text field gets focus."),
+            note(
+                "Offers accented Sanskrit words as you type Latin letters; Tab accepts, arrows move, you can click one, nothing is replaced unless you choose it. Takes effect the next time a text field gets focus."
+            ),
             accents,
-            note("Hold a, i, u, r, l, m, h, n, t, d or s to open a strip of IAST letters (ā, ṛ, ś, …); press its number, or cycle with Tab (then Return), use the arrow keys, or click. Any other key keeps the plain letter. Holding a letter no longer repeats it. Takes effect the next time a text field gets focus."),
+            note(
+                "Hold a, i, u, r, l, m, h, n, t, d or s to open a strip of IAST letters (ā, ṛ, ś, …); press its number, or cycle with Tab (then Return), use the arrow keys, or click. Any other key keeps the plain letter. Holding a letter no longer repeats it. Takes effect the next time a text field gets focus."
+            ),
             heading("Updates"),
             background, status, approval, auto, pre, check,
             heading("Other"),
@@ -242,7 +289,8 @@ final class SettingsWindow: NSObject {
         stack.alignment = .leading
         stack.spacing = 9
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
-        for (i, v) in views.enumerated() where v is NSTextField && (v as! NSTextField).font == .boldSystemFont(ofSize: 13) && i > 0 {
+        for (i, v) in views.enumerated()
+        where v is NSTextField && (v as! NSTextField).font == .boldSystemFont(ofSize: 13) && i > 0 {
             stack.setCustomSpacing(18, after: views[i - 1])
         }
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -296,9 +344,11 @@ final class SettingsWindow: NSObject {
         var needsApproval = false
         if UpdatePrefs.background {
             switch UpdateManager.shared.helperStatus {
-            case .enabled: text = "New versions are installed automatically, without interrupting typing or restarting your Mac."
+            case .enabled:
+                text = "New versions are installed automatically, without interrupting typing or restarting your Mac."
             case .requiresApproval:
-                text = "macOS needs your approval once: switch on T-Time under Login Items & Extensions. Until then you will be asked before an update is installed."
+                text =
+                    "macOS needs your approval once: switch on T-Time under Login Items & Extensions. Until then you will be asked before an update is installed."
                 needsApproval = true
             default: text = "The background updater is not running yet. It starts the next time T-Time is used."
             }

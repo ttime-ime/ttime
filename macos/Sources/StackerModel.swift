@@ -21,8 +21,9 @@ struct StackAlphabet {
                 return StackLetter(key: k, example: e)
             }
         }
-        return StackAlphabet(consonants: list("consonants"), subjoinedOnly: list("subjoinedOnly"),
-                             vowels: list("vowels"), marks: list("marks"))
+        return StackAlphabet(
+            consonants: list("consonants"), subjoinedOnly: list("subjoinedOnly"),
+            vowels: list("vowels"), marks: list("marks"))
     }()
 }
 
@@ -147,14 +148,19 @@ final class StackerModel {
         typed = obj["typed"] as? String ?? ""
         typedKey = obj["typedKey"] as? String
         hint = obj["hint"] as? String ?? ""
-        guard let r = obj["result"] as? [String: Any] else { result = .empty; return }
+        guard let r = obj["result"] as? [String: Any] else {
+            result = .empty
+            return
+        }
         switch r["kind"] as? String {
         case "built":
-            result = .built(BuiltStack(text: r["text"] as? String ?? "",
-                                       canonical: r["canonical"] as? String ?? "",
-                                       shortest: r["shortest"] as? String ?? "",
-                                       codePoints: r["codePoints"] as? String ?? "",
-                                       notes: r["notes"] as? [String] ?? []))
+            result = .built(
+                BuiltStack(
+                    text: r["text"] as? String ?? "",
+                    canonical: r["canonical"] as? String ?? "",
+                    shortest: r["shortest"] as? String ?? "",
+                    codePoints: r["codePoints"] as? String ?? "",
+                    notes: r["notes"] as? [String] ?? []))
         case "failed":
             result = .failed(r["error"] as? String ?? "Cannot build this stack.")
         default:

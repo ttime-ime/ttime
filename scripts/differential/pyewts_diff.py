@@ -10,6 +10,7 @@ are expected to contain disagreements; the other files should have none except
 the documented ones (docs/specification/ewts.md, section 12). pyewts is an
 oracle for comparison, not an authority.
 """
+
 import glob
 import os
 import subprocess
@@ -32,10 +33,12 @@ for f in sorted(glob.glob(os.path.join(ROOT, "crates/ttime-core/tests/fixtures/*
         if line and not line.startswith("#") and "\t" in line:
             cases.append((name,) + tuple(line.split("\t", 1)))
 
+
 # One CLI run per case: inputs may contain spaces and escapes.
 def ours(text):
-    return subprocess.run([CLI], input=text + "\n", capture_output=True, text=True,
-                          encoding="utf8").stdout.rstrip("\n")
+    return subprocess.run(
+        [CLI], input=text + "\n", capture_output=True, text=True, encoding="utf8"
+    ).stdout.rstrip("\n")
 
 
 def theirs(text):

@@ -107,8 +107,8 @@ final class Composer {
     /// What to show in the suggestion list, or nil when there is no list.
     var suggestionList: (words: [String], selected: Int)? {
         guard let obj = jsonObject(takeString(ttime_composer_suggestion_json(ptr))),
-              let words = obj["words"] as? [String],
-              let selected = obj["selected"] as? Int
+            let words = obj["words"] as? [String],
+            let selected = obj["selected"] as? Int
         else { return nil }
         return (words, selected)
     }
@@ -120,7 +120,7 @@ final class Composer {
     /// What to show in the accent palette, or nil when it is closed.
     var accentList: (options: [String], selected: Int?)? {
         guard let obj = jsonObject(takeString(ttime_composer_accent_json(ptr))),
-              let options = obj["options"] as? [String]
+            let options = obj["options"] as? [String]
         else { return nil }
         return (options, obj["selected"] as? Int)
     }

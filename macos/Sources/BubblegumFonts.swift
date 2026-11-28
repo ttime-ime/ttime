@@ -11,8 +11,10 @@ enum BubblegumFonts {
         didRegister = true
         let names = ["Nunito-Regular", "Nunito-Medium", "Nunito-SemiBold", "Nunito-Bold", "Nunito-ExtraBold"]
         for name in names {
-            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts")
-                    ?? Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
+            guard
+                let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts")
+                    ?? Bundle.main.url(forResource: name, withExtension: "ttf")
+            else { continue }
             var err: Unmanaged<CFError>?
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, &err)
         }

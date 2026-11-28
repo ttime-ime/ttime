@@ -64,18 +64,25 @@ enum GlyphCaptionLayout {
     }
 
     static func inkBounds(for glyph: String, font: NSFont) -> CGRect {
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: glyph, attributes: [
-            .font: font, .foregroundColor: NSColor.black,
-        ]))
-        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let line = CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: glyph,
+                attributes: [
+                    .font: font, .foregroundColor: NSColor.black,
+                ]))
+        var ascent: CGFloat = 0
+        var descent: CGFloat = 0
+        var leading: CGFloat = 0
         let width = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
         let w = max(ceil(width) + 80, 120)
         let h = max(ceil(ascent + descent) + 80, 120)
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(w * 2), pixelsHigh: Int(h * 2),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ) else { return .zero }
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(w * 2), pixelsHigh: Int(h * 2),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            )
+        else { return .zero }
         rep.size = NSSize(width: w, height: h)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
@@ -90,7 +97,9 @@ enum GlyphCaptionLayout {
 
     static func envelope(glyphs: [String], glyphSize: CGFloat) -> InkEnvelope {
         let font = tibetan(glyphSize)
-        var above: CGFloat = 0, below: CGFloat = 0, width: CGFloat = 0
+        var above: CGFloat = 0
+        var below: CGFloat = 0
+        var width: CGFloat = 0
         for g in glyphs where !g.isEmpty {
             let b = inkBounds(for: g, font: font)
             above = max(above, b.maxY)
@@ -103,7 +112,9 @@ enum GlyphCaptionLayout {
     static func captionBandHeight(captionSize: CGFloat, pad: CGFloat) -> CGFloat {
         let font = captionFont(captionSize)
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: "rgya", attributes: [.font: font]))
-        var a: CGFloat = 0, d: CGFloat = 0, l: CGFloat = 0
+        var a: CGFloat = 0
+        var d: CGFloat = 0
+        var l: CGFloat = 0
         _ = CTLineGetTypographicBounds(line, &a, &d, &l)
         return ceil(a + d + l + pad + 1)
     }
@@ -127,13 +138,16 @@ enum GlyphCaptionLayout {
         } else {
             baseline = band + spec.pad + envelope.below
         }
-        return Plan(captionBand: band, baselineY: baseline, envelope: envelope,
-                    fits: slack >= 0, minCellHeight: minH)
+        return Plan(
+            captionBand: band, baselineY: baseline, envelope: envelope,
+            fits: slack >= 0, minCellHeight: minH)
     }
 
     static func baselineX(for glyph: String, font: NSFont, cellWidth: CGFloat) -> CGFloat {
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: glyph, attributes: [.font: font]))
-        var a: CGFloat = 0, d: CGFloat = 0, l: CGFloat = 0
+        var a: CGFloat = 0
+        var d: CGFloat = 0
+        var l: CGFloat = 0
         let w = CTLineGetTypographicBounds(line, &a, &d, &l)
         return (cellWidth - w) / 2
     }
@@ -147,8 +161,9 @@ enum GlyphCaptionLayout {
         let stress = ["རྒྱ", "རྒྱི", "རྒྱུ", "བརྒྱ", "སྟྲི", "ཀྵ", "ཀྵི", "ཀྵཻ", "ཀྵཽ", "རྐྱཻ", "ཨཻ", "ཨཽ"]
         stackerEnvelope = envelope(glyphs: consonants + tiles + stress, glyphSize: glyphSize)
         // Ordinary consonants only — drops tall Sanskrit stacks from the clearance budget.
-        stackerConsonantEnvelope = envelope(glyphs: consonants + ["ཀ", "ཁ", "ག", "ང", "ཅ", "ཏ", "པ", "མ", "ཡ", "ར", "ལ", "ཤ", "ས", "ཧ"],
-                                            glyphSize: glyphSize)
+        stackerConsonantEnvelope = envelope(
+            glyphs: consonants + ["ཀ", "ཁ", "ག", "ང", "ཅ", "ཏ", "པ", "མ", "ཡ", "ར", "ལ", "ཤ", "ས", "ཧ"],
+            glyphSize: glyphSize)
         stackerTileEnvelope = envelope(glyphs: tiles + ["ཀི", "ཀུ", "ཀེ", "ཀོ", "ཀཱ", "ཀྃ", "ཀཿ"], glyphSize: glyphSize)
     }
 

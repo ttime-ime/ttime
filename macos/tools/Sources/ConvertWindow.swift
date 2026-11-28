@@ -29,15 +29,21 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
     private func build() {
         let brutal = Prefs.brutal
-        let paper: NSColor = brutal
-            ? NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1)
-                : .white }
+        let paper: NSColor =
+            brutal
+            ? NSColor(name: nil) {
+                $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    ? NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1)
+                    : .white
+            }
             : NSColor(srgbRed: 0.988, green: 0.906, blue: 0.914, alpha: 1)
-        let ink: NSColor = brutal
-            ? NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(srgbRed: 0.96, green: 0.96, blue: 0.96, alpha: 1)
-                : NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1) }
+        let ink: NSColor =
+            brutal
+            ? NSColor(name: nil) {
+                $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    ? NSColor(srgbRed: 0.96, green: 0.96, blue: 0.96, alpha: 1)
+                    : NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1)
+            }
             : NSColor(srgbRed: 0.66, green: 0.27, blue: 0.37, alpha: 1)
 
         let w = NSWindow(
@@ -57,14 +63,17 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         w.contentView = content
 
         let title = NSTextField(labelWithString: "Converter")
-        title.font = brutal
+        title.font =
+            brutal
             ? NSFont(name: "Didot", size: 28) ?? .systemFont(ofSize: 28, weight: .regular)
             : .systemFont(ofSize: 22, weight: .bold)
         title.textColor = ink
         title.translatesAutoresizingMaskIntoConstraints = false
 
-        let blurb = NSTextField(wrappingLabelWithString:
-            "Paste Tibetan or Wylie (EWTS). Auto picks a direction from the script. When a host app cannot replace a selection, copy from here.")
+        let blurb = NSTextField(
+            wrappingLabelWithString:
+                "Paste Tibetan or Wylie (EWTS). Auto picks a direction from the script. When a host app cannot replace a selection, copy from here."
+        )
         blurb.font = .systemFont(ofSize: 12)
         blurb.textColor = ink.withAlphaComponent(0.85)
         blurb.translatesAutoresizingMaskIntoConstraints = false
@@ -154,7 +163,8 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
     private func caption(_ s: String, ink: NSColor, brutal: Bool) -> NSTextField {
         let l = NSTextField(labelWithString: brutal ? s.uppercased() : s)
-        l.font = brutal
+        l.font =
+            brutal
             ? .systemFont(ofSize: 10, weight: .medium)
             : .systemFont(ofSize: 11, weight: .semibold)
         l.textColor = ink.withAlphaComponent(0.8)

@@ -5,7 +5,8 @@ import Foundation
 /// is offered as a Service that replaces selected text.
 struct ConvertAutoIntent: AppIntent {
     static var title: LocalizedStringResource = "T-Time Auto-convert"
-    static var description = IntentDescription("Convert between Tibetan script and Wylie (EWTS), choosing direction from the text.")
+    static var description = IntentDescription(
+        "Convert between Tibetan script and Wylie (EWTS), choosing direction from the text.")
 
     @Parameter(title: "Text")
     var text: String

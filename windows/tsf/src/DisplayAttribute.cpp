@@ -7,10 +7,10 @@
 const TF_DISPLAYATTRIBUTE DisplayAttributeInfo::kInput = {
     {TF_CT_NONE, 0},  // text colour: the application's
     {TF_CT_NONE, 0},  // background: the application's
-    TF_LS_SOLID,        // underline style
-    FALSE,              // thin line
+    TF_LS_SOLID,      // underline style
+    FALSE,            // thin line
     {TF_CT_NONE, 0},  // underline colour: the text colour
-    TF_ATTR_INPUT,      // provisional input
+    TF_ATTR_INPUT,    // provisional input
 };
 
 DisplayAttributeInfo::DisplayAttributeInfo() { DllAddRef(); }
@@ -93,7 +93,7 @@ STDMETHODIMP DisplayAttributeEnum::Clone(IEnumTfDisplayAttributeInfo **ppEnum) {
 }
 
 STDMETHODIMP DisplayAttributeEnum::Next(ULONG ulCount, ITfDisplayAttributeInfo **rgInfo,
-                                            ULONG *pcFetched) {
+                                        ULONG *pcFetched) {
     ULONG fetched = 0;
     if (ulCount > 0 && !rgInfo) return E_INVALIDARG;
     if (ulCount > 0 && index_ == 0) {

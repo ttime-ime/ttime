@@ -34,8 +34,9 @@ enum PanelTabs {
     /// Horizontal content margins are shared; compose themes use a tighter top inset.
     static var insets: NSEdgeInsets {
         Theme.current.usesComposeLayout
-            ? NSEdgeInsets(top: Theme.current.bubblegum ? 12 : 12, left: 22,
-                           bottom: Theme.current.bubblegum ? 16 : 20, right: 22)
+            ? NSEdgeInsets(
+                top: Theme.current.bubblegum ? 12 : 12, left: 22,
+                bottom: Theme.current.bubblegum ? 16 : 20, right: 22)
             : NSEdgeInsets(top: 20, left: 22, bottom: 20, right: 22)
     }
     static var innerWidth: CGFloat { width - insets.left - insets.right }
@@ -67,9 +68,11 @@ enum PanelTabs {
     static func minimumHeight(for tab: PanelTab) -> CGFloat {
         switch tab {
         case .stacker:
-            return Theme.current.usesComposeLayout ? StackerPanel.shared.minimumHeight : StackerPanel.shared.naturalHeight
+            return Theme.current.usesComposeLayout
+                ? StackerPanel.shared.minimumHeight : StackerPanel.shared.naturalHeight
         case .symbols:
-            return Theme.current.usesComposeLayout ? min(SymbolsPanel.shared.naturalHeight, 360) : StackerPanel.shared.naturalHeight
+            return Theme.current.usesComposeLayout
+                ? min(SymbolsPanel.shared.naturalHeight, 360) : StackerPanel.shared.naturalHeight
         case .dictionary:
             return Theme.current.usesComposeLayout ? 360 : StackerPanel.shared.naturalHeight
         }
@@ -80,7 +83,9 @@ enum PanelTabs {
     /// onto Symbols and Dictionary.
     static func height(for tab: PanelTab = .stacker) -> CGFloat {
         let floor = minimumHeight(for: tab)
-        let remembered = dragging?.tab == tab ? dragging!.height
+        let remembered =
+            dragging?.tab == tab
+            ? dragging!.height
             : CGFloat(UserDefaults.standard.double(forKey: heightKey(for: tab)))
         let natural = naturalHeight(for: tab)
         let screen = availableHeight()
@@ -110,13 +115,16 @@ enum PanelTabs {
     }
 
     /// The same title, tabs and close button on every panel.
-    static func makeHeader(selected: PanelTab, panel: @escaping () -> NSPanel?, close: @escaping () -> Void) -> NSStackView {
+    static func makeHeader(selected: PanelTab, panel: @escaping () -> NSPanel?, close: @escaping () -> Void)
+        -> NSStackView
+    {
         let t = Theme.current
         let tabs = makeBar(selected: selected, panel: panel)
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
-        let closeButton = BubbleButton(glyph: "✕", glyphSize: t.bubblegum ? 12 : (t.brutal ? 12 : 13),
-                                       tip: "Close (Esc)", label: "Close", onClick: close)
+        let closeButton = BubbleButton(
+            glyph: "✕", glyphSize: t.bubblegum ? 12 : (t.brutal ? 12 : 13),
+            tip: "Close (Esc)", label: "Close", onClick: close)
         closeButton.quietChrome = t.usesComposeLayout
         closeButton.widthAnchor.constraint(equalToConstant: 28).isActive = true
         closeButton.heightAnchor.constraint(equalToConstant: 28).isActive = true
@@ -168,9 +176,11 @@ enum PanelTabs {
         let bar = TabBar()
         var buttons: [NSView] = []
         for tab in PanelTab.allCases {
-            let b = BubbleButton(glyph: tab.title, glyphSize: 13,
-                                 tip: tab == selected ? tab.title : "Show \(tab.title) (Tab)",
-                                 label: "\(tab.title) tab") {
+            let b = BubbleButton(
+                glyph: tab.title, glyphSize: 13,
+                tip: tab == selected ? tab.title : "Show \(tab.title) (Tab)",
+                label: "\(tab.title) tab"
+            ) {
                 guard tab != selected else { return }
                 show(tab, from: panel())
             }
@@ -203,9 +213,15 @@ enum PanelTabs {
         if tab != .dictionary { DictionaryPanel.shared.close() }
         let target: NSPanel?
         switch tab {
-        case .symbols: SymbolsPanel.shared.open(topLeft: topLeft); target = SymbolsPanel.shared.window
-        case .stacker: StackerPanel.shared.open(topLeft: topLeft); target = StackerPanel.shared.window
-        case .dictionary: DictionaryPanel.shared.open(topLeft: topLeft); target = DictionaryPanel.shared.window
+        case .symbols:
+            SymbolsPanel.shared.open(topLeft: topLeft)
+            target = SymbolsPanel.shared.window
+        case .stacker:
+            StackerPanel.shared.open(topLeft: topLeft)
+            target = StackerPanel.shared.window
+        case .dictionary:
+            DictionaryPanel.shared.open(topLeft: topLeft)
+            target = DictionaryPanel.shared.window
         }
         if let anchor = anchor, let target = target, let now = tabBarOrigin(in: target) {
             var f = target.frame
@@ -258,28 +274,34 @@ enum PanelTabs {
         if let t = topLeft {
             tl = t
         } else if let saved = UserDefaults.standard.string(forKey: key),
-                  NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPointFromString(saved)) }) {
+            NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPointFromString(saved)) })
+        {
             tl = NSPointFromString(saved)
         } else {
             let area = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             tl = NSPoint(x: area.midX - size.width / 2, y: area.midY + size.height / 2)
         }
-        panel.setFrame(fit(NSRect(x: tl.x, y: tl.y - size.height, width: size.width, height: size.height)), display: false)
+        panel.setFrame(
+            fit(NSRect(x: tl.x, y: tl.y - size.height, width: size.width, height: size.height)), display: false)
     }
 
     /// Resizes keeping the top-left corner (and the window on screen).
     static func setSize(_ panel: NSPanel, _ size: NSSize) {
         let tl = topLeft(of: panel)
-        panel.setFrame(fit(NSRect(x: tl.x, y: tl.y - size.height, width: size.width, height: size.height)), display: panel.isVisible)
+        panel.setFrame(
+            fit(NSRect(x: tl.x, y: tl.y - size.height, width: size.width, height: size.height)),
+            display: panel.isVisible)
         panel.invalidateShadow()
     }
 
     /// Slides a frame back inside the visible part of the screen it mostly sits on.
     static func fit(_ r: NSRect) -> NSRect {
-        let screen = NSScreen.screens.max { a, b in
-            let ia = a.visibleFrame.intersection(r), ib = b.visibleFrame.intersection(r)
-            return ia.width * ia.height < ib.width * ib.height
-        } ?? NSScreen.main
+        let screen =
+            NSScreen.screens.max { a, b in
+                let ia = a.visibleFrame.intersection(r)
+                let ib = b.visibleFrame.intersection(r)
+                return ia.width * ia.height < ib.width * ib.height
+            } ?? NSScreen.main
         guard let v = screen?.visibleFrame else { return r }
         var f = r
         if f.maxX > v.maxX { f.origin.x = v.maxX - f.width }
@@ -297,7 +319,10 @@ extension NSStackView {
     /// Replaces the arranged views. The ones that are dropped leave the window
     /// altogether, so a view can move between two stacks.
     func arrange(_ views: [NSView]) {
-        for v in arrangedSubviews { removeArrangedSubview(v); v.removeFromSuperview() }
+        for v in arrangedSubviews {
+            removeArrangedSubview(v)
+            v.removeFromSuperview()
+        }
         for v in views { addArrangedSubview(v) }
     }
 }
@@ -350,12 +375,15 @@ final class ResizeGrip: NSView {
         guard let window = window, let start = start else { return }
         let now = NSEvent.mouseLocation
         // Screen y points up: dragging down makes the window taller.
-        let wanted = NSSize(width: start.frame.width + now.x - start.mouse.x,
-                            height: start.frame.height - (now.y - start.mouse.y))
+        let wanted = NSSize(
+            width: start.frame.width + now.x - start.mouse.x,
+            height: start.frame.height - (now.y - start.mouse.y))
         let size = constrain?(wanted) ?? wanted
         guard size != window.frame.size else { return }
-        window.setFrame(NSRect(x: start.frame.minX, y: start.frame.maxY - size.height,
-                               width: size.width, height: size.height), display: true)
+        window.setFrame(
+            NSRect(
+                x: start.frame.minX, y: start.frame.maxY - size.height,
+                width: size.width, height: size.height), display: true)
         window.invalidateShadow()
     }
 

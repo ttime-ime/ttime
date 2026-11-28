@@ -78,8 +78,10 @@ void SymbolsPanel::Hide() {
 }
 
 void SymbolsPanel::ToggleNear(POINT nearScreen) {
-    if (IsVisible()) Hide();
-    else ShowNear(nearScreen);
+    if (IsVisible())
+        Hide();
+    else
+        ShowNear(nearScreen);
 }
 
 void SymbolsPanel::EnsureWindow() {
@@ -143,9 +145,7 @@ void SymbolsPanel::ReloadState() {
 
 void SymbolsPanel::Place(POINT nearScreen) {
     if (!hwnd_) return;
-    const int rows = entries_.empty()
-                         ? 1
-                         : (static_cast<int>(entries_.size()) + kCols - 1) / kCols;
+    const int rows = entries_.empty() ? 1 : (static_cast<int>(entries_.size()) + kCols - 1) / kCols;
     const int gridW = kPad * 2 + kCols * kCellW + (kCols - 1) * kGap;
     const int gridH = kPad * 2 + rows * kCellH + (rows - 1) * kGap;
     const int w = gridW;
@@ -285,23 +285,23 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         std::wstring title = L"Symbols — ";
         title += self->categoryLabel_;
         SetTextColor(hdc, GetSysColor(COLOR_GRAYTEXT));
-        DrawTextW(hdc, title.c_str(), -1, &header, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        DrawTextW(hdc, title.c_str(), -1, &header,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
         RECT closeRc = self->CloseButtonRect();
         FrameRect(hdc, &closeRc, reinterpret_cast<HBRUSH>(COLOR_GRAYTEXT + 1));
         SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
-        DrawTextW(hdc, L"Close", -1, &closeRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        DrawTextW(hdc, L"Close", -1, &closeRc,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
         // Prefer a font that has Tibetan glyphs.
-        HFONT glyphFont =
-            CreateFontW(28, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                        DEFAULT_PITCH | FF_DONTCARE, L"Microsoft Himalaya");
+        HFONT glyphFont = CreateFontW(28, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                      OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                      DEFAULT_PITCH | FF_DONTCARE, L"Microsoft Himalaya");
         if (!glyphFont) {
-            glyphFont =
-                CreateFontW(28, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                            DEFAULT_PITCH | FF_DONTCARE, L"Noto Sans Tibetan");
+            glyphFont = CreateFontW(28, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                    OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                    DEFAULT_PITCH | FF_DONTCARE, L"Noto Sans Tibetan");
         }
         HFONT captionFont = reinterpret_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
 

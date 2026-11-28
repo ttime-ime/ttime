@@ -86,14 +86,30 @@ private:
             }
             p_++;
             switch (*p_++) {
-            case '"': out->push_back('"'); break;
-            case '\\': out->push_back('\\'); break;
-            case '/': out->push_back('/'); break;
-            case 'b': out->push_back('\b'); break;
-            case 'f': out->push_back('\f'); break;
-            case 'n': out->push_back('\n'); break;
-            case 'r': out->push_back('\r'); break;
-            case 't': out->push_back('\t'); break;
+            case '"':
+                out->push_back('"');
+                break;
+            case '\\':
+                out->push_back('\\');
+                break;
+            case '/':
+                out->push_back('/');
+                break;
+            case 'b':
+                out->push_back('\b');
+                break;
+            case 'f':
+                out->push_back('\f');
+                break;
+            case 'n':
+                out->push_back('\n');
+                break;
+            case 'r':
+                out->push_back('\r');
+                break;
+            case 't':
+                out->push_back('\t');
+                break;
             case 'u': {
                 unsigned cp = 0;
                 if (!Hex4(&cp)) return false;
@@ -109,7 +125,8 @@ private:
                 AppendUtf8(out, cp);
                 break;
             }
-            default: return false;
+            default:
+                return false;
             }
         }
         p_++;
@@ -136,7 +153,8 @@ private:
         if (depth > kMaxDepth) return false;
         *out = Value();
         switch (*p_) {
-        case 'n': return Literal("null");
+        case 'n':
+            return Literal("null");
         case 't':
             if (!Literal("true")) return false;
             out->type_ = Value::Type::Bool;

@@ -20,8 +20,11 @@ final class TTimeInputController: IMKInputController {
     }()
     private static func saveLock() {
         let v = lock.lockedLatin.map { $0 ? "latin" : "tibetan" }
-        if let v = v { UserDefaults.standard.set(v, forKey: lockKey) }
-        else { UserDefaults.standard.removeObject(forKey: lockKey) }
+        if let v = v {
+            UserDefaults.standard.set(v, forKey: lockKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: lockKey)
+        }
     }
     private let noRange = NSRange(location: NSNotFound, length: NSNotFound)
 
@@ -64,10 +67,14 @@ final class TTimeInputController: IMKInputController {
             return false
         }
         if event.type == .flagsChanged {
-            DebugLog.log("flagsChanged keyCode=\(event.keyCode) flags=0x\(String(event.modifierFlags.rawValue, radix: 16)) t=\(event.timestamp) latin=\(composer.isLatin)")
-            if let tap = shiftTap.flagsChanged(keyCode: event.keyCode,
-                                               flags: UInt(event.modifierFlags.rawValue),
-                                               time: event.timestamp) {
+            DebugLog.log(
+                "flagsChanged keyCode=\(event.keyCode) flags=0x\(String(event.modifierFlags.rawValue, radix: 16)) t=\(event.timestamp) latin=\(composer.isLatin)"
+            )
+            if let tap = shiftTap.flagsChanged(
+                keyCode: event.keyCode,
+                flags: UInt(event.modifierFlags.rawValue),
+                time: event.timestamp)
+            {
                 DebugLog.log("  tap \(tap.side) \(tap.kind) -> lock=\(String(describing: Self.lock.lockedLatin))")
                 shiftTapped(tap, client: client)
             }
@@ -76,7 +83,9 @@ final class TTimeInputController: IMKInputController {
             return false
         }
         guard event.type == .keyDown else { return false }
-        DebugLog.log("keyDown keyCode=\(event.keyCode) repeat=\(event.isARepeat) t=\(event.timestamp) flags=0x\(String(event.modifierFlags.rawValue, radix: 16))")
+        DebugLog.log(
+            "keyDown keyCode=\(event.keyCode) repeat=\(event.isARepeat) t=\(event.timestamp) flags=0x\(String(event.modifierFlags.rawValue, radix: 16))"
+        )
         shiftTap.keyDown()
         // Option+Shift+` (the key left of 1) opens and closes the stacker.
         if event.keyCode == 50, event.modifierFlags.contains([.option, .shift]) {
@@ -111,13 +120,18 @@ final class TTimeInputController: IMKInputController {
         }
         let timing: KeyTiming? = DebugLog.enabled ? KeyTiming() : nil
         timing?.queue = max(0, ProcessInfo.processInfo.systemUptime - event.timestamp)
-        let outcome = timing.map { t in t.measure(\.compose) { composer.handle(keyInput(for: event), isRepeat: event.isARepeat) } }
+        let outcome =
+            timing.map { t in t.measure(\.compose) { composer.handle(keyInput(for: event), isRepeat: event.isARepeat) }
+            }
             ?? composer.handle(keyInput(for: event), isRepeat: event.isARepeat)
         self.timing = timing
         apply(outcome, to: client)
         self.timing = nil
-        timing?.report(keyCode: event.keyCode, marked: outcome.marked.utf16.count,
-                       state: "latin=\(composer.isLatin) suggester=\(composer.lexicon != nil) list=\(composer.suggestionList?.words.count ?? 0)")
+        timing?.report(
+            keyCode: event.keyCode, marked: outcome.marked.utf16.count,
+            state:
+                "latin=\(composer.isLatin) suggester=\(composer.lexicon != nil) list=\(composer.suggestionList?.words.count ?? 0)"
+        )
         if event.isARepeat, composer.accentList != nil, heldWatch == nil { watchHeldKey(CGKeyCode(event.keyCode)) }
         return outcome.handled
     }
@@ -128,8 +142,14 @@ final class TTimeInputController: IMKInputController {
     private var heldWatch: Timer?
     private func watchHeldKey(_ code: CGKeyCode) {
         let t = Timer(timeInterval: 0.03, repeats: true) { [weak self] timer in
-            guard let self = self else { timer.invalidate(); return }
-            guard self.composer.accentList != nil else { self.stopWatching(); return }
+            guard let self = self else {
+                timer.invalidate()
+                return
+            }
+            guard self.composer.accentList != nil else {
+                self.stopWatching()
+                return
+            }
             if !CGEventSource.keyState(.combinedSessionState, key: code) {
                 self.stopWatching()
                 guard self.composer.accentList?.selected != nil, let client = self.client else { return }
@@ -140,7 +160,10 @@ final class TTimeInputController: IMKInputController {
         RunLoop.main.add(t, forMode: .common)
         heldWatch = t
     }
-    private func stopWatching() { heldWatch?.invalidate(); heldWatch = nil }
+    private func stopWatching() {
+        heldWatch?.invalidate()
+        heldWatch = nil
+    }
 
     override func commitComposition(_ sender: Any!) {
         guard let client = sender as? IMKTextInput else { return }
@@ -214,13 +237,15 @@ final class TTimeInputController: IMKInputController {
     /// The input-method menu in the menu bar.
     override func menu() -> NSMenu! {
         let menu = NSMenu()
-        let item = NSMenuItem(title: Toolbar.isHidden ? "Show Toolbar" : "Hide Toolbar",
-                              action: #selector(toggleToolbar(_:)), keyEquivalent: "")
+        let item = NSMenuItem(
+            title: Toolbar.isHidden ? "Show Toolbar" : "Hide Toolbar",
+            action: #selector(toggleToolbar(_:)), keyEquivalent: "")
         item.target = self
         menu.addItem(item)
         menu.addItem(.separator())
         if FileManager.default.fileExists(atPath: "/Applications/T-Time Tools.app") {
-            let converter = NSMenuItem(title: "Open Converter…", action: #selector(openConverter(_:)), keyEquivalent: "")
+            let converter = NSMenuItem(
+                title: "Open Converter…", action: #selector(openConverter(_:)), keyEquivalent: "")
             converter.target = self
             menu.addItem(converter)
         }
@@ -330,9 +355,10 @@ final class TTimeInputController: IMKInputController {
         // cleared; it goes in ahead of the tool's text.
         let pending = active?.composer.commitAll() ?? ""
         // Clear the marked run; some hosts ignore insertText while one is open.
-        client.setMarkedText(NSAttributedString(string: ""),
-                             selectionRange: NSRange(location: 0, length: 0),
-                             replacementRange: noRange)
+        client.setMarkedText(
+            NSAttributedString(string: ""),
+            selectionRange: NSRange(location: 0, length: 0),
+            replacementRange: noRange)
         client.insertText(pending + text, replacementRange: noRange)
     }
 
@@ -381,7 +407,8 @@ final class TTimeInputController: IMKInputController {
         default: break
         }
         if let chars = event.characters, !chars.isEmpty,
-           chars.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value < 0x7F }) {
+            chars.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value < 0x7F })
+        {
             return .text(chars)
         }
         return .other
@@ -413,9 +440,10 @@ final class TTimeInputController: IMKInputController {
         // Marked text is shown, or cleared, whenever the key changed it.
         if outcome.handled || !outcome.insert.isEmpty {
             measured(\.mark) {
-                client.setMarkedText(NSAttributedString(string: outcome.marked),
-                                     selectionRange: NSRange(location: outcome.marked.utf16.count, length: 0),
-                                     replacementRange: noRange)
+                client.setMarkedText(
+                    NSAttributedString(string: outcome.marked),
+                    selectionRange: NSRange(location: outcome.marked.utf16.count, length: 0),
+                    replacementRange: noRange)
             }
         }
         refreshSuggestions(client)
@@ -450,7 +478,10 @@ final class TTimeInputController: IMKInputController {
 
     /// Shows the accent palette above the held letter, or hides it.
     private func refreshAccents(_ client: IMKTextInput) {
-        guard let list = composer.accentList else { AccentPanel.shared.hide(); return }
+        guard let list = composer.accentList else {
+            AccentPanel.shared.hide()
+            return
+        }
         var rect = NSRect.zero
         measured(\.caret) { _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect) }
         AccentPanel.shared.show(list.options, selected: list.selected, near: rect)
@@ -458,7 +489,10 @@ final class TTimeInputController: IMKInputController {
 
     /// Shows the Sanskrit suggestion list under the word being typed, or hides it.
     private func refreshSuggestions(_ client: IMKTextInput) {
-        guard let list = composer.suggestionList else { SuggestionPanel.shared.hide(); return }
+        guard let list = composer.suggestionList else {
+            SuggestionPanel.shared.hide()
+            return
+        }
         var rect = NSRect.zero
         measured(\.caret) { _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect) }
         measured(\.panel) { SuggestionPanel.shared.show(list.words, selected: list.selected, near: rect) }

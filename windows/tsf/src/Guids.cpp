@@ -1,6 +1,7 @@
 #include <initguid.h>
 #include <windows.h>
 
+// clang-format off: one GUID per two lines, as guidgen prints them
 // {AA6D6BE6-8DCF-474A-B89C-8FBE2256B2E2}
 DEFINE_GUID(CLSID_TTimeTextService,
     0xaa6d6be6, 0x8dcf, 0x474a, 0xb8, 0x9c, 0x8f, 0xbe, 0x22, 0x56, 0xb2, 0xe2);
@@ -12,3 +13,4 @@ DEFINE_GUID(GUID_TTimeProfile,
 // {3BA60885-83D8-43FE-8142-A6B7F987DBCA}
 DEFINE_GUID(GUID_TTimeDisplayAttribute,
     0x3ba60885, 0x83d8, 0x43fe, 0x81, 0x42, 0xa6, 0xb7, 0xf9, 0x87, 0xdb, 0xca);
+// clang-format on

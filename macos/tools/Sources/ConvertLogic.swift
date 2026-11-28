@@ -50,7 +50,7 @@ enum ConvertLogic {
         switch used {
         case .toTibetan: out = toTibetan(text)
         case .toWylie: out = toWylie(text)
-        case .auto: out = text // unreachable: resolved never returns .auto
+        case .auto: out = text  // unreachable: resolved never returns .auto
         }
         return (out, used)
     }
