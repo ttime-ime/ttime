@@ -26,8 +26,10 @@
            Language="1033">
     <SummaryInformation Description="T-Time Tibetan EWTS input method (Windows TSF)" />
 
-    <!-- Release candidates share a version (0.1.0), so a build of the same version
-         replaces the installed one instead of installing beside it. -->
+    <!-- Version is four numbers (scripts/version.ps1: 1.2.0-rc.3 is 1.2.0.3, 1.2.0 is
+         1.2.0.1000). Windows Installer ignores the fourth when it compares, so the
+         candidates of one release are the same version to it: allowing same-version
+         upgrades makes each replace the installed one instead of installing beside it. -->
     <MajorUpgrade AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="A newer version of T-Time is already installed." />
     <MediaTemplate EmbedCab="yes" />

@@ -18,6 +18,7 @@ param(
     [ValidateSet("", "x86", "x64", "arm64")][string]$Arch = ""
 )
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot\version.ps1"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
@@ -144,7 +145,9 @@ cmake -S windows -B $buildDir -G Ninja -DCMAKE_BUILD_TYPE=Release `
     "-DTTIME_FFI_LIB=$lib" `
     "-DTTIME_FFI_INCLUDE=$inc" `
     "-DTTIME_NATIVE_LIBS=$nativeJoined" `
-    "-DTTIME_TIP_NAME=$tipName"
+    "-DTTIME_TIP_NAME=$tipName" `
+    "-DTTIME_VERSION=$TTimeVersion" `
+    "-DTTIME_VERSION_WIN=$TTimeWindowsVersion"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cmake --build $buildDir
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

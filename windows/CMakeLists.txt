@@ -16,6 +16,13 @@ if(NOT TTIME_FFI_INCLUDE)
   message(FATAL_ERROR "TTIME_FFI_INCLUDE is required (directory containing ttime.h)")
 endif()
 
+# The version is Cargo.toml's, passed in by scripts/build-windows-tsf.ps1.
+if(NOT TTIME_VERSION OR NOT TTIME_VERSION_WIN)
+  message(FATAL_ERROR "TTIME_VERSION and TTIME_VERSION_WIN are required (scripts/version.ps1)")
+endif()
+string(REPLACE "." "," TTIME_VERSION_COMMAS "${TTIME_VERSION_WIN}")
+configure_file(ttime_version.h.in "${CMAKE_BINARY_DIR}/generated/ttime_version.h" @ONLY)
+
 add_library(ttime_win_common STATIC
   common/Settings.cpp
   common/LatinLayouts.cpp

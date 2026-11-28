@@ -6,6 +6,8 @@
 git tag v0.1.0-rc.1 && git push origin v0.1.0-rc.1
 ```
 
+The tag is the version: there is nothing to bump first (see [Versions](#versions)).
+
 `.github/workflows/release.yml` runs the tests, builds the universal
 (arm64 + x86_64) macOS input method, signs and notarizes it when credentials
 exist, builds the installer package, builds the Windows MSIs for x64 and ARM64
@@ -73,6 +75,35 @@ then signed, notarized and stapled too. To remove T-Time:
 
 Without the installer secrets the release still publishes the `.pkg`, named
 `...-UNSIGNED.pkg`.
+
+## Versions
+
+The version is kept in one place, `[workspace.package] version` in `Cargo.toml`, as
+`x.y.z` or `x.y.z-rc.N` (other suffixes are refused). Every build job of the release
+workflow first runs `scripts/set-version.sh` with the tag, which writes it there (and
+in `Cargo.lock`), so the engine (`ttime_version()`), the macOS bundles, the Windows
+MSI, MSIX and `TTime.exe`, the `.deb` and the IBus component all carry the tag's
+version. The commit itself is not changed.
+
+Between releases, keep it at the next release's version (`scripts/set-version.sh
+0.2.0`, then commit `Cargo.toml` and `Cargo.lock`); local builds use it.
+
+Each platform reads it rather than keeping a copy:
+
+| Where | How | `1.2.0-rc.3` becomes |
+|---|---|---|
+| Rust crates, `ttime_version()` | `version.workspace = true` | `1.2.0-rc.3` |
+| macOS `Info.plist` (placeholder `0.0.0`) | `build-macos.sh` via `scripts/version.sh` | `1.2.0-rc.3` |
+| Windows MSI, MSIX, `TTime.exe` | `scripts/version.ps1`, CMake's generated `ttime_version.h` | `1.2.0.3` (`1.2.0` is `1.2.0.1000`) |
+| Debian `.deb` | `package-linux-deb.sh` | `1.2.0~rc.3-1` |
+| Arch (placeholder `pkgver=0.0.0`) | `package-linux-arch.sh` | `1.2.0rc.3` |
+
+Each spelling sorts every release candidate before its release. Windows needs four
+numbers, hence `.N` and `.1000` (so candidates go up to rc.999).
+
+`scripts/check-version.sh`, run by CI's lint job and `scripts/lint.sh`, fails if the
+version is spelled out anywhere else (Markdown, lockfiles, the Debian changelog and
+test data aside).
 
 ## Installing over an older version, and updates
 

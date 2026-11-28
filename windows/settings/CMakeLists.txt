@@ -8,11 +8,11 @@ add_executable(TTime WIN32
 
 target_include_directories(TTime PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}
+  ${CMAKE_BINARY_DIR}/generated
 )
 
 target_compile_definitions(TTime PRIVATE
   UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
-  TTIME_VERSION_STRING=L"0.1.0"
 )
 target_compile_options(TTime PRIVATE /utf-8 /W4 /EHsc)
 

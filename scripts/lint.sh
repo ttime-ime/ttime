@@ -23,6 +23,9 @@ skip() { echo "skipped: $1 is not installed"; }
 
 c_files() { git ls-files -z '*.c' '*.cc' '*.cpp' '*.h' '*.hpp'; }
 
+step "Version (kept only in Cargo.toml)"
+scripts/check-version.sh || fail version
+
 step "Rust (cargo fmt, clippy)"
 if have cargo; then
     if [ $fix = 1 ]; then cargo fmt --all; else cargo fmt --all -- --check || fail rustfmt; fi

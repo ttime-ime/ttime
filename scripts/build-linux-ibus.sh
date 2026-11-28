@@ -62,7 +62,7 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $X11_LIBS
 
 # Absolute paths so a user-local component can find the binaries without install.
-VERSION=$(./scripts/linux-version.sh)
+VERSION=$(./scripts/version.sh)
 EXEC_PATH=$(cd build/linux && pwd)/ibus-engine-ttime
 sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" \
   -e "s|@VERSION@|$VERSION|g" \

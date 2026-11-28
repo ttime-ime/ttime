@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- One version for everything: `[workspace.package]` in `Cargo.toml`. A release writes
+  the tag there before building (`scripts/set-version.sh`), so the engine, macOS
+  bundles, Windows MSI/MSIX/`TTime.exe`, `.deb`, Arch package and IBus component all
+  carry it. Windows release candidates are now distinct versions (`1.2.0-rc.3` is
+  `1.2.0.3`, the release `1.2.0.1000`); they used to all be `0.1.0`. The packaged
+  Debian changelog gets an entry for the version. `packaging/VERSION` and
+  `scripts/linux-version.sh` are replaced by `scripts/version.sh`;
+  `scripts/check-version.sh` (in CI) fails if the version is copied anywhere else.
 - Linux settings are in the IBus input menu: Show Toolbar, Start In ▸ Tibetan / Latin,
   Precomposed Letters, Accents on Long Press and Sanskrit Suggestions. A change applies
   at once. The separate preferences app (`ttime-settings`, its desktop entry and the

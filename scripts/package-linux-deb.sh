@@ -6,8 +6,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-VERSION=$(./scripts/linux-version.sh)
-# Debian spelling of a pre-release: 0.1.0-rc.8 -> 0.1.0~rc.8 (sorts before 0.1.0).
+VERSION=$(./scripts/version.sh)
+# Debian spelling of a pre-release: 1.2.0-rc.3 -> 1.2.0~rc.3 (sorts before 1.2.0).
 UPSTREAM=$(printf '%s' "$VERSION" | tr '-' '~')
 DEBVER="${UPSTREAM}-1"
 if command -v dpkg-architecture >/dev/null 2>&1; then
@@ -29,7 +29,17 @@ DESTDIR="$STAGE/root" PREFIX=/usr ./scripts/install-linux-prefix.sh
 
 # changelog.gz is customary in /usr/share/doc/<package>/
 install -d "$STAGE/root/usr/share/doc/ibus-ttime"
-install -m 644 packaging/debian/changelog "$STAGE/root/usr/share/doc/ibus-ttime/changelog.Debian"
+# The packaged changelog starts with an entry for this version (packaging/debian/
+# changelog keeps only hand-written history; CHANGELOG.md has the details).
+MAINT=$(sed -n 's/^Maintainer: //p' packaging/debian/control | head -n1)
+{
+  if ! head -n1 packaging/debian/changelog | grep -qF "($DEBVER)"; then
+    printf 'ibus-ttime (%s) unstable; urgency=medium\n\n' "$DEBVER"
+    printf '  * Upstream release %s; see CHANGELOG.md.\n\n' "$VERSION"
+    printf ' -- %s  %s\n\n' "$MAINT" "$(LC_ALL=C date -u -R)"
+  fi
+  cat packaging/debian/changelog
+} >"$STAGE/root/usr/share/doc/ibus-ttime/changelog.Debian"
 gzip -9fn "$STAGE/root/usr/share/doc/ibus-ttime/changelog.Debian"
 
 mkdir -p "$STAGE/DEBIAN"

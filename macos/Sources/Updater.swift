@@ -18,7 +18,7 @@ struct Release: Equatable {
     var assets: [ReleaseAsset]
 }
 
-/// A version such as `0.1.0` or `0.1.0-rc.2`. A prerelease sorts before its release.
+/// A version such as `1.2.0` or `1.2.0-rc.3`. A prerelease sorts before its release.
 struct AppVersion: Comparable, Equatable {
     var numbers: [Int]
     var pre: [String]  // empty for a final release

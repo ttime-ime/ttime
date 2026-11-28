@@ -1,10 +1,11 @@
 name: Release
 
-# Push a tag such as v0.1.0-rc.1 (a release candidate, published as a
-# pre-release) or v0.1.0 (a release). The macOS app is signed with a Developer ID
-# certificate and notarized when the secrets in docs/RELEASING.md exist;
-# otherwise the build is ad-hoc signed, labelled UNSIGNED, and will not open on
-# other Macs without overriding Gatekeeper.
+# Push a tag such as v1.2.0-rc.3 (a release candidate, published as a
+# pre-release) or v1.2.0 (a release). Each build job first writes the tag into
+# Cargo.toml (scripts/set-version.sh), so every artifact carries that version.
+# The macOS app is signed with a Developer ID certificate and notarized when the
+# secrets in docs/RELEASING.md exist; otherwise the build is ad-hoc signed,
+# labelled UNSIGNED, and will not open on other Macs without overriding Gatekeeper.
 #
 # The Windows MSIs (x64 and ARM64) are published unsigned; the maintainer then
 # Authenticode-signs them in place with scripts/sign-windows-release.mjs (Certum
@@ -29,6 +30,10 @@ jobs:
       pkg_signed: ${{ steps.cert.outputs.pkg_signed }}
     steps:
       - uses: actions/checkout@v7
+      # The tag is the version: write it into Cargo.toml, which every build reads.
+      - name: Set the version from the tag
+        shell: bash
+        run: scripts/set-version.sh "$GITHUB_REF_NAME"
       - run: rustup toolchain install stable --profile minimal -t aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Tests
@@ -84,7 +89,6 @@ jobs:
       - name: Build
         env:
           UNIVERSAL: "1"
-          VERSION: ${{ steps.v.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
           SIGN_IDENTITY: ${{ steps.cert.outputs.signed == 'true' && secrets.MACOS_SIGN_IDENTITY || '-' }}
         run: scripts/build-macos.sh
@@ -170,6 +174,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
+      # The tag is the version: write it into Cargo.toml, which every build reads.
+      - name: Set the version from the tag
+        shell: bash
+        run: scripts/set-version.sh "$GITHUB_REF_NAME"
       - name: Rust
         shell: pwsh
         run: |
@@ -212,6 +220,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
+      # The tag is the version: write it into Cargo.toml, which every build reads.
+      - name: Set the version from the tag
+        shell: bash
+        run: scripts/set-version.sh "$GITHUB_REF_NAME"
       - run: rustup toolchain install stable --profile minimal
       - name: Install IBus and GTK4 development packages
         run: |
@@ -219,11 +231,9 @@ jobs:
           sudo apt-get install -y pkg-config libibus-1.0-dev libgtk-4-dev \
             libjson-glib-dev libx11-dev
       - name: Build engine and .deb
-        # The package version comes from the tag (0.1.0-rc.8 becomes Debian's
-        # 0.1.0~rc.8-1), so each release candidate upgrades the one before.
-        run: |
-          export TTIME_VERSION="${GITHUB_REF_NAME#v}"
-          scripts/package-linux-deb.sh
+        # 1.2.0-rc.3 becomes Debian's 1.2.0~rc.3-1, so each release candidate
+        # upgrades the one before and the release upgrades them all.
+        run: scripts/package-linux-deb.sh
       - name: Name the .deb after the tag
         run: |
           mkdir -p dist

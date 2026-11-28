@@ -4,10 +4,10 @@
 # Builds the macOS input method into build/macos/T-Time.app, T-Time Tools into
 # build/macos/T-Time Tools.app, and runs the Swift tests. Needs Xcode command
 # line tools and a Rust toolchain. Does not install anything; see macos/README.md.
+# The version comes from Cargo.toml (scripts/version.sh).
 #
 # Environment:
 #   UNIVERSAL=1        build arm64 and x86_64 (needs the x86_64-apple-darwin target)
-#   VERSION=x.y.z      CFBundleShortVersionString (default: from Info.plist)
 #   BUILD_NUMBER=n     CFBundleVersion (default: from Info.plist)
 #   SIGN_IDENTITY=...  codesign identity; default "-" is an ad-hoc signature that
 #                      only runs locally. A Developer ID identity also turns on
@@ -98,7 +98,9 @@ chmod -R a+rX "$APP/Contents/Resources"
 cp macos/Resources/icon-colour.tiff "$APP/Contents/Resources/icon.tiff"
 mkdir -p "$APP/Contents/Library/LaunchDaemons"
 cp macos/Resources/LaunchDaemons/*.plist "$APP/Contents/Library/LaunchDaemons/"
-[ -n "${VERSION:-}" ] && plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
+# Info.plist holds a 0.0.0 placeholder: the version is always Cargo.toml's.
+VERSION=$(scripts/version.sh)
+plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 [ -n "${BUILD_NUMBER:-}" ] && plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 
@@ -107,9 +109,7 @@ cp macos/tools/Resources/Info.plist "$TOOLS/Contents/Info.plist"
 cp macos/Resources/AppIcon.icns macos/Resources/NotoSerifTibetan.ttf macos/Resources/OFL-NotoSerifTibetan.txt \
   "$TOOLS/Contents/Resources/"
 chmod -R a+rX "$TOOLS/Contents/Resources"
-TOOLS_VER="${VERSION:-}"
-[ -z "$TOOLS_VER" ] && TOOLS_VER=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
-plutil -replace CFBundleShortVersionString -string "$TOOLS_VER" "$TOOLS/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$VERSION" "$TOOLS/Contents/Info.plist"
 [ -n "${BUILD_NUMBER:-}" ] && plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$TOOLS/Contents/Info.plist"
 plutil -lint "$TOOLS/Contents/Info.plist"
 

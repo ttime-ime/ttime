@@ -34,7 +34,7 @@ elif [ -f build/linux/iast-lexicon.tsv ]; then
 fi
 
 # Absolute paths as the installed machine will see them (no DESTDIR).
-VERSION=$(./scripts/linux-version.sh)
+VERSION=$(./scripts/version.sh)
 EXEC_PATH="${PREFIX}/libexec/ibus-engine-ttime"
 sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" \
   -e "s|@VERSION@|$VERSION|g" \

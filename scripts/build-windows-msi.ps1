@@ -9,12 +9,8 @@ $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 $osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
 $msiArch = if ($osArch -eq "Arm64") { "arm64" } else { "x64" }
 
-$version = "0.1.0"
-if (Test-Path "crates\ttime-ffi\Cargo.toml") {
-    $m = Select-String -Path "crates\ttime-ffi\Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
-        Select-Object -First 1
-    if ($m) { $version = $m.Matches[0].Groups[1].Value }
-}
+. "$PSScriptRoot\version.ps1"
+$version = $TTimeVersion
 
 # Binaries: every architecture, staged side by side in build\windows\stage.
 $shell = (Get-Process -Id $PID).Path
@@ -50,7 +46,7 @@ $msiOut = "build\windows\T-Time-$version-$msiArch.msi"
 & dotnet tool run wix build `
     "$installerDir\Package.wxs" `
     -ext "WixToolset.UI.wixext/$wixVersion" `
-    -d "TTimeVersion=$version" `
+    -d "TTimeVersion=$TTimeWindowsVersion" `
     -d "TTimePayloadDir=$payloadDir" `
     -d "TTimeInstallerDir=$installerDir" `
     -arch $msiArch `

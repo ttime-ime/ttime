@@ -31,7 +31,7 @@ jobs:
       - run: cargo test --workspace
 
   lint:
-    name: Format and lint (C/C++, Python, shell)
+    name: Format and lint (C/C++, Python, shell, version)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -43,6 +43,8 @@ jobs:
       - run: ruff check .
       - name: shellcheck
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
+      - name: Version kept only in Cargo.toml
+        run: scripts/check-version.sh
 
   wasm:
     name: WebAssembly bridge

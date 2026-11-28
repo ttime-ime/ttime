@@ -9,14 +9,10 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 
-$version = "0.1.0"
-if (Test-Path "crates\ttime-ffi\Cargo.toml") {
-    $m = Select-String -Path "crates\ttime-ffi\Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
-        Select-Object -First 1
-    if ($m) { $version = $m.Matches[0].Groups[1].Value }
-}
-# Appx Identity.Version must be four parts.
-$identityVersion = if ($version -match '^\d+\.\d+\.\d+$') { "$version.0" } else { $version }
+. "$PSScriptRoot\version.ps1"
+$version = $TTimeVersion
+# Appx Identity.Version is four numbers (scripts/version.ps1).
+$identityVersion = $TTimeWindowsVersion
 
 # Binaries (the x64 DLL and app: the MSIX is x64 only for now)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-tsf.ps1
@@ -46,7 +42,7 @@ Copy-Item -Force $dll.FullName "$root\TTimeTSF.dll"
 Copy-Item -Force $lex "$root\iast-lexicon.tsv"
 
 $manifestSrc = Get-Content "windows\msix\AppxManifest.xml" -Raw
-$manifestSrc = $manifestSrc -replace 'Version="0\.1\.0\.0"', "Version=`"$identityVersion`""
+$manifestSrc = $manifestSrc -replace 'Version="0\.0\.0\.0"', "Version=`"$identityVersion`""
 # MakeAppx rejects a UTF-8 BOM.
 $utf8 = New-Object System.Text.UTF8Encoding $false
 [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $root).Path "AppxManifest.xml"), $manifestSrc, $utf8)

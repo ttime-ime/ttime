@@ -4,6 +4,7 @@
 #include "LatinLayouts.h"
 #include "Settings.h"
 #include "resource.h"
+#include "ttime_version.h"
 
 #include <commctrl.h>
 #include <shellapi.h>
@@ -358,10 +359,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
                   xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_TIP_STATUS);
 
     std::wstring ver = L"T-Time ";
-#ifndef TTIME_VERSION_STRING
-#define TTIME_VERSION_STRING L"0.1.0"
-#endif
-    ver += TTIME_VERSION_STRING;
+    ver += TTIME_VERSION_W;
     ver += L". Close apps using T-Time after changing typing prefs, or switch away and back.";
     AddStatic(hwnd, inst, ver.c_str(), xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_VERSION);
 

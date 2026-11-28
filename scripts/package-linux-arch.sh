@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds an Arch package (ibus-ttime-*.pkg.tar.zst) from the current tree.
-# pkgver comes from scripts/linux-version.sh, without "-" (0.1.0-rc.8 -> 0.1.0rc.8). Needs: makepkg, rust, ibus/gtk4 headers.
+# pkgver comes from scripts/version.sh, without "-" (1.2.0-rc.3 -> 1.2.0rc.3, which pacman
+# sorts before 1.2.0). Needs: makepkg, rust, ibus/gtk4 headers.
 # Output: build/linux/ibus-ttime-<ver>-<rel>-<arch>.pkg.tar.zst
 set -eu
 cd "$(dirname "$0")/.."
@@ -8,7 +9,7 @@ ROOT=$(pwd)
 OUT=build/linux
 mkdir -p "$OUT"
 
-VERSION=$(./scripts/linux-version.sh | tr -d '-')
+VERSION=$(./scripts/version.sh | tr -d '-')
 PKGBUILD_DIR=packaging/arch
 pkgrel=$(sed -n 's/^pkgrel=//p' "$PKGBUILD_DIR/PKGBUILD" | head -n1)
 name=ibus-ttime

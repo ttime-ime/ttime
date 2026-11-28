@@ -15,7 +15,7 @@ extern "C" {
 
 typedef struct ttime_session ttime_session;
 
-/* Engine version, e.g. "0.1.0". */
+/* Engine version, e.g. "1.2.0" or "1.2.0-rc.3" (Cargo.toml's). */
 char *ttime_version(void);
 
 ttime_session *ttime_session_new(bool precomposed);

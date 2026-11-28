@@ -5,14 +5,13 @@ Debian upload yet.
 
 | Path | Role |
 |---|---|
-| `packaging/VERSION` | Version for local builds (releases take it from the tag) |
 | `packaging/arch/` | Arch `PKGBUILD` + `.install` |
 | `packaging/debian/` | Policy-shaped metadata (`copyright`, `changelog`, `control`, `rules`, …) |
 | `scripts/install-linux-prefix.sh` | `PREFIX` / `DESTDIR` install layout |
 | `scripts/package-linux-arch.sh` | Build `build/linux/ibus-ttime-*.pkg.tar.zst` |
 | `scripts/package-linux-deb.sh` | Build `build/linux/ibus-ttime_*.deb` |
 | `scripts/build-apt-repo.sh` | Build suite `unstable` apt tree from `.deb` files |
-| `scripts/linux-version.sh` | Print `$TTIME_VERSION`, else `packaging/VERSION` |
+| `scripts/version.sh` | Print the version (`[workspace.package]` in `Cargo.toml`) |
 
 ## Layout
 
@@ -39,13 +38,12 @@ scripts/package-linux-arch.sh
 scripts/package-linux-deb.sh
 ```
 
-Release builds take the version from the tag: the release workflow sets
-`TTIME_VERSION` (for example `0.1.0-rc.8`), which the `.deb` spells `0.1.0~rc.8-1`
-so that each release candidate upgrades the previous one and the final `0.1.0`
-upgrades them all. Arch spells it `0.1.0rc.8`. Local builds use
-`packaging/VERSION`; keep it at the next release's version, and add a
-`packaging/debian/changelog` entry when cutting a release. The IBus component
-XML is filled at build time.
+The version is the one in `Cargo.toml` (see "Versions" in `docs/RELEASING.md`);
+a release writes the tag there before building. The `.deb` spells `1.2.0-rc.3` as
+`1.2.0~rc.3-1`, so that each release candidate upgrades the previous one and the
+release upgrades them all; Arch spells it `1.2.0rc.3`. The packaged Debian changelog
+gets an entry for the version at build time, so `packaging/debian/changelog` needs
+one only for notes worth keeping. The IBus component XML is filled at build time.
 
 ## CI
 

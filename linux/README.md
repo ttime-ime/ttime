@@ -76,7 +76,7 @@ System installs put the engine in `/usr/libexec`, the component in
 `/usr/share/ttime/`. Prefer one install method: if you previously used
 `~/.local`, remove that engine and component so they do not shadow the package.
 
-Version comes from the release tag, or `packaging/VERSION` for local builds. Metadata and licence split (code vs
+The version is `Cargo.toml`'s (a release sets it from the tag). Metadata and licence split (code vs
 NC lexicon) live under `packaging/`; see `packaging/README.md`.
 
 **Arch / CachyOS** (`packaging/arch/`):

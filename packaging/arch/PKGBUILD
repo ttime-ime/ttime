@@ -1,8 +1,8 @@
 # Maintainer: T-Time contributors
 # Build from a release tarball (AUR) or via scripts/package-linux-arch.sh (local tree).
-# scripts/package-linux-arch.sh rewrites pkgver from packaging/VERSION.
+# scripts/package-linux-arch.sh rewrites pkgver from scripts/version.sh (Cargo.toml).
 pkgname=ibus-ttime
-pkgver=0.1.0
+pkgver=0.0.0
 pkgrel=1
 pkgdesc="Tibetan EWTS input method for IBus (T-Time)"
 arch=('x86_64' 'aarch64')
