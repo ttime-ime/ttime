@@ -8,15 +8,17 @@ namespace {
 
 constexpr wchar_t kClass[] = L"TTimeModeToolbar";
 constexpr int kH = 32;
-constexpr int kBtnW = 52;
+constexpr int kModeW = 44;
+constexpr int kSymbolsW = 64;
 constexpr int kSettingsW = 72;
 constexpr int kPad = 4;
 constexpr int kGap = 4;
-constexpr int kW = kPad * 2 + kBtnW * 2 + kSettingsW + kGap * 2;
+constexpr int kW = kPad * 2 + kModeW * 2 + kSymbolsW + kSettingsW + kGap * 3;
 
 constexpr int kIdTibetan = 1;
 constexpr int kIdLatin = 2;
-constexpr int kIdSettings = 3;
+constexpr int kIdSymbols = 3;
+constexpr int kIdSettings = 4;
 
 }  // namespace
 
@@ -24,9 +26,11 @@ ModeToolbar::~ModeToolbar() {
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
-void ModeToolbar::SetCallbacks(ModeFn onMode, SettingsFn onSettings, void *user) {
+void ModeToolbar::SetCallbacks(ModeFn onMode, SettingsFn onSettings, SymbolsFn onSymbols,
+                               void *user) {
     onMode_ = onMode;
     onSettings_ = onSettings;
+    onSymbols_ = onSymbols;
     user_ = user;
 }
 
@@ -62,22 +66,29 @@ void ModeToolbar::EnsureWindow() {
     if (!hwnd_) return;
 
     const DWORD style = WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON;
-    tibetanBtn_ = CreateWindowExW(0, L"BUTTON", L"\x0F56\x0F7C\x0F51", style, kPad, kPad, kBtnW,
-                                  kH - kPad * 2, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdTibetan)),
+    int x = kPad;
+    tibetanBtn_ = CreateWindowExW(0, L"BUTTON", L"\x0F56\x0F7C\x0F51", style, x, kPad, kModeW,
+                                  kH - kPad * 2, hwnd_,
+                                  reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdTibetan)),
                                   g_hInst, nullptr);
-    latinBtn_ = CreateWindowExW(0, L"BUTTON", L"A", style, kPad + kBtnW + kGap, kPad, kBtnW,
-                                kH - kPad * 2, hwnd_,
+    x += kModeW + kGap;
+    latinBtn_ = CreateWindowExW(0, L"BUTTON", L"A", style, x, kPad, kModeW, kH - kPad * 2, hwnd_,
                                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdLatin)), g_hInst,
                                 nullptr);
+    x += kModeW + kGap;
+    symbolsBtn_ =
+        CreateWindowExW(0, L"BUTTON", L"Symbols", style, x, kPad, kSymbolsW, kH - kPad * 2, hwnd_,
+                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSymbols)), g_hInst, nullptr);
+    x += kSymbolsW + kGap;
     settingsBtn_ =
-        CreateWindowExW(0, L"BUTTON", L"Settings", style, kPad + (kBtnW + kGap) * 2, kPad,
-                        kSettingsW, kH - kPad * 2, hwnd_,
+        CreateWindowExW(0, L"BUTTON", L"Settings", style, x, kPad, kSettingsW, kH - kPad * 2, hwnd_,
                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdSettings)), g_hInst,
                         nullptr);
 
     HFONT font = reinterpret_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
     if (tibetanBtn_) SendMessageW(tibetanBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     if (latinBtn_) SendMessageW(latinBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+    if (symbolsBtn_) SendMessageW(symbolsBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     if (settingsBtn_) SendMessageW(settingsBtn_, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
 }
 
@@ -116,6 +127,7 @@ LRESULT CALLBACK ModeToolbar::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         const int id = LOWORD(wParam);
         if (id == kIdTibetan && self->onMode_) self->onMode_(false, self->user_);
         else if (id == kIdLatin && self->onMode_) self->onMode_(true, self->user_);
+        else if (id == kIdSymbols && self->onSymbols_) self->onSymbols_(self->user_);
         else if (id == kIdSettings && self->onSettings_) self->onSettings_(self->user_);
         return 0;
     }
@@ -125,6 +137,7 @@ LRESULT CALLBACK ModeToolbar::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         self->hwnd_ = nullptr;
         self->tibetanBtn_ = nullptr;
         self->latinBtn_ = nullptr;
+        self->symbolsBtn_ = nullptr;
         self->settingsBtn_ = nullptr;
         return 0;
     default:

@@ -66,15 +66,23 @@ bool ParseSuggestionJson(const char *json, std::vector<std::wstring> *words, int
 TextService::TextService() {
     DllAddRef();
     SuggestionPanel::Instance().SetOnPick(&TextService::OnSuggestionPick, this);
-    toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarSettings, this);
+    symbols_.SetOnInsert(&TextService::OnSymbolInsert, this);
+    symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
+    toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarSettings,
+                          &TextService::OnToolbarSymbols, this);
 }
 
 TextService::~TextService() {
     toolbar_.Hide();
+    symbols_.Hide();
     SuggestionPanel::Instance().Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
         suggestCtx_ = nullptr;
+    }
+    if (symbolsCtx_) {
+        symbolsCtx_->Release();
+        symbolsCtx_ = nullptr;
     }
     if (composition_) composition_->Release();
     DllRelease();
@@ -135,10 +143,15 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClie
 
 STDMETHODIMP TextService::Deactivate() {
     toolbar_.Hide();
+    symbols_.Hide();
     SuggestionPanel::Instance().Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
         suggestCtx_ = nullptr;
+    }
+    if (symbolsCtx_) {
+        symbolsCtx_->Release();
+        symbolsCtx_ = nullptr;
     }
     if (threadMgr_) {
         ITfDocumentMgr *doc = nullptr;
@@ -218,11 +231,11 @@ void TextService::InitDisplayAttributeAtom() {
 // --- Keys ---------------------------------------------------------------------
 
 STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
+    // Clicks on the Symbols panel can briefly clear the key-sink "foreground" bit.
+    // Do not hide the toolbar then — otherwise it stays gone until the user Alt-Tabs.
     if (fForeground) {
         host_.ReloadPrefs();
         SyncToolbar();
-    } else {
-        toolbar_.Hide();
     }
     return S_OK;
 }
@@ -263,6 +276,13 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
         return S_OK;
     }
 
+    // Symbols panel navigation (Esc / arrows / Tab / Enter) before the composer.
+    if (isDown && symbols_.IsVisible() && symbols_.HandleNavKey(wParam)) {
+        *pfEaten = TRUE;
+        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
+        return S_OK;
+    }
+
     ttime_outcome outcome = {};
     const bool eaten = host_.HandleKey(wParam, lParam, isDown != FALSE, &outcome);
     // TSF only delivers OnKey* for keys that OnTestKey* marks eaten. Shift taps must
@@ -273,7 +293,8 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
 
     HRESULT hr = ApplyOutcome(pic, outcome);
     ttime_outcome_free(&outcome);
-    if (isDown) RefreshSuggestions(pic);
+    if (host_.TakeSymbolsToggle()) ToggleSymbols(pic);
+    if (isDown && !symbols_.IsVisible()) RefreshSuggestions(pic);
     SyncToolbar();
     return hr;
 }
@@ -385,6 +406,97 @@ void TextService::OnToolbarSettings(void *user) {
     // Prefs may change in the Settings window; reload when the user returns to typing.
     self->host_.ReloadPrefs();
     self->SyncToolbar();
+}
+
+void TextService::OnToolbarSymbols(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    ITfContext *pic = nullptr;
+    if (self->threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(self->threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    }
+    self->ToggleSymbols(pic);
+    if (pic) pic->Release();
+}
+
+void TextService::OnSymbolInsert(const wchar_t *utf16, void *user) {
+    if (user) static_cast<TextService *>(user)->InsertSymbol(utf16);
+}
+
+void TextService::OnSymbolsClosed(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    if (self->symbolsCtx_) {
+        self->symbolsCtx_->Release();
+        self->symbolsCtx_ = nullptr;
+    }
+    // Panel clicks can leave layout/toolbar stale; re-apply prefs and show the strip again.
+    self->host_.ReloadPrefs();
+    self->SyncToolbar();
+    // Electron (Cursor) often keeps the window foreground but drops the editor's
+    // inner focus; Notepad does not. Put focus back on the control that had it.
+    HWND focus = self->symbolsHostFocus_;
+    HWND top = self->symbolsHostHwnd_;
+    self->symbolsHostFocus_ = nullptr;
+    self->symbolsHostHwnd_ = nullptr;
+    if (top && IsWindow(top)) {
+        SetForegroundWindow(top);
+        if (focus && IsWindow(focus)) {
+            DWORD curTid = GetCurrentThreadId();
+            DWORD fgTid = GetWindowThreadProcessId(top, nullptr);
+            if (fgTid && fgTid != curTid) AttachThreadInput(curTid, fgTid, TRUE);
+            SetFocus(focus);
+            if (fgTid && fgTid != curTid) AttachThreadInput(curTid, fgTid, FALSE);
+        }
+    }
+}
+
+POINT TextService::SymbolsAnchorPoint(ITfContext *pic) {
+    if (pic) return CaretScreenPoint(pic);
+    POINT pt = {};
+    GetCursorPos(&pt);
+    return pt;
+}
+
+void TextService::ToggleSymbols(ITfContext *pic) {
+    if (symbols_.IsVisible()) {
+        symbols_.Hide();  // OnSymbolsClosed restores toolbar / focus
+        return;
+    }
+    // Finish any pending syllable before the panel opens (same as macOS).
+    CommitPendingInto(pic);
+    SuggestionPanel::Instance().Hide();
+    if (symbolsCtx_) {
+        symbolsCtx_->Release();
+        symbolsCtx_ = nullptr;
+    }
+    symbolsCtx_ = pic;
+    if (symbolsCtx_) symbolsCtx_->AddRef();
+    symbolsHostHwnd_ = GetForegroundWindow();
+    symbolsHostFocus_ = GetFocus();  // editor child HWND (needed for Cursor / Electron)
+    symbols_.ShowNear(SymbolsAnchorPoint(pic));
+}
+
+void TextService::InsertSymbol(const wchar_t *utf16) {
+    if (!utf16 || !utf16[0]) return;
+    ITfContext *pic = symbolsCtx_;
+    if (!pic && threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    } else if (pic) {
+        pic->AddRef();
+    }
+    if (!pic) return;
+    CommitPendingInto(pic);
+    RequestCommit(pic, utf16, L"", nullptr);
+    pic->Release();
 }
 
 void TextService::CommitPendingInto(ITfContext *pic) {
@@ -596,6 +708,10 @@ STDMETHODIMP TextService::OnUninitDocumentMgr(ITfDocumentMgr * /*pdim*/) { retur
 
 STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *pdimPrevFocus) {
     if (pdimFocus == pdimPrevFocus) return S_OK;
+    // Clicks on Symbols can clear document focus briefly; ignore so we do not
+    // reset the composer / hide the toolbar mid-palette.
+    if (!pdimFocus && symbols_.IsVisible()) return S_OK;
+
     // Finish what was being typed in the document being left, before anything is typed
     // in the next one.
     ITfContext *prev = nullptr;
@@ -604,7 +720,14 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *
     if (prev) prev->Release();
     lastTest_ = {};
     if (pdimFocus) {
-        host_.OnActivate();
+        // Prefer ReloadPrefs over a full OnActivate when returning from Symbols:
+        // OnActivate resets mode memory mid-session. Full activate only when we
+        // actually had a previous document (real focus change).
+        if (pdimPrevFocus) {
+            host_.OnActivate();
+        } else {
+            host_.ReloadPrefs();
+        }
         SyncToolbar();
     } else {
         toolbar_.Hide();

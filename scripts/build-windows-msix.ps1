@@ -22,11 +22,8 @@ $identityVersion = if ($version -match '^\d+\.\d+\.\d+$') { "$version.0" } else 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-tsf.ps1
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$dll = Get-Item "build\windows\ninja\tip\TTimeTSF.dll" -ErrorAction SilentlyContinue
-if (-not $dll) {
-    $dll = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1
-}
+$dll = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $exe = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTime.exe -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $dll) { $dll = Get-Item "build\windows\TTimeTSF.dll" -ErrorAction SilentlyContinue }

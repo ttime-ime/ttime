@@ -33,6 +33,8 @@ public:
     void SetLatin(bool latin, ttime_outcome *out);
     // Re-read HKCU typing prefs (layout, Sanskrit, …) without resetting the composition.
     void ReloadPrefs();
+    // Right-Shift double-tap asked to toggle Symbols; clears the latch.
+    bool TakeSymbolsToggle();
 
     // Sanskrit suggestion list JSON from the composer, or null (free with ttime_string_free).
     char *SuggestionJson() const;
@@ -47,6 +49,7 @@ private:
     // (Tibetan) is selected, Windows may not keep the user's Latin layout (Dvorak,
     // Colemak, …); we resolve one from their language list and pass it to ToUnicodeEx.
     HKL latinHkl_ = nullptr;
+    bool symbolsToggle_ = false;
 
     bool HandleShift(bool left, bool isKeyDown, double timeSec, ttime_outcome *out);
     // The lock and the last mode are shared by every application (each loads its own

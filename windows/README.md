@@ -2,8 +2,9 @@
 
 Composer-only T-Time input method for Windows 10/11. It links `ttime-ffi` and
 supports EWTS composition (underlined provisional text, commit on Space/Return,
-Backspace/Escape, Tibetan/Latin via left-Shift tap), plus a small floating
-toolbar. There is no Stacker, Symbols, or Dictionary UI yet.
+Backspace/Escape, Tibetan/Latin via left-Shift tap), a small floating toolbar,
+and a Symbols panel (toolbar ༄ or right-Shift double-tap). There is no Stacker or
+Dictionary UI yet.
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
 Start menu. It edits shared preferences and is the executable you can later
@@ -159,7 +160,8 @@ app) so a new DLL activation reloads them.
 | Escape | Cancels the preedit |
 | Return mid-syllable | Commits it, then a new line |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
-| Mode toolbar | Bottom-right strip: Tibetan / Latin / **Settings** (turn off with ShowToolbar=0) |
+| Mode toolbar | Bottom-right strip: Tibetan / Latin / **Symbols** / Settings |
+| Symbols | Toolbar **Symbols**, or a quick right-Shift tap; arrows / Tab / Enter / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |
 | Your Latin layout (Dvorak, …) | EWTS keys follow Settings → Latin keyboard (`auto` = first Latin layout in the language list) |

@@ -7,6 +7,7 @@
 
 #include "ComposerHost.h"
 #include "ModeToolbar.h"
+#include "SymbolsPanel.h"
 
 class TextService : public ITfTextInputProcessorEx,
                     public ITfKeyEventSink,
@@ -108,11 +109,21 @@ private:
     POINT CaretScreenPoint(ITfContext *pic);
 
     void SyncToolbar();
+    void ToggleSymbols(ITfContext *pic);
+    void InsertSymbol(const wchar_t *utf16);
+    POINT SymbolsAnchorPoint(ITfContext *pic);
     static void OnToolbarMode(bool latin, void *user);
     static void OnToolbarSettings(void *user);
+    static void OnToolbarSymbols(void *user);
+    static void OnSymbolInsert(const wchar_t *utf16, void *user);
+    static void OnSymbolsClosed(void *user);
 
     ITfContext *suggestCtx_ = nullptr;  // held while the suggestion panel is shown
+    ITfContext *symbolsCtx_ = nullptr;  // document that was focused when Symbols opened
+    HWND symbolsHostHwnd_ = nullptr;    // restore foreground here after Symbols closes
+    HWND symbolsHostFocus_ = nullptr;   // child focus (important for Electron / Cursor)
     ModeToolbar toolbar_;
+    SymbolsPanel symbols_;
 };
 
 HRESULT CreateTextService(IUnknown **ppunk);

@@ -15,6 +15,7 @@ add_library(TTimeTSF SHARED
   src/SanskritLexicon.cpp
   src/SuggestionPanel.cpp
   src/ModeToolbar.cpp
+  src/SymbolsPanel.cpp
   TTimeTSF.def
 )
 
@@ -40,10 +41,12 @@ target_link_libraries(TTimeTSF PRIVATE
   ${_ttime_native_libs}
 )
 
-# Write the DLL under tip/ so a host still locking an older path does not block the link.
+# Stamp a new output folder each configure so a locked prior DLL does not block the link.
+string(TIMESTAMP _ttime_dll_stamp "%Y%m%d%H%M%S")
+set(_ttime_dll_dir "${CMAKE_BINARY_DIR}/tip-${_ttime_dll_stamp}")
 set_target_properties(TTimeTSF PROPERTIES
   OUTPUT_NAME "TTimeTSF"
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tip"
-  LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tip"
-  ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tip"
+  RUNTIME_OUTPUT_DIRECTORY "${_ttime_dll_dir}"
+  LIBRARY_OUTPUT_DIRECTORY "${_ttime_dll_dir}"
+  ARCHIVE_OUTPUT_DIRECTORY "${_ttime_dll_dir}"
 )

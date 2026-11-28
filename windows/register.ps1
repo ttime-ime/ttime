@@ -13,16 +13,11 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Dll) {
     # Prefer the newest local build: ninja output, then build\windows.
-    $candidates = @(
-        (Join-Path $root "build\windows\ninja\tip\TTimeTSF.dll"),
-        (Join-Path $root "build\windows\ninja\TTimeTSF.dll"),
-        (Join-Path $root "build\windows\TTimeTSF.dll")
-    )
-    foreach ($c in $candidates) {
-        if (Test-Path $c) {
-            if (-not $Dll) { $Dll = $c }
-            elseif ((Get-Item $c).LastWriteTime -gt (Get-Item $Dll).LastWriteTime) { $Dll = $c }
-        }
+    $found = Get-ChildItem -Path (Join-Path $root "build\windows\ninja") -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending
+    if ($found) { $Dll = $found[0].FullName }
+    elseif (Test-Path (Join-Path $root "build\windows\TTimeTSF.dll")) {
+        $Dll = Join-Path $root "build\windows\TTimeTSF.dll"
     }
 }
 if (-not $Dll -or -not (Test-Path $Dll)) {

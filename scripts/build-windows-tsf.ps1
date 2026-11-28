@@ -69,8 +69,10 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cmake --build $buildDir
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Prefer tip\ (unlocked build output) over any older locked copy under ninja/.
-$built = Get-ChildItem -Path (Join-Path $buildDir "tip") -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
+# Newest tip-*\TTimeTSF.dll (stamped output dirs avoid file locks from a loaded TIP).
+$built = Get-ChildItem -Path $buildDir -Directory -Filter 'tip-*' -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-Item (Join-Path $_.FullName 'TTimeTSF.dll') -ErrorAction SilentlyContinue } |
+    Sort-Object LastWriteTime -Descending |
     Select-Object -First 1
 if (-not $built) {
     $built = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeTSF.dll |

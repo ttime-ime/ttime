@@ -8,6 +8,7 @@ class ModeToolbar {
 public:
     using ModeFn = void (*)(bool latin, void *user);
     using SettingsFn = void (*)(void *user);
+    using SymbolsFn = void (*)(void *user);
 
     ModeToolbar() = default;
     ~ModeToolbar();
@@ -15,7 +16,7 @@ public:
     ModeToolbar(const ModeToolbar &) = delete;
     ModeToolbar &operator=(const ModeToolbar &) = delete;
 
-    void SetCallbacks(ModeFn onMode, SettingsFn onSettings, void *user);
+    void SetCallbacks(ModeFn onMode, SettingsFn onSettings, SymbolsFn onSymbols, void *user);
     // Show or refresh when ShowToolbar is on; hide otherwise.
     void Sync(bool visible, bool latin);
     void Hide();
@@ -24,9 +25,11 @@ private:
     HWND hwnd_ = nullptr;
     HWND tibetanBtn_ = nullptr;
     HWND latinBtn_ = nullptr;
+    HWND symbolsBtn_ = nullptr;
     HWND settingsBtn_ = nullptr;
     ModeFn onMode_ = nullptr;
     SettingsFn onSettings_ = nullptr;
+    SymbolsFn onSymbols_ = nullptr;
     void *user_ = nullptr;
     bool latin_ = false;
 

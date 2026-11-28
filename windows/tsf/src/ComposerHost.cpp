@@ -159,6 +159,19 @@ char *ComposerHost::CommitAll() { return ttime_composer_commit_all(composer_); }
 
 bool ComposerHost::IsLatin() const { return ttime_composer_is_latin(composer_); }
 
+// Prefer scan code: TSF often reports VK_SHIFT for both sides. 0x36 = right Shift.
+bool IsLeftShiftKey(WPARAM wParam, LPARAM lParam) {
+    if (wParam == VK_LSHIFT) return true;
+    if (wParam == VK_RSHIFT) return false;
+    const UINT sc = (static_cast<UINT>(lParam) >> 16) & 0xFFu;
+    if (sc == 0x36) return false;
+    if (sc == 0x2A) return true;
+    // Last resort on key-down only (on key-up the key may already be clear).
+    if (GetKeyState(VK_RSHIFT) & 0x8000) return false;
+    if (GetKeyState(VK_LSHIFT) & 0x8000) return true;
+    return true;
+}
+
 bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_outcome *out) {
     const int side = left ? 0 : 1;
     const bool chord = Down(VK_CONTROL) || Down(VK_MENU) || Down(VK_LWIN) || Down(VK_RWIN);
@@ -171,6 +184,11 @@ bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_
         return false;  // never take Shift: the application must see it
     }
     const int kind = ttime_shift_tap_release(shiftTap_, side, timeSec, chord);
+    {
+        char line[80] = {};
+        wsprintfA(line, "shift-up side=%s kind=%d", left ? "L" : "R", kind);
+        ttime_settings::DebugLogA(line);
+    }
     if (kind != 0 && left) {
         const int want = ttime_mode_lock_left_tap(modeLock_, kind, ttime_composer_is_latin(composer_));
         if (want >= 0) {
@@ -178,19 +196,32 @@ bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_
             ttime_settings::DebugLog(want == 1 ? L"shift-tap latin" : L"shift-tap tibetan");
         }
         SaveMode();  // the last mode, and a lock set or cleared by a double tap
+    } else if (kind != 0 && !left) {
+        // Right Shift: double-tap opens Symbols (macOS). Also accept a clean single
+        // tap on Windows — side detection and TSF delivery of right Shift are flaky,
+        // and a dedicated right-tap is easier to discover than double-tap alone.
+        if (kind == 2 || kind == 1) {
+            symbolsToggle_ = true;
+            ttime_settings::DebugLog(kind == 2 ? L"shift-tap symbols (double)"
+                                               : L"shift-tap symbols (single)");
+        }
     }
     return false;  // the release goes to the application too
+}
+
+bool ComposerHost::TakeSymbolsToggle() {
+    const bool v = symbolsToggle_;
+    symbolsToggle_ = false;
+    return v;
 }
 
 bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime_outcome *out) {
     *out = EmptyOutcome();
     const double timeSec = static_cast<double>(GetTickCount64()) / 1000.0;
 
-    // TSF usually reports VK_SHIFT; the scan code tells the sides apart (0x36 is right).
+    // TSF usually reports VK_SHIFT; scan code / VK_LSHIFT / VK_RSHIFT tell the side.
     if (wParam == VK_SHIFT || wParam == VK_LSHIFT || wParam == VK_RSHIFT) {
-        bool left = wParam == VK_LSHIFT;
-        if (wParam == VK_SHIFT) left = ((lParam >> 16) & 0xFF) != 0x36;
-        return HandleShift(left, isKeyDown, timeSec, out);
+        return HandleShift(IsLeftShiftKey(wParam, lParam), isKeyDown, timeSec, out);
     }
     if (!isKeyDown) return false;
 
