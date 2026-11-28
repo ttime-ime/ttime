@@ -1,0 +1,14 @@
+# C and C++ (windows/, linux/, crates/ttime-ffi/include, ffi-smoke/).
+BasedOnStyle: Google
+IndentWidth: 4
+AccessModifierOffset: -4
+IndentCaseLabels: false
+ColumnLimit: 100
+DerivePointerAlignment: false
+PointerAlignment: Right
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: All
+# Windows headers depend on include order (windows.h, initguid.h), so leave it alone.
+SortIncludes: Never
+IncludeBlocks: Preserve

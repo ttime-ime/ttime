@@ -30,6 +30,20 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
+  lint:
+    name: Format and lint (C/C++, Python, shell)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned so CI formats exactly like scripts/lint.sh does locally.
+      - run: pip install clang-format==23.1.5 ruff==0.12.0
+      - name: clang-format
+        run: git ls-files -z '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' | xargs -0 clang-format --dry-run --Werror
+      - run: ruff format --check .
+      - run: ruff check .
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+
   wasm:
     name: WebAssembly bridge
     runs-on: ubuntu-latest
@@ -63,6 +77,10 @@ jobs:
             ~/.cargo/git
             target
           key: macos-${{ hashFiles('Cargo.lock') }}
+      - name: swift-format
+        run: |
+          xcrun swift-format --version
+          xcrun swift-format lint --strict -r -p macos
       - run: UNIVERSAL=1 scripts/build-macos.sh
       - name: Installer package (unsigned, to check that it builds)
         run: scripts/build-pkg.sh

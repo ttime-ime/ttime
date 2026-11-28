@@ -1,0 +1,13 @@
+# Python lint and format settings (scripts/ and experiments/).
+line-length = 100
+target-version = "py310"
+
+[lint]
+# pyflakes, pycodestyle errors/warnings, import sorting, pyupgrade, bugbear.
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = [
+    "E501",  # long lines: `ruff format` wraps code; what is left is strings and comments
+    "E731",  # small lambdas assigned to names are fine in scripts
+    "E741",  # `l` as a loop variable
+    "UP031", # %-formatting
+]
