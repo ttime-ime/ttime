@@ -1,5 +1,5 @@
-# Builds the Windows TSF DLL and TTimeSettings against ttime-ffi (MSVC).
-# Output: build/windows/TTimeTSF.dll, build/windows/TTimeSettings.exe
+# Builds the Windows TSF DLL and T-Time companion app against ttime-ffi (MSVC).
+# Output: build/windows/TTimeTSF.dll, build/windows/TTime.exe
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
@@ -69,7 +69,14 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cmake --build $buildDir
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$built = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeTSF.dll | Select-Object -First 1
+# Prefer tip\ (unlocked build output) over any older locked copy under ninja/.
+$built = Get-ChildItem -Path (Join-Path $buildDir "tip") -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if (-not $built) {
+    $built = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeTSF.dll |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+}
 if (-not $built) {
     Write-Error "TTimeTSF.dll was not produced"
 }
@@ -85,12 +92,29 @@ if ($implib) {
 }
 Copy-Item -Force $lib "build\windows\ttime_ffi.lib"
 
-$settings = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeSettings.exe | Select-Object -First 1
-if (-not $settings) {
-    Write-Error "TTimeSettings.exe was not produced"
+$app = Get-ChildItem -Path $buildDir -Recurse -Filter TTime.exe | Select-Object -First 1
+if (-not $app) {
+    Write-Error "TTime.exe was not produced"
 }
-Copy-Item -Force $settings.FullName "build\windows\TTimeSettings.exe"
+Copy-Item -Force $app.FullName "build\windows\TTime.exe"
+# Keep copies next to the DLL so the toolbar Settings button finds the app.
+Copy-Item -Force $app.FullName (Join-Path $built.DirectoryName "TTime.exe")
+$ico = "windows\settings\assets\ttime.ico"
+if (Test-Path $ico) {
+    Copy-Item -Force $ico "build\windows\ttime.ico"
+    Copy-Item -Force $ico (Join-Path $built.DirectoryName "ttime.ico")
+}
+
+# Sanskrit word list next to the DLL (and under ninja/) so the TIP can find it.
+$lex = "data\sanskrit\iast-lexicon.tsv"
+if (Test-Path $lex) {
+    Copy-Item -Force $lex (Join-Path $built.DirectoryName "iast-lexicon.tsv")
+    Copy-Item -Force $lex "build\windows\iast-lexicon.tsv"
+}
+
+# Per-user Start Menu entry (no admin) so the app is findable after every build.
+powershell -NoProfile -ExecutionPolicy Bypass -File windows\install-start-menu.ps1 -Exe $app.FullName
 
 Write-Host "built $($built.FullName)"
-Write-Host "built build\windows\TTimeSettings.exe"
-Write-Host "Register (elevated): pwsh -File windows\register.ps1"
+Write-Host "built build\windows\TTime.exe"
+Write-Host "Register TIP (elevated): powershell -File windows\register.ps1"

@@ -29,6 +29,16 @@ public:
 
     bool IsLatin() const;
 
+    // Toolbar / UI: switch mode, update the shared last-mode prefs, fill `out`.
+    void SetLatin(bool latin, ttime_outcome *out);
+    // Re-read HKCU typing prefs (layout, Sanskrit, …) without resetting the composition.
+    void ReloadPrefs();
+
+    // Sanskrit suggestion list JSON from the composer, or null (free with ttime_string_free).
+    char *SuggestionJson() const;
+    // Accept suggestion `index` (a click). Caller applies the outcome.
+    bool ChooseSuggestion(int index, ttime_outcome *out);
+
 private:
     ttime_composer *composer_ = nullptr;
     ttime_shift_tap *shiftTap_ = nullptr;

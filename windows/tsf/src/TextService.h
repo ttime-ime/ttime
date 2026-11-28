@@ -6,6 +6,7 @@
 #include <string>
 
 #include "ComposerHost.h"
+#include "ModeToolbar.h"
 
 class TextService : public ITfTextInputProcessorEx,
                     public ITfKeyEventSink,
@@ -100,6 +101,18 @@ private:
     HRESULT StartCompositionAt(TfEditCookie ec, ITfContext *pic);
     void SetDisplayAttribute(TfEditCookie ec, ITfContext *pic, ITfRange *range, bool on);
     void SelectEnd(TfEditCookie ec, ITfContext *pic, ITfRange *range);
+
+    void RefreshSuggestions(ITfContext *pic);
+    void PickSuggestion(int index);
+    static void OnSuggestionPick(int index, void *user);
+    POINT CaretScreenPoint(ITfContext *pic);
+
+    void SyncToolbar();
+    static void OnToolbarMode(bool latin, void *user);
+    static void OnToolbarSettings(void *user);
+
+    ITfContext *suggestCtx_ = nullptr;  // held while the suggestion panel is shown
+    ModeToolbar toolbar_;
 };
 
 HRESULT CreateTextService(IUnknown **ppunk);

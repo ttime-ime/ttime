@@ -1,5 +1,6 @@
 #include "LatinLayouts.h"
 
+#include "DebugLog.h"
 #include "Settings.h"
 
 #include <cwctype>
@@ -106,13 +107,23 @@ HKL ResolveLatinHkl() {
     std::wstring chosen = LatinLayout();
     if (!chosen.empty() && _wcsicmp(chosen.c_str(), kLatinLayoutAuto) != 0) {
         HKL hkl = LoadKeyboardLayoutW(chosen.c_str(), KLF_NOTELLSHELL);
-        if (hkl) return hkl;
+        if (hkl) {
+            DebugLog((L"ResolveLatinHkl explicit " + chosen).c_str());
+            return hkl;
+        }
+        DebugLog((L"ResolveLatinHkl LoadKeyboardLayout failed for " + chosen).c_str());
     }
+    // Language-list tips (User Profile), in Languages order — not Preload, which often
+    // still lists a leftover QWERTY KLID after the user switched to Dvorak/Colemak.
     auto list = EnumerateLatinLayouts();
     for (const auto &e : list) {
         HKL hkl = LoadKeyboardLayoutW(e.klid.c_str(), KLF_NOTELLSHELL);
-        if (hkl) return hkl;
+        if (hkl) {
+            DebugLog((L"ResolveLatinHkl auto " + e.klid + L" (" + e.label + L")").c_str());
+            return hkl;
+        }
     }
+    DebugLog(L"ResolveLatinHkl fallback thread layout");
     return GetKeyboardLayout(0);
 }
 

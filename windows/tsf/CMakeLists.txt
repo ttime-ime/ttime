@@ -12,6 +12,9 @@ add_library(TTimeTSF SHARED
   src/TextService.cpp
   src/EditSessions.cpp
   src/DisplayAttribute.cpp
+  src/SanskritLexicon.cpp
+  src/SuggestionPanel.cpp
+  src/ModeToolbar.cpp
   TTimeTSF.def
 )
 
@@ -33,12 +36,14 @@ target_link_libraries(TTimeTSF PRIVATE
   uuid
   user32
   advapi32
+  shell32
   ${_ttime_native_libs}
 )
 
+# Write the DLL under tip/ so a host still locking an older path does not block the link.
 set_target_properties(TTimeTSF PROPERTIES
   OUTPUT_NAME "TTimeTSF"
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
-  LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
-  ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tip"
+  LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tip"
+  ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tip"
 )

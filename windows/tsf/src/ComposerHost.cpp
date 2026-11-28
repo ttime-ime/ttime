@@ -2,6 +2,7 @@
 
 #include "DebugLog.h"
 #include "LatinLayouts.h"
+#include "SanskritLexicon.h"
 #include "Settings.h"
 
 namespace {
@@ -29,8 +30,13 @@ bool IsModifierOnly(WPARAM vk) {
 }
 
 // Maps a key to a ttime key kind; for TTIME_KEY_TEXT fills `utf8`.
-int MapKey(WPARAM vk, HKL latinHkl, char *utf8, int utf8Cap) {
-    switch (vk) {
+//
+// Important: with T-Time selected, TSF's wParam is often a QWERTY-style VK (VK_Q
+// for the physical Q key). ToUnicodeEx(VK_Q, …, Dvorak) still yields "q", because
+// letter VKs name the character, not the physical key. We must take the scan code
+// from lParam (the physical key) and map it through the Latin HKL first.
+int MapKey(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, char *utf8, int utf8Cap) {
+    switch (vkMsg) {
     case VK_BACK: return TTIME_KEY_BACKSPACE;
     case VK_ESCAPE: return TTIME_KEY_ESCAPE;
     case VK_RETURN: return TTIME_KEY_ENTER;
@@ -51,14 +57,17 @@ int MapKey(WPARAM vk, HKL latinHkl, char *utf8, int utf8Cap) {
 
     BYTE state[256];
     if (!GetKeyboardState(state)) return TTIME_KEY_OTHER;
+
+    const HKL hkl = latinHkl ? latinHkl : GetKeyboardLayout(0);
+    UINT sc = (static_cast<UINT>(lParam) >> 16) & 0xFFu;
+    if (lParam & (1 << 24)) sc |= 0xE000;  // extended keys for MAPVK_VSC_TO_VK_EX
+
+    UINT vk = MapVirtualKeyExW(sc, MAPVK_VSC_TO_VK_EX, hkl);
+    if (!vk) vk = static_cast<UINT>(vkMsg);
+
     WCHAR chars[8] = {};
-    const UINT sc = MapVirtualKeyExW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC,
-                                     latinHkl ? latinHkl : GetKeyboardLayout(0));
-    // Flag 0x4: do not change the keyboard's dead-key state (Windows 10 1607+), so
-    // asking what the key types does not disturb what the application receives.
-    // ToUnicodeEx + the user's Latin HKL: when T-Time is selected, the thread layout
-    // is often not Dvorak/QWERTY, and plain ToUnicode would mis-read the keys.
-    int n = ToUnicodeEx(static_cast<UINT>(vk), sc, state, chars, 8, 0x4, latinHkl);
+    // Flag 0x4: do not change the keyboard's dead-key state (Windows 10 1607+).
+    int n = ToUnicodeEx(vk, sc & 0xFFu, state, chars, 8, 0x4, hkl);
     if (n <= 0) return TTIME_KEY_OTHER;  // dead key or not a character
     for (int i = 0; i < n; i++) {
         if (chars[i] < 0x20 || chars[i] == 0x7F) return TTIME_KEY_OTHER;  // control character
@@ -101,12 +110,28 @@ void ComposerHost::SaveMode() {
 
 void ComposerHost::ResolveLatinHkl() { latinHkl_ = ttime_settings::ResolveLatinHkl(); }
 
+void ComposerHost::ReloadPrefs() {
+    ResolveLatinHkl();
+    ApplyTypingPrefs();
+}
+
+void ComposerHost::SetLatin(bool latin, ttime_outcome *out) {
+    if (!out) return;
+    ttime_mode_lock_choose(modeLock_, latin);
+    *out = ttime_composer_set_latin(composer_, latin);
+    SaveMode();
+}
+
 void ComposerHost::ApplyTypingPrefs() {
     ttime_composer_set_precomposed(composer_, ttime_settings::OutputPrecomposed());
     ttime_composer_set_accents(composer_, ttime_settings::AccentPalette());
-    // Lexicon loading is not wired on Windows yet; clearing keeps the flag off when
-    // the user disables Sanskrit suggestions in Settings.
-    if (!ttime_settings::SanskritSuggestions()) {
+    SanskritLexicon::EnsureLoading();
+    if (ttime_settings::SanskritSuggestions()) {
+        if (const ttime_lexicon *lex = SanskritLexicon::Get()) {
+            ttime_composer_set_lexicon(composer_, lex);
+        }
+        // If the list is still loading, the next key path / activate will attach it.
+    } else {
         ttime_composer_set_lexicon(composer_, nullptr);
     }
 }
@@ -120,6 +145,14 @@ void ComposerHost::OnActivate() {
     ttime_outcome o = ttime_composer_set_latin(composer_, ttime_mode_lock_mode_on_focus(modeLock_));
     ttime_outcome_free(&o);
     ttime_settings::DebugLog(L"activate");
+}
+
+char *ComposerHost::SuggestionJson() const { return ttime_composer_suggestion_json(composer_); }
+
+bool ComposerHost::ChooseSuggestion(int index, ttime_outcome *out) {
+    if (!out) return false;
+    *out = ttime_composer_choose_suggestion(composer_, index);
+    return out->handled;
 }
 
 char *ComposerHost::CommitAll() { return ttime_composer_commit_all(composer_); }
@@ -165,13 +198,20 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     ttime_shift_tap_key_down(shiftTap_);
     if (IsModifierOnly(wParam)) return false;
 
+    // Attach the lexicon when a background load finishes mid-session.
+    if (ttime_settings::SanskritSuggestions() && !ttime_composer_has_suggester(composer_)) {
+        if (const ttime_lexicon *lex = SanskritLexicon::Get()) {
+            ttime_composer_set_lexicon(composer_, lex);
+        }
+    }
+
     // Bit 30: the key was already down, so this is an auto-repeat (a long press).
     const bool repeat = (lParam & (1 << 30)) != 0;
     char utf8[16] = {};
-    const int kind = MapKey(wParam, latinHkl_, utf8, sizeof(utf8));
+    const int kind = MapKey(wParam, lParam, latinHkl_, utf8, sizeof(utf8));
     if (kind == TTIME_KEY_TEXT && utf8[0]) {
         char line[64] = {};
-        wsprintfA(line, "key text=%s", utf8);
+        wsprintfA(line, "key text=%s sc=%u", utf8, (unsigned)((lParam >> 16) & 0xFF));
         ttime_settings::DebugLogA(line);
     }
     *out = ttime_composer_handle(composer_, kind, kind == TTIME_KEY_TEXT ? utf8 : nullptr, repeat);

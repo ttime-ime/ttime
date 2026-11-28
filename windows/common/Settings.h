@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// HKCU\Software\T-Time — shared by TTimeTSF.dll and TTimeSettings.exe.
+// HKCU\Software\T-Time — shared by TTimeTSF.dll and TTime.exe.
 // ModeLock / LastMode are runtime state (not Settings controls); StartMode uses the
 // same 0/1/2 encoding: 0 absent/none, 1 Tibetan, 2 Latin.
 namespace ttime_settings {

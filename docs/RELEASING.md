@@ -84,7 +84,7 @@ logs to `/var/log/TTimeUpdateHelper.log`. Settings are in the input method's men
 
 ## Windows (unsigned MSI in CI)
 
-`scripts/build-windows-msi.ps1` builds `TTimeTSF.dll`, `TTimeSettings.exe`, and
+`scripts/build-windows-msi.ps1` builds `TTimeTSF.dll`, `TTime.exe`, and
 `build/windows/T-Time-<version>.msi` (WiX). Continuous integration uploads that
 MSI as an artifact; it is not yet published from `release.yml`, and code signing /
 SmartScreen are not set up. After install, the user still adds Tibetan (PRC) and

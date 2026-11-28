@@ -1,20 +1,22 @@
-# Console subsystem so --get/--set print in PowerShell; no-arg still opens the GUI.
-add_executable(TTimeSettings
+# T-Time companion app (GUI). WINDOWS subsystem so it behaves like a normal
+# Start Menu / future Store package entry; --get/--set still work via AllocConsole.
+add_executable(TTime WIN32
   main.cpp
   SettingsWindow.cpp
+  TTime.rc
 )
 
-target_include_directories(TTimeSettings PRIVATE
+target_include_directories(TTime PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_compile_definitions(TTimeSettings PRIVATE
+target_compile_definitions(TTime PRIVATE
   UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
   TTIME_VERSION_STRING=L"0.1.0"
 )
-target_compile_options(TTimeSettings PRIVATE /utf-8 /W4 /EHsc)
+target_compile_options(TTime PRIVATE /utf-8 /W4 /EHsc)
 
-target_link_libraries(TTimeSettings PRIVATE
+target_link_libraries(TTime PRIVATE
   ttime_win_common
   user32
   gdi32
@@ -23,7 +25,7 @@ target_link_libraries(TTimeSettings PRIVATE
   advapi32
 )
 
-set_target_properties(TTimeSettings PROPERTIES
-  OUTPUT_NAME "TTimeSettings"
+set_target_properties(TTime PROPERTIES
+  OUTPUT_NAME "TTime"
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
 )

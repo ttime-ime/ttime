@@ -1,4 +1,4 @@
-﻿# Builds TTimeTSF.dll + TTimeSettings.exe, then a WiX v5 MSI.
+﻿# Builds TTimeTSF.dll + TTime.exe, then a WiX v5 MSI.
 # Output: build/windows/T-Time-<version>.msi
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -19,17 +19,30 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # by a running host (Notepad / Cursor loading the TIP).
 $payload = "build\windows\msi-payload"
 New-Item -ItemType Directory -Force -Path $payload | Out-Null
-$dll = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
-    Select-Object -First 1
-$exe = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTimeSettings.exe -ErrorAction SilentlyContinue |
-    Select-Object -First 1
+$dll = Get-Item "build\windows\ninja\tip\TTimeTSF.dll" -ErrorAction SilentlyContinue
+if (-not $dll) {
+    $dll = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
+$exe = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTime.exe -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $dll) { $dll = Get-Item "build\windows\TTimeTSF.dll" -ErrorAction SilentlyContinue }
-if (-not $exe) { $exe = Get-Item "build\windows\TTimeSettings.exe" -ErrorAction SilentlyContinue }
+if (-not $exe) { $exe = Get-Item "build\windows\TTime.exe" -ErrorAction SilentlyContinue }
 if (-not $dll -or -not $exe) {
-    Write-Error "TTimeTSF.dll or TTimeSettings.exe missing; build-windows-tsf.ps1 must succeed first."
+    Write-Error "TTimeTSF.dll or TTime.exe missing; build-windows-tsf.ps1 must succeed first."
 }
 Copy-Item -Force $dll.FullName "$payload\TTimeTSF.dll"
-Copy-Item -Force $exe.FullName "$payload\TTimeSettings.exe"
+Copy-Item -Force $exe.FullName "$payload\TTime.exe"
+$ico = "windows\settings\assets\ttime.ico"
+if (-not (Test-Path $ico)) {
+    Write-Error "missing $ico (Start Menu / MSI icon)"
+}
+Copy-Item -Force $ico "$payload\ttime.ico"
+$lex = "data\sanskrit\iast-lexicon.tsv"
+if (-not (Test-Path $lex)) {
+    Write-Error "missing $lex (Sanskrit suggestions need the bundled word list)"
+}
+Copy-Item -Force $lex "$payload\iast-lexicon.tsv"
 $payloadDir = (Resolve-Path $payload).Path
 
 # WiX CLI (v5+; current global tool is v7 and needs OSMF EULA acceptance once)

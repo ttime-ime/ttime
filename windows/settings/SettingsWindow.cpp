@@ -3,6 +3,7 @@
 #include "DebugLog.h"
 #include "LatinLayouts.h"
 #include "Settings.h"
+#include "resource.h"
 
 #include <commctrl.h>
 #include <shellapi.h>
@@ -184,13 +185,15 @@ void ShowSettingsWindow(HINSTANCE instance) {
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
 
-    const wchar_t *cls = L"TTimeSettingsWnd";
+    const wchar_t *cls = L"TTimeAppWnd";
     WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = instance;
     wc.lpszClassName = cls;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_TTIME));
+    if (!wc.hIcon) wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassW(&wc);
 
     int contentH = 0;
@@ -198,7 +201,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
     contentH = kPad * 2 + (kRow + kGap) * 22 + 80;
 
     HWND hwnd =
-        CreateWindowExW(0, cls, L"T-Time Settings", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+        CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
                         CW_USEDEFAULT, CW_USEDEFAULT, kWinW, contentH, nullptr, nullptr, instance,
                         nullptr);
     if (!hwnd) return;
@@ -240,8 +243,8 @@ void ShowSettingsWindow(HINSTANCE instance) {
     SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
     SendMessageW(g.style, CB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
-    AddStatic(hwnd, inst, L"(Stored for when the Windows toolbar ships.)", xLabel, yNext(y),
-              kWinW - 2 * kPad, kRow);
+    AddStatic(hwnd, inst, L"(Style applies when panels use it; toolbar is already available.)",
+              xLabel, yNext(y), kWinW - 2 * kPad, kRow);
 
     g.sanskrit =
         AddButton(hwnd, inst, L"Suggest Sanskrit (IAST) words in Latin mode", xLabel, yNext(y),

@@ -6,16 +6,35 @@
 #include <cstdio>
 #include <string>
 
+// T-Time companion app: Start Menu / Store-facing GUI. The TIP DLL is separate;
+// this program edits shared prefs under HKCU\Software\T-Time and is the
+// executable you can later wrap in an MSIX for Store sideload testing.
+
 namespace {
 
+void EnsureConsole() {
+    // Prefer the caller's console (PowerShell / cmd) so --get/--set print inline.
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
+        if (GetConsoleWindow()) return;
+        if (!AllocConsole()) return;
+    }
+    FILE *fp = nullptr;
+    freopen_s(&fp, "CONOUT$", "w", stdout);
+    freopen_s(&fp, "CONOUT$", "w", stderr);
+    freopen_s(&fp, "CONIN$", "r", stdin);
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    setvbuf(stderr, nullptr, _IONBF, 0);
+}
+
 void PrintUsage() {
+    EnsureConsole();
     fwprintf(stderr,
-             L"TTimeSettings — T-Time preferences (HKCU\\Software\\T-Time)\n"
+             L"T-Time — preferences (HKCU\\Software\\T-Time)\n"
              L"\n"
-             L"  TTimeSettings.exe              open the settings window\n"
-             L"  TTimeSettings.exe --get NAME   print a setting\n"
-             L"  TTimeSettings.exe --set NAME=VALUE\n"
-             L"  TTimeSettings.exe --list       list setting names\n"
+             L"  TTime.exe              open the settings window\n"
+             L"  TTime.exe --get NAME   print a setting\n"
+             L"  TTime.exe --set NAME=VALUE\n"
+             L"  TTime.exe --list       list setting names\n"
              L"\n"
              L"Bool values: 0/1, true/false, on/off.\n"
              L"StartMode: 0/none, 1/tibetan, 2/latin.\n"
@@ -24,17 +43,21 @@ void PrintUsage() {
 }
 
 int RunCli(int argc, wchar_t **argv) {
-    if (argc == 2 && (_wcsicmp(argv[1], L"--help") == 0 || _wcsicmp(argv[1], L"-h") == 0)) {
+    if (argc < 2) return -1;  // open GUI
+
+    if (_wcsicmp(argv[1], L"--help") == 0 || _wcsicmp(argv[1], L"-h") == 0) {
         PrintUsage();
         return 0;
     }
-    if (argc == 2 && _wcsicmp(argv[1], L"--list") == 0) {
+    if (_wcsicmp(argv[1], L"--list") == 0) {
+        EnsureConsole();
         for (const auto *s : ttime_settings::AllSettings()) {
             wprintf(L"%s\n", s->name);
         }
         return 0;
     }
     if (argc == 3 && _wcsicmp(argv[1], L"--get") == 0) {
+        EnsureConsole();
         std::wstring value;
         if (!ttime_settings::GetSettingText(argv[2], &value)) {
             fwprintf(stderr, L"unknown setting: %s\n", argv[2]);
@@ -44,6 +67,7 @@ int RunCli(int argc, wchar_t **argv) {
         return 0;
     }
     if (argc == 3 && _wcsicmp(argv[1], L"--set") == 0) {
+        EnsureConsole();
         wchar_t *eq = wcschr(argv[2], L'=');
         if (!eq || eq == argv[2]) {
             fwprintf(stderr, L"expected NAME=VALUE\n");
@@ -58,18 +82,22 @@ int RunCli(int argc, wchar_t **argv) {
         }
         return 0;
     }
-    if (argc > 1) {
-        PrintUsage();
-        return 1;
-    }
-    return -1;  // open GUI
+    PrintUsage();
+    return 1;
 }
 
 }  // namespace
 
-int wmain(int argc, wchar_t **argv) {
-    int cli = RunCli(argc, argv);
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    int argc = 0;
+    wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    int cli = -1;
+    if (argv) {
+        cli = RunCli(argc, argv);
+        LocalFree(argv);
+    }
     if (cli >= 0) return cli;
-    ShowSettingsWindow(GetModuleHandleW(nullptr));
+
+    ShowSettingsWindow(instance);
     return 0;
 }

@@ -4,9 +4,14 @@
 #include "EditSessions.h"
 #include "Globals.h"
 #include "Guids.h"
+#include "Settings.h"
+#include "SuggestionPanel.h"
 
+#include <cstdlib>
+#include <cstring>
 #include <new>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -24,11 +29,53 @@ HRESULT Request(TfClientId client, ITfContext *pic, ITfEditSession *session) {
 
 bool IsShift(WPARAM vk) { return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT; }
 
+// Minimal parse of {"words":["a","b"],"selected":0,...} from ttime_composer_suggestion_json.
+bool ParseSuggestionJson(const char *json, std::vector<std::wstring> *words, int *selected) {
+    if (!json || !words || !selected) return false;
+    words->clear();
+    *selected = 0;
+    const char *p = strstr(json, "\"words\":[");
+    if (!p) return false;
+    p += 9;
+    while (*p && *p != ']') {
+        while (*p == ' ' || *p == ',') p++;
+        if (*p == ']') break;
+        if (*p != '"') return false;
+        p++;
+        std::string item;
+        while (*p && *p != '"') {
+            if (*p == '\\' && p[1]) {
+                p++;
+                item.push_back(*p++);
+            } else {
+                item.push_back(*p++);
+            }
+        }
+        if (*p != '"') return false;
+        p++;
+        words->push_back(Utf8ToWide(item.c_str()));
+    }
+    if (const char *s = strstr(json, "\"selected\":")) {
+        *selected = atoi(s + 11);
+    }
+    return !words->empty();
+}
+
 }  // namespace
 
-TextService::TextService() { DllAddRef(); }
+TextService::TextService() {
+    DllAddRef();
+    SuggestionPanel::Instance().SetOnPick(&TextService::OnSuggestionPick, this);
+    toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarSettings, this);
+}
 
 TextService::~TextService() {
+    toolbar_.Hide();
+    SuggestionPanel::Instance().Hide();
+    if (suggestCtx_) {
+        suggestCtx_->Release();
+        suggestCtx_ = nullptr;
+    }
     if (composition_) composition_->Release();
     DllRelease();
 }
@@ -82,10 +129,17 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClie
     }
     InitDisplayAttributeAtom();
     host_.OnActivate();
+    SyncToolbar();
     return S_OK;
 }
 
 STDMETHODIMP TextService::Deactivate() {
+    toolbar_.Hide();
+    SuggestionPanel::Instance().Hide();
+    if (suggestCtx_) {
+        suggestCtx_->Release();
+        suggestCtx_ = nullptr;
+    }
     if (threadMgr_) {
         ITfDocumentMgr *doc = nullptr;
         if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
@@ -163,7 +217,15 @@ void TextService::InitDisplayAttributeAtom() {
 
 // --- Keys ---------------------------------------------------------------------
 
-STDMETHODIMP TextService::OnSetFocus(BOOL /*fForeground*/) { return S_OK; }
+STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
+    if (fForeground) {
+        host_.ReloadPrefs();
+        SyncToolbar();
+    } else {
+        toolbar_.Hide();
+    }
+    return S_OK;
+}
 
 STDMETHODIMP TextService::OnTestKeyDown(ITfContext *pic, WPARAM wParam, LPARAM lParam,
                                         BOOL *pfEaten) {
@@ -211,6 +273,8 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
 
     HRESULT hr = ApplyOutcome(pic, outcome);
     ttime_outcome_free(&outcome);
+    if (isDown) RefreshSuggestions(pic);
+    SyncToolbar();
     return hr;
 }
 
@@ -233,6 +297,94 @@ HRESULT TextService::ApplyOutcome(ITfContext *pic, const ttime_outcome &outcome)
         hr = RequestCancelComposition(pic);
     }
     return hr;
+}
+
+POINT TextService::CaretScreenPoint(ITfContext *pic) {
+    POINT pt = {};
+    GetCursorPos(&pt);  // fallback
+    if (!pic) return pt;
+    ITfContextView *view = nullptr;
+    if (FAILED(pic->GetActiveView(&view)) || !view) return pt;
+    TF_SELECTION sel = {};
+    ULONG fetched = 0;
+    // Read-only cookie via a tiny sync session would be ideal; GetTextExt needs a
+    // cookie. Use screen caret if available.
+    GUITHREADINFO gi = {sizeof(gi)};
+    if (GetGUIThreadInfo(GetCurrentThreadId(), &gi) && gi.hwndCaret) {
+        pt.x = gi.rcCaret.left;
+        pt.y = gi.rcCaret.bottom;
+        ClientToScreen(gi.hwndCaret, &pt);
+    }
+    view->Release();
+    (void)sel;
+    (void)fetched;
+    return pt;
+}
+
+void TextService::RefreshSuggestions(ITfContext *pic) {
+    char *json = host_.SuggestionJson();
+    if (!json) {
+        SuggestionPanel::Instance().Hide();
+        if (suggestCtx_) {
+            suggestCtx_->Release();
+            suggestCtx_ = nullptr;
+        }
+        return;
+    }
+    std::vector<std::wstring> words;
+    int selected = 0;
+    if (!ParseSuggestionJson(json, &words, &selected)) {
+        ttime_string_free(json);
+        SuggestionPanel::Instance().Hide();
+        return;
+    }
+    ttime_string_free(json);
+
+    if (suggestCtx_ != pic) {
+        if (suggestCtx_) suggestCtx_->Release();
+        suggestCtx_ = pic;
+        if (suggestCtx_) suggestCtx_->AddRef();
+    }
+    SuggestionPanel::Instance().SetOnPick(&TextService::OnSuggestionPick, this);
+    SuggestionPanel::Instance().Show(words, selected, CaretScreenPoint(pic));
+}
+
+void TextService::OnSuggestionPick(int index, void *user) {
+    if (user) static_cast<TextService *>(user)->PickSuggestion(index);
+}
+
+void TextService::PickSuggestion(int index) {
+    if (!suggestCtx_) return;
+    ttime_outcome outcome = {};
+    if (!host_.ChooseSuggestion(index, &outcome)) {
+        ttime_outcome_free(&outcome);
+        return;
+    }
+    ApplyOutcome(suggestCtx_, outcome);
+    ttime_outcome_free(&outcome);
+    RefreshSuggestions(suggestCtx_);
+}
+
+void TextService::SyncToolbar() {
+    toolbar_.Sync(ttime_settings::ShowToolbar(), host_.IsLatin());
+}
+
+void TextService::OnToolbarMode(bool latin, void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    ttime_outcome outcome = {};
+    self->host_.SetLatin(latin, &outcome);
+    ttime_outcome_free(&outcome);
+    self->SyncToolbar();
+}
+
+void TextService::OnToolbarSettings(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    LaunchTTimeSettings();
+    // Prefs may change in the Settings window; reload when the user returns to typing.
+    self->host_.ReloadPrefs();
+    self->SyncToolbar();
 }
 
 void TextService::CommitPendingInto(ITfContext *pic) {
@@ -451,7 +603,12 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *
     CommitPendingInto(prev);
     if (prev) prev->Release();
     lastTest_ = {};
-    if (pdimFocus) host_.OnActivate();
+    if (pdimFocus) {
+        host_.OnActivate();
+        SyncToolbar();
+    } else {
+        toolbar_.Hide();
+    }
     return S_OK;
 }
 

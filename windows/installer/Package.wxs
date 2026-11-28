@@ -41,9 +41,15 @@
               KeyPath="yes"
               SelfRegCost="1" />
       </Component>
-      <Component Id="TTimeSettings" Guid="C2D3E4F5-A6B7-8901-CDEF-123456789012">
-        <File Id="TTimeSettings.exe"
-              Source="$(var.TTimePayloadDir)\TTimeSettings.exe"
+      <!-- Companion app: Start Menu / future Store package entry point. -->
+      <Component Id="TTimeApp" Guid="C2D3E4F5-A6B7-8901-CDEF-123456789012">
+        <File Id="TTime.exe"
+              Source="$(var.TTimePayloadDir)\TTime.exe"
+              KeyPath="yes" />
+      </Component>
+      <Component Id="IastLexicon" Guid="E4F5A6B7-C8D9-0123-EF01-345678901234">
+        <File Id="iast-lexicon.tsv"
+              Source="$(var.TTimePayloadDir)\iast-lexicon.tsv"
               KeyPath="yes" />
       </Component>
     </ComponentGroup>
@@ -51,13 +57,15 @@
 
   <Fragment>
     <Component Id="StartMenuShortcut" Directory="ProgramMenuDir" Guid="D3E4F5A6-B7C8-9012-DEF0-234567890123">
-      <Shortcut Id="SettingsShortcut"
-                Name="T-Time Settings"
-                Description="T-Time preferences"
-                Target="[INSTALLFOLDER]TTimeSettings.exe"
-                WorkingDirectory="INSTALLFOLDER" />
+      <Shortcut Id="AppShortcut"
+                Name="T-Time"
+                Description="T-Time preferences and companion app"
+                Target="[INSTALLFOLDER]TTime.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="TTimeIcon" />
       <RemoveFolder Id="RemoveProgramMenuDir" On="uninstall" />
       <RegistryValue Root="HKMU" Key="Software\T-Time" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
     </Component>
+    <Icon Id="TTimeIcon" SourceFile="$(var.TTimePayloadDir)\ttime.ico" />
   </Fragment>
 </Wix>

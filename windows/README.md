@@ -2,17 +2,23 @@
 
 Composer-only T-Time input method for Windows 10/11. It links `ttime-ffi` and
 supports EWTS composition (underlined provisional text, commit on Space/Return,
-Backspace/Escape, Tibetan/Latin via left-Shift tap). There is no Stacker,
-Symbols, Dictionary, or toolbar UI yet.
+Backspace/Escape, Tibetan/Latin via left-Shift tap), plus a small floating
+toolbar. There is no Stacker, Symbols, or Dictionary UI yet.
+
+The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
+Start menu. It edits shared preferences and is the executable you can later
+package for Microsoft Store sideload testing (the TIP DLL stays a separate
+component).
 
 | Path | Role |
 |---|---|
 | `windows/tsf/` | C++ TSF DLL (`TTimeTSF.dll`) |
-| `windows/settings/` | Settings app (`TTimeSettings.exe`) — GUI and `--get` / `--set` CLI |
+| `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI and `--get` / `--set` CLI |
 | `windows/common/` | Shared HKCU settings, Latin-layout helpers, debug log |
 | `windows/installer/` | WiX MSI sources |
 | `windows/register.ps1` | `regsvr32` register / unregister (elevated; for local builds) |
-| `scripts/build-windows-tsf.ps1` | Build `ttime-ffi`, the DLL, and Settings |
+| `windows/install-start-menu.ps1` | Per-user Start Menu shortcut to `TTime.exe` (no admin) |
+| `scripts/build-windows-tsf.ps1` | Build `ttime-ffi`, the DLL, and the companion app |
 | `scripts/build-windows-msi.ps1` | Build binaries + `T-Time-<version>.msi` |
 
 Stable identifiers (do not change once published):
@@ -34,7 +40,7 @@ Stable identifiers (do not change once published):
 ## Build
 
 ```powershell
-# DLL + Settings
+# DLL + companion app (also refreshes the Start Menu shortcut)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-tsf.ps1
 
 # MSI (also builds the binaries)
@@ -43,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-msi.ps
 
 Outputs under `build/windows/`:
 
-- `TTimeTSF.dll`, `TTimeSettings.exe`
+- `TTimeTSF.dll`, `TTime.exe`
 - `T-Time-<version>.msi` (from the MSI script)
 
 CI builds the MSI on `windows-latest` and uploads it as an artifact (unsigned).
@@ -83,19 +89,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File windows/register.ps1 -Unregi
 
 The MSI does **not** add Tibetan for you yet (same manual step as a local register).
 
-## Settings
+## Companion app (Start Menu)
 
-Open **T-Time Settings** from the Start menu, or:
+Open **T-Time** from the Start menu (search “T-Time”), or:
 
 ```powershell
-& "C:\Program Files\T-Time\TTimeSettings.exe"
+& "C:\Program Files\T-Time\TTime.exe"
 # or, from a local build:
-.\build\windows\TTimeSettings.exe
-.\build\windows\TTimeSettings.exe --list
-.\build\windows\TTimeSettings.exe --get LatinLayout
-.\build\windows\TTimeSettings.exe --set LatinLayout=00010409
-.\build\windows\TTimeSettings.exe --set StartMode=latin
+.\build\windows\TTime.exe
+.\build\windows\TTime.exe --list
+.\build\windows\TTime.exe --get LatinLayout
+.\build\windows\TTime.exe --set LatinLayout=00010409
+.\build\windows\TTime.exe --set StartMode=latin
 ```
+
+After a local build, `install-start-menu.ps1` (run by the build script) puts a
+shortcut under your user Start Menu. The MSI installs the same shortcut for all
+users. This `.exe` is what you will wrap later when trying Store / MSIX packaging.
 
 Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the DLL).
 
@@ -105,9 +115,9 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `LatinLayout` | `auto` or an 8-digit KLID (e.g. Dvorak `00010409`) | Yes |
 | `OutputPrecomposed` | 0/1 compatibility precomposed output | Yes |
 | `AccentPalette` | 0/1 long-press accents in Latin mode | Yes |
-| `SanskritSuggestions` | 0/1 (lexicon not loaded on Windows yet) | Flag only |
+| `SanskritSuggestions` | 0/1 IAST suggestions in Latin mode (Tab accepts) | Yes (needs `iast-lexicon.tsv` next to the DLL) |
 | `Style` | `bubblegum` / `brutal` | Stored for later UI |
-| `ShowToolbar` | 0/1 | Stored for later UI |
+| `ShowToolbar` | 0/1 (default on) | Floating Tibetan / Latin / Settings strip |
 | `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` | Yes |
 | `UpdateInBackground` / `UpdateAutoCheck` / `UpdatePrereleases` | updater prefs | Stored; Check Now is a stub |
 | `ModeLock` / `LastMode` | runtime mode memory (not Settings controls) | Yes |
@@ -124,15 +134,17 @@ app) so a new DLL activation reloads them.
 | Backspace | Edits the preedit |
 | Escape | Cancels the preedit |
 | Return mid-syllable | Commits it, then a new line |
-| Left Shift tap | Toggles Tibetan / Latin (double tap locks; no on-screen mode indicator yet) |
+| Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
+| Mode toolbar | Bottom-right strip: Tibetan / Latin / **Settings** (turn off with ShowToolbar=0) |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |
 | Your Latin layout (Dvorak, …) | EWTS keys follow Settings → Latin keyboard (`auto` = first Latin layout in the language list) |
+| Latin mode + type `prajna` | Suggestion list appears; arrows move, Tab accepts the highlighted word |
 | Ctrl+S, Alt+F, … | Reach the application; Ctrl or Alt alone commits nothing |
 | Click another window mid-syllable | The syllable is committed where it was typed |
 
-Word should behave the same for basic composition. Floating UI (Stacker,
-Symbols, accents UI, Sanskrit suggestions, toolbar) is out of scope for this MVP.
+Word should behave the same for basic composition. Floating UI beyond the
+suggestion list (Stacker, Symbols, accent strip, toolbar) is still out of scope.
 
 ## FFI smoke (no IME)
 

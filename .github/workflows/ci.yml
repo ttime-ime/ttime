@@ -151,7 +151,7 @@ jobs:
           name: TTime-windows-ci
           path: |
             build/windows/TTimeTSF.dll
-            build/windows/TTimeSettings.exe
+            build/windows/TTime.exe
             build/windows/ttime_ffi.lib
             build/windows/T-Time-*.msi
           retention-days: 7

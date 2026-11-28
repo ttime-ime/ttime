@@ -2,11 +2,23 @@
 
 ## Unreleased
 
+- Windows Latin layout: map keys from the physical scan code through the chosen
+  layout (Dvorak/Colemak/…). Using TSF’s virtual key alone stayed on QWERTY letter
+  identities even when Settings selected Dvorak.
+- Windows companion app `TTime.exe`: a normal Start Menu program (icon + version
+  info) for preferences; `--get`/`--set` CLI still works. Builds install a
+  per-user Start Menu shortcut; the MSI installs “T-Time” for all users. This is
+  the executable intended for later Store / MSIX packaging tests.
+- Windows mode toolbar: a small floating strip (Tibetan / Latin / Settings) while
+  T-Time is active when `ShowToolbar` is on; Settings opens `TTime.exe`.
+  `register.ps1` prefers the newest local DLL and links the Start Menu app.
+- Windows Sanskrit suggestions: loads `iast-lexicon.tsv` next to the DLL (bundled in
+  the MSI), attaches it when Settings has Sanskrit on, and shows a plain candidate
+  list (arrows / Tab / click), same composer path as macOS.
 - Windows settings and MSI: shared `HKCU\Software\T-Time` prefs (macOS parity plus
-  Latin keyboard layout), `TTimeSettings.exe` (GUI and `--get`/`--set`), TSF reads
-  start mode / layout / precomposed / accents / debug log, and
-  `scripts/build-windows-msi.ps1` builds an unsigned WiX MSI that installs to
-  Program Files and registers the TIP. CI uploads the MSI artifact.
+  Latin keyboard layout), TSF reads start mode / layout / precomposed / accents /
+  debug log, and `scripts/build-windows-msi.ps1` builds an unsigned WiX MSI that
+  installs to Program Files and registers the TIP. CI uploads the MSI artifact.
 - Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
   EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
 - Linux IBus engine, composer only: `linux/ibus/` builds `ibus-engine-ttime` over
@@ -18,8 +30,8 @@
 - Windows text service (TSF), composer only: `windows/tsf/` builds `TTimeTSF.dll` over
   `ttime-ffi`, with underlined provisional EWTS, commit on Space and Return,
   Backspace/Escape, and the left-Shift Tibetan/Latin tap and lock. Register with
-  `windows/register.ps1` or the MSI; CI builds the DLL and MSI. No Stacker, Symbols or
-  toolbar yet. It is registered under Tibetan (PRC), and the mode last chosen (or locked)
+  `windows/register.ps1` or the MSI; CI builds the DLL and MSI. No Stacker or Symbols
+  yet (mode toolbar is present). It is registered under Tibetan (PRC), and the mode last chosen (or locked)
   carries over to other applications, through `HKCU\Software\T-Time`.
 - The rule for the mode a field starts in (the lock, else the mode last chosen, else the
   start setting) is now in `ttime-core`'s mode lock, shared by macOS and Windows;
