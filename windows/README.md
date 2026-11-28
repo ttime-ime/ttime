@@ -73,7 +73,8 @@ msiexec /i build\windows\T-Time-0.1.0.msi
 ```
 
 Installs into `Program Files\T-Time\`, registers the TIP (`DllRegisterServer`),
-and adds **Start → T-Time**. Uninstall from Apps & features (or `msiexec /x`).
+enables **T-Time only** for the installing user (not Microsoft’s other Tibetan
+IMEs), and adds **Start → T-Time**. Uninstall from Apps & features (or `msiexec /x`).
 
 ### MSIX (sideload / Store packaging test)
 
@@ -89,8 +90,8 @@ Import-Certificate -FilePath build\windows\msix-cert\ttime-msix-test.cer `
 Add-AppxPackage -Path build\windows\T-Time-0.1.0.msix
 ```
 
-Then open **Start → T-Time → Register input method…** (UAC), add Tibetan (PRC) /
-T-Time under Language if needed, and type in Notepad. Remove with
+Then open **Start → T-Time → Register input method…** (UAC). That registers the
+TIP and enables **T-Time only** on your input list. Type in Notepad. Remove with
 `Get-AppxPackage TTime.TTime | Remove-AppxPackage` (then Unregister in the app
 or `regsvr32 /u` if the keyboard entry lingers).
 
@@ -105,14 +106,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File windows/register.ps1 -Unregi
 
 ## Enable after install
 
-1. Settings → Time & Language → Language & region → **Add a language** → **Tibetan
-   (PRC)** (if it is not there yet), then Tibetan → Language options → Keyboards →
-   **Add a keyboard** → **T-Time**. Windows may add its own Tibetan keyboard with the
-   language; remove it there if you do not want it.
-2. Choose **T-Time** from the taskbar input indicator (or Win+Space).
-3. Open Notepad and try the table below.
+After MSI / `register.ps1` / Settings **Register input method…**, T-Time is already
+on your input list (this tip alone — do **not** use Settings → Add language →
+Tibetan (PRC), which also installs Microsoft’s Tibetan keyboards).
 
-The MSI does **not** add Tibetan for you yet (same manual step as a local register).
+1. Choose **T-Time** from the taskbar input indicator (or Win+Space).
+2. Open Notepad and try the table below.
+
+If T-Time is missing from the list, sign out once or restart the host app so the
+list refreshes.
 
 ## Companion app (Start Menu)
 

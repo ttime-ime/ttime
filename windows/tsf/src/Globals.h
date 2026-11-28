@@ -21,5 +21,10 @@ void DllRelease();
 HRESULT RegisterServer();
 HRESULT UnregisterServer();
 
+// Per-user: add or remove only the T-Time tip from the input list (HKCU).
+// Does not add Tibetan language packs or Microsoft's Tibetan keyboards.
+HRESULT EnableTTimeForCurrentUser();
+HRESULT DisableTTimeForCurrentUser();
+
 // UTF-8 from the engine to the UTF-16 TSF wants; "" for NULL or invalid input.
 std::wstring Utf8ToWide(const char *utf8);

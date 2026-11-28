@@ -1,5 +1,6 @@
 # Register or unregister the T-Time Text Service (requires Administrator).
-# Also installs a Start Menu shortcut to the T-Time companion app (TTime.exe).
+# Also enables T-Time only for the current user (no other Tibetan IMEs), and
+# installs a Start Menu shortcut to the companion app (TTime.exe).
 # Usage:
 #   powershell -File windows/register.ps1
 #   powershell -File windows/register.ps1 -Unregister
@@ -31,6 +32,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 $regsvr = Join-Path $env:SystemRoot "System32\regsvr32.exe"
+$rundll = Join-Path $env:SystemRoot "System32\rundll32.exe"
 $dllDir = Split-Path $Dll -Parent
 
 function Find-TTimeApp {
@@ -88,9 +90,16 @@ function Remove-StartMenuShortcut {
     }
 }
 
+function Invoke-UserTip {
+    param([string]$Entry)
+    # HKCU enable/disable for this tip only (elevated session still uses this user's hive).
+    & $rundll $Dll $Entry
+}
+
 $app = Find-TTimeApp
 
 if ($Unregister) {
+    Invoke-UserTip -Entry "DisableLanguageForUser"
     & $regsvr /s /u $Dll
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Remove-StartMenuShortcut
@@ -98,6 +107,7 @@ if ($Unregister) {
 } else {
     & $regsvr /s $Dll
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-UserTip -Entry "EnableLanguageForUser"
     Install-StartMenuShortcut -Target $app
     Write-Host "Registered $Dll"
     if ($app) {
@@ -107,7 +117,7 @@ if ($Unregister) {
         Write-Host "Warning: TTime.exe not found; Start Menu shortcut was skipped."
     }
     Write-Host ""
-    Write-Host "Next: Settings → Time & Language → Language & region → add Tibetan (PRC) if needed,"
-    Write-Host "  then Tibetan → Language options → Keyboards → Add a keyboard → T-Time"
-    Write-Host "Then pick T-Time from the taskbar input menu and type in Notepad."
+    Write-Host "T-Time is enabled for your account (this tip only — not other Tibetan IMEs)."
+    Write-Host "Pick T-Time from the taskbar input menu (Win+Space) and type in Notepad."
+    Write-Host "If it is missing, sign out once or restart the host app so the list refreshes."
 }

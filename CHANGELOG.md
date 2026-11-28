@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Windows install/register enables **T-Time only** for the current user
+  (`InstallLayoutOrTip` with our tip id). MSI, `register.ps1`, and Settings
+  **Register input method…** no longer require adding Tibetan (PRC) by hand —
+  which also avoided pulling in Microsoft’s other Tibetan IMEs.
 - Windows accent strip: long-press a Latin letter with Accents enabled to show
   IAST variants (same composer palette as macOS); arrows / Tab / number keys /
   click pick a variant; releasing the held key with a highlight selected commits it.

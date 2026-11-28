@@ -21,6 +21,25 @@
       <ComponentGroupRef Id="ProductComponents" />
       <ComponentRef Id="StartMenuShortcut" />
     </Feature>
+
+    <!-- Per-user: enable/disable only the T-Time tip (HKCU). Impersonate so we do
+         not write SYSTEM's hive; SelfReg (HKLM) stays separate. -->
+    <CustomAction Id="EnableTTimeForUser"
+                  Directory="System64Folder"
+                  ExeCommand="rundll32.exe &quot;[INSTALLFOLDER]TTimeTSF.dll&quot;,EnableLanguageForUser"
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="ignore" />
+    <CustomAction Id="DisableTTimeForUser"
+                  Directory="System64Folder"
+                  ExeCommand="rundll32.exe &quot;[INSTALLFOLDER]TTimeTSF.dll&quot;,DisableLanguageForUser"
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="EnableTTimeForUser" After="InstallFinalize" Condition="NOT REMOVE" />
+      <Custom Action="DisableTTimeForUser" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
   </Package>
 
   <Fragment>
@@ -30,6 +49,7 @@
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="ProgramMenuDir" Name="T-Time" />
     </StandardDirectory>
+    <StandardDirectory Id="System64Folder" />
   </Fragment>
 
   <Fragment>
@@ -48,7 +68,7 @@
               KeyPath="yes" />
       </Component>
       <Component Id="IastLexicon" Guid="E4F5A6B7-C8D9-0123-EF01-345678901234">
-        <File Id="iast-lexicon.tsv"
+        <File Id="iast_lexicon_tsv"
               Source="$(var.TTimePayloadDir)\iast-lexicon.tsv"
               KeyPath="yes" />
       </Component>

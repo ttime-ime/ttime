@@ -59,3 +59,33 @@ STDAPI DllUnregisterServer() {
     if (needUninit) CoUninitialize();
     return hr;
 }
+
+namespace {
+
+void RunUserTipAction(HRESULT (*fn)()) {
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool needUninit = SUCCEEDED(hr);
+    if (hr == S_FALSE) {
+        needUninit = true;
+        hr = S_OK;
+    }
+    if (SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE) {
+        fn();
+        if (needUninit) CoUninitialize();
+    }
+}
+
+}  // namespace
+
+// rundll32 TTimeTSF.dll,EnableLanguageForUser — current-user HKCU only.
+extern "C" __declspec(dllexport) void CALLBACK EnableLanguageForUser(HWND /*hwnd*/,
+                                                                     HINSTANCE /*hinst*/,
+                                                                     LPSTR /*cmd*/, int /*show*/) {
+    RunUserTipAction(&EnableTTimeForCurrentUser);
+}
+
+extern "C" __declspec(dllexport) void CALLBACK DisableLanguageForUser(HWND /*hwnd*/,
+                                                                      HINSTANCE /*hinst*/,
+                                                                      LPSTR /*cmd*/, int /*show*/) {
+    RunUserTipAction(&DisableTTimeForCurrentUser);
+}

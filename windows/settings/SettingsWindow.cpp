@@ -155,7 +155,15 @@ bool TipDllPath(wchar_t *out, size_t cch) {
     return GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES;
 }
 
+// Current-user only: enable/disable this tip in the input list (not other Tibetan IMEs).
+void RunUserTipRundll(HWND hwnd, const wchar_t *dll, bool enable) {
+    wchar_t args[MAX_PATH + 40] = {};
+    swprintf_s(args, L"\"%s\",%s", dll, enable ? L"EnableLanguageForUser" : L"DisableLanguageForUser");
+    ShellExecuteW(hwnd, L"open", L"rundll32.exe", args, nullptr, SW_HIDE);
+}
+
 // Elevated regsvr32 — needed because TSF writes HKLM (MSIX install alone is not enough).
+// Then enables (or, on unregister, first disables) T-Time for this user only.
 void RunRegsvrElevated(HWND hwnd, bool unregister) {
     wchar_t dll[MAX_PATH] = {};
     if (!TipDllPath(dll, MAX_PATH)) {
@@ -164,6 +172,12 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
         }
         return;
     }
+
+    if (unregister) {
+        // Drop the tip from this user's list while the DLL is still loadable.
+        RunUserTipRundll(hwnd, dll, false);
+    }
+
     wchar_t args[MAX_PATH + 16] = {};
     if (unregister) {
         swprintf_s(args, L"/s /u \"%s\"", dll);
@@ -171,18 +185,34 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
         swprintf_s(args, L"/s \"%s\"", dll);
     }
     // "runas" triggers UAC; regsvr32 then calls DllRegisterServer / DllUnregisterServer.
-    HINSTANCE hi =
-        ShellExecuteW(hwnd, L"runas", L"regsvr32.exe", args, nullptr, SW_HIDE);
-    if (reinterpret_cast<INT_PTR>(hi) <= 32) {
+    SHELLEXECUTEINFOW sei = {sizeof(sei)};
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.hwnd = hwnd;
+    sei.lpVerb = L"runas";
+    sei.lpFile = L"regsvr32.exe";
+    sei.lpParameters = args;
+    sei.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&sei)) {
         if (g.tipStatus) {
             SetWindowTextW(g.tipStatus, L"Registration cancelled or failed (need admin).");
         }
         return;
     }
+    if (sei.hProcess) {
+        WaitForSingleObject(sei.hProcess, 15000);
+        CloseHandle(sei.hProcess);
+    }
+
+    if (!unregister) {
+        // HKCU enable as this user (not elevated SYSTEM): T-Time tip only.
+        RunUserTipRundll(hwnd, dll, true);
+    }
+
     if (g.tipStatus) {
-        SetWindowTextW(g.tipStatus, unregister
-                                        ? L"Unregistered. Remove T-Time under Language → Keyboards if listed."
-                                        : L"Registered. Add T-Time under Tibetan (PRC) keyboards if needed.");
+        SetWindowTextW(g.tipStatus,
+                       unregister ? L"Unregistered. T-Time removed from your input list."
+                                  : L"Registered. T-Time is on your input list (this tip only). "
+                                    L"Choose it with Win+Space.");
     }
 }
 

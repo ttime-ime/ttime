@@ -80,4 +80,4 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "built $msiOut"
 Write-Host "Install (elevated): msiexec /i $msiOut"
-Write-Host "Then: Settings → Language → Tibetan (PRC) → add keyboard → T-Time"
+Write-Host "Then pick T-Time from the taskbar input menu (Win+Space)."

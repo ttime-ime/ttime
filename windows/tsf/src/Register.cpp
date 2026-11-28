@@ -15,6 +15,43 @@ const GUID *const kCategories[] = {
     &GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
 };
 
+// input.dll InstallLayoutOrTip flags (not in a public header).
+constexpr DWORD kIlotUninstall = 0x00000001;
+
+using InstallLayoutOrTipFn = BOOL(WINAPI *)(LPCWSTR psz, DWORD dwFlags);
+
+// "0x0451:{clsid}{profile}" — this tip only; never other Tibetan layouts.
+bool BuildTipString(wchar_t *out, size_t cch) {
+    wchar_t clsid[64] = {};
+    wchar_t profile[64] = {};
+    if (StringFromGUID2(CLSID_TTimeTextService, clsid, 64) == 0) return false;
+    if (StringFromGUID2(GUID_TTimeProfile, profile, 64) == 0) return false;
+    // LANGID 0x0451 = Tibetan (PRC), same as TTIME_LANGID.
+    return swprintf_s(out, cch, L"0x%04X:%s%s", static_cast<unsigned>(TTIME_LANGID), clsid,
+                      profile) > 0;
+}
+
+BOOL CallInstallLayoutOrTip(LPCWSTR tip, DWORD flags) {
+    HMODULE input = LoadLibraryW(L"input.dll");
+    if (!input) return FALSE;
+    auto fn = reinterpret_cast<InstallLayoutOrTipFn>(GetProcAddress(input, "InstallLayoutOrTip"));
+    BOOL ok = FALSE;
+    if (fn) ok = fn(tip, flags);
+    FreeLibrary(input);
+    return ok;
+}
+
+HRESULT SetLanguageProfileEnabled(BOOL enable) {
+    ITfInputProcessorProfiles *profiles = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_ITfInputProcessorProfiles, (void **)&profiles);
+    if (FAILED(hr)) return hr;
+    hr = profiles->EnableLanguageProfile(CLSID_TTimeTextService, TTIME_LANGID, GUID_TTimeProfile,
+                                         enable);
+    profiles->Release();
+    return hr;
+}
+
 HRESULT GetModuleFileNameWString(std::wstring *out) {
     wchar_t path[MAX_PATH] = {};
     DWORD n = GetModuleFileNameW(g_hInst, path, MAX_PATH);
@@ -100,8 +137,9 @@ HRESULT RegisterServer() {
 
     hr = profiles->Register(CLSID_TTimeTextService);
     if (SUCCEEDED(hr)) {
-        // No icon file yet: Windows shows the name instead. The profile is not enabled
-        // here; the person adds T-Time as a keyboard in Settings.
+        // No icon file yet: Windows shows the name instead. Per-user enable is a
+        // separate HKCU step (EnableTTimeForCurrentUser / rundll32), not done here —
+        // MSI SelfReg may run as SYSTEM.
         hr = profiles->AddLanguageProfile(
             CLSID_TTimeTextService, TTIME_LANGID, GUID_TTimeProfile, TTIME_TEXT_SERVICE_DESC,
             static_cast<ULONG>(wcslen(TTIME_TEXT_SERVICE_DESC)), nullptr, 0, 0);
@@ -143,4 +181,23 @@ HRESULT UnregisterServer() {
         UnregisterClsid(clsidStr);
     }
     return S_OK;
+}
+
+HRESULT EnableTTimeForCurrentUser() {
+    wchar_t tip[160] = {};
+    if (!BuildTipString(tip, 160)) return E_FAIL;
+    // InstallLayoutOrTip with this single tip ID — does not add Microsoft Tibetan IMEs.
+    if (!CallInstallLayoutOrTip(tip, 0)) {
+        // Still try EnableLanguageProfile; some hosts already have the tip listed.
+    }
+    HRESULT hr = SetLanguageProfileEnabled(TRUE);
+    return SUCCEEDED(hr) ? S_OK : hr;
+}
+
+HRESULT DisableTTimeForCurrentUser() {
+    wchar_t tip[160] = {};
+    if (!BuildTipString(tip, 160)) return E_FAIL;
+    CallInstallLayoutOrTip(tip, kIlotUninstall);
+    HRESULT hr = SetLanguageProfileEnabled(FALSE);
+    return SUCCEEDED(hr) ? S_OK : hr;
 }
