@@ -12,18 +12,20 @@ extern "C" {
 /* Heap path; free with g_free. */
 char *ttime_prefs_path(void);
 
-/* Defaults: start Tibetan, precomposed off, show toolbar on, debug keys off. */
+/* Defaults: start Tibetan, precomposed off, show toolbar on, accents on, debug keys off. */
 bool ttime_prefs_start_latin(void);
 bool ttime_prefs_precomposed(void);
 bool ttime_prefs_show_toolbar(void);
+bool ttime_prefs_accents(void);
 bool ttime_prefs_debug_keys(void);
 
 void ttime_prefs_set_start_latin(bool latin);
 void ttime_prefs_set_precomposed(bool on);
 void ttime_prefs_set_show_toolbar(bool on);
+void ttime_prefs_set_accents(bool on);
 void ttime_prefs_set_debug_keys(bool on);
 
-/* CLI helpers. Names: start, precomposed, show_toolbar, debug_keys.
+/* CLI helpers. Names: start, precomposed, show_toolbar, accents, debug_keys.
  * start values: tibetan|latin|0|1. Bools: 0/1, true/false, on/off.
  * get: writes value + newline to stdout; returns false if unknown.
  * set: returns false if unknown name or bad value. */

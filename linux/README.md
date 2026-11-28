@@ -82,6 +82,7 @@ Open **T-Time Preferences** from the app menu, run
 | Start mode | Tibetan or Latin when a field gains focus and no mode is locked |
 | Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
 | Show floating mode strip | Toolbar while T-Time is focused (Tibetan / Latin / Symbols / Stacker / Settings) |
+| Long-press accent palette | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
 | Log keys | Reserved; stored but not used by the engine yet |
 
 Changes are written immediately to `~/.config/t-time/ibus.ini` and picked up the
@@ -108,6 +109,7 @@ ttime-settings --set precomposed=true
 | Right Shift double tap | Opens / closes the Symbols palette |
 | Alt+Shift+` | Opens / closes the Stacker palette |
 | Toolbar buttons | Tibetan / Latin, Symbols, Stacker, Settings (if Show toolbar is on) |
+| Latin mode: hold a / i / u / r / … | Accent strip; arrows / Tab / 1–9; release commits |
 | Symbols: arrows / Tab / Enter / click | Move, change category, insert |
 | Stacker: click letters / type EWTS / Enter | Build a stack and insert |
 | Symbols or Stacker: Esc or × | Close |
@@ -115,8 +117,8 @@ ttime-settings --set precomposed=true
 | Ctrl+S, Alt+F, … | Reach the application |
 | Latin mode | ASCII passes through |
 
-Try gedit or LibreOffice. Accents, Sanskrit suggestions, and Dictionary are
-not on Linux yet.
+Try gedit or LibreOffice. Sanskrit suggestions and Dictionary are not on Linux
+yet.
 
 On GNOME Wayland the engine prefers the X11 (XWayland) GDK backend for the
 floating strip—same idea as marinaMoji—so it can stay above apps without
@@ -139,6 +141,9 @@ precomposed=false
 
 [ui]
 show_toolbar=true
+
+[input]
+accents=true
 
 [debug]
 keys=false

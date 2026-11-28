@@ -36,6 +36,17 @@ static ttime_mode_lock *shared_mode_lock(void) {
 static void reload_prefs_into_host(ComposerHost *h) {
     ttime_mode_lock_set_start_latin(shared_mode_lock(), ttime_prefs_start_latin());
     ttime_composer_set_precomposed(h->composer, ttime_prefs_precomposed());
+    ttime_composer_set_accents(h->composer, ttime_prefs_accents());
+}
+
+static void refresh_accent_state(ComposerHost *h, uint32_t opening_keyval) {
+    const bool was = h->accent_open;
+    char *json = ttime_composer_accent_json(h->composer);
+    h->accent_open = json != NULL;
+    ttime_string_free(json);
+    if (h->accent_open && !was)
+        h->accent_hold_keyval = opening_keyval;
+    if (!h->accent_open) h->accent_hold_keyval = 0;
 }
 
 /* Values are -1 none, 0 Tibetan, 1 Latin, as in ttime.h. */
@@ -127,8 +138,11 @@ static int map_key(uint32_t keyval, uint32_t modifiers, char *utf8, int utf8_cap
 
 void composer_host_init(ComposerHost *h) {
     h->composer = ttime_composer_new(ttime_prefs_precomposed());
+    ttime_composer_set_accents(h->composer, ttime_prefs_accents());
     h->shift_tap = ttime_shift_tap_new();
     h->held_keyval = 0;
+    h->accent_hold_keyval = 0;
+    h->accent_open = false;
     h->symbols_toggle = false;
     (void)shared_mode_lock();
 }
@@ -145,6 +159,8 @@ void composer_host_reset(ComposerHost *h) {
     ttime_composer_reset(h->composer);
     ttime_shift_tap_reset(h->shift_tap);
     h->held_keyval = 0;
+    h->accent_hold_keyval = 0;
+    h->accent_open = false;
     /* Keep symbols_toggle: a double-tap may arrive just as focus settles. */
 }
 
@@ -169,7 +185,19 @@ bool composer_host_is_latin(const ComposerHost *h) { return ttime_composer_is_la
 ttime_outcome composer_host_set_latin(ComposerHost *h, bool latin) {
     const bool want = ttime_mode_lock_choose(shared_mode_lock(), latin);
     save_mode();
-    return ttime_composer_set_latin(h->composer, want);
+    ttime_outcome out = ttime_composer_set_latin(h->composer, want);
+    refresh_accent_state(h, 0);
+    return out;
+}
+
+char *composer_host_accent_json(const ComposerHost *h) {
+    return ttime_composer_accent_json(h->composer);
+}
+
+ttime_outcome composer_host_choose_accent(ComposerHost *h, int index) {
+    ttime_outcome out = ttime_composer_choose_accent(h->composer, index);
+    refresh_accent_state(h, 0);
+    return out;
 }
 
 static bool handle_shift(ComposerHost *h, bool left, bool is_key_down, uint32_t modifiers,
@@ -207,6 +235,15 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifie
         return handle_shift(h, keyval == IBUS_KEY_Shift_L, is_key_down, modifiers, out);
     }
     if (!is_key_down) {
+        /* Held letter released while the accent strip is open: pick the highlight
+         * if the user moved onto one (arrows / Tab), same as Windows/macOS. */
+        if (h->accent_hold_keyval && keyval == h->accent_hold_keyval) {
+            h->accent_hold_keyval = 0;
+            *out = ttime_composer_choose_highlighted_accent(h->composer);
+            refresh_accent_state(h, 0);
+            if (keyval == h->held_keyval) h->held_keyval = 0;
+            return out->handled;
+        }
         if (keyval == h->held_keyval) h->held_keyval = 0;
         return false;
     }
@@ -223,5 +260,6 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifie
     char utf8[8] = {0};
     const int kind = map_key(keyval, modifiers, utf8, (int)sizeof(utf8));
     *out = ttime_composer_handle(h->composer, kind, kind == TTIME_KEY_TEXT ? utf8 : NULL, repeat);
+    refresh_accent_state(h, keyval);
     return out->handled;
 }

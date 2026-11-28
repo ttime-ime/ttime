@@ -57,6 +57,7 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ui/mode_toolbar.c \
   linux/ui/symbols_panel.c \
   linux/ui/stacker_panel.c \
+  linux/ui/accent_panel.c \
   -I "$INC" -I linux/ibus/src -I linux/common -I linux/ui \
   $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS $X11_CFLAGS \
   "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $X11_LIBS

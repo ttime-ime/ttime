@@ -64,6 +64,10 @@
   installs to Program Files and registers the TIP. CI uploads the MSI artifact.
 - Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
   EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
+- Linux accents: long-press a Latin letter for IAST variants (same
+  `ttime_composer_*` palette as macOS/Windows); arrows / Tab / number keys /
+  click; release commits the highlight. Pref `accents` (default on) in
+  Preferences / `ttime-settings`.
 - Linux mode toolbar: floating GTK4 strip (Tibetan / Latin / Symbols / Stacker /
   Settings) while T-Time is focused when `show_toolbar` is on (Preferences or
   `ttime-settings --set show_toolbar=…`). Focus behaviour follows marinaMoji

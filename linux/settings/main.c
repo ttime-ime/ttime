@@ -24,6 +24,11 @@ static void on_toolbar_toggled(GtkCheckButton *btn, gpointer user_data) {
     ttime_prefs_set_show_toolbar(gtk_check_button_get_active(btn));
 }
 
+static void on_accents_toggled(GtkCheckButton *btn, gpointer user_data) {
+    (void)user_data;
+    ttime_prefs_set_accents(gtk_check_button_get_active(btn));
+}
+
 static void on_debug_toggled(GtkCheckButton *btn, gpointer user_data) {
     (void)user_data;
     ttime_prefs_set_debug_keys(gtk_check_button_get_active(btn));
@@ -39,7 +44,7 @@ static void activate(GtkApplication *app, gpointer user_data) {
 
     GtkWidget *win = gtk_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(win), "T-Time Preferences");
-    gtk_window_set_default_size(GTK_WINDOW(win), 420, 320);
+    gtk_window_set_default_size(GTK_WINDOW(win), 420, 400);
     gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
 
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
@@ -109,15 +114,33 @@ static void activate(GtkApplication *app, gpointer user_data) {
     gtk_widget_set_halign(tb_hint, GTK_ALIGN_START);
     gtk_grid_attach(GTK_GRID(grid), tb_hint, 1, 5, 1, 1);
 
+    /* Accents */
+    GtkWidget *acc_label = gtk_label_new("Latin");
+    gtk_widget_set_halign(acc_label, GTK_ALIGN_START);
+    gtk_grid_attach(GTK_GRID(grid), acc_label, 0, 6, 1, 1);
+
+    GtkWidget *acc = gtk_check_button_new_with_label("Long-press accent palette");
+    gtk_check_button_set_active(GTK_CHECK_BUTTON(acc), ttime_prefs_accents());
+    g_signal_connect(acc, "toggled", G_CALLBACK(on_accents_toggled), NULL);
+    gtk_grid_attach(GTK_GRID(grid), acc, 1, 6, 1, 1);
+
+    GtkWidget *acc_hint = gtk_label_new(
+        "In Latin mode, hold a letter (a, i, u, r, …) for IAST variants. "
+        "Arrows / Tab / 1–9 pick; release commits the highlight.");
+    gtk_widget_add_css_class(acc_hint, "dim-label");
+    gtk_label_set_wrap(GTK_LABEL(acc_hint), TRUE);
+    gtk_widget_set_halign(acc_hint, GTK_ALIGN_START);
+    gtk_grid_attach(GTK_GRID(grid), acc_hint, 1, 7, 1, 1);
+
     /* Debug */
     GtkWidget *dbg_label = gtk_label_new("Debug");
     gtk_widget_set_halign(dbg_label, GTK_ALIGN_START);
-    gtk_grid_attach(GTK_GRID(grid), dbg_label, 0, 6, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), dbg_label, 0, 8, 1, 1);
 
     GtkWidget *dbg = gtk_check_button_new_with_label("Log keys (reserved)");
     gtk_check_button_set_active(GTK_CHECK_BUTTON(dbg), ttime_prefs_debug_keys());
     g_signal_connect(dbg, "toggled", G_CALLBACK(on_debug_toggled), NULL);
-    gtk_grid_attach(GTK_GRID(grid), dbg, 1, 6, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), dbg, 1, 8, 1, 1);
 
     GtkWidget *close = gtk_button_new_with_label("Close");
     gtk_widget_set_halign(close, GTK_ALIGN_END);
@@ -136,7 +159,7 @@ static void print_usage(void) {
             "  ttime-settings --set NAME=VALUE\n"
             "  ttime-settings --list          list setting names\n"
             "\n"
-            "Names: start, precomposed, show_toolbar, debug_keys\n"
+            "Names: start, precomposed, show_toolbar, accents, debug_keys\n"
             "start: tibetan|latin|0|1\n"
             "Bools: 0/1, true/false, on/off\n");
 }

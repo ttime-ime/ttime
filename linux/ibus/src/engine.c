@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "accent_panel.h"
 #include "composer_host.h"
 #include "mode_toolbar.h"
 #include "stacker_panel.h"
@@ -11,9 +12,10 @@ struct _TTimeEngine {
     IBusEngine parent;
     ComposerHost host;
     gboolean composing;
-    /* Last caret from set_cursor_location (screen coordinates). */
+    /* Last caret from set_cursor_location (screen coordinates + height). */
     gint caret_x;
     gint caret_y;
+    gint caret_h;
 };
 
 struct _TTimeEngineClass {
@@ -71,11 +73,13 @@ static void commit_pending(IBusEngine *engine, TTimeEngine *self) {
 }
 
 static void toggle_symbols(IBusEngine *engine, TTimeEngine *self) {
+    accent_panel_hide();
     if (!symbols_panel_is_visible()) commit_pending(engine, self);
     symbols_panel_toggle(engine, self->caret_x, self->caret_y);
 }
 
 static void toggle_stacker(IBusEngine *engine, TTimeEngine *self) {
+    accent_panel_hide();
     if (!stacker_panel_is_visible()) commit_pending(engine, self);
     stacker_panel_toggle(engine, self->caret_x, self->caret_y);
 }
@@ -95,6 +99,25 @@ void ttime_engine_toolbar_open_symbols(IBusEngine *engine) {
 
 void ttime_engine_toolbar_open_stacker(IBusEngine *engine) {
     toggle_stacker(engine, TTIME_ENGINE(engine));
+}
+
+/* Called from accent_panel.c (extern). */
+void ttime_engine_accent_pick(IBusEngine *engine, int index) {
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    ttime_outcome out = composer_host_choose_accent(&self->host, index);
+    apply_outcome(engine, self, &out);
+    ttime_outcome_free(&out);
+    accent_panel_hide();
+}
+
+static void refresh_accents(IBusEngine *engine, TTimeEngine *self) {
+    if (symbols_panel_is_visible() || stacker_panel_is_visible()) {
+        accent_panel_hide();
+        return;
+    }
+    char *json = composer_host_accent_json(&self->host);
+    accent_panel_sync(engine, json, self->caret_x, self->caret_y, self->caret_h);
+    ttime_string_free(json);
 }
 
 /* Alt+Shift+` — same chord as Windows/macOS Stacker (no Ctrl). */
@@ -139,6 +162,7 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
 
     /* Left-Shift taps (and any other mode change) update the strip highlight. */
     mode_toolbar_set_latin(composer_host_is_latin(&self->host));
+    refresh_accents(engine, self);
 
     return handled ? TRUE : FALSE;
 }
@@ -146,9 +170,12 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
 static void ttime_engine_set_cursor_location(IBusEngine *engine, gint x, gint y, gint w, gint h) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     (void)w;
-    (void)h;
     self->caret_x = x;
     self->caret_y = y;
+    self->caret_h = h > 0 ? h : 20;
+    /* Accents often open before the first caret update; chase the caret. */
+    if (accent_panel_is_visible())
+        accent_panel_reposition(self->caret_x, self->caret_y, self->caret_h);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->set_cursor_location(engine, x, y, w, h);
 }
 
@@ -172,6 +199,7 @@ static void ttime_engine_focus_in(IBusEngine *engine) {
 
 static void ttime_engine_focus_out(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    accent_panel_hide();
     commit_pending(engine, self);
     mode_toolbar_on_focus_out();
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_out(engine);
@@ -179,6 +207,7 @@ static void ttime_engine_focus_out(IBusEngine *engine) {
 
 static void ttime_engine_reset(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    accent_panel_hide();
     commit_pending(engine, self);
     composer_host_reset(&self->host);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->reset(engine);
@@ -188,6 +217,7 @@ static void ttime_engine_disable(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     symbols_panel_hide();
     stacker_panel_hide();
+    accent_panel_hide();
     mode_toolbar_hide();
     commit_pending(engine, self);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->disable(engine);
@@ -198,6 +228,7 @@ static void ttime_engine_init(TTimeEngine *self) {
     self->composing = FALSE;
     self->caret_x = 0;
     self->caret_y = 0;
+    self->caret_h = 20;
 }
 
 static void ttime_engine_finalize(GObject *object) {

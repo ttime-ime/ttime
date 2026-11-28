@@ -69,6 +69,18 @@ bool ttime_prefs_show_toolbar(void) {
     return on;
 }
 
+bool ttime_prefs_accents(void) {
+    GKeyFile *kf = load_keyfile();
+    GError *err = NULL;
+    const gboolean on = g_key_file_get_boolean(kf, "input", "accents", &err);
+    g_key_file_unref(kf);
+    if (err) {
+        g_error_free(err);
+        return true; /* default on, like macOS */
+    }
+    return on;
+}
+
 bool ttime_prefs_debug_keys(void) {
     GKeyFile *kf = load_keyfile();
     GError *err = NULL;
@@ -98,6 +110,13 @@ void ttime_prefs_set_precomposed(bool on) {
 void ttime_prefs_set_show_toolbar(bool on) {
     GKeyFile *kf = load_keyfile();
     g_key_file_set_boolean(kf, "ui", "show_toolbar", on);
+    save_keyfile(kf);
+    g_key_file_unref(kf);
+}
+
+void ttime_prefs_set_accents(bool on) {
+    GKeyFile *kf = load_keyfile();
+    g_key_file_set_boolean(kf, "input", "accents", on);
     save_keyfile(kf);
     g_key_file_unref(kf);
 }
@@ -138,6 +157,10 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
         *out_owned = g_strdup(ttime_prefs_show_toolbar() ? "true" : "false");
         return true;
     }
+    if (strcmp(name, "accents") == 0) {
+        *out_owned = g_strdup(ttime_prefs_accents() ? "true" : "false");
+        return true;
+    }
     if (strcmp(name, "debug_keys") == 0) {
         *out_owned = g_strdup(ttime_prefs_debug_keys() ? "true" : "false");
         return true;
@@ -169,6 +192,11 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         ttime_prefs_set_show_toolbar(on);
         return true;
     }
+    if (strcmp(name, "accents") == 0) {
+        if (!parse_bool(value, &on)) return false;
+        ttime_prefs_set_accents(on);
+        return true;
+    }
     if (strcmp(name, "debug_keys") == 0) {
         if (!parse_bool(value, &on)) return false;
         ttime_prefs_set_debug_keys(on);
@@ -181,5 +209,6 @@ void ttime_prefs_list_names(void) {
     puts("start");
     puts("precomposed");
     puts("show_toolbar");
+    puts("accents");
     puts("debug_keys");
 }

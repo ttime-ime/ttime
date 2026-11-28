@@ -15,6 +15,9 @@ typedef struct ComposerHost {
     ttime_shift_tap *shift_tap;
     /* The key currently held down (0 for none), to recognise its auto-repeats. */
     uint32_t held_keyval;
+    /* Letter key that opened the accent strip (Windows accentHeldVk_); 0 if none. */
+    uint32_t accent_hold_keyval;
+    bool accent_open;
     /* Latched by a right-Shift double tap; the engine consumes it with take_*. */
     bool symbols_toggle;
 } ComposerHost;
@@ -37,6 +40,12 @@ ttime_outcome composer_host_set_latin(ComposerHost *h, bool latin);
 
 /* True once after a right-Shift double tap; clears the latch. */
 bool composer_host_take_symbols_toggle(ComposerHost *h);
+
+/* Accent strip JSON from the composer, or NULL when closed. Free with ttime_string_free. */
+char *composer_host_accent_json(const ComposerHost *h);
+
+/* Click on accent variant `index`. */
+ttime_outcome composer_host_choose_accent(ComposerHost *h, int index);
 
 /*
  * Maps one IBus key event (press or release) into a ttime_outcome.
