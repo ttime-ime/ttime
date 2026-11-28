@@ -1,5 +1,7 @@
 #include "TextService.h"
 
+#include "AccentPanel.h"
+#include "DebugLog.h"
 #include "DisplayAttribute.h"
 #include "EditSessions.h"
 #include "Globals.h"
@@ -29,14 +31,37 @@ HRESULT Request(TfClientId client, ITfContext *pic, ITfEditSession *session) {
 
 bool IsShift(WPARAM vk) { return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT; }
 
-// Minimal parse of {"words":["a","b"],"selected":0,...} from ttime_composer_suggestion_json.
-bool ParseSuggestionJson(const char *json, std::vector<std::wstring> *words, int *selected) {
-    if (!json || !words || !selected) return false;
-    words->clear();
-    *selected = 0;
-    const char *p = strstr(json, "\"words\":[");
+// Letters the accent strip knows (IAST). Must match ttime-core AccentPalette::lower_table.
+bool IsAccentableUtf8(const char *utf8) {
+    if (!utf8 || !utf8[0] || utf8[1]) return false;
+    char c = utf8[0];
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    switch (c) {
+    case 'a':
+    case 'i':
+    case 'u':
+    case 'r':
+    case 'l':
+    case 'm':
+    case 'h':
+    case 'n':
+    case 't':
+    case 'd':
+    case 's':
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Minimal parse of a JSON string array after `"key":[` into wide strings.
+bool ParseJsonStringArray(const char *json, const char *key, std::vector<std::wstring> *out) {
+    if (!json || !key || !out) return false;
+    out->clear();
+    std::string needle = std::string("\"") + key + "\":[";
+    const char *p = strstr(json, needle.c_str());
     if (!p) return false;
-    p += 9;
+    p += needle.size();
     while (*p && *p != ']') {
         while (*p == ' ' || *p == ',') p++;
         if (*p == ']') break;
@@ -53,12 +78,33 @@ bool ParseSuggestionJson(const char *json, std::vector<std::wstring> *words, int
         }
         if (*p != '"') return false;
         p++;
-        words->push_back(Utf8ToWide(item.c_str()));
+        out->push_back(Utf8ToWide(item.c_str()));
     }
+    return !out->empty();
+}
+
+// Minimal parse of {"words":["a","b"],"selected":0,...} from ttime_composer_suggestion_json.
+bool ParseSuggestionJson(const char *json, std::vector<std::wstring> *words, int *selected) {
+    if (!ParseJsonStringArray(json, "words", words)) return false;
+    *selected = 0;
     if (const char *s = strstr(json, "\"selected\":")) {
-        *selected = atoi(s + 11);
+        s += 11;
+        while (*s == ' ') s++;
+        if (*s != 'n') *selected = atoi(s);  // not null
     }
-    return !words->empty();
+    return true;
+}
+
+// {"options":["ṛ","ṝ"],"selected":n|null} — selected -1 when null / absent.
+bool ParseAccentJson(const char *json, std::vector<std::wstring> *options, int *selected) {
+    if (!ParseJsonStringArray(json, "options", options)) return false;
+    *selected = -1;
+    if (const char *s = strstr(json, "\"selected\":")) {
+        s += 11;
+        while (*s == ' ') s++;
+        if (*s != 'n') *selected = atoi(s);  // not null
+    }
+    return true;
 }
 
 }  // namespace
@@ -66,6 +112,7 @@ bool ParseSuggestionJson(const char *json, std::vector<std::wstring> *words, int
 TextService::TextService() {
     DllAddRef();
     SuggestionPanel::Instance().SetOnPick(&TextService::OnSuggestionPick, this);
+    AccentPanel::Instance().SetOnPick(&TextService::OnAccentPick, this);
     symbols_.SetOnInsert(&TextService::OnSymbolInsert, this);
     symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
     stacker_.SetOnInsert(&TextService::OnStackerInsert, this);
@@ -75,13 +122,23 @@ TextService::TextService() {
 }
 
 TextService::~TextService() {
+    StopAccentHoldTimer();
+    if (accentTimerHwnd_) {
+        DestroyWindow(accentTimerHwnd_);
+        accentTimerHwnd_ = nullptr;
+    }
     toolbar_.Hide();
     symbols_.Hide();
     stacker_.Hide();
     SuggestionPanel::Instance().Hide();
+    AccentPanel::Instance().Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
         suggestCtx_ = nullptr;
+    }
+    if (accentCtx_) {
+        accentCtx_->Release();
+        accentCtx_ = nullptr;
     }
     if (symbolsCtx_) {
         symbolsCtx_->Release();
@@ -152,13 +209,20 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClie
 STDMETHODIMP TextService::Deactivate() {
     // Clear first so symbols/stacker OnClose → RestoreHostFocus does not SyncToolbar.
     activated_ = false;
+    accentHeldVk_ = 0;
+    StopAccentHoldTimer();
     symbols_.Hide();
     stacker_.Hide();
     SuggestionPanel::Instance().Hide();
+    AccentPanel::Instance().Hide();
     toolbar_.Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
         suggestCtx_ = nullptr;
+    }
+    if (accentCtx_) {
+        accentCtx_->Release();
+        accentCtx_ = nullptr;
     }
     if (symbolsCtx_) {
         symbolsCtx_->Release();
@@ -314,8 +378,24 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
         return S_OK;
     }
 
+    const bool accentWasOpen = host_.AccentOpen();
     ttime_outcome outcome = {};
-    const bool eaten = host_.HandleKey(wParam, lParam, isDown != FALSE, &outcome);
+    bool eaten = host_.HandleKey(wParam, lParam, isDown != FALSE, &outcome);
+
+    // Held letter released while the accent strip is open: pick the highlighted
+    // variant if the user moved onto one (arrows / Tab), same as macOS.
+    if (!isDown && accentHeldVk_ && wParam == accentHeldVk_) {
+        accentHeldVk_ = 0;
+        ttime_outcome accentOut = {};
+        if (host_.ChooseHighlightedAccent(&accentOut) && accentOut.handled) {
+            ttime_outcome_free(&outcome);
+            outcome = accentOut;
+            eaten = true;
+        } else {
+            ttime_outcome_free(&accentOut);
+        }
+    }
+
     // TSF only delivers OnKey* for keys that OnTestKey* marks eaten. Shift taps must
     // see both press and release, so we eat Shift here. Applications still observe
     // Shift via GetKeyState (Shift+click, Shift+arrow); we insert nothing for it.
@@ -325,7 +405,31 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
     HRESULT hr = ApplyOutcome(pic, outcome);
     ttime_outcome_free(&outcome);
     if (host_.TakeSymbolsToggle()) ToggleSymbols(pic);
-    if (isDown && !symbols_.IsVisible() && !stacker_.IsVisible()) RefreshSuggestions(pic);
+
+    // Remember only the letter that opened the strip (not later arrows / Tab).
+    if (isDown) {
+        const bool accentOpen = host_.AccentOpen();
+        if (accentOpen && !accentWasOpen) {
+            accentHeldVk_ = wParam;
+            StopAccentHoldTimer();
+        } else if (!accentOpen) {
+            accentHeldVk_ = 0;
+            // TSF often never sends auto-repeat; arm a hold timer after the first
+            // letter so a long press still opens the strip.
+            if (host_.AccentHoldVk() == wParam && IsAccentableUtf8(host_.AccentHoldUtf8())) {
+                StartAccentHoldTimer(pic);
+            } else {
+                StopAccentHoldTimer();
+            }
+        }
+    } else {
+        if (wParam == accentTimerVk_) StopAccentHoldTimer();
+    }
+
+    if (!symbols_.IsVisible() && !stacker_.IsVisible()) {
+        RefreshSuggestions(pic);
+        RefreshAccents(pic);
+    }
     SyncToolbar();
     return hr;
 }
@@ -405,6 +509,10 @@ void TextService::OnSuggestionPick(int index, void *user) {
     if (user) static_cast<TextService *>(user)->PickSuggestion(index);
 }
 
+void TextService::OnAccentPick(int index, void *user) {
+    if (user) static_cast<TextService *>(user)->PickAccent(index);
+}
+
 void TextService::PickSuggestion(int index) {
     if (!suggestCtx_) return;
     ttime_outcome outcome = {};
@@ -415,6 +523,209 @@ void TextService::PickSuggestion(int index) {
     ApplyOutcome(suggestCtx_, outcome);
     ttime_outcome_free(&outcome);
     RefreshSuggestions(suggestCtx_);
+    RefreshAccents(suggestCtx_);
+}
+
+void TextService::PickAccent(int index) {
+    StopAccentHoldTimer();
+    accentHeldVk_ = 0;
+
+    ITfContext *pic = accentCtx_;
+    if (pic) pic->AddRef();
+    if (!pic && suggestCtx_) {
+        pic = suggestCtx_;
+        pic->AddRef();
+    }
+    if (!pic && threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    }
+    if (!pic) return;
+
+    ttime_outcome outcome = {};
+    if (!host_.ChooseAccent(index, &outcome) || !outcome.handled) {
+        ttime_settings::DebugLogA("accent pick failed");
+        ttime_outcome_free(&outcome);
+        pic->Release();
+        return;
+    }
+    ApplyOutcome(pic, outcome);
+    ttime_outcome_free(&outcome);
+    RefreshSuggestions(pic);
+    RefreshAccents(pic);
+    pic->Release();
+}
+
+void TextService::RefreshAccents(ITfContext *pic) {
+    char *json = host_.AccentJson();
+    if (!json) {
+        AccentPanel::Instance().Hide();
+        // Accents may have borrowed the suggestion panel as a fallback UI.
+        SuggestionPanel::Instance().SetOnPick(&TextService::OnSuggestionPick, this);
+        if (accentCtx_) {
+            accentCtx_->Release();
+            accentCtx_ = nullptr;
+        }
+        return;
+    }
+    std::vector<std::wstring> options;
+    int selected = -1;
+    if (!ParseAccentJson(json, &options, &selected)) {
+        char line[160] = {};
+        wsprintfA(line, "accent-json parse failed: %.120s", json);
+        ttime_settings::DebugLogA(line);
+        ttime_string_free(json);
+        AccentPanel::Instance().Hide();
+        return;
+    }
+    {
+        char line[80] = {};
+        wsprintfA(line, "accent-show n=%d sel=%d", static_cast<int>(options.size()), selected);
+        ttime_settings::DebugLogA(line);
+    }
+    ttime_string_free(json);
+
+    if (accentCtx_ != pic) {
+        if (accentCtx_) accentCtx_->Release();
+        accentCtx_ = pic;
+        if (accentCtx_) accentCtx_->AddRef();
+    }
+    AccentPanel::Instance().SetOnPick(&TextService::OnAccentPick, this);
+    // Place above the caret: CaretScreenPoint is the bottom of the caret.
+    POINT pt = CaretScreenPoint(pic);
+    AccentPanel::Instance().Show(options, selected, pt);
+    // If the dedicated strip failed to create, fall back to the suggestion list UI
+    // (same non-activating popup that already works for Sanskrit words).
+    if (!AccentPanel::Instance().IsVisible()) {
+        ttime_settings::DebugLogA("accent-panel invisible; suggestion fallback");
+        SuggestionPanel::Instance().SetOnPick(&TextService::OnAccentPick, this);
+        SuggestionPanel::Instance().Show(options, selected < 0 ? 0 : selected, pt);
+    }
+}
+
+namespace {
+constexpr UINT_PTR kAccentHoldTimerId = 1;
+constexpr wchar_t kAccentTimerClass[] = L"TTimeAccentHoldTimer";
+
+int KeyboardHoldDelayMs() {
+    // SPI_GETKEYBOARDDELAY: 0=250ms … 3≈1000ms. Use the system delay so the
+    // strip appears when a normal key-repeat would start.
+    INT delay = 0;
+    if (SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, &delay, 0)) {
+        if (delay < 0) delay = 0;
+        if (delay > 3) delay = 3;
+        return (delay + 1) * 250;
+    }
+    return 500;
+}
+}  // namespace
+
+LRESULT CALLBACK TextService::AccentTimerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_TIMER) {
+        auto *self = reinterpret_cast<TextService *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        if (self) self->OnAccentHoldTimer();
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void TextService::StartAccentHoldTimer(ITfContext *pic) {
+    if (!host_.IsLatin() || host_.AccentOpen()) return;
+    const char *utf8 = host_.AccentHoldUtf8();
+    const WPARAM vk = host_.AccentHoldVk();
+    if (!utf8 || !vk || !IsAccentableUtf8(utf8)) return;
+
+    if (!accentTimerHwnd_) {
+        WNDCLASSW wc = {};
+        wc.lpfnWndProc = AccentTimerWndProc;
+        wc.hInstance = g_hInst;
+        wc.lpszClassName = kAccentTimerClass;
+        RegisterClassW(&wc);
+        accentTimerHwnd_ =
+            CreateWindowExW(0, kAccentTimerClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                            g_hInst, nullptr);
+        if (accentTimerHwnd_) {
+            SetWindowLongPtrW(accentTimerHwnd_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+        }
+    }
+    if (!accentTimerHwnd_) return;
+
+    StopAccentHoldTimer();
+    accentTimerVk_ = vk;
+    strncpy_s(accentTimerUtf8_, utf8, _TRUNCATE);
+    if (accentTimerCtx_) {
+        accentTimerCtx_->Release();
+        accentTimerCtx_ = nullptr;
+    }
+    accentTimerCtx_ = pic;
+    if (accentTimerCtx_) accentTimerCtx_->AddRef();
+
+    accentTimerId_ =
+        SetTimer(accentTimerHwnd_, kAccentHoldTimerId, static_cast<UINT>(KeyboardHoldDelayMs()),
+                 nullptr);
+}
+
+void TextService::StopAccentHoldTimer() {
+    if (accentTimerHwnd_ && accentTimerId_) {
+        KillTimer(accentTimerHwnd_, accentTimerId_);
+        accentTimerId_ = 0;
+    }
+    accentTimerVk_ = 0;
+    accentTimerUtf8_[0] = 0;
+    if (accentTimerCtx_) {
+        accentTimerCtx_->Release();
+        accentTimerCtx_ = nullptr;
+    }
+}
+
+void TextService::OnAccentHoldTimer() {
+    const WPARAM vk = accentTimerVk_;
+    char utf8[16] = {};
+    strncpy_s(utf8, accentTimerUtf8_, _TRUNCATE);
+    ITfContext *pic = accentTimerCtx_;
+    if (pic) pic->AddRef();
+    StopAccentHoldTimer();
+
+    if (!activated_ || !vk || !utf8[0]) {
+        if (pic) pic->Release();
+        return;
+    }
+    // Key no longer held, or strip already open (a real repeat arrived).
+    if (!(GetAsyncKeyState(static_cast<int>(vk)) & 0x8000) || host_.AccentOpen()) {
+        if (pic) pic->Release();
+        return;
+    }
+    if (symbols_.IsVisible() || stacker_.IsVisible()) {
+        if (pic) pic->Release();
+        return;
+    }
+
+    ttime_outcome outcome = {};
+    if (!host_.HoldAccentRepeat(utf8, &outcome)) {
+        ttime_outcome_free(&outcome);
+        if (pic) pic->Release();
+        return;
+    }
+    if (!pic && threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    }
+    if (pic) {
+        ApplyOutcome(pic, outcome);
+        if (host_.AccentOpen()) {
+            accentHeldVk_ = vk;
+            RefreshSuggestions(pic);
+            RefreshAccents(pic);
+        }
+        pic->Release();
+    }
+    ttime_outcome_free(&outcome);
 }
 
 void TextService::SyncToolbar() {
@@ -543,6 +854,8 @@ void TextService::ToggleSymbols(ITfContext *pic) {
     if (stacker_.IsVisible()) stacker_.Hide();
     CommitPendingInto(pic);
     SuggestionPanel::Instance().Hide();
+    AccentPanel::Instance().Hide();
+    accentHeldVk_ = 0;
     if (symbolsCtx_) {
         symbolsCtx_->Release();
         symbolsCtx_ = nullptr;
@@ -561,6 +874,8 @@ void TextService::ToggleStacker(ITfContext *pic) {
     if (symbols_.IsVisible()) symbols_.Hide();
     CommitPendingInto(pic);
     SuggestionPanel::Instance().Hide();
+    AccentPanel::Instance().Hide();
+    accentHeldVk_ = 0;
     if (stackerCtx_) {
         stackerCtx_->Release();
         stackerCtx_ = nullptr;
@@ -799,13 +1114,17 @@ void TextService::CancelCompositionAt(TfEditCookie ec) {
 
 STDMETHODIMP TextService::OnCompositionTerminated(TfEditCookie /*ecWrite*/,
                                                   ITfComposition *pComposition) {
-    // The application ended the composition (a click elsewhere, for example): its text
-    // stays in the document as it is, so the composer forgets it.
+    // Only reset when the *application* ended our composition (click away, etc.).
+    // CommitAt / CancelCompositionAt null composition_ before EndComposition; those
+    // callbacks must not wipe an open accent palette.
     if (composition_ && composition_ == pComposition) {
         composition_->Release();
         composition_ = nullptr;
+        host_.Reset();
+        AccentPanel::Instance().Hide();
+        accentHeldVk_ = 0;
+        StopAccentHoldTimer();
     }
-    host_.Reset();
     return S_OK;
 }
 
@@ -816,9 +1135,13 @@ STDMETHODIMP TextService::OnUninitDocumentMgr(ITfDocumentMgr * /*pdim*/) { retur
 
 STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *pdimPrevFocus) {
     if (pdimFocus == pdimPrevFocus) return S_OK;
-    // Clicks on Symbols/Stacker can clear document focus briefly; ignore so we
-    // do not reset the composer / hide the toolbar mid-palette.
-    if (!pdimFocus && (symbols_.IsVisible() || stacker_.IsVisible())) return S_OK;
+    // Clicks on Symbols/Stacker/accents can clear document focus briefly; ignore
+    // so we do not reset the composer / hide the toolbar mid-palette.
+    if (!pdimFocus &&
+        (symbols_.IsVisible() || stacker_.IsVisible() || AccentPanel::Instance().IsVisible() ||
+         host_.AccentOpen())) {
+        return S_OK;
+    }
 
     // Finish what was being typed in the document being left, before anything is typed
     // in the next one.

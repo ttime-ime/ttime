@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "AccentPanel.h"
 #include "ComposerHost.h"
 #include "ModeToolbar.h"
 #include "StackerPanel.h"
@@ -107,8 +108,15 @@ private:
     void SelectEnd(TfEditCookie ec, ITfContext *pic, ITfRange *range);
 
     void RefreshSuggestions(ITfContext *pic);
+    void RefreshAccents(ITfContext *pic);
     void PickSuggestion(int index);
+    void PickAccent(int index);
+    void StartAccentHoldTimer(ITfContext *pic);
+    void StopAccentHoldTimer();
+    void OnAccentHoldTimer();
     static void OnSuggestionPick(int index, void *user);
+    static void OnAccentPick(int index, void *user);
+    static LRESULT CALLBACK AccentTimerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     POINT CaretScreenPoint(ITfContext *pic);
 
     void SyncToolbar();
@@ -129,10 +137,19 @@ private:
     static void OnStackerClosed(void *user);
 
     ITfContext *suggestCtx_ = nullptr;  // held while the suggestion panel is shown
+    ITfContext *accentCtx_ = nullptr;   // document that was focused when accents opened
     ITfContext *symbolsCtx_ = nullptr;  // document that was focused when Symbols opened
     ITfContext *stackerCtx_ = nullptr;  // document that was focused when Stacker opened
     HWND panelHostHwnd_ = nullptr;      // restore foreground here after a panel closes
     HWND panelHostFocus_ = nullptr;     // child focus (important for Electron / Cursor)
+    // VK of the letter being held while the accent strip is open (for key-up pick).
+    WPARAM accentHeldVk_ = 0;
+    // Message-only window + timer: TSF often never delivers auto-repeat keydowns.
+    HWND accentTimerHwnd_ = nullptr;
+    UINT_PTR accentTimerId_ = 0;
+    WPARAM accentTimerVk_ = 0;
+    char accentTimerUtf8_[16] = {};
+    ITfContext *accentTimerCtx_ = nullptr;
     ModeToolbar toolbar_;
     SymbolsPanel symbols_;
     StackerPanel stacker_;

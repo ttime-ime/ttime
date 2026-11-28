@@ -95,6 +95,8 @@ ComposerHost::~ComposerHost() {
 void ComposerHost::Reset() {
     ttime_composer_reset(composer_);
     ttime_shift_tap_reset(shiftTap_);
+    textDownVk_ = 0;
+    textDownUtf8_[0] = 0;
 }
 
 void ComposerHost::LoadMode() {
@@ -152,6 +154,41 @@ char *ComposerHost::SuggestionJson() const { return ttime_composer_suggestion_js
 bool ComposerHost::ChooseSuggestion(int index, ttime_outcome *out) {
     if (!out) return false;
     *out = ttime_composer_choose_suggestion(composer_, index);
+    return out->handled;
+}
+
+char *ComposerHost::AccentJson() const { return ttime_composer_accent_json(composer_); }
+
+bool ComposerHost::AccentOpen() const {
+    char *json = ttime_composer_accent_json(composer_);
+    if (!json) return false;
+    ttime_string_free(json);
+    return true;
+}
+
+bool ComposerHost::ChooseAccent(int index, ttime_outcome *out) {
+    if (!out) return false;
+    *out = ttime_composer_choose_accent(composer_, index);
+    return out->handled;
+}
+
+bool ComposerHost::ChooseHighlightedAccent(ttime_outcome *out) {
+    if (!out) return false;
+    *out = ttime_composer_choose_highlighted_accent(composer_);
+    return out->handled;
+}
+
+bool ComposerHost::HoldAccentRepeat(const char *utf8, ttime_outcome *out) {
+    if (!out) return false;
+    *out = EmptyOutcome();
+    if (!utf8 || !utf8[0] || !ttime_composer_accents(composer_) ||
+        !ttime_composer_is_latin(composer_) || AccentOpen()) {
+        return false;
+    }
+    *out = ttime_composer_handle(composer_, TTIME_KEY_TEXT, utf8, true);
+    if (out->handled && AccentOpen()) {
+        ttime_settings::DebugLogA("accent-hold opened palette");
+    }
     return out->handled;
 }
 
@@ -223,7 +260,13 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     if (wParam == VK_SHIFT || wParam == VK_LSHIFT || wParam == VK_RSHIFT) {
         return HandleShift(IsLeftShiftKey(wParam, lParam), isKeyDown, timeSec, out);
     }
-    if (!isKeyDown) return false;
+    if (!isKeyDown) {
+        if (wParam == textDownVk_) {
+            textDownVk_ = 0;
+            textDownUtf8_[0] = 0;
+        }
+        return false;
+    }
 
     // Any other key, modifiers included, means a Shift held now is a chord.
     ttime_shift_tap_key_down(shiftTap_);
@@ -236,15 +279,26 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
         }
     }
 
-    // Bit 30: the key was already down, so this is an auto-repeat (a long press).
-    const bool repeat = (lParam & (1 << 30)) != 0;
+    // Bit 30: previous key-state (auto-repeat). TSF often leaves it clear, so also
+    // treat a second down of the same text VK with no key-up as a repeat.
+    bool repeat = (lParam & (1 << 30)) != 0;
     char utf8[16] = {};
     const int kind = MapKey(wParam, lParam, latinHkl_, utf8, sizeof(utf8));
     if (kind == TTIME_KEY_TEXT && utf8[0]) {
-        char line[64] = {};
-        wsprintfA(line, "key text=%s sc=%u", utf8, (unsigned)((lParam >> 16) & 0xFF));
+        if (!repeat && textDownVk_ == wParam) repeat = true;
+        if (!repeat) {
+            textDownVk_ = wParam;
+            strncpy_s(textDownUtf8_, utf8, _TRUNCATE);
+        }
+        char line[80] = {};
+        wsprintfA(line, "key text=%s sc=%u repeat=%d", utf8,
+                  (unsigned)((lParam >> 16) & 0xFF), repeat ? 1 : 0);
         ttime_settings::DebugLogA(line);
+    } else {
+        textDownVk_ = 0;
+        textDownUtf8_[0] = 0;
     }
     *out = ttime_composer_handle(composer_, kind, kind == TTIME_KEY_TEXT ? utf8 : nullptr, repeat);
+    if (repeat && AccentOpen()) ttime_settings::DebugLogA("accent palette open");
     return out->handled;
 }

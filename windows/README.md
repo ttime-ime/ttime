@@ -163,6 +163,7 @@ app) so a new DLL activation reloads them.
 | Mode toolbar | Bottom-right strip: Tibetan / Latin / **Symbols** / **Stacker** / Settings |
 | Symbols | Toolbar **Symbols**, or a quick right-Shift tap; arrows / Tab / Enter / click |
 | Stacker | Toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts |
+| Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |
 | Your Latin layout (Dvorak, …) | EWTS keys follow Settings → Latin keyboard (`auto` = first Latin layout in the language list) |
@@ -170,8 +171,8 @@ app) so a new DLL activation reloads them.
 | Ctrl+S, Alt+F, … | Reach the application; Ctrl or Alt alone commits nothing |
 | Click another window mid-syllable | The syllable is committed where it was typed |
 
-Word should behave the same for basic composition. Accent strip and Dictionary
-are still out of scope on Windows.
+Word should behave the same for basic composition. Dictionary is still out of
+scope on Windows.
 
 ## FFI smoke (no IME)
 

@@ -14,6 +14,7 @@ add_library(TTimeTSF SHARED
   src/DisplayAttribute.cpp
   src/SanskritLexicon.cpp
   src/SuggestionPanel.cpp
+  src/AccentPanel.cpp
   src/ModeToolbar.cpp
   src/SymbolsPanel.cpp
   src/StackerPanel.cpp

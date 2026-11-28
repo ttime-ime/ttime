@@ -41,6 +41,20 @@ public:
     // Accept suggestion `index` (a click). Caller applies the outcome.
     bool ChooseSuggestion(int index, ttime_outcome *out);
 
+    // Accent palette JSON, or null when closed (free with ttime_string_free).
+    char *AccentJson() const;
+    bool AccentOpen() const;
+    // Click / number-key pick. Caller applies the outcome.
+    bool ChooseAccent(int index, ttime_outcome *out);
+    // Held key released with a variant highlighted (arrows / Tab).
+    bool ChooseHighlightedAccent(ttime_outcome *out);
+    // Long-press fallback when TSF omits auto-repeat: pretend `utf8` was held.
+    // No-op (handled false) if the palette is already open or accents are off.
+    bool HoldAccentRepeat(const char *utf8, ttime_outcome *out);
+    // VK / UTF-8 of the letter currently held for accent timing (0 / empty if none).
+    WPARAM AccentHoldVk() const { return textDownVk_; }
+    const char *AccentHoldUtf8() const { return textDownUtf8_; }
+
 private:
     ttime_composer *composer_ = nullptr;
     ttime_shift_tap *shiftTap_ = nullptr;
@@ -50,6 +64,10 @@ private:
     // Colemak, …); we resolve one from their language list and pass it to ToUnicodeEx.
     HKL latinHkl_ = nullptr;
     bool symbolsToggle_ = false;
+    // Last text key still down (no matching key-up). TSF often clears lParam bit 30
+    // on auto-repeat; seeing the same VK again means a real hold-repeat.
+    WPARAM textDownVk_ = 0;
+    char textDownUtf8_[16] = {};
 
     bool HandleShift(bool left, bool isKeyDown, double timeSec, ttime_outcome *out);
     // The lock and the last mode are shared by every application (each loads its own

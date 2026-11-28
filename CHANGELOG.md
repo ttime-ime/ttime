@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Windows accent strip: long-press a Latin letter with Accents enabled to show
+  IAST variants (same composer palette as macOS); arrows / Tab / number keys /
+  click pick a variant; releasing the held key with a highlight selected commits it.
 - Windows Stacker panel: build a Tibetan stack from the letter grid or by typing
   EWTS (same `ttime_stacker_*` engine as macOS). Open from the toolbar **Stacker**
   button or Alt+Shift+` ; mutually exclusive with Symbols; Enter / Insert commits
