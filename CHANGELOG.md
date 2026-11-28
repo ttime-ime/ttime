@@ -64,6 +64,9 @@
   installs to Program Files and registers the TIP. CI uploads the MSI artifact.
 - Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
   EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
+- Linux Stacker: custom GTK4 panel over `ttime_stacker_*` (Alt+Shift+`, same as
+  Windows/macOS); consonant / vowel / mark grids, EWTS type-ahead, Enter / Insert
+  queues text for focus-return commit; mutually exclusive with Symbols.
 - Linux Symbols: custom GTK4 grid over `ttime_symbols_model_*` (right-Shift double tap);
   arrows / Tab / Enter / click; Esc closes. Keys are handled in the panel; insert is
   queued and committed when the document regains focus (GNOME/Wayland-safe).

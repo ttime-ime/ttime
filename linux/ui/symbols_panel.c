@@ -1,5 +1,6 @@
 #include "symbols_panel.h"
 
+#include "stacker_panel.h"
 #include "ttime.h"
 
 #include <string.h>
@@ -281,6 +282,7 @@ char *symbols_panel_take_queued_insert(void) {
 
 static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
     symbols_panel_ensure();
+    stacker_panel_hide(); /* mutual exclusion */
     clear_engine_ref();
     g.engine = g_object_ref(engine);
     g.caret_x = caret_x;

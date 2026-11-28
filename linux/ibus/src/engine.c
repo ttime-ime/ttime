@@ -1,6 +1,7 @@
 #include "engine.h"
 
 #include "composer_host.h"
+#include "stacker_panel.h"
 #include "symbols_panel.h"
 
 #include <string.h>
@@ -39,7 +40,6 @@ static void set_preedit(IBusEngine *engine, TTimeEngine *self, const char *utf8)
     }
     IBusText *text = ibus_text_new_from_string(utf8);
     const guint len = g_utf8_strlen(utf8, -1);
-    /* Underline the whole provisional run (IBusAttrList type underline). */
     ibus_text_append_attribute(text, IBUS_ATTR_TYPE_UNDERLINE, IBUS_ATTR_UNDERLINE_SINGLE, 0, len);
     ibus_engine_update_preedit_text(engine, text, len, TRUE);
     self->composing = TRUE;
@@ -48,7 +48,6 @@ static void set_preedit(IBusEngine *engine, TTimeEngine *self, const char *utf8)
 static void apply_outcome(IBusEngine *engine, TTimeEngine *self, const ttime_outcome *out) {
     if (!out) return;
 
-    /* Same order as macOS: commit insert first, then set/clear marked preedit. */
     if (out->insert && out->insert[0]) {
         clear_preedit(engine, self);
         commit_utf8(engine, out->insert);
@@ -57,7 +56,6 @@ static void apply_outcome(IBusEngine *engine, TTimeEngine *self, const ttime_out
     if (out->marked && out->marked[0]) {
         set_preedit(engine, self, out->marked);
     } else if (out->handled || (out->insert && out->insert[0])) {
-        /* Empty marked after a handled key or a commit clears the preedit. */
         if (self->composing) clear_preedit(engine, self);
     }
 }
@@ -72,9 +70,22 @@ static void commit_pending(IBusEngine *engine, TTimeEngine *self) {
 }
 
 static void toggle_symbols(IBusEngine *engine, TTimeEngine *self) {
-    /* Commit any syllable being typed before the panel opens (macOS/Windows). */
     if (!symbols_panel_is_visible()) commit_pending(engine, self);
     symbols_panel_toggle(engine, self->caret_x, self->caret_y);
+}
+
+static void toggle_stacker(IBusEngine *engine, TTimeEngine *self) {
+    if (!stacker_panel_is_visible()) commit_pending(engine, self);
+    stacker_panel_toggle(engine, self->caret_x, self->caret_y);
+}
+
+/* Alt+Shift+` — same chord as Windows/macOS Stacker (no Ctrl). */
+static gboolean is_stacker_shortcut(guint keyval, guint modifiers) {
+    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
+    if (keyval != IBUS_KEY_grave) return FALSE;
+    if (!(modifiers & IBUS_MOD1_MASK) || !(modifiers & IBUS_SHIFT_MASK)) return FALSE;
+    if (modifiers & (IBUS_CONTROL_MASK | IBUS_SUPER_MASK | IBUS_META_MASK)) return FALSE;
+    return TRUE;
 }
 
 static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
@@ -82,8 +93,15 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     TTimeEngine *self = TTIME_ENGINE(engine);
     (void)keycode;
 
-    /* Symbols panel eats navigation while open (before the composer). */
+    if (is_stacker_shortcut(keyval, modifiers)) {
+        toggle_stacker(engine, self);
+        return TRUE;
+    }
+
     if (symbols_panel_is_visible() && symbols_panel_handle_key(keyval, modifiers)) {
+        return TRUE;
+    }
+    if (stacker_panel_is_visible() && stacker_panel_handle_key(keyval, modifiers)) {
         return TRUE;
     }
 
@@ -101,7 +119,6 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
         toggle_symbols(engine, self);
     }
 
-    /* composer_host_handle_key never takes Shift: the application sees it. */
     return handled ? TRUE : FALSE;
 }
 
@@ -114,14 +131,18 @@ static void ttime_engine_set_cursor_location(IBusEngine *engine, gint x, gint y,
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->set_cursor_location(engine, x, y, w, h);
 }
 
-static void ttime_engine_focus_in(IBusEngine *engine) {
-    TTimeEngine *self = TTIME_ENGINE(engine);
-    /* Symbols may have queued text while its GTK window held focus (Wayland). */
+static void flush_queued_inserts(IBusEngine *engine) {
     char *queued = symbols_panel_take_queued_insert();
+    if (!queued) queued = stacker_panel_take_queued_insert();
     if (queued) {
         commit_utf8(engine, queued);
         g_free(queued);
     }
+}
+
+static void ttime_engine_focus_in(IBusEngine *engine) {
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    flush_queued_inserts(engine);
     composer_host_on_activate(&self->host);
     self->composing = FALSE;
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_in(engine);
@@ -129,7 +150,6 @@ static void ttime_engine_focus_in(IBusEngine *engine) {
 
 static void ttime_engine_focus_out(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
-    /* Keep Symbols open across a click on the panel; still commit preedit. */
     commit_pending(engine, self);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_out(engine);
 }
@@ -144,6 +164,7 @@ static void ttime_engine_reset(IBusEngine *engine) {
 static void ttime_engine_disable(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     symbols_panel_hide();
+    stacker_panel_hide();
     commit_pending(engine, self);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->disable(engine);
 }

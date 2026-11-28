@@ -3,14 +3,13 @@
 T-Time input method for IBus (GNOME and other IBus desktops). It links
 `ttime-ffi` and supports EWTS composition (underlined preedit, commit on
 Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap) plus a
-Custom GTK4 **Symbols** palette (right-Shift double tap), in the spirit of the
-macOS/Windows panels. There is no Stacker, Dictionary, or toolbar UI yet.
-**Fcitx5 is not included** in this MVP.
+Custom GTK4 **Symbols** and **Stacker** palettes (same idea as macOS/Windows).
+There is no Dictionary or toolbar UI yet. **Fcitx5 is not included** in this MVP.
 
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `linux/ui/` | Floating Symbols palette (GTK4) |
+| `linux/ui/` | Floating Symbols + Stacker palettes (GTK4) |
 | `linux/settings/` | Preferences app (`ttime-settings`, GTK4) |
 | `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine + settings |
@@ -105,14 +104,16 @@ ttime-settings --set precomposed=true
 | Escape | Cancels the preedit |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Right Shift double tap | Opens / closes the Symbols palette |
+| Alt+Shift+` | Opens / closes the Stacker palette |
 | Symbols: arrows / Tab / Enter / click | Move, change category, insert |
-| Symbols: Esc or × | Close |
+| Stacker: click letters / type EWTS / Enter | Build a stack and insert |
+| Symbols or Stacker: Esc or × | Close |
 | Switch to another window | Starts in the mode last chosen, or the locked mode |
 | Ctrl+S, Alt+F, … | Reach the application |
 | Latin mode | ASCII passes through |
 
-Try gedit or LibreOffice. Stacker, accents, Sanskrit suggestions, and the
-toolbar are not on Linux yet.
+Try gedit or LibreOffice. Accents, Sanskrit suggestions, and the toolbar are
+not on Linux yet.
 
 ## Mode memory and prefs file
 

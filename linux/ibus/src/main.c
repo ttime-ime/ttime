@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "stacker_panel.h"
 #include "symbols_panel.h"
 
 #include <stdlib.h>
@@ -15,13 +16,15 @@ static void ibus_disconnected_cb(IBusBus *b, gpointer user_data) {
     (void)b;
     (void)user_data;
     symbols_panel_hide();
+    stacker_panel_hide();
     ibus_quit();
 }
 
 static void start_component(void) {
-    /* GTK shares the GLib loop with IBus (custom Symbols palette). */
+    /* GTK shares the GLib loop with IBus (Symbols / Stacker palettes). */
     gtk_init();
     symbols_panel_ensure();
+    stacker_panel_ensure();
 
     ibus_init();
     bus = ibus_bus_new();

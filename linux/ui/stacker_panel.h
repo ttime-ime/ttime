@@ -1,0 +1,29 @@
+/* Custom GTK4 Stacker palette (build a Tibetan stack), hosted in the engine. */
+#ifndef TTIME_STACKER_PANEL_H
+#define TTIME_STACKER_PANEL_H
+
+#include <ibus.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void stacker_panel_ensure(void);
+
+bool stacker_panel_is_visible(void);
+
+void stacker_panel_toggle(IBusEngine *engine, int caret_x, int caret_y);
+
+void stacker_panel_hide(void);
+
+gboolean stacker_panel_handle_key(guint keyval, guint modifiers);
+
+/* Queued insert for Wayland focus-return; caller g_free's. */
+char *stacker_panel_take_queued_insert(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
