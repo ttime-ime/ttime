@@ -16,7 +16,7 @@
       <license>MIT OR Apache-2.0</license>
       <author>T-Time contributors</author>
       <icon>ibus-keyboard</icon>
-      <layout>us</layout>
+      <layout>default</layout>
       <longname>T-Time</longname>
       <description>Tibetan EWTS (T-Time)</description>
       <rank>0</rank>

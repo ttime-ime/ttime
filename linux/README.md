@@ -12,8 +12,11 @@ this MVP.
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + the engine |
 | `scripts/install-linux-ibus.sh` | Install into `~/.local` for the current user |
 
-Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS is typed on a
-US/Latin keyboard layout (`layout` us in the component).
+Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS uses Latin
+letters as keysyms (`b`, `k`, `r`, `a`, …). The component uses
+`<layout>default</layout>` so it keeps whatever XKB layout you switched from
+(QWERTY, Dvorak, …)—same idea as Mozc/Rime. Switch to T-Time from the layout
+you want to type those letters on.
 
 ## Prerequisites
 
