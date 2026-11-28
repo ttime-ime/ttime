@@ -1,0 +1,13 @@
+# Windows: link the C runtime statically into ttime-ffi. Its static library goes into
+# the T-Time text service DLL, which Windows loads into other people's programs; with
+# the runtime built in, it needs no Visual C++ Redistributable on the machine. The C++
+# side matches with /MT (CMAKE_MSVC_RUNTIME_LIBRARY in windows/CMakeLists.txt), as
+# Mozc's text service does.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

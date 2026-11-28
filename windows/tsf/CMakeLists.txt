@@ -46,8 +46,15 @@ target_link_libraries(TTimeTSF PRIVATE
 # Stamp a new output folder each configure so a locked prior DLL does not block the link.
 string(TIMESTAMP _ttime_dll_stamp "%Y%m%d%H%M%S")
 set(_ttime_dll_dir "${CMAKE_BINARY_DIR}/tip-${_ttime_dll_stamp}")
+# One DLL per architecture, named so they can sit side by side in one folder:
+# TTimeTSF32 (x86, for 32-bit apps), TTimeTSF (x64) and TTimeTSFArm64 (ARM64). On ARM64
+# machines TTimeTSF64X.dll (an ARM64X forwarder, scripts/build-windows-tip-forwarder.ps1)
+# sends x64 apps to TTimeTSF and ARM64 apps to TTimeTSFArm64.
+if(NOT TTIME_TIP_NAME)
+  set(TTIME_TIP_NAME "TTimeTSF")
+endif()
 set_target_properties(TTimeTSF PROPERTIES
-  OUTPUT_NAME "TTimeTSF"
+  OUTPUT_NAME "${TTIME_TIP_NAME}"
   RUNTIME_OUTPUT_DIRECTORY "${_ttime_dll_dir}"
   LIBRARY_OUTPUT_DIRECTORY "${_ttime_dll_dir}"
   ARCHIVE_OUTPUT_DIRECTORY "${_ttime_dll_dir}"

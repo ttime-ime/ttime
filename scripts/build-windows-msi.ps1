@@ -1,8 +1,13 @@
-﻿# Builds TTimeTSF.dll + TTime.exe, then a WiX v5 MSI.
-# Output: build/windows/T-Time-<version>.msi
+﻿# Builds the T-Time binaries for every architecture this PC can produce, then a WiX v5
+# MSI for this PC's architecture:
+#   on x64:   build/windows/T-Time-<version>-x64.msi   (x64 and 32-bit text service)
+#   on ARM64: build/windows/T-Time-<version>-arm64.msi (ARM64, x64, the ARM64X forwarder
+#             and 32-bit)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+$osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+$msiArch = if ($osArch -eq "Arm64") { "arm64" } else { "x64" }
 
 $version = "0.1.0"
 if (Test-Path "crates\ttime-ffi\Cargo.toml") {
@@ -11,35 +16,19 @@ if (Test-Path "crates\ttime-ffi\Cargo.toml") {
     if ($m) { $version = $m.Matches[0].Groups[1].Value }
 }
 
-# Binaries
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-tsf.ps1
+# Binaries: every architecture, staged side by side in build\windows\stage.
+$shell = (Get-Process -Id $PID).Path
+& $shell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-tsf.ps1
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Prefer freshly built copies under ninja/ when build\windows\TTimeTSF.dll is locked
-# by a running host (Notepad / Cursor loading the TIP).
-$payload = "build\windows\msi-payload"
-New-Item -ItemType Directory -Force -Path $payload | Out-Null
-$dll = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-$exe = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTime.exe -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $dll) { $dll = Get-Item "build\windows\TTimeTSF.dll" -ErrorAction SilentlyContinue }
-if (-not $exe) { $exe = Get-Item "build\windows\TTime.exe" -ErrorAction SilentlyContinue }
-if (-not $dll -or -not $exe) {
-    Write-Error "TTimeTSF.dll or TTime.exe missing; build-windows-tsf.ps1 must succeed first."
+$payload = "build\windows\stage"
+$needed = @("TTimeTSF.dll", "TTimeTSF32.dll", "TTime.exe", "ttime.ico", "iast-lexicon.tsv")
+if ($msiArch -eq "arm64") { $needed += @("TTimeTSFArm64.dll", "TTimeTSF64X.dll") }
+foreach ($f in $needed) {
+    if (-not (Test-Path (Join-Path $payload $f))) {
+        Write-Error "missing $payload\$f; build-windows-tsf.ps1 must succeed first."
+    }
 }
-Copy-Item -Force $dll.FullName "$payload\TTimeTSF.dll"
-Copy-Item -Force $exe.FullName "$payload\TTime.exe"
-$ico = "windows\settings\assets\ttime.ico"
-if (-not (Test-Path $ico)) {
-    Write-Error "missing $ico (Start Menu / MSI icon)"
-}
-Copy-Item -Force $ico "$payload\ttime.ico"
-$lex = "data\sanskrit\iast-lexicon.tsv"
-if (-not (Test-Path $lex)) {
-    Write-Error "missing $lex (Sanskrit suggestions need the bundled word list)"
-}
-Copy-Item -Force $lex "$payload\iast-lexicon.tsv"
 $payloadDir = (Resolve-Path $payload).Path
 
 # WiX is pinned to v5 (5.0.2) as a repo-local .NET tool (.config/dotnet-tools.json),
@@ -57,14 +46,14 @@ if ($LASTEXITCODE -ne 0) {
     Write-Error "could not add WixToolset.UI.wixext/$wixVersion"
 }
 $installerDir = (Resolve-Path "windows\installer").Path
-$msiOut = "build\windows\T-Time-$version.msi"
+$msiOut = "build\windows\T-Time-$version-$msiArch.msi"
 & dotnet tool run wix build `
     "$installerDir\Package.wxs" `
     -ext "WixToolset.UI.wixext/$wixVersion" `
     -d "TTimeVersion=$version" `
     -d "TTimePayloadDir=$payloadDir" `
     -d "TTimeInstallerDir=$installerDir" `
-    -arch x64 `
+    -arch $msiArch `
     -out $msiOut
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

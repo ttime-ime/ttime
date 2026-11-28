@@ -13,7 +13,7 @@ component).
 
 | Path | Role |
 |---|---|
-| `windows/tsf/` | C++ TSF DLL (`TTimeTSF.dll`) |
+| `windows/tsf/` | C++ TSF DLL, one per architecture (`TTimeTSF32.dll`, `TTimeTSF.dll`, `TTimeTSFArm64.dll`) |
 | `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI and `--get` / `--set` CLI |
 | `windows/common/` | Shared HKCU settings, Latin-layout helpers, debug log |
 | `windows/installer/` | WiX MSI sources |
@@ -21,7 +21,8 @@ component).
 | `windows/register.ps1` | `regsvr32` register / unregister (elevated; for local builds) |
 | `windows/install-start-menu.ps1` | Per-user Start Menu shortcut to `TTime.exe` (no admin) |
 | `scripts/build-windows-tsf.ps1` | Build `ttime-ffi`, the DLL, and the companion app |
-| `scripts/build-windows-msi.ps1` | Build binaries + `T-Time-<version>.msi` |
+| `scripts/build-windows-msi.ps1` | Build binaries + `T-Time-<version>-<x64|arm64>.msi` |
+| `scripts/build-windows-tip-forwarder.ps1` | Build `TTimeTSF64X.dll`, the ARM64X forwarder (run by the build on ARM64) |
 | `scripts/build-windows-msix.ps1` | Build binaries + signed test `T-Time-<version>.msix` |
 
 Stable identifiers (do not change once published):
@@ -46,7 +47,9 @@ carry over.
 
 - Windows 10 or 11 (or a VM: Parallels, UTM, cloud)
 - [Rust](https://rustup.rs/) (stable, MSVC toolchain)
-- Visual Studio 2022 Build Tools with the **Desktop development with C++** workload
+- Visual Studio 2022 Build Tools with the **Desktop development with C++** workload,
+  plus, on an ARM64 PC, the ARM64 build tools and **C++ Clang Compiler for Windows**
+  (or a separate LLVM install), which the ARM64X forwarder needs
 - CMake 3.20+ (comes with the VS installer)
 - For the MSI: [.NET SDK](https://dotnet.microsoft.com/download) 8+ (restores the pinned WiX 5 CLI)
 
@@ -63,13 +66,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-msi.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-msix.ps1
 ```
 
+Windows loads the text service into each application, so its DLL must match the
+application's architecture. The build makes one per architecture, as Mozc (and
+marinaMoji) do:
+
+| DLL | For | Built on |
+|---|---|---|
+| `TTimeTSF32.dll` | 32-bit applications (x64 and ARM64 Windows) | every PC |
+| `TTimeTSF.dll` | x64 applications | every PC |
+| `TTimeTSFArm64.dll` | native ARM64 applications | ARM64 PCs |
+| `TTimeTSF64X.dll` | ARM64X forwarder: on ARM64 PCs, x64 apps (under emulation) and ARM64 apps share one 64-bit registration, which names this DLL; it hands x64 processes `TTimeTSF.dll` and ARM64 ones `TTimeTSFArm64.dll` | ARM64 PCs |
+
+The C runtime is linked in statically (`/MT`, and `+crt-static` for Rust in
+`.cargo/config.toml`), so the DLLs need no Visual C++ Redistributable on the machine.
+
 Outputs under `build/windows/`:
 
-- `TTimeTSF.dll`, `TTime.exe`
-- `T-Time-<version>.msi` (from the MSI script)
-- `T-Time-<version>.msix` (from the MSIX script; signed with a local test cert)
+- `stage/`: the whole set side by side (DLLs, `TTime.exe`, icon, word list), which
+  `register.ps1` and the MSI use; `x86/`, `x64/`, `arm64/`: each architecture's build
+- `TTimeTSF.dll`, `TTime.exe` (as before, for this PC)
+- `T-Time-<version>-x64.msi` or `T-Time-<version>-arm64.msi` (from the MSI script, for
+  the PC it runs on)
+- `T-Time-<version>.msix` (from the MSIX script, x64 only; signed with a local test cert)
 
-CI builds the MSI on `windows-latest` and uploads it as an artifact (unsigned).
+CI builds the x64 MSI on `windows-latest` and the ARM64 MSI on the native
+`windows-11-arm` runner, and uploads both as artifacts (unsigned).
 The MSI is built with WiX 5.0.2, pinned as a repo-local .NET tool
 (`.config/dotnet-tools.json`; the script runs `dotnet tool restore`), so a global WiX of
 another version is not used. WiX v5 is under the MS-RL only. WiX v6 and later add the
@@ -82,7 +103,7 @@ have to be read and accepted deliberately before moving up.
 
 ```powershell
 # elevated
-msiexec /i build\windows\T-Time-0.1.0.msi
+msiexec /i build\windows\T-Time-0.1.0-x64.msi
 ```
 
 Installs into `Program Files\T-Time\`, registers the TIP (`DllRegisterServer`),
@@ -116,6 +137,11 @@ your user certificate store (no key file or password on disk); trusting its `.ce
 lets the machine install anything signed with that key, so do it on a test machine.
 
 ### Local DLL (development)
+
+`register.ps1` registers the whole set in `build\windows\stage`: the 64-bit DLL for
+this PC (on ARM64 its registration names the forwarder) and `TTimeTSF32.dll` for 32-bit
+apps. It first copies the set to `build\windows\registered\<time>\`, so applications
+holding the DLLs open never stop the next build.
 
 ```powershell
 # elevated

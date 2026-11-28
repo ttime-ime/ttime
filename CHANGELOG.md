@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Windows on ARM64 and 32-bit applications: the text service is built for x86, x64 and
+  ARM64, with an ARM64X forwarder (`TTimeTSF64X.dll`) so that both native ARM64 apps and
+  x64 apps under emulation load the right DLL on ARM64 PCs, as Mozc and marinaMoji do.
+  There is an ARM64 MSI, built and smoke-tested on a native ARM64 CI runner, and both
+  MSIs register the 32-bit DLL for 32-bit apps. The C runtime is linked in statically,
+  so no Visual C++ Redistributable is needed. Not yet tried on an ARM64 PC.
 - Windows MSI: WiX is pinned to 5.0.2 as a repo-local .NET tool, and the build no longer
   accepts the WiX v7 Open Source Maintenance Fee EULA on the user's behalf.
 - Windows: the text service's CLSID, profile and display-attribute GUIDs and the MSI's

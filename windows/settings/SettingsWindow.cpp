@@ -126,14 +126,29 @@ int yNext(int &y) {
     return cur;
 }
 
-// Path to TTimeTSF.dll next to this exe (MSI, local build, or MSIX install folder).
-bool TipDllPath(wchar_t *out, size_t cch) {
+// True on an ARM64 PC, whatever this process's own architecture.
+bool IsArm64Machine() {
+    using IsWow64Process2Fn = BOOL(WINAPI *)(HANDLE, USHORT *, USHORT *);
+    auto fn = reinterpret_cast<IsWow64Process2Fn>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "IsWow64Process2"));
+    USHORT process = IMAGE_FILE_MACHINE_UNKNOWN, native = IMAGE_FILE_MACHINE_UNKNOWN;
+    return fn && fn(GetCurrentProcess(), &process, &native) && native == IMAGE_FILE_MACHINE_ARM64;
+}
+
+// `name` next to this exe (MSI, local build, or MSIX install folder).
+bool PathNextToApp(const wchar_t *name, wchar_t *out, size_t cch) {
     if (!out || cch < 8) return false;
     if (!GetModuleFileNameW(nullptr, out, static_cast<DWORD>(cch))) return false;
     wchar_t *slash = wcsrchr(out, L'\\');
     if (!slash) return false;
-    wcscpy_s(slash + 1, cch - static_cast<size_t>(slash + 1 - out), L"TTimeTSF.dll");
+    wcscpy_s(slash + 1, cch - static_cast<size_t>(slash + 1 - out), name);
     return GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES;
+}
+
+// The 64-bit text service for this PC: TTimeTSF.dll, or on ARM64 TTimeTSFArm64.dll
+// (whose registration points 64-bit apps at the TTimeTSF64X.dll forwarder).
+bool TipDllPath(wchar_t *out, size_t cch) {
+    return PathNextToApp(IsArm64Machine() ? L"TTimeTSFArm64.dll" : L"TTimeTSF.dll", out, cch);
 }
 
 // Current-user only: enable/disable this tip in the input list (not other Tibetan IMEs).
@@ -150,7 +165,7 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
     wchar_t dll[MAX_PATH] = {};
     if (!TipDllPath(dll, MAX_PATH)) {
         if (g.tipStatus) {
-            SetWindowTextW(g.tipStatus, L"TTimeTSF.dll not found next to this app.");
+            SetWindowTextW(g.tipStatus, L"The T-Time text service DLL is not next to this app.");
         }
         return;
     }
@@ -160,18 +175,30 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
         RunUserTipRundll(hwnd, dll, false);
     }
 
-    wchar_t args[MAX_PATH + 16] = {};
-    if (unregister) {
-        swprintf_s(args, L"/s /u \"%s\"", dll);
+    // The 64-bit DLL with System32's regsvr32 and, when present, the 32-bit one (for
+    // 32-bit apps) with SysWOW64's, in one elevated cmd so there is one UAC prompt.
+    wchar_t dll32[MAX_PATH] = {};
+    const bool has32 = PathNextToApp(L"TTimeTSF32.dll", dll32, MAX_PATH);
+    wchar_t windir[MAX_PATH] = {};
+    GetWindowsDirectoryW(windir, MAX_PATH);
+    const wchar_t *flags = unregister ? L"/s /u" : L"/s";
+    wchar_t args[4 * MAX_PATH + 64] = {};
+    if (has32) {
+        swprintf_s(args,
+                   L"/c \"\"%s\\System32\\regsvr32.exe\" %s \"%s\" & "
+                   L"\"%s\\SysWOW64\\regsvr32.exe\" %s \"%s\"\"",
+                   windir, flags, dll, windir, flags, dll32);
     } else {
-        swprintf_s(args, L"/s \"%s\"", dll);
+        swprintf_s(args, L"/c \"\"%s\\System32\\regsvr32.exe\" %s \"%s\"\"", windir, flags, dll);
     }
+    wchar_t cmd[MAX_PATH] = {};
+    swprintf_s(cmd, L"%s\\System32\\cmd.exe", windir);
     // "runas" triggers UAC; regsvr32 then calls DllRegisterServer / DllUnregisterServer.
     SHELLEXECUTEINFOW sei = {sizeof(sei)};
     sei.fMask = SEE_MASK_NOCLOSEPROCESS;
     sei.hwnd = hwnd;
     sei.lpVerb = L"runas";
-    sei.lpFile = L"regsvr32.exe";
+    sei.lpFile = cmd;
     sei.lpParameters = args;
     sei.nShow = SW_HIDE;
     if (!ShellExecuteExW(&sei)) {

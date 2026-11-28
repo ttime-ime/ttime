@@ -4,7 +4,10 @@ project(TTimeWindows LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+# The C runtime is linked in statically (/MT), as ttime-ffi's is (.cargo/config.toml):
+# the text service is loaded into other programs and must not depend on a Visual C++
+# Redistributable being installed, nor mix two runtimes.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 if(NOT TTIME_FFI_LIB)
   message(FATAL_ERROR "TTIME_FFI_LIB is required (path to ttime_ffi.lib)")

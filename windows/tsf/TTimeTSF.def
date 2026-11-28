@@ -1,4 +1,4 @@
-LIBRARY TTimeTSF
+; The DLL name comes from CMake (TTIME_TIP_NAME): TTimeTSF32, TTimeTSF or TTimeTSFArm64.
 
 EXPORTS
     DllCanUnloadNow         PRIVATE

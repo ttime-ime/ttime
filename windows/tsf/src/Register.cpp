@@ -116,6 +116,36 @@ HRESULT GuidToString(REFGUID guid, wchar_t *buf, size_t cch) {
     return S_OK;
 }
 
+// True on an ARM64 PC, whatever this process's own architecture.
+bool IsArm64Machine() {
+    using IsWow64Process2Fn = BOOL(WINAPI *)(HANDLE, USHORT *, USHORT *);
+    auto fn = reinterpret_cast<IsWow64Process2Fn>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "IsWow64Process2"));
+    USHORT process = IMAGE_FILE_MACHINE_UNKNOWN, native = IMAGE_FILE_MACHINE_UNKNOWN;
+    return fn && fn(GetCurrentProcess(), &process, &native) && native == IMAGE_FILE_MACHINE_ARM64;
+}
+
+// The DLL that COM should load for 64-bit applications. On an ARM64 PC, x64 apps (run
+// under emulation) and native ARM64 apps share one 64-bit registration, so it names the
+// ARM64X forwarder TTimeTSF64X.dll, which hands each kind of app the matching DLL
+// (TTimeTSF.dll or TTimeTSFArm64.dll) from the same folder. Mozc registers its TIP the
+// same way. Elsewhere, and for the 32-bit DLL, it is this DLL itself.
+std::wstring ComServerPath(const std::wstring &dllPath) {
+#if defined(_M_X64) || defined(_M_ARM64)
+    if (IsArm64Machine()) {
+        const size_t slash = dllPath.find_last_of(L'\\');
+        if (slash != std::wstring::npos) {
+            std::wstring forwarder = dllPath.substr(0, slash + 1) + L"TTimeTSF64X.dll";
+            const DWORD attr = GetFileAttributesW(forwarder.c_str());
+            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+                return forwarder;
+            }
+        }
+    }
+#endif
+    return dllPath;
+}
+
 }  // namespace
 
 HRESULT RegisterServer() {
@@ -127,7 +157,7 @@ HRESULT RegisterServer() {
     hr = GetModuleFileNameWString(&dllPath);
     if (FAILED(hr)) return hr;
 
-    hr = RegisterClsid(clsidStr, dllPath.c_str());
+    hr = RegisterClsid(clsidStr, ComServerPath(dllPath).c_str());
     if (FAILED(hr)) return hr;
 
     ITfInputProcessorProfiles *profiles = nullptr;

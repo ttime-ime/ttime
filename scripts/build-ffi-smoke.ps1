@@ -6,7 +6,12 @@ $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
 
 New-Item -ItemType Directory -Force -Path build | Out-Null
-cargo build --release -p ttime-ffi
+# Build for this PC's own architecture by name: on an ARM64 PC the Rust toolchain itself
+# may be the x64 one, running under emulation.
+$osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+$triple = if ($osArch -eq "Arm64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
+if (Get-Command rustup -ErrorAction SilentlyContinue) { rustup target add $triple | Out-Null }
+cargo build --release -p ttime-ffi --target $triple
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # System libraries the Rust staticlib needs (ws2_32, bcrypt, …).
@@ -15,7 +20,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # ordinary warnings there, so temporarily Continue while capturing the note.
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
-$nativeNote = cargo rustc --color never -p ttime-ffi --release -- --print=native-static-libs 2>&1 |
+$nativeNote = cargo rustc --color never -p ttime-ffi --release --target $triple -- --print=native-static-libs 2>&1 |
     Select-String -Pattern "native-static-libs:" |
     Select-Object -Last 1
 $ErrorActionPreference = $prevEap
@@ -47,22 +52,25 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer
 if (-not (Test-Path $vswhere)) {
     Write-Error "vswhere.exe not found; install Visual Studio Build Tools with the C++ workload."
 }
-$vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+# This PC's own architecture (the smoke test runs natively, also on ARM64 runners).
+$vsArch = if ($osArch -eq "Arm64") { "arm64" } else { "amd64" }
+$component = if ($vsArch -eq "arm64") { "Microsoft.VisualStudio.Component.VC.Tools.ARM64" } else { "Microsoft.VisualStudio.Component.VC.Tools.x86.x64" }
+$vsPath = & $vswhere -latest -products * -requires $component -property installationPath
 if (-not $vsPath) {
     Write-Error "No Visual Studio C++ tools found."
 }
 $devShell = Join-Path $vsPath "Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Import-Module $devShell
-Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64" | Out-Null
+Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=$vsArch -host_arch=amd64" | Out-Null
 
-$lib = Join-Path $targetDir "release\ttime_ffi.lib"
+$lib = Join-Path $targetDir "$triple\release\ttime_ffi.lib"
 $inc = "crates\ttime-ffi\include"
 $out = "build\ffi-smoke.exe"
 
 # /utf-8: the sources are UTF-8; Windows runners default to code page 1252 (warning C4819).
-# /MD: the DLL C runtime, as Rust's MSVC staticlib uses; cl's default (/MT, LIBCMT) mixes
-# two runtimes (LNK4098), which a TSF DLL loaded into other processes must not do.
-$linkArgs = @("/nologo", "/utf-8", "/W4", "/MD", "/O2", "/Fe:$out", "ffi-smoke\main.c", "/I$inc", "/link", $lib) + $nativeLibs
+# /MT: the static C runtime, as ttime-ffi is built with (+crt-static, .cargo/config.toml)
+# and as the text service uses, so nothing needs a Visual C++ Redistributable.
+$linkArgs = @("/nologo", "/utf-8", "/W4", "/MT", "/O2", "/Fe:$out", "ffi-smoke\main.c", "/I$inc", "/link", $lib) + $nativeLibs
 & cl @linkArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -72,7 +80,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # The Windows shell's JSON reader against the core's real output.
 $jsonTest = "build\json-test.exe"
-$jsonArgs = @("/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/MD", "/O2", "/Fe:$jsonTest",
+$jsonArgs = @("/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/MT", "/O2", "/Fe:$jsonTest",
     "windows\common\Json.cpp", "windows\tests\json_test.cpp", "/Iwindows\common", "/I$inc",
     "/link", $lib) + $nativeLibs
 & cl @jsonArgs

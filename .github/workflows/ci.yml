@@ -148,11 +148,11 @@ jobs:
       - run: pwsh -File scripts/build-ffi-smoke.ps1
 
   windows-tsf:
-    name: Windows TSF + MSI + MSIX
+    name: Windows x64 (TSF x86/x64, MSI, MSIX)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal
+      - run: rustup toolchain install stable --profile minimal -t x86_64-pc-windows-msvc,i686-pc-windows-msvc
       - uses: actions/cache@v6
         with:
           path: |
@@ -169,10 +169,47 @@ jobs:
         with:
           name: TTime-windows-ci
           path: |
-            build/windows/TTimeTSF.dll
-            build/windows/TTime.exe
+            build/windows/stage/
             build/windows/ttime_ffi.lib
             build/windows/T-Time-*.msi
             build/windows/T-Time-*.msix
             build/windows/msix-cert/ttime-msix-test.cer
+          retention-days: 7
+
+  windows-arm64:
+    # Native ARM64 runner (free for public repositories), as marinaMoji does: builds the
+    # x86, x64 and ARM64 text service plus the ARM64X forwarder, the ARM64 MSI, and runs
+    # the C smoke and JSON tests natively on ARM64.
+    name: Windows ARM64 (TSF x86/x64/ARM64 + ARM64X, MSI, smoke)
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust (ARM64 host)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
+            & "$env:RUNNER_TEMP\rustup-init.exe" -y --profile minimal --default-toolchain none
+            "$env:USERPROFILE\.cargo\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+            $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+          }
+          rustup toolchain install stable --profile minimal -t aarch64-pc-windows-msvc,x86_64-pc-windows-msvc,i686-pc-windows-msvc
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-arm64-${{ hashFiles('Cargo.lock') }}
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+      - run: pwsh -File scripts/build-ffi-smoke.ps1
+      - run: pwsh -File scripts/build-windows-msi.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TTime-windows-arm64-ci
+          path: |
+            build/windows/stage/
+            build/windows/T-Time-*-arm64.msi
           retention-days: 7

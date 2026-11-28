@@ -84,11 +84,15 @@ logs to `/var/log/TTimeUpdateHelper.log`. Settings are in the input method's men
 
 ## Windows (unsigned MSI in CI; MSIX for sideload tests)
 
-`scripts/build-windows-msi.ps1` builds `TTimeTSF.dll`, `TTime.exe`, and
-`build/windows/T-Time-<version>.msi` (WiX). Continuous integration uploads that
-MSI as an artifact; it is not yet published from `release.yml`, and code signing /
-SmartScreen are not set up. After install, the user still adds Tibetan (PRC) and
-enables the T-Time keyboard in Windows Settings (see `windows/README.md`).
+`scripts/build-windows-msi.ps1` builds the text service for each architecture, the
+companion app, and an MSI for the PC it runs on (WiX 5):
+`build/windows/T-Time-<version>-x64.msi` on x64, `T-Time-<version>-arm64.msi` on ARM64
+(the latter adds the ARM64 DLL and the ARM64X forwarder). Continuous integration builds
+both, the ARM64 one on the native `windows-11-arm` runner, and uploads them as artifacts;
+they are not yet published from `release.yml`, and code signing / SmartScreen are not set
+up. A release should offer both, labelled for "Intel/AMD" and "ARM" PCs. After
+install, the user still adds Tibetan (PRC) and enables the T-Time keyboard in Windows
+Settings (see `windows/README.md`).
 
 `scripts/build-windows-msix.ps1` builds a Store-shaped `T-Time-<version>.msix`
 signed with a local test certificate (`build/windows/msix-cert/`). Sideload with

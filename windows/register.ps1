@@ -1,28 +1,31 @@
 # Register or unregister the T-Time Text Service (requires Administrator).
 # Also enables T-Time only for the current user (no other Tibetan IMEs), and
 # installs a Start Menu shortcut to the companion app (TTime.exe).
+#
+# It registers every architecture in the set (build\windows\stage from
+# scripts\build-windows-tsf.ps1): the 64-bit DLL for this PC (TTimeTSF.dll, or on ARM64
+# TTimeTSFArm64.dll, which points 64-bit apps at the TTimeTSF64X.dll forwarder) and
+# TTimeTSF32.dll for 32-bit apps. The set is first copied to a folder of its own under
+# build\windows\registered\, so that applications holding the DLLs open never stop the
+# next build from replacing build\windows\stage.
 # Usage:
 #   powershell -File windows/register.ps1
 #   powershell -File windows/register.ps1 -Unregister
-#   powershell -File windows/register.ps1 -Dll path\to\TTimeTSF.dll
+#   powershell -File windows/register.ps1 -Dir path\to\folder   # a folder with the DLLs
 param(
-    [string]$Dll = "",
+    [string]$Dir = "",
+    [string]$Dll = "",   # older form: any T-Time DLL; its folder is used
     [switch]$Unregister
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
-if (-not $Dll) {
-    # Prefer the newest local build: ninja output, then build\windows.
-    $found = Get-ChildItem -Path (Join-Path $root "build\windows\ninja") -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending
-    if ($found) { $Dll = $found[0].FullName }
-    elseif (Test-Path (Join-Path $root "build\windows\TTimeTSF.dll")) {
-        $Dll = Join-Path $root "build\windows\TTimeTSF.dll"
-    }
-}
-if (-not $Dll -or -not (Test-Path $Dll)) {
-    Write-Error "DLL not found. Build first with: powershell -File scripts/build-windows-tsf.ps1"
+if (-not $Dir -and $Dll) { $Dir = Split-Path $Dll -Parent }
+if (-not $Dir) { $Dir = Join-Path $root "build\windows\stage" }
+$osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+$tip64Name = if ($osArch -eq "Arm64") { "TTimeTSFArm64.dll" } else { "TTimeTSF.dll" }
+if (-not (Test-Path (Join-Path $Dir $tip64Name))) {
+    Write-Error "$tip64Name not found in $Dir. Build first with: powershell -File scripts/build-windows-tsf.ps1"
 }
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -32,12 +35,29 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 $regsvr = Join-Path $env:SystemRoot "System32\regsvr32.exe"
+$regsvr32bit = Join-Path $env:SystemRoot "SysWOW64\regsvr32.exe"
 $rundll = Join-Path $env:SystemRoot "System32\rundll32.exe"
-$dllDir = Split-Path $Dll -Parent
+
+if (-not $Unregister) {
+    # Register a private copy, so the build folder stays free to be rebuilt.
+    $stamp = Get-Date -Format "yyyyMMddHHmmss"
+    $regRoot = Join-Path $root "build\windows\registered"
+    $copy = Join-Path $regRoot $stamp
+    New-Item -ItemType Directory -Force -Path $copy | Out-Null
+    Copy-Item -Force (Join-Path $Dir "*") $copy
+    # Older copies that no application still has open.
+    Get-ChildItem -Path $regRoot -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -ne $copy } |
+        ForEach-Object { Remove-Item -Recurse -Force $_.FullName -ErrorAction SilentlyContinue }
+    $Dir = $copy
+}
+$Dll = Join-Path $Dir $tip64Name
+$Dll32 = Join-Path $Dir "TTimeTSF32.dll"
+$dllDir = $Dir
 
 function Find-TTimeApp {
     $names = @("TTime.exe", "TTimeSettings.exe")
-    foreach ($dir in @($dllDir, (Join-Path $root "build\windows\ninja"), (Join-Path $root "build\windows"))) {
+    foreach ($dir in @($dllDir, (Join-Path $root "build\windows"))) {
         foreach ($name in $names) {
             $p = Join-Path $dir $name
             if (Test-Path $p) { return $p }
@@ -103,16 +123,24 @@ $app = Find-TTimeApp
 
 if ($Unregister) {
     Invoke-UserTip -Entry "DisableLanguageForUser"
+    # Unregistering removes T-Time's entries whichever copy they point at.
+    if (Test-Path $Dll32) { & $regsvr32bit /s /u $Dll32 }
     & $regsvr /s /u $Dll
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Remove-StartMenuShortcut
-    Write-Host "Unregistered $Dll"
+    Write-Host "Unregistered T-Time"
 } else {
     & $regsvr /s $Dll
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (Test-Path $Dll32) {
+        & $regsvr32bit /s $Dll32
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    } else {
+        Write-Host "Note: TTimeTSF32.dll not in the set; 32-bit applications will not offer T-Time."
+    }
     Invoke-UserTip -Entry "EnableLanguageForUser"
     Install-StartMenuShortcut -Target $app
-    Write-Host "Registered $Dll"
+    Write-Host "Registered $Dll$(if (Test-Path $Dll32) { " and $Dll32" })"
     if ($app) {
         Write-Host "App: $app"
         Write-Host "  Start Menu → T-Time  (or the floating toolbar Settings button)"

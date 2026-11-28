@@ -18,13 +18,13 @@ if (Test-Path "crates\ttime-ffi\Cargo.toml") {
 # Appx Identity.Version must be four parts.
 $identityVersion = if ($version -match '^\d+\.\d+\.\d+$') { "$version.0" } else { $version }
 
-# Binaries (DLL under ninja\tip\, companion app)
+# Binaries (the x64 DLL and app: the MSIX is x64 only for now)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-tsf.ps1
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$dll = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
+$dll = Get-ChildItem "build\windows\x64" -Recurse -Filter TTimeTSF.dll -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
-$exe = Get-ChildItem "build\windows\ninja" -Recurse -Filter TTime.exe -ErrorAction SilentlyContinue |
+$exe = Get-ChildItem "build\windows\x64" -Recurse -Filter TTime.exe -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $dll) { $dll = Get-Item "build\windows\TTimeTSF.dll" -ErrorAction SilentlyContinue }
 if (-not $exe) { $exe = Get-Item "build\windows\TTime.exe" -ErrorAction SilentlyContinue }
