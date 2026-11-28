@@ -1,0 +1,5 @@
+# Commits that only reformat code; `git blame` skips them.
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Apply the formatters and fix lint findings
+d246b3a958106bd03d1f90c03cf805dfeaa10fd4
