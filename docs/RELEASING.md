@@ -82,7 +82,15 @@ package as root every 6 hours. macOS asks the user to approve it once under Syst
 Settings > Login Items & Extensions; until then the app asks before installing. The helper
 logs to `/var/log/TTimeUpdateHelper.log`. Settings are in the input method's menu.
 
+## Windows (unsigned MSI in CI)
+
+`scripts/build-windows-msi.ps1` builds `TTimeTSF.dll`, `TTimeSettings.exe`, and
+`build/windows/T-Time-<version>.msi` (WiX). Continuous integration uploads that
+MSI as an artifact; it is not yet published from `release.yml`, and code signing /
+SmartScreen are not set up. After install, the user still adds Tibetan (PRC) and
+enables the T-Time keyboard in Windows Settings (see `windows/README.md`).
+
 ## Not covered yet
 
-- Windows and Linux builds.
+- Windows and Linux release publishing (signed installers on GitHub Releases).
 - Signing the Wasm site; it is deployed from the `playground` repository.

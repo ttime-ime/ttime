@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.20)
+cmake_policy(SET CMP0091 NEW)
+project(TTimeWindows LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+
+if(NOT TTIME_FFI_LIB)
+  message(FATAL_ERROR "TTIME_FFI_LIB is required (path to ttime_ffi.lib)")
+endif()
+if(NOT TTIME_FFI_INCLUDE)
+  message(FATAL_ERROR "TTIME_FFI_INCLUDE is required (directory containing ttime.h)")
+endif()
+
+add_library(ttime_win_common STATIC
+  common/Settings.cpp
+  common/LatinLayouts.cpp
+  common/DebugLog.cpp
+)
+target_include_directories(ttime_win_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common)
+target_compile_definitions(ttime_win_common PUBLIC UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(ttime_win_common PRIVATE /utf-8 /W4 /EHsc)
+target_link_libraries(ttime_win_common PUBLIC advapi32 user32)
+
+add_subdirectory(tsf)
+add_subdirectory(settings)

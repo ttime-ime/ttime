@@ -130,7 +130,7 @@ jobs:
       - run: pwsh -File scripts/build-ffi-smoke.ps1
 
   windows-tsf:
-    name: Windows TSF DLL
+    name: Windows TSF + MSI
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -142,11 +142,16 @@ jobs:
             ~/.cargo/git
             target
           key: windows-tsf-${{ hashFiles('Cargo.lock') }}
-      - run: pwsh -File scripts/build-windows-tsf.ps1
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+      - run: pwsh -File scripts/build-windows-msi.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: TTimeTSF-ci
+          name: TTime-windows-ci
           path: |
             build/windows/TTimeTSF.dll
+            build/windows/TTimeSettings.exe
             build/windows/ttime_ffi.lib
+            build/windows/T-Time-*.msi
           retention-days: 7

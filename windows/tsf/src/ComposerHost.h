@@ -44,4 +44,5 @@ private:
     void LoadMode();
     void SaveMode();
     void ResolveLatinHkl();
+    void ApplyTypingPrefs();
 };

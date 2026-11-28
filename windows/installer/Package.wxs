@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- T-Time Windows MSI (WiX v5). Builds with: scripts/build-windows-msi.ps1 -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- Stable UpgradeCode: do not change once published. -->
+  <Package Name="T-Time"
+           Manufacturer="T-Time"
+           Version="$(var.TTimeVersion)"
+           UpgradeCode="A1B2C3D4-E5F6-7890-ABCD-EF1234567890"
+           Scope="perMachine"
+           Language="1033">
+    <SummaryInformation Description="T-Time Tibetan EWTS input method (Windows TSF)" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of T-Time is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.TTimeInstallerDir)\License.rtf" />
+
+    <Feature Id="Main" Title="T-Time" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="T-Time" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ProgramMenuDir" Name="T-Time" />
+    </StandardDirectory>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <!-- SelfRegCost: MSI calls DllRegisterServer / DllUnregisterServer (TSF profile + COM). -->
+      <Component Id="TTimeTSF" Guid="B1C2D3E4-F5A6-7890-BCDE-F12345678901">
+        <File Id="TTimeTSF.dll"
+              Source="$(var.TTimePayloadDir)\TTimeTSF.dll"
+              KeyPath="yes"
+              SelfRegCost="1" />
+      </Component>
+      <Component Id="TTimeSettings" Guid="C2D3E4F5-A6B7-8901-CDEF-123456789012">
+        <File Id="TTimeSettings.exe"
+              Source="$(var.TTimePayloadDir)\TTimeSettings.exe"
+              KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuDir" Guid="D3E4F5A6-B7C8-9012-DEF0-234567890123">
+      <Shortcut Id="SettingsShortcut"
+                Name="T-Time Settings"
+                Description="T-Time preferences"
+                Target="[INSTALLFOLDER]TTimeSettings.exe"
+                WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="RemoveProgramMenuDir" On="uninstall" />
+      <RegistryValue Root="HKMU" Key="Software\T-Time" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Fragment>
+</Wix>

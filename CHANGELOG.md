@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Windows settings and MSI: shared `HKCU\Software\T-Time` prefs (macOS parity plus
+  Latin keyboard layout), `TTimeSettings.exe` (GUI and `--get`/`--set`), TSF reads
+  start mode / layout / precomposed / accents / debug log, and
+  `scripts/build-windows-msi.ps1` builds an unsigned WiX MSI that installs to
+  Program Files and registers the TIP. CI uploads the MSI artifact.
+- Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
+  EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
 - Linux IBus engine, composer only: `linux/ibus/` builds `ibus-engine-ttime` over
   `ttime-ffi`, with underlined provisional EWTS, commit, Backspace/Escape, and the
   left-Shift Tibetan/Latin tap and lock. One mode lock serves every window and is saved
@@ -11,10 +18,9 @@
 - Windows text service (TSF), composer only: `windows/tsf/` builds `TTimeTSF.dll` over
   `ttime-ffi`, with underlined provisional EWTS, commit on Space and Return,
   Backspace/Escape, and the left-Shift Tibetan/Latin tap and lock. Register with
-  `windows/register.ps1`; CI builds the DLL (`scripts/build-windows-tsf.ps1`) but it has
-  not been tried on Windows yet. No Stacker, Symbols or toolbar yet. It is registered
-  under Tibetan (PRC), and the mode last chosen (or locked) carries over to other
-  applications, through `HKCU\Software\T-Time`.
+  `windows/register.ps1` or the MSI; CI builds the DLL and MSI. No Stacker, Symbols or
+  toolbar yet. It is registered under Tibetan (PRC), and the mode last chosen (or locked)
+  carries over to other applications, through `HKCU\Software\T-Time`.
 - The rule for the mode a field starts in (the lock, else the mode last chosen, else the
   start setting) is now in `ttime-core`'s mode lock, shared by macOS and Windows;
   macOS behaves as before.

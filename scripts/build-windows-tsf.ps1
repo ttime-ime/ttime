@@ -1,5 +1,5 @@
-# Builds the T-Time Text Services Framework DLL against ttime-ffi (Windows MSVC).
-# Output: build/windows/TTimeTSF.dll
+# Builds the Windows TSF DLL and TTimeSettings against ttime-ffi (MSVC).
+# Output: build/windows/TTimeTSF.dll, build/windows/TTimeSettings.exe
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
@@ -56,31 +56,41 @@ Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments 
 $lib = (Resolve-Path (Join-Path $targetDir "release\ttime_ffi.lib")).Path
 $inc = (Resolve-Path "crates\ttime-ffi\include").Path
 $nativeJoined = ($nativeLibs -join " ")
-$buildDir = "build\windows\ninja"  # not ...\cmake: an older Visual Studio cache there would clash
+# Parent windows/ CMake builds common + TSF + Settings. Prefer a fresh ninja dir
+# name so an older windows/tsf-only cache does not clash.
+$buildDir = "build\windows\ninja"
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 
-# Ninja comes with the Visual Studio C++ tools and is on PATH in the developer shell,
-# so this does not depend on which Visual Studio version is installed.
-cmake -S windows\tsf -B $buildDir -G Ninja -DCMAKE_BUILD_TYPE=Release `
+cmake -S windows -B $buildDir -G Ninja -DCMAKE_BUILD_TYPE=Release `
     "-DTTIME_FFI_LIB=$lib" `
     "-DTTIME_FFI_INCLUDE=$inc" `
     "-DTTIME_NATIVE_LIBS=$nativeJoined"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cmake --build $buildDir
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$built = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeTSF.dll | Select-Object -First 1
 
+$built = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeTSF.dll | Select-Object -First 1
 if (-not $built) {
     Write-Error "TTimeTSF.dll was not produced"
 }
-Copy-Item -Force $built.FullName "build\windows\TTimeTSF.dll"
-# Also keep the import lib next to it when present (useful for debugging).
+try {
+    Copy-Item -Force $built.FullName "build\windows\TTimeTSF.dll"
+} catch {
+    Write-Warning "could not refresh build\windows\TTimeTSF.dll (in use); ninja output is at $($built.FullName)"
+}
 $implib = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeTSF.lib -ErrorAction SilentlyContinue |
     Select-Object -First 1
 if ($implib) {
-    Copy-Item -Force $implib.FullName "build\windows\TTimeTSF.lib"
+    Copy-Item -Force $implib.FullName "build\windows\TTimeTSF.lib" -ErrorAction SilentlyContinue
 }
 Copy-Item -Force $lib "build\windows\ttime_ffi.lib"
 
-Write-Host "built build\windows\TTimeTSF.dll"
+$settings = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeSettings.exe | Select-Object -First 1
+if (-not $settings) {
+    Write-Error "TTimeSettings.exe was not produced"
+}
+Copy-Item -Force $settings.FullName "build\windows\TTimeSettings.exe"
+
+Write-Host "built $($built.FullName)"
+Write-Host "built build\windows\TTimeSettings.exe"
 Write-Host "Register (elevated): pwsh -File windows\register.ps1"

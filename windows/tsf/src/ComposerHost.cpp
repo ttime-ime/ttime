@@ -1,6 +1,8 @@
 #include "ComposerHost.h"
 
-#include <cwctype>
+#include "DebugLog.h"
+#include "LatinLayouts.h"
+#include "Settings.h"
 
 namespace {
 
@@ -11,23 +13,6 @@ ttime_outcome EmptyOutcome() {
 }
 
 bool Down(int vk) { return (GetKeyState(vk) & 0x8000) != 0; }
-
-constexpr wchar_t kModeKey[] = L"Software\\T-Time";
-
-// -1 none, 0 Tibetan, 1 Latin, stored as DWORD 0, 1, 2 (absent is none).
-int ReadTri(const wchar_t *name) {
-    DWORD v = 0, size = sizeof(v);
-    if (RegGetValueW(HKEY_CURRENT_USER, kModeKey, name, RRF_RT_REG_DWORD, nullptr, &v, &size) !=
-        ERROR_SUCCESS) {
-        return -1;
-    }
-    return v == 1 ? 0 : v == 2 ? 1 : -1;
-}
-
-void WriteTri(const wchar_t *name, int value) {
-    DWORD v = value < 0 ? 0 : static_cast<DWORD>(value + 1);
-    RegSetKeyValueW(HKEY_CURRENT_USER, kModeKey, name, REG_DWORD, &v, sizeof(v));
-}
 
 // Modifier and lock keys on their own: they change no text and must not commit
 // the composition (on macOS they arrive as flag changes, not keys).
@@ -41,83 +26,6 @@ bool IsModifierOnly(WPARAM vk) {
     default:
         return false;
     }
-}
-
-// True when `name` is a plain keyboard tip "langid:klid" (8 hex digits), not a TSF TIP.
-bool ParseLayoutTip(const wchar_t *name, LANGID *langOut, wchar_t klidOut[KL_NAMELENGTH]) {
-    if (!name) return false;
-    // "0809:00010409" — reject GUID tips ("0451:{...}{...}").
-    size_t n = wcslen(name);
-    if (n != 4 + 1 + 8) return false;
-    if (name[4] != L':') return false;
-    for (int i = 0; i < 4; i++) {
-        if (!iswxdigit(name[i])) return false;
-    }
-    for (int i = 0; i < 8; i++) {
-        if (!iswxdigit(name[5 + i])) return false;
-    }
-    unsigned lang = 0;
-    for (int i = 0; i < 4; i++) {
-        lang <<= 4;
-        wchar_t c = name[i];
-        lang += (c >= L'A' ? (c & 0xF) + 9 : c - L'0');
-    }
-    *langOut = static_cast<LANGID>(lang);
-    for (int i = 0; i < 8; i++) klidOut[i] = name[5 + i];
-    klidOut[8] = 0;
-    return true;
-}
-
-// The user's preferred Latin layout (Dvorak, UK, …), from their language list order.
-HKL PreferredLatinHkl() {
-    HKEY profile = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\International\\User Profile", 0,
-                      KEY_READ, &profile) != ERROR_SUCCESS) {
-        return nullptr;
-    }
-
-    // Languages is a multi-string in list order (en-GB, ja, …).
-    wchar_t langs[512] = {};
-    DWORD langsBytes = sizeof(langs);
-    LONG err = RegGetValueW(profile, nullptr, L"Languages", RRF_RT_REG_MULTI_SZ, nullptr, langs,
-                            &langsBytes);
-    if (err != ERROR_SUCCESS) {
-        RegCloseKey(profile);
-        return nullptr;
-    }
-
-    HKL found = nullptr;
-    for (const wchar_t *lang = langs; *lang; lang += wcslen(lang) + 1) {
-        HKEY langKey = nullptr;
-        if (RegOpenKeyExW(profile, lang, 0, KEY_READ, &langKey) != ERROR_SUCCESS) continue;
-
-        DWORD index = 0;
-        wchar_t valueName[256];
-        DWORD valueNameLen;
-        while (true) {
-            valueNameLen = 256;
-            if (RegEnumValueW(langKey, index++, valueName, &valueNameLen, nullptr, nullptr, nullptr,
-                              nullptr) != ERROR_SUCCESS) {
-                break;
-            }
-            LANGID tipLang = 0;
-            wchar_t klid[KL_NAMELENGTH] = {};
-            if (!ParseLayoutTip(valueName, &tipLang, klid)) continue;
-            // Skip Tibetan direct layouts; EWTS is typed on a Latin layout.
-            if (PRIMARYLANGID(tipLang) == LANG_TIBETAN) continue;
-            if (_wcsicmp(klid, L"00000451") == 0 || _wcsicmp(klid, L"00010451") == 0) continue;
-
-            HKL hkl = LoadKeyboardLayoutW(klid, KLF_NOTELLSHELL);
-            if (hkl) {
-                found = hkl;
-                break;
-            }
-        }
-        RegCloseKey(langKey);
-        if (found) break;
-    }
-    RegCloseKey(profile);
-    return found;
 }
 
 // Maps a key to a ttime key kind; for TTIME_KEY_TEXT fills `utf8`.
@@ -181,28 +89,37 @@ void ComposerHost::Reset() {
 }
 
 void ComposerHost::LoadMode() {
-    ttime_mode_lock_set(modeLock_, ReadTri(L"ModeLock"));
-    ttime_mode_lock_set_last(modeLock_, ReadTri(L"LastMode"));
-    ttime_mode_lock_set_start_latin(modeLock_, ReadTri(L"StartMode") == 1);
+    ttime_mode_lock_set(modeLock_, ttime_settings::GetTri(ttime_settings::kModeLock));
+    ttime_mode_lock_set_last(modeLock_, ttime_settings::GetTri(ttime_settings::kLastMode));
+    ttime_mode_lock_set_start_latin(modeLock_, ttime_settings::StartLatin());
 }
 
 void ComposerHost::SaveMode() {
-    WriteTri(L"ModeLock", ttime_mode_lock_get(modeLock_));
-    WriteTri(L"LastMode", ttime_mode_lock_get_last(modeLock_));
+    ttime_settings::SetTri(ttime_settings::kModeLock, ttime_mode_lock_get(modeLock_));
+    ttime_settings::SetTri(ttime_settings::kLastMode, ttime_mode_lock_get_last(modeLock_));
 }
 
-void ComposerHost::ResolveLatinHkl() {
-    latinHkl_ = PreferredLatinHkl();
-    if (!latinHkl_) latinHkl_ = GetKeyboardLayout(0);
+void ComposerHost::ResolveLatinHkl() { latinHkl_ = ttime_settings::ResolveLatinHkl(); }
+
+void ComposerHost::ApplyTypingPrefs() {
+    ttime_composer_set_precomposed(composer_, ttime_settings::OutputPrecomposed());
+    ttime_composer_set_accents(composer_, ttime_settings::AccentPalette());
+    // Lexicon loading is not wired on Windows yet; clearing keeps the flag off when
+    // the user disables Sanskrit suggestions in Settings.
+    if (!ttime_settings::SanskritSuggestions()) {
+        ttime_composer_set_lexicon(composer_, nullptr);
+    }
 }
 
 void ComposerHost::OnActivate() {
     Reset();
     LoadMode();
     ResolveLatinHkl();
+    ApplyTypingPrefs();
     // The locked mode, else the mode last chosen in any application, else the start mode.
     ttime_outcome o = ttime_composer_set_latin(composer_, ttime_mode_lock_mode_on_focus(modeLock_));
     ttime_outcome_free(&o);
+    ttime_settings::DebugLog(L"activate");
 }
 
 char *ComposerHost::CommitAll() { return ttime_composer_commit_all(composer_); }
@@ -223,7 +140,10 @@ bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_
     const int kind = ttime_shift_tap_release(shiftTap_, side, timeSec, chord);
     if (kind != 0 && left) {
         const int want = ttime_mode_lock_left_tap(modeLock_, kind, ttime_composer_is_latin(composer_));
-        if (want >= 0) *out = ttime_composer_set_latin(composer_, want == 1);
+        if (want >= 0) {
+            *out = ttime_composer_set_latin(composer_, want == 1);
+            ttime_settings::DebugLog(want == 1 ? L"shift-tap latin" : L"shift-tap tibetan");
+        }
         SaveMode();  // the last mode, and a lock set or cleared by a double tap
     }
     return false;  // the release goes to the application too
@@ -249,6 +169,11 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     const bool repeat = (lParam & (1 << 30)) != 0;
     char utf8[16] = {};
     const int kind = MapKey(wParam, latinHkl_, utf8, sizeof(utf8));
+    if (kind == TTIME_KEY_TEXT && utf8[0]) {
+        char line[64] = {};
+        wsprintfA(line, "key text=%s", utf8);
+        ttime_settings::DebugLogA(line);
+    }
     *out = ttime_composer_handle(composer_, kind, kind == TTIME_KEY_TEXT ? utf8 : nullptr, repeat);
     return out->handled;
 }
