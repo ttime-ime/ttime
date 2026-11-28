@@ -16,10 +16,12 @@ component).
 | `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI and `--get` / `--set` CLI |
 | `windows/common/` | Shared HKCU settings, Latin-layout helpers, debug log |
 | `windows/installer/` | WiX MSI sources |
+| `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
 | `windows/register.ps1` | `regsvr32` register / unregister (elevated; for local builds) |
 | `windows/install-start-menu.ps1` | Per-user Start Menu shortcut to `TTime.exe` (no admin) |
 | `scripts/build-windows-tsf.ps1` | Build `ttime-ffi`, the DLL, and the companion app |
 | `scripts/build-windows-msi.ps1` | Build binaries + `T-Time-<version>.msi` |
+| `scripts/build-windows-msix.ps1` | Build binaries + signed test `T-Time-<version>.msix` |
 
 Stable identifiers (do not change once published):
 
@@ -45,12 +47,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-tsf.ps
 
 # MSI (also builds the binaries)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-msi.ps1
+
+# MSIX sideload package (Store-shaped; also builds the binaries)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-msix.ps1
 ```
 
 Outputs under `build/windows/`:
 
 - `TTimeTSF.dll`, `TTime.exe`
 - `T-Time-<version>.msi` (from the MSI script)
+- `T-Time-<version>.msix` (from the MSIX script; signed with a local test cert)
 
 CI builds the MSI on `windows-latest` and uploads it as an artifact (unsigned).
 The WiX v7 CLI needs a one-time OSMF EULA accept (`wix eula accept wix7`); the
@@ -58,7 +64,7 @@ build script does that for you.
 
 ## Install
 
-### MSI (preferred)
+### MSI (preferred for everyday use)
 
 ```powershell
 # elevated
@@ -66,8 +72,26 @@ msiexec /i build\windows\T-Time-0.1.0.msi
 ```
 
 Installs into `Program Files\T-Time\`, registers the TIP (`DllRegisterServer`),
-and adds **Start → T-Time → T-Time Settings**. Uninstall from Apps & features
-(or `msiexec /x`).
+and adds **Start → T-Time**. Uninstall from Apps & features (or `msiexec /x`).
+
+### MSIX (sideload / Store packaging test)
+
+A pure Store package cannot elevate, but TSF still needs one admin write under
+`HKLM\...\CTF\TIP`. So the MSIX installs the **app + DLL**, and you register the
+input method once from inside the app.
+
+```powershell
+# once per machine (elevated) — trust the test publisher certificate:
+Import-Certificate -FilePath build\windows\msix-cert\ttime-msix-test.cer `
+  -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+
+Add-AppxPackage -Path build\windows\T-Time-0.1.0.msix
+```
+
+Then open **Start → T-Time → Register input method…** (UAC), add Tibetan (PRC) /
+T-Time under Language if needed, and type in Notepad. Remove with
+`Get-AppxPackage TTime.TTime | Remove-AppxPackage` (then Unregister in the app
+or `regsvr32 /u` if the keyboard entry lingers).
 
 ### Local DLL (development)
 

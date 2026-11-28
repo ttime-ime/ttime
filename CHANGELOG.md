@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Windows MSIX packaging: `scripts/build-windows-msix.ps1` builds a sideloadable
+  `T-Time-<version>.msix` (companion app + TIP DLL, test-signed). After install,
+  **Register input method…** in the app runs elevated `regsvr32` once (TSF needs
+  HKLM). MSI remains the one-shot elevated install path.
 - Windows Latin layout: map keys from the physical scan code through the chosen
   layout (Dvorak/Colemak/…). Using TSF’s virtual key alone stayed on QWERTY letter
   identities even when Settings selected Dvorak.

@@ -82,7 +82,7 @@ package as root every 6 hours. macOS asks the user to approve it once under Syst
 Settings > Login Items & Extensions; until then the app asks before installing. The helper
 logs to `/var/log/TTimeUpdateHelper.log`. Settings are in the input method's menu.
 
-## Windows (unsigned MSI in CI)
+## Windows (unsigned MSI in CI; MSIX for sideload tests)
 
 `scripts/build-windows-msi.ps1` builds `TTimeTSF.dll`, `TTime.exe`, and
 `build/windows/T-Time-<version>.msi` (WiX). Continuous integration uploads that
@@ -90,7 +90,15 @@ MSI as an artifact; it is not yet published from `release.yml`, and code signing
 SmartScreen are not set up. After install, the user still adds Tibetan (PRC) and
 enables the T-Time keyboard in Windows Settings (see `windows/README.md`).
 
+`scripts/build-windows-msix.ps1` builds a Store-shaped `T-Time-<version>.msix`
+signed with a local test certificate (`build/windows/msix-cert/`). Sideload with
+`Add-AppxPackage`, then use **Register input method…** in the app (UAC) because
+TSF profile registration writes HKLM. Partner Center / Store submission and a
+real code-signing certificate are not set up yet; Win32 MSI may remain the Store
+path for the TIP until Microsoft’s IME packaging story is clearer.
+
 ## Not covered yet
 
-- Windows and Linux release publishing (signed installers on GitHub Releases).
+- Windows and Linux release publishing (signed installers / MSIX on GitHub Releases).
+- Microsoft Store listing and production signing.
 - Signing the Wasm site; it is deployed from the `playground` repository.

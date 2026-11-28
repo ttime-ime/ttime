@@ -130,7 +130,7 @@ jobs:
       - run: pwsh -File scripts/build-ffi-smoke.ps1
 
   windows-tsf:
-    name: Windows TSF + MSI
+    name: Windows TSF + MSI + MSIX
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -146,6 +146,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - run: pwsh -File scripts/build-windows-msi.ps1
+      - run: pwsh -File scripts/build-windows-msix.ps1
       - uses: actions/upload-artifact@v7
         with:
           name: TTime-windows-ci
@@ -154,4 +155,6 @@ jobs:
             build/windows/TTime.exe
             build/windows/ttime_ffi.lib
             build/windows/T-Time-*.msi
+            build/windows/T-Time-*.msix
+            build/windows/msix-cert/ttime-msix-test.cer
           retention-days: 7

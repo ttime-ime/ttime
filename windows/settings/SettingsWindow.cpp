@@ -35,6 +35,9 @@ enum Ids {
     IDC_TOOLBAR,
     IDC_DEBUG,
     IDC_SHOW_LOG,
+    IDC_REG_TIP,
+    IDC_UNREG_TIP,
+    IDC_TIP_STATUS,
     IDC_VERSION,
     IDC_OK,
 };
@@ -52,6 +55,7 @@ struct State {
     HWND updStatus = nullptr;
     HWND toolbar = nullptr;
     HWND debug = nullptr;
+    HWND tipStatus = nullptr;
     std::vector<ttime_settings::LatinLayoutInfo> layouts;
 };
 
@@ -141,6 +145,47 @@ int yNext(int &y) {
     return cur;
 }
 
+// Path to TTimeTSF.dll next to this exe (MSI, local build, or MSIX install folder).
+bool TipDllPath(wchar_t *out, size_t cch) {
+    if (!out || cch < 8) return false;
+    if (!GetModuleFileNameW(nullptr, out, static_cast<DWORD>(cch))) return false;
+    wchar_t *slash = wcsrchr(out, L'\\');
+    if (!slash) return false;
+    wcscpy_s(slash + 1, cch - static_cast<size_t>(slash + 1 - out), L"TTimeTSF.dll");
+    return GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES;
+}
+
+// Elevated regsvr32 — needed because TSF writes HKLM (MSIX install alone is not enough).
+void RunRegsvrElevated(HWND hwnd, bool unregister) {
+    wchar_t dll[MAX_PATH] = {};
+    if (!TipDllPath(dll, MAX_PATH)) {
+        if (g.tipStatus) {
+            SetWindowTextW(g.tipStatus, L"TTimeTSF.dll not found next to this app.");
+        }
+        return;
+    }
+    wchar_t args[MAX_PATH + 16] = {};
+    if (unregister) {
+        swprintf_s(args, L"/s /u \"%s\"", dll);
+    } else {
+        swprintf_s(args, L"/s \"%s\"", dll);
+    }
+    // "runas" triggers UAC; regsvr32 then calls DllRegisterServer / DllUnregisterServer.
+    HINSTANCE hi =
+        ShellExecuteW(hwnd, L"runas", L"regsvr32.exe", args, nullptr, SW_HIDE);
+    if (reinterpret_cast<INT_PTR>(hi) <= 32) {
+        if (g.tipStatus) {
+            SetWindowTextW(g.tipStatus, L"Registration cancelled or failed (need admin).");
+        }
+        return;
+    }
+    if (g.tipStatus) {
+        SetWindowTextW(g.tipStatus, unregister
+                                        ? L"Unregistered. Remove T-Time under Language → Keyboards if listed."
+                                        : L"Registered. Add T-Time under Tibetan (PRC) keyboards if needed.");
+    }
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_COMMAND: {
@@ -164,6 +209,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (!dir.empty()) {
                 ShellExecuteW(hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             }
+            return 0;
+        }
+        if (id == IDC_REG_TIP) {
+            RunRegsvrElevated(hwnd, false);
+            return 0;
+        }
+        if (id == IDC_UNREG_TIP) {
+            RunRegsvrElevated(hwnd, true);
             return 0;
         }
         return 0;
@@ -198,7 +251,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
 
     int contentH = 0;
     // Rough height: headings + rows + notes + buttons.
-    contentH = kPad * 2 + (kRow + kGap) * 22 + 80;
+    contentH = kPad * 2 + (kRow + kGap) * 25 + 80;
 
     HWND hwnd =
         CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
@@ -276,6 +329,15 @@ void ShowSettingsWindow(HINSTANCE instance) {
                         kRow, IDC_DEBUG, BS_AUTOCHECKBOX);
     AddButton(hwnd, inst, L"Show Log", xLabel + 290, y, 90, kRow, IDC_SHOW_LOG);
     yNext(y);
+
+    y += kGap;
+    AddStatic(hwnd, inst, L"Input method (admin once)", xLabel, yNext(y), 280, kRow);
+    AddButton(hwnd, inst, L"Register input method…", xLabel, y, 180, kRow, IDC_REG_TIP);
+    AddButton(hwnd, inst, L"Unregister…", xLabel + 190, y, 110, kRow, IDC_UNREG_TIP);
+    yNext(y);
+    g.tipStatus = AddStatic(hwnd, inst,
+                            L"Needed after an MSIX install. The MSI registers automatically.",
+                            xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_TIP_STATUS);
 
     std::wstring ver = L"T-Time ";
 #ifndef TTIME_VERSION_STRING
