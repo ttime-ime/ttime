@@ -27,7 +27,16 @@ static gchar *find_lexicon_path(void) {
         if (g_file_test(cand, G_FILE_TEST_IS_REGULAR)) return cand;
         g_free(cand);
     }
-    /* 3) Source tree relative to cwd (developers). */
+    /* 3) System package: /usr/share/ttime/… (and other XDG data dirs). */
+    {
+        const gchar *const *dirs = g_get_system_data_dirs();
+        for (guint i = 0; dirs && dirs[i]; i++) {
+            char *cand = g_build_filename(dirs[i], "ttime", "iast-lexicon.tsv", NULL);
+            if (g_file_test(cand, G_FILE_TEST_IS_REGULAR)) return cand;
+            g_free(cand);
+        }
+    }
+    /* 4) Source tree relative to cwd (developers). */
     if (g_file_test("data/sanskrit/iast-lexicon.tsv", G_FILE_TEST_IS_REGULAR))
         return g_strdup("data/sanskrit/iast-lexicon.tsv");
     return NULL;

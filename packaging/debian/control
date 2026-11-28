@@ -1,0 +1,34 @@
+Source: ibus-ttime
+Section: utils
+Priority: optional
+Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Build-Depends:
+ debhelper-compat (= 13),
+ cargo,
+ rustc,
+ pkg-config,
+ libibus-1.0-dev,
+ libgtk-4-dev,
+ libjson-glib-dev,
+ libx11-dev,
+Standards-Version: 4.7.0
+Homepage: https://github.com/ttime-ime/ttime
+Vcs-Git: https://github.com/ttime-ime/ttime.git
+Vcs-Browser: https://github.com/ttime-ime/ttime
+Rules-Requires-Root: no
+
+Package: ibus-ttime
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ ibus,
+Description: Tibetan EWTS input method for IBus (T-Time)
+ T-Time is a Tibetan EWTS input method. This package provides the IBus
+ engine, a small preferences app, Symbols and Stacker palettes, Latin
+ accents and Sanskrit suggestions via the native IBus candidate panel,
+ and the bundled IAST lexicon.
+ .
+ The engine code is MIT OR Apache-2.0. The IAST lexicon under
+ /usr/share/ttime/ is CC BY-NC-SA 3.0 (non-commercial); see
+ /usr/share/doc/ibus-ttime/copyright and data/sanskrit/README.md.

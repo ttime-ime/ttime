@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+# Policy-shaped rules for a future dpkg-buildpackage. Day-to-day .deb builds
+# use scripts/package-linux-deb.sh, which stages via install-linux-prefix.sh.
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	@true
+
+override_dh_auto_build:
+	./scripts/build-linux-ibus.sh
+
+override_dh_auto_test:
+	@true
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/ibus-ttime PREFIX=/usr ./scripts/install-linux-prefix.sh
+	install -d $(CURDIR)/debian/ibus-ttime/usr/share/doc/ibus-ttime
+	install -m644 packaging/debian/copyright \
+	  $(CURDIR)/debian/ibus-ttime/usr/share/doc/ibus-ttime/copyright
+	install -m644 packaging/debian/README.Debian \
+	  $(CURDIR)/debian/ibus-ttime/usr/share/doc/ibus-ttime/README.Debian
+	install -m644 LICENSE-MIT LICENSE-APACHE \
+	  $(CURDIR)/debian/ibus-ttime/usr/share/doc/ibus-ttime/
+	install -m644 data/sanskrit/README.md \
+	  $(CURDIR)/debian/ibus-ttime/usr/share/doc/ibus-ttime/README.sanskrit

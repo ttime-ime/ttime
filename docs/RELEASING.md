@@ -8,17 +8,20 @@ git tag v0.1.0-rc.1 && git push origin v0.1.0-rc.1
 
 `.github/workflows/release.yml` runs the tests, builds the universal
 (arm64 + x86_64) macOS input method, signs and notarizes it when credentials
-exist, builds the installer package, and builds the Windows MSIs for x64 and ARM64
-(on a native ARM64 runner). It then publishes a GitHub pre-release with the
-`.pkg`, the app as a `.zip`, the two MSIs and a `SHA256SUMS` covering them all. A tag
-without a `-` suffix (`v0.1.0`) is a full release. Tags are made by hand; CI never
-tags. The release is published only if both platforms build.
+exist, builds the installer package, builds the Windows MSIs for x64 and ARM64
+(on a native ARM64 runner), and builds Linux `ibus-ttime` `.deb` packages for
+amd64 and arm64 (native runners). It then publishes a GitHub pre-release with the
+`.pkg`, the app as a `.zip`, the two MSIs, the two `.deb`s, and a `SHA256SUMS`
+covering them all. A tag without a `-` suffix (`v0.1.0`) is a full release. Tags
+are made by hand; CI never tags. The release is published only if all platforms
+build.
 
 Then sign the Windows MSIs (next section).
 
 Continuous integration (`ci.yml`) runs on every push to `main` and every pull
 request: `cargo fmt`, `clippy -D warnings`, the whole test suite, the Wasm
-build, and the macOS build (ad-hoc signed, kept as a 7-day artifact).
+build, the macOS build (ad-hoc signed, kept as a 7-day artifact), and the Linux
+IBus engine on x86_64 and arm64 (binaries + `.deb` artifacts).
 
 ## What signing needs
 
@@ -137,7 +140,8 @@ path for the TIP until Microsoft’s IME packaging story is clearer.
 
 ## Not covered yet
 
-- Linux release publishing (a `.deb`, as marinaMoji does).
+- Arch Linux packages in CI/release (build with `scripts/package-linux-arch.sh`
+  on an Arch/CachyOS machine; `.deb` is what GitHub Actions publishes).
 - Signing the DLLs and `TTime.exe` inside the MSIs (only the MSIs are signed).
 - Microsoft Store listing. As marinaMoji notes, an MSIX cannot host a text service,
   so the Store would list the signed MSI.

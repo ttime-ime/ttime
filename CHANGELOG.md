@@ -64,12 +64,21 @@
   installs to Program Files and registers the TIP. CI uploads the MSI artifact.
 - Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
   EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
-- Linux Sanskrit suggestions: loads `iast-lexicon.tsv` (install copies it to
-  `~/.local/share/ttime/`), attaches when Preferences has Sanskrit on (default),
-  and shows candidates through the native IBus lookup table in Latin mode
-  (arrows / Tab / click). Accept replaces the typed buffer via
-  `delete_surrounding_text`, same composer path as macOS/Windows. Pref
-  `sanskrit` in Preferences / `ttime-settings`.
+- Linux CI/release: IBus engine and `.deb` build on native **x86_64**
+  (`ubuntu-24.04`) and **arm64** (`ubuntu-24.04-arm`); release tags publish both
+  `ibus-ttime_*_amd64.deb` and `*_arm64.deb`.
+- Linux packaging hygiene: `packaging/VERSION` drives component / Arch / `.deb`
+  versions; Policy-shaped `packaging/debian/` (`copyright` with code vs CC
+  BY-NC-SA lexicon split, `changelog`, `control`, `rules`, `README.Debian`);
+  Arch `license=` notes the NC lexicon. Build with
+  `scripts/package-linux-arch.sh` / `scripts/package-linux-deb.sh` via
+  `scripts/install-linux-prefix.sh` (`PREFIX` / `DESTDIR`).
+- Linux Sanskrit suggestions: loads `iast-lexicon.tsv` (user install:
+  `~/.local/share/ttime/`; packages: `/usr/share/ttime/`), attaches when
+  Preferences has Sanskrit on (default), and shows candidates through the
+  native IBus lookup table in Latin mode (arrows / Tab / click). Accept
+  replaces the typed buffer via `delete_surrounding_text`, same composer path
+  as macOS/Windows. Pref `sanskrit` in Preferences / `ttime-settings`.
 - Linux accents: long-press a Latin letter for IAST variants (same
   `ttime_composer_*` palette as macOS/Windows), drawn with the native IBus
   candidate panel so placement follows the caret on Wayland; arrows / Tab /
@@ -93,10 +102,10 @@
   those prefs when a field gains focus.
 - Linux IBus engine: `linux/ibus/` builds `ibus-engine-ttime` over `ttime-ffi`, with
   underlined provisional EWTS, commit, Backspace/Escape, the left-Shift Tibetan/Latin
-  tap and lock, and Symbols. One mode lock serves every window and is saved in
-  `~/.config/t-time/ibus.ini`. Install with `scripts/install-linux-ibus.sh`; CI builds
-  it (`scripts/build-linux-ibus.sh`). Fcitx5, Stacker, accents, and Sanskrit UI are not
-  included yet.
+  tap and lock, Symbols, Stacker, accents, and Sanskrit suggestions. One mode lock
+  serves every window and is saved in `~/.config/t-time/ibus.ini`. Install with
+  `scripts/install-linux-ibus.sh` or the Arch/Debian packages; CI builds the engine
+  (`scripts/build-linux-ibus.sh`). Fcitx5 is not included yet.
 - Windows text service (TSF), composer only: `windows/tsf/` builds `TTimeTSF.dll` over
   `ttime-ffi`, with underlined provisional EWTS, commit on Space and Return,
   Backspace/Escape, and the left-Shift Tibetan/Latin tap and lock. Register with

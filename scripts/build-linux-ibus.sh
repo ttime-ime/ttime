@@ -72,9 +72,11 @@ cc -std=c11 -Wall -Wextra -O2 -o "$SETTINGS" \
   $GTK_LIBS
 
 # Absolute paths so a user-local component can find the binaries without install.
+VERSION=$(./scripts/linux-version.sh)
 EXEC_PATH=$(cd build/linux && pwd)/ibus-engine-ttime
 SETTINGS_PATH=$(cd build/linux && pwd)/ttime-settings
 sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" -e "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
+  -e "s|@VERSION@|$VERSION|g" \
   linux/ibus/ttime.xml.in > build/linux/ttime.xml
 sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
   linux/settings/ttime-settings.desktop.in > build/linux/ttime-settings.desktop

@@ -1,0 +1,43 @@
+# Maintainer: T-Time contributors
+# Build from a release tarball (AUR) or via scripts/package-linux-arch.sh (local tree).
+# scripts/package-linux-arch.sh rewrites pkgver from packaging/VERSION.
+pkgname=ibus-ttime
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Tibetan EWTS input method for IBus (T-Time)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/ttime-ime/ttime"
+# Code: MIT OR Apache-2.0. Bundled IAST lexicon: CC BY-NC-SA 3.0 (see data/sanskrit/).
+license=('MIT' 'Apache-2.0' 'CC-BY-NC-SA-3.0')
+depends=('ibus' 'gtk4' 'json-glib' 'libx11')
+makedepends=('rust' 'cargo' 'pkgconf' 'ibus' 'gtk4' 'json-glib' 'libx11')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/ttime-ime/ttime/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+install=$pkgname.install
+
+prepare() {
+  if [ -d "$srcdir/ttime-$pkgver" ]; then
+    :
+  elif [ -d "$srcdir/ttime" ]; then
+    mv "$srcdir/ttime" "$srcdir/ttime-$pkgver"
+  else
+    echo "unexpected source layout in $srcdir" >&2
+    ls -la "$srcdir" >&2
+    return 1
+  fi
+}
+
+build() {
+  cd "$srcdir/ttime-$pkgver"
+  export CARGO_HOME="${srcdir}/.cargo"
+  ./scripts/build-linux-ibus.sh
+}
+
+package() {
+  cd "$srcdir/ttime-$pkgver"
+  DESTDIR="$pkgdir" PREFIX=/usr ./scripts/install-linux-prefix.sh
+  # install-linux-prefix already installs packaging/debian/copyright under share/doc.
+  install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+  install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+  install -Dm644 data/sanskrit/README.md "$pkgdir/usr/share/licenses/$pkgname/README.sanskrit"
+}

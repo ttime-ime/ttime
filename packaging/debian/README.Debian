@@ -1,0 +1,19 @@
+ibus-ttime for Debian
+---------------------
+
+Add the input source under Settings → Keyboard → Input Sources (Tibetan /
+T-Time), or check with:
+
+  ibus list-engine | grep -i ttime
+
+If a previous user-local install exists under ~/.local/libexec/ibus-engine-ttime
+or ~/.local/share/ibus/component/ttime.xml, remove those so this package's
+files under /usr are used.
+
+Sanskrit suggestions load /usr/share/ttime/iast-lexicon.tsv. That file is
+CC BY-NC-SA 3.0 (non-commercial). The engine itself is MIT OR Apache-2.0.
+See copyright in this directory and data/sanskrit/README.md upstream.
+
+This packaging tree is prepared for clean upstream .deb / source hygiene. It
+is not an official Debian upload; the non-commercial lexicon blocks Debian
+main until a free data plan exists.

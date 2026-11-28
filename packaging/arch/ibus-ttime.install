@@ -1,0 +1,17 @@
+post_install() {
+  ibus write-cache >/dev/null 2>&1 || true
+  echo "T-Time (ibus-ttime) installed."
+  echo "Add it under Settings → Keyboard → Input Sources (Tibetan / T-Time),"
+  echo "or: ibus list-engine | grep -i ttime"
+  echo "If an older ~/.local copy exists, remove ~/.local/libexec/ibus-engine-ttime"
+  echo "and ~/.local/share/ibus/component/ttime.xml so the system package is used."
+  echo "Note: /usr/share/ttime/iast-lexicon.tsv is CC BY-NC-SA 3.0 (non-commercial)."
+}
+
+post_upgrade() {
+  ibus write-cache >/dev/null 2>&1 || true
+}
+
+post_remove() {
+  ibus write-cache >/dev/null 2>&1 || true
+}

@@ -4,7 +4,7 @@
   <name>org.freedesktop.IBus.TTime</name>
   <description>T-Time Tibetan EWTS input method</description>
   <exec>@EXEC_PATH@ --ibus</exec>
-  <version>0.1.0</version>
+  <version>@VERSION@</version>
   <author>T-Time contributors</author>
   <license>MIT OR Apache-2.0</license>
   <homepage>https://github.com/ttime-ime/ttime</homepage>

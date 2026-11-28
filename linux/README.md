@@ -48,30 +48,56 @@ Output:
 - `build/linux/ttime-settings`
 - `build/linux/ttime.xml` (exec/setup paths point at the build tree)
 
-CI runs the same script on `ubuntu-latest` and uploads the binaries; it does not
-start IBus.
+CI builds on native **x86_64** (`ubuntu-24.04`) and **arm64** (`ubuntu-24.04-arm`),
+uploads the binaries and a `.deb` for each, and does not start IBus. Release tags
+publish both `.deb` files.
 
 ## Install (user-local)
 
 ```sh
 scripts/install-linux-ibus.sh
-ibus restart
 ```
 
-That copies the engine to `~/.local/libexec/ibus-engine-ttime`, the preferences
-app to `~/.local/libexec/ttime-settings`, a desktop entry under
-`~/.local/share/applications/`, and the component to
-`~/.local/share/ibus/component/ttime.xml`. Not yet checked: whether your
-`ibus-daemon` reads that folder. If `ibus list-engine | grep -i ttime` shows nothing
-after `ibus restart`, point IBus at it with `IBUS_COMPONENT_PATH` (it replaces the
-search path, so include the system folder too, for example
-`/usr/share/ibus/component:$HOME/.local/share/ibus/component`), or copy
-`build/linux/ttime.xml` into `/usr/share/ibus/component/` with `sudo`.
+That installs under `~/.local` (`libexec`, `share/ibus/component`,
+`share/applications`, `share/ttime`). Kill any running `ibus-engine-ttime` (or
+`ibus restart`) so the new binary loads. If `ibus list-engine | grep -i ttime`
+shows nothing, point IBus at the user component dir with `IBUS_COMPONENT_PATH`
+(it replaces the search path, so include the system folder too, for example
+`/usr/share/ibus/component:$HOME/.local/share/ibus/component`), or use a system
+package below.
 
 Then add the input source:
 
 1. Settings → Keyboard → **Input Sources** → Add → look for **T-Time** / Tibetan
 2. Or: `ibus list-engine | grep -i ttime` then enable it in your desktop’s IME UI
+
+## Packages (system-wide)
+
+System installs put the engine in `/usr/libexec`, the component in
+`/usr/share/ibus/component` (where IBus looks by default), and the lexicon in
+`/usr/share/ttime/`. Prefer one install method: if you previously used
+`~/.local`, remove that engine and component so they do not shadow the package.
+
+Version comes from `packaging/VERSION`. Metadata and licence split (code vs
+NC lexicon) live under `packaging/`; see `packaging/README.md`.
+
+**Arch / CachyOS** (`packaging/arch/`):
+
+```sh
+scripts/package-linux-arch.sh
+sudo pacman -U build/linux/ibus-ttime-*.pkg.tar.zst
+```
+
+**Debian / Ubuntu** (Policy-shaped files in `packaging/debian/`):
+
+```sh
+scripts/package-linux-deb.sh
+sudo apt install ./build/linux/ibus-ttime_*.deb
+```
+
+Both call `scripts/install-linux-prefix.sh` with `PREFIX=/usr` and `DESTDIR`.
+These are upstream packages, not an official Debian upload (lexicon is
+CC BY-NC-SA 3.0).
 
 ## Preferences
 
@@ -83,7 +109,8 @@ Open **T-Time Preferences** from the app menu, run
 | Start mode | Tibetan or Latin when a field gains focus and no mode is locked |
 | Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
 | Show floating mode strip | Toolbar while T-Time is focused (Tibetan / Latin / Symbols / Stacker / Settings) |
-| Long-press accent palette | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
+| Long-press accent candidates | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
+| Sanskrit suggestions | IAST completions from the bundled lexicon |
 | Log keys | Reserved; stored but not used by the engine yet |
 
 Changes are written immediately to `~/.config/t-time/ibus.ini` and picked up the
