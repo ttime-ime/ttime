@@ -15,6 +15,8 @@ typedef struct ComposerHost {
     ttime_shift_tap *shift_tap;
     /* The key currently held down (0 for none), to recognise its auto-repeats. */
     uint32_t held_keyval;
+    /* Latched by a right-Shift double tap; the engine consumes it with take_*. */
+    bool symbols_toggle;
 } ComposerHost;
 
 void composer_host_init(ComposerHost *h);
@@ -28,6 +30,9 @@ void composer_host_on_activate(ComposerHost *h);
 char *composer_host_commit_all(ComposerHost *h);
 
 bool composer_host_is_latin(const ComposerHost *h);
+
+/* True once after a right-Shift double tap; clears the latch. */
+bool composer_host_take_symbols_toggle(ComposerHost *h);
 
 /*
  * Maps one IBus key event (press or release) into a ttime_outcome.

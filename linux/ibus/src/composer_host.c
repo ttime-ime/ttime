@@ -129,6 +129,7 @@ void composer_host_init(ComposerHost *h) {
     h->composer = ttime_composer_new(ttime_prefs_precomposed());
     h->shift_tap = ttime_shift_tap_new();
     h->held_keyval = 0;
+    h->symbols_toggle = false;
     (void)shared_mode_lock();
 }
 
@@ -144,6 +145,13 @@ void composer_host_reset(ComposerHost *h) {
     ttime_composer_reset(h->composer);
     ttime_shift_tap_reset(h->shift_tap);
     h->held_keyval = 0;
+    /* Keep symbols_toggle: a double-tap may arrive just as focus settles. */
+}
+
+bool composer_host_take_symbols_toggle(ComposerHost *h) {
+    const bool on = h->symbols_toggle;
+    h->symbols_toggle = false;
+    return on;
 }
 
 void composer_host_on_activate(ComposerHost *h) {
@@ -177,6 +185,9 @@ static bool handle_shift(ComposerHost *h, bool left, bool is_key_down, uint32_t 
         const int want = ttime_mode_lock_left_tap(lock, kind, ttime_composer_is_latin(h->composer));
         if (want >= 0) *out = ttime_composer_set_latin(h->composer, want == 1);
         save_mode(); /* the last mode, and a lock set or cleared by a double tap */
+    } else if (!left && kind == 2) {
+        /* Right-Shift double tap opens or closes the Symbols panel (macOS/Windows). */
+        h->symbols_toggle = true;
     }
     return false; /* the application sees every Shift event */
 }

@@ -1,6 +1,7 @@
 #include "engine.h"
 
 #include "composer_host.h"
+#include "symbols_panel.h"
 
 #include <string.h>
 
@@ -8,6 +9,9 @@ struct _TTimeEngine {
     IBusEngine parent;
     ComposerHost host;
     gboolean composing;
+    /* Last caret from set_cursor_location (screen coordinates). */
+    gint caret_x;
+    gint caret_y;
 };
 
 struct _TTimeEngineClass {
@@ -67,10 +71,21 @@ static void commit_pending(IBusEngine *engine, TTimeEngine *self) {
     }
 }
 
+static void toggle_symbols(IBusEngine *engine, TTimeEngine *self) {
+    /* Commit any syllable being typed before the panel opens (macOS/Windows). */
+    if (!symbols_panel_is_visible()) commit_pending(engine, self);
+    symbols_panel_toggle(engine, self->caret_x, self->caret_y);
+}
+
 static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
                                                guint modifiers) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     (void)keycode;
+
+    /* Symbols panel eats navigation while open (before the composer). */
+    if (symbols_panel_is_visible() && symbols_panel_handle_key(keyval, modifiers)) {
+        return TRUE;
+    }
 
     ttime_outcome out = {0};
     const bool handled = composer_host_handle_key(&self->host, keyval, modifiers, &out);
@@ -82,12 +97,31 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     }
     ttime_outcome_free(&out);
 
+    if (composer_host_take_symbols_toggle(&self->host)) {
+        toggle_symbols(engine, self);
+    }
+
     /* composer_host_handle_key never takes Shift: the application sees it. */
     return handled ? TRUE : FALSE;
 }
 
+static void ttime_engine_set_cursor_location(IBusEngine *engine, gint x, gint y, gint w, gint h) {
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    (void)w;
+    (void)h;
+    self->caret_x = x;
+    self->caret_y = y;
+    IBUS_ENGINE_CLASS(ttime_engine_parent_class)->set_cursor_location(engine, x, y, w, h);
+}
+
 static void ttime_engine_focus_in(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    /* Symbols may have queued text while its GTK window held focus (Wayland). */
+    char *queued = symbols_panel_take_queued_insert();
+    if (queued) {
+        commit_utf8(engine, queued);
+        g_free(queued);
+    }
     composer_host_on_activate(&self->host);
     self->composing = FALSE;
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_in(engine);
@@ -95,6 +129,7 @@ static void ttime_engine_focus_in(IBusEngine *engine) {
 
 static void ttime_engine_focus_out(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    /* Keep Symbols open across a click on the panel; still commit preedit. */
     commit_pending(engine, self);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->focus_out(engine);
 }
@@ -108,6 +143,7 @@ static void ttime_engine_reset(IBusEngine *engine) {
 
 static void ttime_engine_disable(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    symbols_panel_hide();
     commit_pending(engine, self);
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->disable(engine);
 }
@@ -115,6 +151,8 @@ static void ttime_engine_disable(IBusEngine *engine) {
 static void ttime_engine_init(TTimeEngine *self) {
     composer_host_init(&self->host);
     self->composing = FALSE;
+    self->caret_x = 0;
+    self->caret_y = 0;
 }
 
 static void ttime_engine_finalize(GObject *object) {
@@ -129,6 +167,7 @@ static void ttime_engine_class_init(TTimeEngineClass *klass) {
 
     object_class->finalize = ttime_engine_finalize;
     engine_class->process_key_event = ttime_engine_process_key_event;
+    engine_class->set_cursor_location = ttime_engine_set_cursor_location;
     engine_class->focus_in = ttime_engine_focus_in;
     engine_class->focus_out = ttime_engine_focus_out;
     engine_class->reset = ttime_engine_reset;

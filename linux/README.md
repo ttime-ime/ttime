@@ -1,14 +1,16 @@
 # Linux IBus engine
 
-Composer-only T-Time input method for IBus (GNOME and other IBus desktops). It
-links `ttime-ffi` and supports EWTS composition (underlined preedit, commit on
-Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap). There is no
-Stacker, Symbols, Dictionary, or toolbar UI yet. **Fcitx5 is not included** in
-this MVP.
+T-Time input method for IBus (GNOME and other IBus desktops). It links
+`ttime-ffi` and supports EWTS composition (underlined preedit, commit on
+Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap) plus a
+Custom GTK4 **Symbols** palette (right-Shift double tap), in the spirit of the
+macOS/Windows panels. There is no Stacker, Dictionary, or toolbar UI yet.
+**Fcitx5 is not included** in this MVP.
 
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
+| `linux/ui/` | Floating Symbols palette (GTK4) |
 | `linux/settings/` | Preferences app (`ttime-settings`, GTK4) |
 | `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine + settings |
@@ -28,10 +30,10 @@ you want to type those letters on.
 - Development packages, e.g. Debian/Ubuntu:
 
 ```sh
-sudo apt install build-essential pkg-config libibus-1.0-dev libgtk-4-dev
+sudo apt install build-essential pkg-config libibus-1.0-dev libgtk-4-dev libjson-glib-dev
 ```
 
-Fedora: `ibus-devel gtk4-devel`. Arch: `ibus gtk4`.
+Fedora: `ibus-devel gtk4-devel json-glib-devel`. Arch: `ibus gtk4 json-glib`.
 
 ## Build
 
@@ -102,12 +104,15 @@ ttime-settings --set precomposed=true
 | Backspace | Edits the preedit |
 | Escape | Cancels the preedit |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
+| Right Shift double tap | Opens / closes the Symbols palette |
+| Symbols: arrows / Tab / Enter / click | Move, change category, insert |
+| Symbols: Esc or × | Close |
 | Switch to another window | Starts in the mode last chosen, or the locked mode |
 | Ctrl+S, Alt+F, … | Reach the application |
 | Latin mode | ASCII passes through |
 
-Try gedit or LibreOffice. Floating UI (Stacker, Symbols, accents, Sanskrit) is
-out of scope for this MVP.
+Try gedit or LibreOffice. Stacker, accents, Sanskrit suggestions, and the
+toolbar are not on Linux yet.
 
 ## Mode memory and prefs file
 

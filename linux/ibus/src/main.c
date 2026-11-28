@@ -1,7 +1,11 @@
 #include "engine.h"
 
+#include "symbols_panel.h"
+
 #include <stdlib.h>
 #include <string.h>
+
+#include <gtk/gtk.h>
 
 static IBusBus *bus = NULL;
 static IBusFactory *factory = NULL;
@@ -10,10 +14,15 @@ static IBusFactory *factory = NULL;
 static void ibus_disconnected_cb(IBusBus *b, gpointer user_data) {
     (void)b;
     (void)user_data;
+    symbols_panel_hide();
     ibus_quit();
 }
 
 static void start_component(void) {
+    /* GTK shares the GLib loop with IBus (custom Symbols palette). */
+    gtk_init();
+    symbols_panel_ensure();
+
     ibus_init();
     bus = ibus_bus_new();
     g_object_ref_sink(bus);
@@ -29,7 +38,6 @@ static void start_component(void) {
     g_object_ref_sink(factory);
     ibus_factory_add_engine(factory, "ttime", TTIME_TYPE_ENGINE);
 
-    /* flags 0: normal name request; return 0 means failure. */
     if (ibus_bus_request_name(bus, "org.freedesktop.IBus.TTime", 0) == 0) {
         g_warning("T-Time: could not request IBus bus name");
         exit(1);
@@ -49,8 +57,6 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    /* Without --ibus, print a short usage hint (useful when someone runs the
-     * binary by hand). IBus itself always passes --ibus. */
     g_print("ibus-engine-ttime: run under IBus (component exec uses --ibus).\n");
     g_print("See linux/README.md for install steps.\n");
     return 0;

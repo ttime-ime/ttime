@@ -24,26 +24,35 @@ if ! pkg-config --exists gtk4; then
   echo "gtk4 not found; install libgtk-4-dev (Debian/Ubuntu) or gtk4" >&2
   exit 1
 fi
+if ! pkg-config --exists json-glib-1.0; then
+  echo "json-glib-1.0 not found; install libjson-glib-dev (Debian/Ubuntu) or json-glib" >&2
+  exit 1
+fi
 
 LIB="$TARGET_DIR/release/libttime_ffi.a"
 INC=crates/ttime-ffi/include
 OUT=build/linux/ibus-engine-ttime
 SETTINGS=build/linux/ttime-settings
-CFLAGS=$(pkg-config --cflags ibus-1.0)
-LIBS=$(pkg-config --libs ibus-1.0)
+IBUS_CFLAGS=$(pkg-config --cflags ibus-1.0)
+IBUS_LIBS=$(pkg-config --libs ibus-1.0)
 GTK_CFLAGS=$(pkg-config --cflags gtk4)
 GTK_LIBS=$(pkg-config --libs gtk4)
+JSON_CFLAGS=$(pkg-config --cflags json-glib-1.0)
+JSON_LIBS=$(pkg-config --libs json-glib-1.0)
 
+# Engine: IBus + GTK4 (Symbols palette) + json-glib + prefs
 # shellcheck disable=SC2086
 cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ibus/src/main.c \
   linux/ibus/src/engine.c \
   linux/ibus/src/composer_host.c \
   linux/common/prefs.c \
-  -I "$INC" -I linux/ibus/src -I linux/common \
-  $CFLAGS \
-  "$LIB" $NATIVE $LIBS
+  linux/ui/symbols_panel.c \
+  -I "$INC" -I linux/ibus/src -I linux/common -I linux/ui \
+  $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS \
+  "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS
 
+# Preferences app (GTK4 + prefs only)
 # shellcheck disable=SC2086
 cc -std=c11 -Wall -Wextra -O2 -o "$SETTINGS" \
   linux/settings/main.c \
