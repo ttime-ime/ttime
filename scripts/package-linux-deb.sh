@@ -22,6 +22,17 @@ esac
 
 ./scripts/build-linux-ibus.sh
 
+# The engine needs the newest glibc whose symbols it uses, which depends on the
+# machine that built it (2.39 on Ubuntu 24.04). Declare it, so apt refuses to
+# install on an older system instead of installing an engine that cannot start.
+LIBC_MIN=$(grep -aoE 'GLIBC_[0-9]+\.[0-9]+' build/linux/ibus-engine-ttime |
+  sed 's/^GLIBC_//' | sort -u -t. -k1,1n -k2,2n | tail -n1)
+case "$LIBC_MIN" in
+  [0-9]*.[0-9]*) ;;
+  *) echo "could not find the glibc version build/linux/ibus-engine-ttime needs" >&2; exit 1 ;;
+esac
+echo "needs glibc >= $LIBC_MIN"
+
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
@@ -44,7 +55,7 @@ gzip -9fn "$STAGE/root/usr/share/doc/ibus-ttime/changelog.Debian"
 
 mkdir -p "$STAGE/DEBIAN"
 SIZE=$(du -sk "$STAGE/root" | cut -f1)
-sed -e "s|@VERSION@|$UPSTREAM|g" -e "s|@ARCH@|$ARCH|g" \
+sed -e "s|@VERSION@|$UPSTREAM|g" -e "s|@ARCH@|$ARCH|g" -e "s|@LIBC_MIN@|$LIBC_MIN|g" \
   packaging/debian/control.binary.in >"$STAGE/DEBIAN/control"
 tmp=$(mktemp)
 awk -v s="$SIZE" '

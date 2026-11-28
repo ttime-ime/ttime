@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The `.deb` declares the glibc its engine needs (`libc6 (>= 2.39)` when built on
+  Ubuntu 24.04), read from the built binary, so apt refuses an older system
+  instead of installing an engine that cannot start.
 - One version for everything: `[workspace.package]` in `Cargo.toml`. A release writes
   the tag there before building (`scripts/set-version.sh`), so the engine, macOS
   bundles, Windows MSI/MSIX/`TTime.exe`, `.deb`, Arch package and IBus component all

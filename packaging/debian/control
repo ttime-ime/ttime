@@ -25,7 +25,7 @@ Depends:
  ibus,
 Description: Tibetan EWTS input method for IBus (T-Time)
  T-Time is a Tibetan EWTS input method. This package provides the IBus
- engine, a small preferences app, Symbols and Stacker palettes, Latin
+ engine (settings in the input menu), Symbols and Stacker palettes, Latin
  accents and Sanskrit suggestions via the native IBus candidate panel,
  and the bundled IAST lexicon.
  .
