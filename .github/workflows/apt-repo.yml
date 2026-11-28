@@ -3,7 +3,8 @@ name: Apt repository (unstable)
 # Rebuilds the GitHub Pages apt repo from a release's .deb assets. The release
 # workflow calls it once the release is published (a release created with
 # GITHUB_TOKEN does not trigger "release: published"); run it by hand to redo a tag.
-# Requires repository secret APT_GPG_PRIVATE_KEY (ASCII-armored secret key).
+# Requires secret APT_GPG_PRIVATE_KEY (ASCII-armored secret key), and
+# APT_GPG_PASSPHRASE when that key has a passphrase.
 # Enable GitHub Pages from the gh-pages branch (Settings → Pages).
 
 on:
@@ -76,6 +77,8 @@ jobs:
       - name: Build suite unstable
         env:
           GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          # Only needed when the key has a passphrase.
+          GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
         run: |
           chmod +x scripts/build-apt-repo.sh
           scripts/build-apt-repo.sh apt-repo debs

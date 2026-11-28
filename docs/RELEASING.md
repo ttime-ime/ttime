@@ -53,6 +53,7 @@ Repository secrets (Settings > Secrets and variables > Actions):
 | `APPLE_API_KEY_ID` | the 10-character Key ID |
 | `APPLE_API_ISSUER_ID` | the Issuer ID (a UUID) |
 | `APT_GPG_PRIVATE_KEY` | ASCII-armored GPG secret key that signs the unstable apt repo on `gh-pages` (see `packaging/README.md`) |
+| `APT_GPG_PASSPHRASE` | The passphrase of that key, if it has one |
 
 Use a dedicated API key and revoke it if it leaks. The workflow imports the
 certificate into a temporary keychain and deletes the key file after use.

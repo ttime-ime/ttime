@@ -67,7 +67,8 @@ gpg --list-secret-keys --keyid-format LONG   # note the KEYID
 gpg --armor --export-secret-keys KEYID
 ```
 
-Add the exported secret key as repository secret **`APT_GPG_PRIVATE_KEY`**.
+Add the exported secret key as repository secret **`APT_GPG_PRIVATE_KEY`**, and
+its passphrase, if it has one, as **`APT_GPG_PASSPHRASE`**.
 Keep a backup of the private key offline; rotating it means every user must
 reinstall the keyring.
 

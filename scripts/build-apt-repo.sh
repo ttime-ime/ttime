@@ -9,7 +9,8 @@
 # dists/unstable/main/binary-{amd64,arm64}/Packages* and dists/unstable/Release.
 #
 # If GPG_PRIVATE_KEY is set (ASCII-armored secret key), also writes InRelease,
-# Release.gpg, and gpg.key at the repo root. Otherwise the repo is unsigned
+# Release.gpg, and gpg.key at the repo root. GPG_PASSPHRASE unlocks the key when
+# it has a passphrase. Otherwise the repo is unsigned
 # (fine for local smoke tests; apt needs [trusted=yes] for that).
 set -eu
 
@@ -144,12 +145,17 @@ if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
     echo "GPG_PRIVATE_KEY imported but no secret key id found" >&2
     exit 1
   fi
-  gpg --batch --yes --pinentry-mode loopback \
-    --default-key "$KEY_ID" --armor --detach-sign \
-    -o "$SUITE/Release.gpg" "$SUITE/Release"
-  gpg --batch --yes --pinentry-mode loopback \
-    --default-key "$KEY_ID" --clearsign \
-    -o "$SUITE/InRelease" "$SUITE/Release"
+  # The passphrase goes in on stdin (printf is a shell builtin, so it never shows
+  # up in a process list); an empty one suits a key without a passphrase.
+  sign() {
+    printf '%s' "${GPG_PASSPHRASE:-}" | gpg --batch --yes --pinentry-mode loopback \
+      --passphrase-fd 0 --default-key "$KEY_ID" "$@" "$SUITE/Release" || {
+      echo "signing failed: if the key has a passphrase, set GPG_PASSPHRASE (secret APT_GPG_PASSPHRASE)" >&2
+      exit 1
+    }
+  }
+  sign --armor --detach-sign -o "$SUITE/Release.gpg"
+  sign --clearsign -o "$SUITE/InRelease"
   gpg --batch --armor --export "$KEY_ID" >"$REPO/gpg.key"
   rm -rf "$GNUPGHOME"
   echo "signed suite unstable with key $KEY_ID"
