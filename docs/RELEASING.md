@@ -16,7 +16,9 @@ covering them all. A tag without a `-` suffix (`v0.1.0`) is a full release. Tags
 are made by hand; CI never tags. The release is published only if all platforms
 build.
 
-Then sign the Windows MSIs (next section).
+Then sign the Windows MSIs (next section). After the release is published,
+`apt-repo.yml` adds the new `.deb`s to the **unstable** apt repo on `gh-pages`
+(needs `APT_GPG_PRIVATE_KEY` and Pages enabled from that branch).
 
 Continuous integration (`ci.yml`) runs on every push to `main` and every pull
 request: `cargo fmt`, `clippy -D warnings`, the whole test suite, the Wasm
@@ -48,6 +50,7 @@ Repository secrets (Settings > Secrets and variables > Actions):
 | `APPLE_API_KEY_P8` | the contents of `AuthKey_XXXX.p8` |
 | `APPLE_API_KEY_ID` | the 10-character Key ID |
 | `APPLE_API_ISSUER_ID` | the Issuer ID (a UUID) |
+| `APT_GPG_PRIVATE_KEY` | ASCII-armored GPG secret key that signs the unstable apt repo on `gh-pages` (see `packaging/README.md`) |
 
 Use a dedicated API key and revoke it if it leaks. The workflow imports the
 certificate into a temporary keychain and deletes the key file after use.
@@ -142,6 +145,7 @@ path for the TIP until Microsoft’s IME packaging story is clearer.
 
 - Arch Linux packages in CI/release (build with `scripts/package-linux-arch.sh`
   on an Arch/CachyOS machine; `.deb` is what GitHub Actions publishes).
+- A `stable` apt suite (only **unstable** is published today).
 - Signing the DLLs and `TTime.exe` inside the MSIs (only the MSIs are signed).
 - Microsoft Store listing. As marinaMoji notes, an MSIX cannot host a text service,
   so the Store would list the signed MSI.

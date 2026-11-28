@@ -95,9 +95,22 @@ scripts/package-linux-deb.sh
 sudo apt install ./build/linux/ibus-ttime_*.deb
 ```
 
-Both call `scripts/install-linux-prefix.sh` with `PREFIX=/usr` and `DESTDIR`.
-These are upstream packages, not an official Debian upload (lexicon is
-CC BY-NC-SA 3.0).
+**Apt repo (unstable):** after releases are published (and Pages points at
+`gh-pages`), subscribe with:
+
+```sh
+curl -fsSL https://ttime-ime.github.io/ttime/gpg.key \
+  | sudo gpg --dearmor -o /usr/share/keyrings/ttime-archive-keyring.gpg
+echo 'deb [signed-by=/usr/share/keyrings/ttime-archive-keyring.gpg] https://ttime-ime.github.io/ttime unstable main' \
+  | sudo tee /etc/apt/sources.list.d/ttime.list
+sudo apt update && sudo apt install ibus-ttime
+```
+
+Details and the signing-key secret: `packaging/README.md`.
+
+Both package scripts call `scripts/install-linux-prefix.sh` with `PREFIX=/usr`
+and `DESTDIR`. These are upstream packages, not an official Debian upload
+(lexicon is CC BY-NC-SA 3.0).
 
 ## Preferences
 

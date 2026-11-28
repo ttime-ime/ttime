@@ -64,6 +64,9 @@
   installs to Program Files and registers the TIP. CI uploads the MSI artifact.
 - Windows TSF: left Shift tap works (Shift is eaten so TSF sees press and release);
   EWTS keys follow the user's Latin layout via `ToUnicodeEx`.
+- Linux apt repo: suite **unstable** on GitHub Pages (`gh-pages`), rebuilt from
+  release `.deb`s by `scripts/build-apt-repo.sh` / `apt-repo.yml` (signed with
+  secret `APT_GPG_PRIVATE_KEY`).
 - Linux CI/release: IBus engine and `.deb` build on native **x86_64**
   (`ubuntu-24.04`) and **arm64** (`ubuntu-24.04-arm`); release tags publish both
   `ibus-ttime_*_amd64.deb` and `*_arm64.deb`.
