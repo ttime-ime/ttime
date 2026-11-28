@@ -82,7 +82,7 @@
                   Execute="immediate"
                   Impersonate="yes"
                   Return="ignore" />
-    <!-- The update task (TTime.exe --update as SYSTEM, at startup and every 6 hours;
+    <!-- The update task (TTime.exe with the update argument, as SYSTEM, at startup and every 6 hours;
          windows/settings/Updater.h). Created on every install, so an upgrade refreshes
          it; removed only when T-Time is uninstalled, not by the uninstall half of an
          upgrade, which may be running from the task itself. A failure never fails the

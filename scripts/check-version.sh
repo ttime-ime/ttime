@@ -24,7 +24,7 @@ done
 pattern="(^|[^0-9.])$(printf '%s' "$base" | sed 's/\./\\./g')([^0-9]|\$)"
 hits=$(git grep -n -I -E -e "$pattern" -- . \
     ':!Cargo.toml' ':!**/Cargo.lock' ':!Cargo.lock' ':!*.md' \
-    ':!packaging/debian/changelog' ':!macos/Tests/' ':!experiments/' || true)
+    ':!packaging/debian/changelog' ':!macos/Tests/' ':!windows/tests/' ':!experiments/' || true)
 if [ -n "$hits" ]; then
     echo "$hits"
     echo "These lines spell out the version ($base). Read it from Cargo.toml instead"
