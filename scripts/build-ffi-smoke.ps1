@@ -86,4 +86,14 @@ $jsonArgs = @("/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/MT", "/O2", "
 & cl @jsonArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $jsonTest
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# The updater's decisions: versions, releases, which MSI.
+$updateTest = "build\update-test.exe"
+$updateArgs = @("/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/MT", "/O2", "/Fe:$updateTest",
+    "windows\common\Json.cpp", "windows\common\UpdateLogic.cpp", "windows\tests\update_test.cpp",
+    "/Iwindows\common")
+& cl @updateArgs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $updateTest
 exit $LASTEXITCODE

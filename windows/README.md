@@ -191,11 +191,35 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `Style` | `bubblegum` / `brutal` | Stored for later UI |
 | `ShowToolbar` | 0/1 (default on) | Floating Tibetan / Latin / Settings strip |
 | `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` (events and timing, never the characters typed) | Yes (next focus) |
-| `UpdateInBackground` / `UpdateAutoCheck` / `UpdatePrereleases` | updater prefs (no updater on Windows yet; not shown in Settings) | No |
+| `UpdateInBackground` | 0/1 (default on) the update task installs new versions | Yes (next run of the task) |
+| `UpdatePrereleases` | 0/1 (default off) include release candidates (a release candidate build always follows them) | Yes |
+| `UpdateAutoCheck` | stored for parity with macOS; not used on Windows (the task is the check) | No |
 | `ModeLock` / `LastMode` | runtime mode memory (not Settings controls) | Yes |
 
 After changing typing prefs, switch away from T-Time and back (or restart the host
 app) so a new DLL activation reloads them.
+
+## Updates
+
+The MSI registers a scheduled task, **T-Time\Update**, that runs `TTime.exe --update`
+as SYSTEM ten minutes after startup and every 6 hours (missed runs happen when the PC
+is next on, and only with a network). It reads the signed-in user's
+`UpdateInBackground` and `UpdatePrereleases`, asks GitHub for the newest release, and
+installs it with Windows Installer, silently and without a restart: files in use (the
+text service in running applications) are replaced for every program started
+afterwards. The same rules as macOS decide what is newer (`windows/common/UpdateLogic`,
+tested by `windows/tests/update_test.cpp`).
+
+An MSI is installed only if its SHA-256 matches GitHub's digest and it has a valid
+Authenticode signature from **Open Source Developer Daniel Patrick Morgan** (the Certum
+certificate, `kPublisher` in `windows/settings/Updater.h`). The MSIs are signed after a
+release is published, so until then the task skips that release and tries again later.
+Downloads go to `%ProgramData%\T-Time\Updates`, which only SYSTEM and administrators
+can change; the log is `update.log` there, and the last install's `msi.log`.
+
+Settings, **Updates**: the two choices, and **Check Now**, which offers to install a
+newer version through an elevated `TTime.exe --update --now` (one UAC prompt, with the
+installer's progress shown). Uninstalling T-Time removes the task.
 
 ## Enable and test
 

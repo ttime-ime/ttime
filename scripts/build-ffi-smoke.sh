@@ -34,3 +34,9 @@ JSON_TEST=build/json-test
 c++ -std=c++17 -Wall -Wextra -pedantic -Werror -O2 -o "$JSON_TEST" \
   windows/common/Json.cpp windows/tests/json_test.cpp -I windows/common -I "$INC" "$LIB" $NATIVE
 "$JSON_TEST"
+
+# The Windows updater's decisions (standard C++): versions, releases, which MSI.
+UPDATE_TEST=build/update-test
+c++ -std=c++17 -Wall -Wextra -pedantic -Werror -O2 -o "$UPDATE_TEST" \
+  windows/common/Json.cpp windows/common/UpdateLogic.cpp windows/tests/update_test.cpp -I windows/common
+"$UPDATE_TEST"

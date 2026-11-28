@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Windows updates itself, as macOS does. The MSI registers a scheduled task (T-Time\Update,
+  as SYSTEM, ten minutes after startup and every 6 hours) that installs a newer release
+  silently when "Install updates in the background" is on (the default). It installs only
+  an MSI whose SHA-256 matches GitHub's digest and that is Authenticode-signed with the
+  T-Time certificate, so a release is picked up once its MSIs are signed. Settings has an
+  Updates section with that choice, "Include release candidates", and Check Now.
 - The `.deb` declares the glibc its engine needs (`libc6 (>= 2.39)` when built on
   Ubuntu 24.04), read from the built binary, so apt refuses an older system
   instead of installing an engine that cannot start.

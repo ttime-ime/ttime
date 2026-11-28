@@ -127,7 +127,9 @@ logs to `/var/log/TTimeUpdateHelper.log`. Settings are in the input method's men
 
 The MSIs are Authenticode-signed after the release is published, on the maintainer's
 machine, because the certificate (Certum, through SimplySign) needs an interactive
-login and cannot run in CI. This is the same procedure as marinaMoji's. With SimplySign
+login and cannot run in CI. Installed copies on Windows update themselves only from an
+MSI signed with that certificate (`windows/README.md`, Updates), so a release reaches
+them once its MSIs are signed. This is the same procedure as marinaMoji's. With SimplySign
 Desktop running and logged in:
 
 ```bash

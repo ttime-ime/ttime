@@ -1,5 +1,6 @@
 #include "Settings.h"
 #include "SettingsWindow.h"
+#include "Updater.h"
 
 #include <shellapi.h>
 
@@ -35,6 +36,9 @@ void PrintUsage() {
              L"  TTime.exe --get NAME   print a setting\n"
              L"  TTime.exe --set NAME=VALUE\n"
              L"  TTime.exe --list       list setting names\n"
+             L"  TTime.exe --update [--now] [--prereleases]\n"
+             L"                         check for and install an update (log: "
+             L"%%ProgramData%%\\T-Time\\Updates)\n"
              L"\n"
              L"Bool values: 0/1, true/false, on/off.\n"
              L"StartMode: 0/none, 1/tibetan, 2/latin.\n"
@@ -44,6 +48,23 @@ void PrintUsage() {
 
 int RunCli(int argc, wchar_t **argv) {
     if (argc < 2) return -1;  // open GUI
+
+    // The updater (Updater.h): run by the scheduled task, Settings and the MSI. Silent:
+    // it logs instead of printing.
+    if (_wcsicmp(argv[1], L"--update") == 0) {
+        bool now = false, pre = false;
+        for (int i = 2; i < argc; i++) {
+            if (_wcsicmp(argv[i], L"--now") == 0) now = true;
+            if (_wcsicmp(argv[i], L"--prereleases") == 0) pre = true;
+        }
+        return ttime_updater::RunUpdate(now, pre);
+    }
+    if (argc == 2 && _wcsicmp(argv[1], L"--register-update-task") == 0) {
+        return ttime_updater::RegisterTask();
+    }
+    if (argc == 2 && _wcsicmp(argv[1], L"--unregister-update-task") == 0) {
+        return ttime_updater::UnregisterTask();
+    }
 
     if (_wcsicmp(argv[1], L"--help") == 0 || _wcsicmp(argv[1], L"-h") == 0) {
         PrintUsage();

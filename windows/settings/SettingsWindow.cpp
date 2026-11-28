@@ -3,6 +3,7 @@
 #include "DebugLog.h"
 #include "LatinLayouts.h"
 #include "Settings.h"
+#include "Updater.h"
 #include "resource.h"
 #include "ttime_version.h"
 
@@ -36,7 +37,15 @@ enum Ids {
     IDC_TIP_STATUS,
     IDC_VERSION,
     IDC_OK,
+    IDC_UPD_BACKGROUND,
+    IDC_UPD_PRE,
+    IDC_UPD_CHECK,
+    IDC_UPD_RESULT,
 };
+
+// Posted by the Check Now thread: wParam is a CheckResult, lParam a new std::wstring
+// (the tag) that the window frees.
+constexpr UINT kMsgChecked = WM_APP + 1;
 
 struct State {
     HWND output = nullptr;
@@ -48,6 +57,10 @@ struct State {
     HWND toolbar = nullptr;
     HWND debug = nullptr;
     HWND tipStatus = nullptr;
+    HWND updBackground = nullptr;
+    HWND updPre = nullptr;
+    HWND updCheck = nullptr;
+    HWND updResult = nullptr;
     std::vector<ttime_settings::LatinLayoutInfo> layouts;
 };
 
@@ -98,6 +111,86 @@ void LoadIntoUi() {
                  ttime_settings::ShowToolbar() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.debug, BM_SETCHECK, ttime_settings::DebugKeys() ? BST_CHECKED : BST_UNCHECKED,
                  0);
+    SendMessageW(g.updBackground, BM_SETCHECK,
+                 ttime_settings::UpdateInBackground() ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(g.updPre, BM_SETCHECK,
+                 ttime_settings::UpdatePrereleases() ? BST_CHECKED : BST_UNCHECKED, 0);
+}
+
+bool Checked(HWND box) { return SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED; }
+
+// Check Now: asks GitHub off the UI thread, then answers in kMsgChecked.
+struct CheckJob {
+    HWND hwnd;
+    bool prereleases;
+};
+
+DWORD WINAPI CheckThread(void *param) {
+    CheckJob *job = static_cast<CheckJob *>(param);
+    auto *tag = new std::wstring();
+    const auto result = ttime_updater::Check(job->prereleases, tag);
+    if (!PostMessageW(job->hwnd, kMsgChecked, static_cast<WPARAM>(result),
+                      reinterpret_cast<LPARAM>(tag))) {
+        delete tag;
+    }
+    delete job;
+    return 0;
+}
+
+void StartCheck(HWND hwnd) {
+    EnableWindow(g.updCheck, FALSE);
+    SetWindowTextW(g.updResult, L"Checking…");
+    auto *job = new CheckJob{hwnd, Checked(g.updPre)};
+    HANDLE t = CreateThread(nullptr, 0, CheckThread, job, 0, nullptr);
+    if (t) {
+        CloseHandle(t);
+    } else {
+        delete job;
+        EnableWindow(g.updCheck, TRUE);
+        SetWindowTextW(g.updResult, L"Could not start the check.");
+    }
+}
+
+// Installs through an elevated TTime.exe --update --now (one UAC prompt), which
+// downloads, checks the digest and signature, and shows the installer's progress.
+void InstallNow(HWND hwnd) {
+    wchar_t exe[MAX_PATH] = {};
+    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
+    SHELLEXECUTEINFOW sei = {sizeof(sei)};
+    sei.hwnd = hwnd;
+    sei.lpVerb = L"runas";
+    sei.lpFile = exe;
+    sei.lpParameters = Checked(g.updPre) ? L"--update --now --prereleases" : L"--update --now";
+    sei.nShow = SW_SHOWNORMAL;
+    SetWindowTextW(g.updResult, ShellExecuteExW(&sei) ? L"Installing the update…"
+                                                      : L"The update was not started.");
+}
+
+void OnChecked(HWND hwnd, WPARAM wParam, LPARAM lParam) {
+    std::wstring *tag = reinterpret_cast<std::wstring *>(lParam);
+    EnableWindow(g.updCheck, TRUE);
+    switch (static_cast<ttime_updater::CheckResult>(wParam)) {
+    case ttime_updater::CheckResult::UpToDate:
+        SetWindowTextW(g.updResult, L"T-Time is up to date.");
+        break;
+    case ttime_updater::CheckResult::Failed:
+        SetWindowTextW(g.updResult, L"Could not reach the update server.");
+        break;
+    case ttime_updater::CheckResult::Available: {
+        std::wstring text = L"Version " + *tag + L" is available.";
+        SetWindowTextW(g.updResult, text.c_str());
+        std::wstring ask = L"Version " + *tag + L" is available (you have ";
+        ask += TTIME_VERSION_W;
+        ask +=
+            L").\n\nInstall it now? Windows will ask for permission once. Typing is not "
+            L"interrupted; applications pick up the new version the next time they start.";
+        if (MessageBoxW(hwnd, ask.c_str(), L"T-Time update", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            InstallNow(hwnd);
+        }
+        break;
+    }
+    }
+    delete tag;
 }
 
 void SaveFromUi() {
@@ -119,6 +212,8 @@ void SaveFromUi() {
     ttime_settings::SetAccentPalette(SendMessageW(g.accents, BM_GETCHECK, 0, 0) == BST_CHECKED);
     ttime_settings::SetShowToolbar(SendMessageW(g.toolbar, BM_GETCHECK, 0, 0) == BST_CHECKED);
     ttime_settings::SetDebugKeys(SendMessageW(g.debug, BM_GETCHECK, 0, 0) == BST_CHECKED);
+    ttime_settings::SetUpdateInBackground(Checked(g.updBackground));
+    ttime_settings::SetUpdatePrereleases(Checked(g.updPre));
 }
 
 int yNext(int &y) {
@@ -254,8 +349,24 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             RunRegsvrElevated(hwnd, true);
             return 0;
         }
+        // Update choices apply at once: the scheduled task reads them, not this window.
+        if (id == IDC_UPD_BACKGROUND && HIWORD(wParam) == BN_CLICKED) {
+            ttime_settings::SetUpdateInBackground(Checked(g.updBackground));
+            return 0;
+        }
+        if (id == IDC_UPD_PRE && HIWORD(wParam) == BN_CLICKED) {
+            ttime_settings::SetUpdatePrereleases(Checked(g.updPre));
+            return 0;
+        }
+        if (id == IDC_UPD_CHECK) {
+            StartCheck(hwnd);
+            return 0;
+        }
         return 0;
     }
+    case kMsgChecked:
+        OnChecked(hwnd, wParam, lParam);
+        return 0;
     case WM_CLOSE:
         DestroyWindow(hwnd);
         return 0;
@@ -286,7 +397,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
 
     int contentH = 0;
     // Rough height: headings + rows + notes + buttons.
-    contentH = kPad * 2 + (kRow + kGap) * 19 + 80;  // 25 before the Updates rows went
+    contentH = kPad * 2 + (kRow + kGap) * 26 + 80;
 
     HWND hwnd =
         CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT,
@@ -337,8 +448,21 @@ void ShowSettingsWindow(HINSTANCE instance) {
     g.accents = AddButton(hwnd, inst, L"Hold a letter for accented variants in Latin mode", xLabel,
                           yNext(y), kWinW - 2 * kPad, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
 
-    // No Updates section: there is no updater on Windows yet. The UpdateInBackground /
-    // UpdateAutoCheck / UpdatePrereleases values stay in Settings.h for when there is.
+    y += kGap;
+    AddStatic(hwnd, inst, L"Updates", xLabel, yNext(y), 200, kRow);
+    g.updBackground = AddButton(hwnd, inst, L"Install updates in the background", xLabel, yNext(y),
+                                kWinW - 2 * kPad, kRow, IDC_UPD_BACKGROUND, BS_AUTOCHECKBOX);
+    AddStatic(hwnd, inst,
+              L"Checked at startup and every 6 hours; a new version is installed without "
+              L"interrupting typing or restarting.",
+              xLabel, y, kWinW - 2 * kPad, kRow * 2);
+    y += kRow * 2 + kGap;
+    g.updPre = AddButton(hwnd, inst, L"Include release candidates (pre-releases)", xLabel, yNext(y),
+                         kWinW - 2 * kPad, kRow, IDC_UPD_PRE, BS_AUTOCHECKBOX);
+    g.updCheck = AddButton(hwnd, inst, L"Check Now", xLabel, y, 110, kRow, IDC_UPD_CHECK);
+    g.updResult = AddStatic(hwnd, inst, L"", xLabel + 120, y + 4, kWinW - 2 * kPad - 120, kRow,
+                            IDC_UPD_RESULT);
+    yNext(y);
 
     y += kGap;
     AddStatic(hwnd, inst, L"Other", xLabel, yNext(y), 200, kRow);

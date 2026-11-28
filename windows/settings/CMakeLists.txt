@@ -3,6 +3,7 @@
 add_executable(TTime WIN32
   main.cpp
   SettingsWindow.cpp
+  Updater.cpp
   TTime.rc
 )
 
@@ -23,6 +24,14 @@ target_link_libraries(TTime PRIVATE
   comctl32
   shell32
   advapi32
+  # The updater (Updater.cpp): HTTPS, SHA-256, Authenticode, Windows Installer, and
+  # the console user's session.
+  winhttp
+  bcrypt
+  wintrust
+  crypt32
+  msi
+  wtsapi32
 )
 
 set_target_properties(TTime PROPERTIES
