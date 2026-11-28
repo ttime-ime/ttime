@@ -62,9 +62,10 @@ pwsh -File windows/register.ps1 -Unregister
 | Backspace | Edits the preedit |
 | Escape | Cancels the preedit |
 | Return mid-syllable | Commits it, then a new line |
-| Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
+| Left Shift tap | Toggles Tibetan / Latin (double tap locks; no on-screen mode indicator yet) |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |
+| Your Latin layout (Dvorak, …) | EWTS keys follow the first non-Tibetan keyboard in your language list |
 | Ctrl+S, Alt+F, … | Reach the application; Ctrl or Alt alone commits nothing |
 | Click another window mid-syllable | The syllable is committed where it was typed |
 

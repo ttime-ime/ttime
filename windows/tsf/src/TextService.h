@@ -68,7 +68,8 @@ private:
     TfGuidAtom displayAtom_ = TF_INVALID_GUIDATOM;
     ComposerHost host_;
 
-    // TSF calls OnTestKey* first and OnKey* only for a key reported as eaten. Keys are
+    // TSF calls OnTestKey* first and OnKey* only for a key reported as eaten (including
+    // Shift, which we eat so press/release both arrive for tap detection). Keys are
     // processed in OnTestKey* (so a key can commit text and still reach the
     // application, like Return); the matching OnKey* must not process them again.
     struct LastTest {

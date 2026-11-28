@@ -203,9 +203,10 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
 
     ttime_outcome outcome = {};
     const bool eaten = host_.HandleKey(wParam, lParam, isDown != FALSE, &outcome);
-    // Shift is never eaten, so the application always sees it; a tap's mode switch
-    // still applies through the outcome.
-    *pfEaten = (eaten && !IsShift(wParam)) ? TRUE : FALSE;
+    // TSF only delivers OnKey* for keys that OnTestKey* marks eaten. Shift taps must
+    // see both press and release, so we eat Shift here. Applications still observe
+    // Shift via GetKeyState (Shift+click, Shift+arrow); we insert nothing for it.
+    *pfEaten = (eaten || IsShift(wParam)) ? TRUE : FALSE;
     if (fromTest) lastTest_ = {true, wParam, lParam, isDown, *pfEaten};
 
     HRESULT hr = ApplyOutcome(pic, outcome);

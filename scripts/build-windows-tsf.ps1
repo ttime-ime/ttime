@@ -10,9 +10,14 @@ cargo build --release -p ttime-ffi
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # System libraries the Rust staticlib needs (ws2_32, bcrypt, …).
+# Windows PowerShell treats native stderr as errors under Stop; cargo also prints
+# ordinary warnings there, so temporarily Continue while capturing the note.
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 $nativeNote = cargo rustc --color never -p ttime-ffi --release -- --print=native-static-libs 2>&1 |
     Select-String -Pattern "native-static-libs:" |
     Select-Object -Last 1
+$ErrorActionPreference = $prevEap
 $nativeLibs = @()
 if ($nativeNote) {
     $line = $nativeNote.ToString()

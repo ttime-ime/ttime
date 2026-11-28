@@ -33,10 +33,15 @@ private:
     ttime_composer *composer_ = nullptr;
     ttime_shift_tap *shiftTap_ = nullptr;
     ttime_mode_lock *modeLock_ = nullptr;
+    // Keyboard layout used to turn physical keys into EWTS letters. When T-Time
+    // (Tibetan) is selected, Windows may not keep the user's Latin layout (Dvorak,
+    // Colemak, …); we resolve one from their language list and pass it to ToUnicodeEx.
+    HKL latinHkl_ = nullptr;
 
     bool HandleShift(bool left, bool isKeyDown, double timeSec, ttime_outcome *out);
     // The lock and the last mode are shared by every application (each loads its own
     // copy of the DLL), through HKCU\Software\T-Time; loaded on focus, saved on change.
     void LoadMode();
     void SaveMode();
+    void ResolveLatinHkl();
 };

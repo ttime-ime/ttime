@@ -1,5 +1,7 @@
 #include "ComposerHost.h"
 
+#include <cwctype>
+
 namespace {
 
 ttime_outcome EmptyOutcome() {
@@ -41,8 +43,85 @@ bool IsModifierOnly(WPARAM vk) {
     }
 }
 
+// True when `name` is a plain keyboard tip "langid:klid" (8 hex digits), not a TSF TIP.
+bool ParseLayoutTip(const wchar_t *name, LANGID *langOut, wchar_t klidOut[KL_NAMELENGTH]) {
+    if (!name) return false;
+    // "0809:00010409" — reject GUID tips ("0451:{...}{...}").
+    size_t n = wcslen(name);
+    if (n != 4 + 1 + 8) return false;
+    if (name[4] != L':') return false;
+    for (int i = 0; i < 4; i++) {
+        if (!iswxdigit(name[i])) return false;
+    }
+    for (int i = 0; i < 8; i++) {
+        if (!iswxdigit(name[5 + i])) return false;
+    }
+    unsigned lang = 0;
+    for (int i = 0; i < 4; i++) {
+        lang <<= 4;
+        wchar_t c = name[i];
+        lang += (c >= L'A' ? (c & 0xF) + 9 : c - L'0');
+    }
+    *langOut = static_cast<LANGID>(lang);
+    for (int i = 0; i < 8; i++) klidOut[i] = name[5 + i];
+    klidOut[8] = 0;
+    return true;
+}
+
+// The user's preferred Latin layout (Dvorak, UK, …), from their language list order.
+HKL PreferredLatinHkl() {
+    HKEY profile = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\International\\User Profile", 0,
+                      KEY_READ, &profile) != ERROR_SUCCESS) {
+        return nullptr;
+    }
+
+    // Languages is a multi-string in list order (en-GB, ja, …).
+    wchar_t langs[512] = {};
+    DWORD langsBytes = sizeof(langs);
+    LONG err = RegGetValueW(profile, nullptr, L"Languages", RRF_RT_REG_MULTI_SZ, nullptr, langs,
+                            &langsBytes);
+    if (err != ERROR_SUCCESS) {
+        RegCloseKey(profile);
+        return nullptr;
+    }
+
+    HKL found = nullptr;
+    for (const wchar_t *lang = langs; *lang; lang += wcslen(lang) + 1) {
+        HKEY langKey = nullptr;
+        if (RegOpenKeyExW(profile, lang, 0, KEY_READ, &langKey) != ERROR_SUCCESS) continue;
+
+        DWORD index = 0;
+        wchar_t valueName[256];
+        DWORD valueNameLen;
+        while (true) {
+            valueNameLen = 256;
+            if (RegEnumValueW(langKey, index++, valueName, &valueNameLen, nullptr, nullptr, nullptr,
+                              nullptr) != ERROR_SUCCESS) {
+                break;
+            }
+            LANGID tipLang = 0;
+            wchar_t klid[KL_NAMELENGTH] = {};
+            if (!ParseLayoutTip(valueName, &tipLang, klid)) continue;
+            // Skip Tibetan direct layouts; EWTS is typed on a Latin layout.
+            if (PRIMARYLANGID(tipLang) == LANG_TIBETAN) continue;
+            if (_wcsicmp(klid, L"00000451") == 0 || _wcsicmp(klid, L"00010451") == 0) continue;
+
+            HKL hkl = LoadKeyboardLayoutW(klid, KLF_NOTELLSHELL);
+            if (hkl) {
+                found = hkl;
+                break;
+            }
+        }
+        RegCloseKey(langKey);
+        if (found) break;
+    }
+    RegCloseKey(profile);
+    return found;
+}
+
 // Maps a key to a ttime key kind; for TTIME_KEY_TEXT fills `utf8`.
-int MapKey(WPARAM vk, char *utf8, int utf8Cap) {
+int MapKey(WPARAM vk, HKL latinHkl, char *utf8, int utf8Cap) {
     switch (vk) {
     case VK_BACK: return TTIME_KEY_BACKSPACE;
     case VK_ESCAPE: return TTIME_KEY_ESCAPE;
@@ -65,10 +144,13 @@ int MapKey(WPARAM vk, char *utf8, int utf8Cap) {
     BYTE state[256];
     if (!GetKeyboardState(state)) return TTIME_KEY_OTHER;
     WCHAR chars[8] = {};
+    const UINT sc = MapVirtualKeyExW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC,
+                                     latinHkl ? latinHkl : GetKeyboardLayout(0));
     // Flag 0x4: do not change the keyboard's dead-key state (Windows 10 1607+), so
     // asking what the key types does not disturb what the application receives.
-    int n = ToUnicode(static_cast<UINT>(vk), MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC),
-                      state, chars, 8, 0x4);
+    // ToUnicodeEx + the user's Latin HKL: when T-Time is selected, the thread layout
+    // is often not Dvorak/QWERTY, and plain ToUnicode would mis-read the keys.
+    int n = ToUnicodeEx(static_cast<UINT>(vk), sc, state, chars, 8, 0x4, latinHkl);
     if (n <= 0) return TTIME_KEY_OTHER;  // dead key or not a character
     for (int i = 0; i < n; i++) {
         if (chars[i] < 0x20 || chars[i] == 0x7F) return TTIME_KEY_OTHER;  // control character
@@ -109,9 +191,15 @@ void ComposerHost::SaveMode() {
     WriteTri(L"LastMode", ttime_mode_lock_get_last(modeLock_));
 }
 
+void ComposerHost::ResolveLatinHkl() {
+    latinHkl_ = PreferredLatinHkl();
+    if (!latinHkl_) latinHkl_ = GetKeyboardLayout(0);
+}
+
 void ComposerHost::OnActivate() {
     Reset();
     LoadMode();
+    ResolveLatinHkl();
     // The locked mode, else the mode last chosen in any application, else the start mode.
     ttime_outcome o = ttime_composer_set_latin(composer_, ttime_mode_lock_mode_on_focus(modeLock_));
     ttime_outcome_free(&o);
@@ -160,7 +248,7 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     // Bit 30: the key was already down, so this is an auto-repeat (a long press).
     const bool repeat = (lParam & (1 << 30)) != 0;
     char utf8[16] = {};
-    const int kind = MapKey(wParam, utf8, sizeof(utf8));
+    const int kind = MapKey(wParam, latinHkl_, utf8, sizeof(utf8));
     *out = ttime_composer_handle(composer_, kind, kind == TTIME_KEY_TEXT ? utf8 : nullptr, repeat);
     return out->handled;
 }
