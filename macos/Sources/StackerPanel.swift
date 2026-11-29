@@ -443,20 +443,14 @@ final class BubbleButton: NSButton {
 ///
 /// A non-activating panel like the toolbar, so the document keeps focus and the
 /// keys go through the input method (see `handle`).
-final class StackerPanel: NSObject {
+final class StackerPanel: NSObject, NavigatorPage {
     static var shared = StackerPanel()
 
-    /// Builds the window again in the current style, where it was.
+    /// Builds the tab again in the current style (the Navigator shows the new one).
     static func rebuild() {
-        let old = shared
-        let wasOpen = old.isOpen
-        let tl = old.panel.map { PanelTabs.topLeft(of: $0) }
-        old.pendingClose?.cancel()
-        old.panel?.orderOut(nil)
         let new = StackerPanel()
-        new.insert = old.insert
+        new.insert = shared.insert
         shared = new
-        if wasOpen { new.open(topLeft: tl) }
     }
 
     static let pink = NSColor(srgbRed: 0xFC / 255, green: 0xE7 / 255, blue: 0xE9 / 255, alpha: 1)
@@ -466,7 +460,6 @@ final class StackerPanel: NSObject {
     /// Puts text into the focused document; set by the active controller.
     var insert: ((String) -> Void)?
 
-    private static let originKey = PanelTabs.originKey
     private static let columnWidth: CGFloat = 264
     /// Dragged narrower than this, the window becomes one column.
     private static let singleColumnBelow: CGFloat = 620
@@ -477,8 +470,6 @@ final class StackerPanel: NSObject {
         return s.height / s.width
     }
 
-    private var panel: NSPanel?
-    private var pendingClose: DispatchWorkItem?
     private var compact = false
 
     private var cells: [String: BubbleButton] = [:]
@@ -548,44 +539,37 @@ final class StackerPanel: NSObject {
     private let lettersDocument = FlippedHostView()
     private var typedRowHidden = false
 
-    var isOpen: Bool { panel?.isVisible ?? false }
-    var window: NSPanel? { panel }
-    /// The panel's content, for rendering without showing it.
-    var contentView: NSView? { ensurePanel().contentView }
+    /// Whether this is the tab on show in the Navigator.
+    var isOpen: Bool { Navigator.shared.isShowing(.stacker) }
+    var window: NSPanel? { Navigator.shared.window }
+    /// The tab's content, for rendering without showing it.
+    var contentView: NSView? { ensurePage() }
 
     // MARK: Showing
 
-    func open(topLeft: NSPoint? = nil) {
+    func open(topLeft: NSPoint? = nil) { Navigator.shared.show(.stacker, topLeft: topLeft) }
+
+    func pageView() -> NSView { ensurePage() }
+
+    func pageWillShow(height: CGFloat) {
         model.precomposed = Prefs.precomposed
-        pendingClose?.cancel()
-        let panel = ensurePanel()
-        PanelTabs.fit(toNavigator: panel, tab: .stacker)
-        adaptLettersHeight(panelHeight: panel.frame.height)
+        adaptLettersHeight(panelHeight: height)
         refresh()
         scrollAlphabetToStart()
-        if !panel.isVisible { PanelTabs.place(panel, key: Self.originKey, topLeft: topLeft) }
-        panel.orderFrontRegardless()
-        panel.invalidateShadow()
     }
 
-    func close() {
-        pendingClose?.cancel()
-        panel?.orderOut(nil)
-    }
+    func pageDidResize(height: CGFloat) { adaptLettersHeight(panelHeight: height) }
+
+    var pageMinimumHeight: CGFloat { minimumHeight }
+
+    func close() { if isOpen { Navigator.shared.close() } }
 
     func toggle() { isOpen ? close() : open() }
 
-    /// Closes shortly after the document loses focus; moving between fields
-    /// sends a deactivate then an activate, and `cancelClose` cancels it.
-    func scheduleClose() {
-        guard isOpen else { return }
-        pendingClose?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.panel?.orderOut(nil) }
-        pendingClose = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
-    }
+    /// Closes shortly after the document loses focus (see `Navigator.scheduleClose`).
+    func scheduleClose() { if isOpen { Navigator.shared.scheduleClose() } }
 
-    func cancelClose() { pendingClose?.cancel() }
+    func cancelClose() { Navigator.shared.cancelClose() }
 
     // MARK: Keys
 
@@ -615,7 +599,7 @@ final class StackerPanel: NSObject {
                 model.type(s)
             }
         case .tab:
-            PanelTabs.cycle(from: .stacker, panel: panel)
+            Navigator.shared.cycle()
             return true
         default:
             return false
@@ -631,8 +615,10 @@ final class StackerPanel: NSObject {
 
     // MARK: Building
 
-    private func ensurePanel() -> NSPanel {
-        if let panel = panel { return panel }
+    /// The tab's content, built once, on no background of its own (the Navigator's
+    /// window draws that).
+    private func ensurePage() -> NSView {
+        if let container = container { return container }
         compact = PanelTabs.compact
         let alphabet = model.alphabet
 
@@ -666,9 +652,7 @@ final class StackerPanel: NSObject {
         card = resultCard()
 
         // The same title, tabs and close button as the other panels.
-        header = PanelTabs.makeHeader(selected: .stacker, panel: { [weak self] in self?.panel }) { [weak self] in
-            self?.close()
-        }
+        header = PanelTabs.makeHeader(selected: .stacker) { Navigator.shared.close() }
         typedRowWidth = typedRow.widthAnchor.constraint(equalToConstant: 100)
         typedRowWidth.isActive = true
 
@@ -857,11 +841,6 @@ final class StackerPanel: NSObject {
         root.translatesAutoresizingMaskIntoConstraints = false
 
         container = DraggableView()
-        container.wantsLayer = true
-        container.layer?.backgroundColor = container.resolved(Theme.current.paper)
-        container.layer?.cornerRadius = Theme.current.panelRadius
-        container.layer?.borderWidth = Theme.current.panelBorder
-        container.layer?.borderColor = container.resolved(Theme.current.panelBorderColor)
         container.addSubview(root)
         // The far edges give way (priority 750) so a window mid-resize never
         // conflicts with controls that have a fixed size.
@@ -874,38 +853,10 @@ final class StackerPanel: NSObject {
             root.topAnchor.constraint(equalTo: container.topAnchor),
             trailing, bottom,
         ])
-        let grip = ResizeGrip()
-        grip.constrain = { [weak self] wanted in self?.proposedSize(wanted) ?? wanted }
-        container.addSubview(grip)
-        NSLayoutConstraint.activate([
-            grip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -9),
-            grip.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -9),
-        ])
-
         applyLayout()
         container.layoutSubtreeIfNeeded()
-
-        let panel = NSPanel(
-            contentRect: NSRect(origin: .zero, size: container.fittingSize),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: false)
-        panel.contentView = container
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isMovableByWindowBackground = true
-        panel.appearance = Theme.current.appearance
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.setAccessibilityLabel("T-Time stacker")
-        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(panelMoved), name: name, object: panel)
-        }
-        self.panel = panel
         refresh()
-        return panel
+        return container
     }
 
     private static let rows: [(String, [String])] = [
@@ -1322,14 +1273,6 @@ final class StackerPanel: NSObject {
         refresh()
     }
 
-    /// The size the window takes for a drag to `wanted`: the width is the
-    /// navigator's. The grip calls this as the mouse moves.
-    private func proposedSize(_ wanted: NSSize) -> NSSize {
-        let size = PanelTabs.proposed(wanted, tab: .stacker)
-        adaptLettersHeight(panelHeight: size.height)
-        return size
-    }
-
     private var lettersDocWidth: NSLayoutConstraint?
     private var lettersDocHeight: NSLayoutConstraint?
     /// Top padding inside the flipped alphabet document so Velar ink clears the clip edge.
@@ -1393,14 +1336,14 @@ final class StackerPanel: NSObject {
 
     /// The width the widest block of letters needs.
     var naturalContentWidth: CGFloat {
-        _ = ensurePanel()
+        _ = ensurePage()
         return ceil(max(grid.fittingSize.width, vowelSection.fittingSize.width, marksSection.fittingSize.width))
     }
 
     /// Full content height (alphabet fully expanded). Bubblegum never goes below this;
     /// Brutalist may, and then scrolls the alphabet.
     var naturalHeight: CGFloat {
-        _ = ensurePanel()
+        _ = ensurePage()
         applyLayout()
         syncLettersDocument()
         container.layoutSubtreeIfNeeded()
@@ -1434,7 +1377,7 @@ final class StackerPanel: NSObject {
 
     /// Shortest usable Brutalist height: composition chrome + a usable alphabet viewport.
     var minimumHeight: CGFloat {
-        _ = ensurePanel()
+        _ = ensurePage()
         guard Theme.current.usesComposeLayout else { return naturalHeight }
         return ceil(lettersChromeHeight + 220)
     }
@@ -1484,7 +1427,7 @@ final class StackerPanel: NSObject {
     // MARK: Drawing the state
 
     func refresh() {
-        guard panel != nil else { return }
+        guard container != nil else { return }
         // Chosen letters, top to bottom; clicking one removes it.
         for v in layersRow.arrangedSubviews {
             layersRow.removeArrangedSubview(v)
@@ -1625,18 +1568,11 @@ final class StackerPanel: NSObject {
             cardStack.setCustomSpacing(regionGap, after: typeRowView!)
         }
         // Composition height is fixed; re-fit the scroll viewport after state changes.
-        if compose, let panel = panel {
-            // Hidden harness panels often keep a stale frame; use the tab height then.
-            let h = panel.isVisible ? panel.frame.height : PanelTabs.height(for: .stacker)
+        if compose {
+            // Hidden (or rendered without showing): use the shared height then.
+            let h = isOpen ? (window?.frame.height ?? 0) : PanelTabs.height()
             adaptLettersHeight(panelHeight: max(h, minimumHeight))
         }
-        panel?.invalidateShadow()
-    }
-
-    // MARK: Position
-
-    @objc private func panelMoved(_ note: Notification) {
-        guard let panel = panel else { return }
-        PanelTabs.save(panel, key: Self.originKey)
+        if isOpen { window?.invalidateShadow() }
     }
 }

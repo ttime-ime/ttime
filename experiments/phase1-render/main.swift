@@ -242,7 +242,7 @@ final class App: NSObject, NSApplicationDelegate {
         print("RAIL_W=\(t.railWidth) STACKER_GAP_X=\(t.stackerGapX) STACKER_GAP_Y=\(t.stackerGapY)")
         print("STACKER_CELL=\(Int(t.stackerCell.width))x\(Int(t.stackerCell.height)) SYMBOLS_CELL=\(Int(t.symbolsCell.width))x\(Int(t.symbolsCell.height)) CELL_RADIUS=\(t.cellRadius)")
         print("ROOT_SPACING=\(t.rootSpacing) SECTION_SPACING=\(t.sectionSpacing) ACTION_H=\(t.actionButtonHeight)")
-        print("TAB_HEIGHTS symbols=\(PanelTabs.height(for: .symbols)) stacker=\(PanelTabs.height(for: .stacker)) dictionary=\(PanelTabs.height(for: .dictionary))")
+        print("NAVIGATOR_HEIGHT \(PanelTabs.height())")
         print("UI_FONT=\(nunito.fontName) family=\(nunito.familyName ?? "?")")
         print("DELTA_NATURAL_STACKER phase3=\(1092) phase36=\(Int(gum.natural)) saved=\(1092 - Int(gum.natural))")
 

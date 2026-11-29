@@ -43,83 +43,66 @@ enum PanelTabs {
     /// Where the navigator sits; shared, so opening any tab puts it in the same place.
     static let originKey = "NavigatorTopLeft"
 
-    private static let heightKey = "NavigatorHeight"
+    /// The one height every tab shares, as the user last left it.
+    private static let heightKey = "NavigatorHeight.shared"
+    /// Before tabs shared one size, each remembered its own; the Stacker's was the
+    /// one people sized, so it seeds the shared height.
+    private static let legacyStackerHeightKey = "NavigatorHeight.1"
 
     /// Visible height available for a floating panel on the main screen.
     static func availableHeight(on screen: NSScreen? = NSScreen.main) -> CGFloat {
         (screen ?? NSScreen.screens.first)?.visibleFrame.height ?? 900
     }
 
-    private static func heightKey(for tab: PanelTab) -> String {
-        Theme.current.usesComposeLayout ? "\(heightKey).\(tab.rawValue)" : heightKey
+    /// The shortest the window may be: tall enough for every tab to be usable (the
+    /// Stacker's composition and a few rows of letters, as a rule).
+    static func minimumHeight() -> CGFloat {
+        if let m = cachedMinimum { return m }
+        let pages: [NavigatorPage] = [SymbolsPanel.shared, StackerPanel.shared, DictionaryPanel.shared]
+        let m = ceil(pages.map(\.pageMinimumHeight).max() ?? 360)
+        cachedMinimum = m
+        return m
     }
+    private static var cachedMinimum: CGFloat?
+    /// The tabs were rebuilt (a style change): measure again.
+    static func forgetMeasurements() { cachedMinimum = nil }
 
-    /// Natural content height for a tab (each tab is independent in compose themes).
-    static func naturalHeight(for tab: PanelTab) -> CGFloat {
-        switch tab {
-        case .stacker: return StackerPanel.shared.naturalHeight
-        case .symbols: return SymbolsPanel.shared.naturalHeight
-        case .dictionary:
-            let screen = availableHeight()
-            return min(640, max(420, screen - 80))
-        }
-    }
-
-    static func minimumHeight(for tab: PanelTab) -> CGFloat {
-        switch tab {
-        case .stacker:
-            return Theme.current.usesComposeLayout
-                ? StackerPanel.shared.minimumHeight : StackerPanel.shared.naturalHeight
-        case .symbols:
-            return Theme.current.usesComposeLayout
-                ? min(SymbolsPanel.shared.naturalHeight, 360) : StackerPanel.shared.naturalHeight
-        case .dictionary:
-            return Theme.current.usesComposeLayout ? 360 : StackerPanel.shared.naturalHeight
-        }
-    }
-
-    /// Height for a tab: remembered user size when present, else that tab's natural
-    /// height, clamped to the screen. Compose themes no longer force Stacker's tall size
-    /// onto Symbols and Dictionary.
-    static func height(for tab: PanelTab = .stacker) -> CGFloat {
-        let floor = minimumHeight(for: tab)
-        let remembered =
-            dragging?.tab == tab
-            ? dragging!.height
-            : CGFloat(UserDefaults.standard.double(forKey: heightKey(for: tab)))
-        let natural = naturalHeight(for: tab)
+    /// The window's height, the same for every tab: the user's size when there is
+    /// one, else the Stacker's natural height (the tallest tab), clamped to the screen.
+    static func height() -> CGFloat {
+        let floor = minimumHeight()
+        var remembered = dragging ?? CGFloat(UserDefaults.standard.double(forKey: heightKey))
+        if remembered <= 0 { remembered = CGFloat(UserDefaults.standard.double(forKey: legacyStackerHeightKey)) }
         let screen = availableHeight()
-        // First time: tall enough for the answer and a good part of the letters (which scroll),
-        // not the whole alphabet; the user's own size is remembered afterwards.
-        let ideal = remembered > 0 ? remembered : min(natural, screen - 24, 780)
+        // First time: tall enough for the answer and a good part of the letters (which
+        // scroll), not the whole alphabet; the user's own size is remembered afterwards.
+        let ideal = remembered > 0 ? remembered : min(StackerPanel.shared.naturalHeight, screen - 24, 780)
         return min(max(ideal, floor), max(floor, screen - 16))
     }
 
     /// The height being dragged to; written to the defaults once, when the mouse is released.
-    private static var dragging: (tab: PanelTab, height: CGFloat)?
+    private static var dragging: CGFloat?
 
     /// Called when a resize drag ends: remembers the height.
     static func commitDrag() {
         guard let d = dragging else { return }
-        UserDefaults.standard.set(Double(d.height), forKey: heightKey(for: d.tab))
+        UserDefaults.standard.set(Double(d), forKey: heightKey)
         dragging = nil
     }
 
     /// The size the window takes for a drag to `wanted`: the width is fixed.
-    static func proposed(_ wanted: NSSize, tab: PanelTab = .stacker) -> NSSize {
-        let floor = minimumHeight(for: tab)
+    static func proposed(_ wanted: NSSize) -> NSSize {
+        let floor = minimumHeight()
         let screen = availableHeight()
         let h = min(max(wanted.height, floor), min(1400, max(floor, screen - 16)))
-        dragging = (tab, h)
+        dragging = h
         return NSSize(width: width, height: h)
     }
 
     /// The same title, tabs and close button on every panel.
-    static func makeHeader(selected: PanelTab, panel: @escaping () -> NSPanel?, close: @escaping () -> Void)
-        -> NSStackView
-    {
+    static func makeHeader(selected: PanelTab, close: @escaping () -> Void) -> NSStackView {
         let t = Theme.current
-        let tabs = makeBar(selected: selected, panel: panel)
+        let tabs = makeBar(selected: selected)
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
         let closeButton = BubbleButton(
@@ -172,7 +155,7 @@ enum PanelTabs {
 
     /// The pills at the top of a panel. Custom, not NSSegmentedControl: these
     /// panels never become key, and native controls draw their selection grey then.
-    static func makeBar(selected: PanelTab, panel: @escaping () -> NSPanel?) -> NSStackView {
+    static func makeBar(selected: PanelTab) -> NSStackView {
         let bar = TabBar()
         var buttons: [NSView] = []
         for tab in PanelTab.allCases {
@@ -182,7 +165,7 @@ enum PanelTabs {
                 label: "\(tab.title) tab"
             ) {
                 guard tab != selected else { return }
-                show(tab, from: panel())
+                Navigator.shared.show(tab)
             }
             b.filled = tab == selected
             let t = Theme.current
@@ -202,62 +185,7 @@ enum PanelTabs {
         return bar
     }
 
-    /// Shows `tab` so that its tab bar sits exactly where the current panel's did:
-    /// the panels differ in size and in where the bar is inside them, so matching the
-    /// windows' corners would make the tabs jump under the pointer.
-    static func show(_ tab: PanelTab, from panel: NSPanel?) {
-        let topLeft = panel.map { NSPoint(x: $0.frame.minX, y: $0.frame.maxY) }
-        let anchor = tabBarOrigin(in: panel)
-        if tab != .symbols { SymbolsPanel.shared.close() }
-        if tab != .stacker { StackerPanel.shared.close() }
-        if tab != .dictionary { DictionaryPanel.shared.close() }
-        let target: NSPanel?
-        switch tab {
-        case .symbols:
-            SymbolsPanel.shared.open(topLeft: topLeft)
-            target = SymbolsPanel.shared.window
-        case .stacker:
-            StackerPanel.shared.open(topLeft: topLeft)
-            target = StackerPanel.shared.window
-        case .dictionary:
-            DictionaryPanel.shared.open(topLeft: topLeft)
-            target = DictionaryPanel.shared.window
-        }
-        if let anchor = anchor, let target = target, let now = tabBarOrigin(in: target) {
-            var f = target.frame
-            f.origin.x += anchor.x - now.x
-            f.origin.y += anchor.y - now.y
-            target.setFrame(fit(f), display: true)
-            target.invalidateShadow()
-        }
-    }
-
-    /// The screen position of a panel's tab bar (its top-left corner), if it has one.
-    static func tabBarOrigin(in panel: NSPanel?) -> NSPoint? {
-        guard let panel = panel, let content = panel.contentView else { return nil }
-        content.layoutSubtreeIfNeeded()
-        func find(_ v: NSView) -> TabBar? {
-            if let b = v as? TabBar { return b }
-            for s in v.subviews { if let b = find(s) { return b } }
-            return nil
-        }
-        guard let bar = find(content) else { return nil }
-        let r = panel.convertToScreen(bar.convert(bar.bounds, to: nil))
-        return NSPoint(x: r.minX, y: r.maxY)
-    }
-
-    /// The Tab key: the next panel.
-    static func cycle(from tab: PanelTab, panel: NSPanel?) {
-        let all = PanelTab.allCases
-        show(all[(tab.rawValue + 1) % all.count], from: panel)
-    }
-
     // MARK: Position
-
-    /// Fits a panel to the navigator's size for `tab`, keeping its top-left corner.
-    static func fit(toNavigator panel: NSPanel, tab: PanelTab = .stacker) {
-        setSize(panel, NSSize(width: width, height: height(for: tab)))
-    }
 
     /// The top-left is what is remembered: a window grows and shrinks downwards.
     static func topLeft(of panel: NSPanel) -> NSPoint { NSPoint(x: panel.frame.minX, y: panel.frame.maxY) }

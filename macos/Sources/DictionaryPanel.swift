@@ -8,57 +8,6 @@ private final class PassiveWebView: WKWebView, OwnsMouse {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// A panel that can take the keyboard when you click into the page (to type in
-/// the site's search box), without activating T-Time's own application, so the
-/// document's application stays frontmost.
-private final class KeyablePanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-
-    /// Escape closes; Tab switches panels. Both are taken here before the page
-    /// (which would otherwise steal Tab for its own focus cycle).
-    var onEscape: (() -> Void)?
-    var onTab: (() -> Void)?
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown {
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if flags.isEmpty || flags == .shift {
-                if event.keyCode == 53, let onEscape = onEscape {
-                    onEscape()
-                    return
-                }
-                if event.keyCode == 48, let onTab = onTab {
-                    onTab()
-                    return
-                }
-            }
-        }
-        super.sendEvent(event)
-    }
-
-    /// T-Time has no menu bar, so nothing maps Command+V and friends to the
-    /// editing actions; do it here, for the page's focused field.
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard flags.contains(.command), !flags.contains(.option), !flags.contains(.control),
-            let key = event.charactersIgnoringModifiers?.lowercased()
-        else {
-            return super.performKeyEquivalent(with: event)
-        }
-        let action: Selector?
-        switch (key, flags.contains(.shift)) {
-        case ("v", false): action = #selector(NSText.paste(_:))
-        case ("c", false): action = #selector(NSText.copy(_:))
-        case ("x", false): action = #selector(NSText.cut(_:))
-        case ("a", false): action = #selector(NSText.selectAll(_:))
-        case ("z", false): action = Selector(("undo:"))
-        case ("z", true): action = Selector(("redo:"))
-        default: action = nil
-        }
-        if let action = action, NSApp.sendAction(action, to: nil, from: self) { return true }
-        return super.performKeyEquivalent(with: event)
-    }
-}
-
 /// The dictionary tab: Christian Steinert's Tibetan-English dictionary. By default
 /// T-Time draws entries itself from the site's API (DictionaryNative.swift); with
 /// `Prefs.dictionaryWebsite` it shows the website instead. Nothing from it is
@@ -70,85 +19,62 @@ private final class KeyablePanel: NSPanel {
 /// window (scrolling, menus, dragging and the search box all work, and T-Time's
 /// EWTS typing applies in the box). Click back into the document, or close the
 /// panel, and the document's application has the keyboard again.
-final class DictionaryPanel: NSObject, WKNavigationDelegate {
+final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
     static var shared = DictionaryPanel()
 
+    /// Builds the tab again (style or website setting changed); the Navigator shows
+    /// the new one if it is on show.
     static func rebuild() {
-        let old = shared
-        let wasOpen = old.isOpen
-        let tl = old.panel.map { PanelTabs.topLeft(of: $0) }
-        old.pendingClose?.cancel()
-        old.panel?.orderOut(nil)
         let new = DictionaryPanel()
-        new.currentContext = old.currentContext
+        new.currentContext = shared.currentContext
         shared = new
-        if wasOpen { new.open(topLeft: tl) }
+        Navigator.shared.reload(.dictionary)
     }
 
     /// The document text around the caret now; set by the active controller.
     var currentContext: (() -> DictionaryContext)?
 
-    private static let originKey = PanelTabs.originKey
-
-    private var panel: NSPanel?
-    private var pendingClose: DispatchWorkItem?
+    private var page: NSView?
     private var web: PassiveWebView?
     private var native: DictionaryNativeView?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private var loadedTerm = ""
     private var lastURL: URL?
     private var pageReady = false
-    /// Whether you have clicked into the page since it opened. Then it stays until you
-    /// close it (Esc, the close button, or the shortcut) instead of going when the
-    /// document loses focus: you were reading it, not typing in the document.
-    private var engaged = false
 
-    var isOpen: Bool { panel?.isVisible ?? false }
-    var window: NSPanel? { panel }
+    /// Whether this is the tab on show in the Navigator.
+    var isOpen: Bool { Navigator.shared.isShowing(.dictionary) }
+    var window: NSPanel? { Navigator.shared.window }
     /// Whether the page, not the document, has the keyboard.
-    var hasKeyboard: Bool { panel?.isKeyWindow ?? false }
+    var hasKeyboard: Bool { isOpen && Navigator.shared.hasKeyboard }
 
     // MARK: Showing
 
-    func open(topLeft: NSPoint? = nil) {
-        pendingClose?.cancel()
-        if !isOpen { engaged = false }
-        let panel = ensurePanel()
-        PanelTabs.fit(toNavigator: panel, tab: .dictionary)
-        if !panel.isVisible { PanelTabs.place(panel, key: Self.originKey, topLeft: topLeft) }
-        // Show the chrome first; look up on the next turn so Tab switching stays snappy.
-        panel.orderFrontRegardless()
-        panel.invalidateShadow()
+    func open(topLeft: NSPoint? = nil) { Navigator.shared.show(.dictionary, topLeft: topLeft) }
+
+    func pageView() -> NSView { ensurePage() }
+
+    func pageWillShow(height: CGFloat) {
+        // Show the window first; look up on the next turn so switching tabs stays snappy.
         let context = currentContext?() ?? .empty
         DispatchQueue.main.async { [weak self] in
             if let native = self?.native { native.lookUp(context) } else { self?.lookUp(context.term) }
         }
     }
 
-    func close() {
-        pendingClose?.cancel()
-        guard let panel = panel else { return }
-        // If the page had the keyboard, give it back to the document's application.
-        let host = panel.isKeyWindow ? NSWorkspace.shared.frontmostApplication : nil
-        panel.orderOut(nil)
-        host?.activate(options: [])
-    }
+    func pageDidResize(height: CGFloat) {}
+
+    var pageMinimumHeight: CGFloat { 360 }
+
+    func close() { if isOpen { Navigator.shared.close() } }
 
     func toggle() { isOpen ? close() : open() }
 
-    func scheduleClose() {
-        guard isOpen, !engaged else { return }
-        pendingClose?.cancel()
-        // Not while you are using the page: the document lost the keyboard to it.
-        let work = DispatchWorkItem { [weak self] in
-            guard let self = self, self.panel?.isKeyWindow != true else { return }
-            self.panel?.orderOut(nil)
-        }
-        pendingClose = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
-    }
+    /// Closes shortly after the document loses focus, unless you are reading it
+    /// (see `Navigator.scheduleClose`).
+    func scheduleClose() { if isOpen { Navigator.shared.scheduleClose() } }
 
-    func cancelClose() { pendingClose?.cancel() }
+    func cancelClose() { Navigator.shared.cancelClose() }
 
     // MARK: Keys
 
@@ -156,14 +82,14 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
     /// the document.
     func handle(_ key: KeyInput) -> Bool {
         guard isOpen else { return false }
-        // The page has the keyboard (Tab moves in it; Esc is taken by the panel itself).
-        if panel?.isKeyWindow == true { return false }
+        // The page has the keyboard (Tab moves in it; Esc is taken by the window itself).
+        if hasKeyboard { return false }
         switch key {
         case .escape:
             close()
             return true
         case .tab:
-            PanelTabs.cycle(from: .dictionary, panel: panel)
+            Navigator.shared.cycle()
             return true
         default:
             return false
@@ -179,7 +105,7 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
         let js: String
         switch event.keyCode {
         case 48:
-            // Tab is handled in KeyablePanel.sendEvent (before the page steals it).
+            // Tab is handled in NavigatorWindow.sendEvent (before the page steals it).
             // Swallow a duplicate IMK delivery without cycling again.
             return true
         case 51: js = "document.execCommand('delete')"
@@ -289,11 +215,14 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
 
     // MARK: Building
 
-    private func ensurePanel() -> NSPanel {
-        if let panel = panel { return panel }
+    /// The tab's content, built once: header and the entry view (or the website).
+    private func ensurePage() -> NSView {
+        if let page = page { return page }
         let t = Theme.current
-        let page: NSView = Prefs.dictionaryWebsite ? makeWebView(t) : makeNativeView()
-        return makePanel(page, t)
+        let body: NSView = Prefs.dictionaryWebsite ? makeWebView(t) : makeNativeView()
+        let page = makePage(body, t)
+        self.page = page
+        return page
     }
 
     private func makeNativeView() -> NSView {
@@ -410,11 +339,9 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
         return web
     }
 
-    private func makePanel(_ page: NSView, _ t: Theme) -> NSPanel {
-        // The same title, tabs and close button as the other panels.
-        let header = PanelTabs.makeHeader(selected: .dictionary, panel: { [weak self] in self?.panel }) { [weak self] in
-            self?.close()
-        }
+    private func makePage(_ page: NSView, _ t: Theme) -> NSView {
+        // The same title, tabs and close button as the other tabs.
+        let header = PanelTabs.makeHeader(selected: .dictionary) { Navigator.shared.close() }
 
         statusLabel.font = t.bubblegum ? BubblegumFonts.ui(10, weight: .medium) : NSFont.systemFont(ofSize: 10)
         statusLabel.textColor = t.mutedText
@@ -443,11 +370,6 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
         }
 
         let container = DraggableView()
-        container.wantsLayer = true
-        container.layer?.backgroundColor = container.resolved(t.paper)
-        container.layer?.cornerRadius = t.panelRadius
-        container.layer?.borderWidth = t.panelBorder
-        container.layer?.borderColor = container.resolved(t.panelBorderColor)
         container.addSubview(root)
         NSLayoutConstraint.activate([
             root.leadingAnchor.constraint(equalTo: container.leadingAnchor),
@@ -456,46 +378,6 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
             root.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             page.heightAnchor.constraint(greaterThanOrEqualToConstant: 200),
         ])
-        let grip = ResizeGrip()
-        grip.constrain = { wanted in PanelTabs.proposed(wanted, tab: .dictionary) }
-        container.addSubview(grip)
-        NSLayoutConstraint.activate([
-            grip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -9),
-            grip.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -9),
-        ])
-
-        let panel = KeyablePanel(
-            contentRect: NSRect(origin: .zero, size: NSSize(width: PanelTabs.width, height: 560)),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: false)
-        panel.contentView = container
-        panel.onEscape = { [weak self] in self?.close() }
-        panel.onTab = { [weak self] in PanelTabs.cycle(from: .dictionary, panel: self?.panel) }
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isMovableByWindowBackground = false  // the header and margins drag it; the page is the page's
-        panel.appearance = t.appearance
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.setAccessibilityLabel("T-Time dictionary")
-        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(panelMoved), name: name, object: panel)
-        }
-        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main)
-        { [weak self] _ in
-            self?.engaged = true
-        }
-        self.panel = panel
-        return panel
-    }
-
-    // MARK: Position
-
-    @objc private func panelMoved(_ note: Notification) {
-        guard let panel = panel else { return }
-        PanelTabs.save(panel, key: Self.originKey)
+        return container
     }
 }

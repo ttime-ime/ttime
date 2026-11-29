@@ -107,27 +107,20 @@ private final class BannerView: NSView {
 /// Drag the corner grip to resize: the table gets more or fewer columns, and
 /// narrow enough the window becomes one column with the picture above the table
 /// (the same views, rearranged, as in the stacker).
-final class SymbolsPanel: NSObject {
+final class SymbolsPanel: NSObject, NavigatorPage {
     static var shared = SymbolsPanel()
 
-    /// Builds the window again in the current style, where it was.
+    /// Builds the tab again in the current style (the Navigator shows the new one).
     static func rebuild() {
-        let old = shared
-        let wasOpen = old.isOpen
-        let tl = old.panel.map { PanelTabs.topLeft(of: $0) }
-        old.pendingClose?.cancel()
-        old.panel?.orderOut(nil)
         let new = SymbolsPanel()
-        new.insert = old.insert
+        new.insert = shared.insert
         shared = new
-        if wasOpen { new.open(topLeft: tl) }
     }
 
     let model = SymbolsModel()
     /// Puts text into the focused document; set by the active controller.
     var insert: ((String) -> Void)?
 
-    private static let originKey = PanelTabs.originKey
     private static var cellSize: NSSize { Theme.current.symbolsCell }
     private static var gapX: CGFloat { Theme.current.symbolsGapX }
     private static var gapY: CGFloat { Theme.current.symbolsGapY }
@@ -136,8 +129,6 @@ final class SymbolsPanel: NSObject {
     private static let singleColumnBelow: CGFloat = 800
     private static let bannerWide: CGFloat = 600
 
-    private var panel: NSPanel?
-    private var pendingClose: DispatchWorkItem?
     private var compact = false
     private var columns = 8
     private var tableHeight: CGFloat = 346
@@ -157,27 +148,33 @@ final class SymbolsPanel: NSObject {
     private var scrollWidth: NSLayoutConstraint!
     private var scrollHeight: NSLayoutConstraint!
 
-    var isOpen: Bool { panel?.isVisible ?? false }
-    var window: NSPanel? { panel }
-    var contentView: NSView? { ensurePanel().contentView }
+    /// Whether this is the tab on show in the Navigator.
+    var isOpen: Bool { Navigator.shared.isShowing(.symbols) }
+    var window: NSPanel? { Navigator.shared.window }
+    /// The tab's content, for rendering without showing it.
+    var contentView: NSView? { ensurePage() }
 
     // MARK: Showing
 
-    func open(topLeft: NSPoint? = nil) {
-        pendingClose?.cancel()
-        let panel = ensurePanel()
-        let h = PanelTabs.height(for: .symbols)
-        PanelTabs.setSize(panel, NSSize(width: PanelTabs.width, height: h))
-        adaptHeight(h)
+    func open(topLeft: NSPoint? = nil) { Navigator.shared.show(.symbols, topLeft: topLeft) }
+
+    func pageView() -> NSView { ensurePage() }
+
+    func pageWillShow(height: CGFloat) {
+        adaptHeight(height)
         refresh()
-        if !panel.isVisible { PanelTabs.place(panel, key: Self.originKey, topLeft: topLeft) }
-        panel.orderFrontRegardless()
-        panel.invalidateShadow()
     }
+
+    func pageDidResize(height: CGFloat) {
+        adaptHeight(height)
+        refresh()
+    }
+
+    var pageMinimumHeight: CGFloat { min(naturalHeight, 360) }
 
     /// Content-tight height: header + banner + grid document + footer (no empty scroll pad).
     var naturalHeight: CGFloat {
-        _ = ensurePanel()
+        _ = ensurePage()
         loadSize()
         applyLayout()
         refresh()
@@ -196,22 +193,13 @@ final class SymbolsPanel: NSObject {
                     + 38 + Theme.current.symbolsBannerHeight + docH + 70 + Theme.current.rootSpacing * 4))
     }
 
-    func close() {
-        pendingClose?.cancel()
-        panel?.orderOut(nil)
-    }
+    func close() { if isOpen { Navigator.shared.close() } }
 
     func toggle() { isOpen ? close() : open() }
 
-    func scheduleClose() {
-        guard isOpen else { return }
-        pendingClose?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.panel?.orderOut(nil) }
-        pendingClose = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
-    }
+    func scheduleClose() { if isOpen { Navigator.shared.scheduleClose() } }
 
-    func cancelClose() { pendingClose?.cancel() }
+    func cancelClose() { Navigator.shared.cancelClose() }
 
     // MARK: Keys
 
@@ -231,7 +219,7 @@ final class SymbolsPanel: NSObject {
         case .up: model.move(-columns)
         case .down: model.move(columns)
         case .tab:
-            PanelTabs.cycle(from: .symbols, panel: panel)
+            Navigator.shared.cycle()
             return true
         case .backspace, .text, .other:
             return false
@@ -251,8 +239,10 @@ final class SymbolsPanel: NSObject {
 
     // MARK: Building
 
-    private func ensurePanel() -> NSPanel {
-        if let panel = panel { return panel }
+    /// The tab's content, built once: header, banner, table and hint, on no
+    /// background of its own (the Navigator's window draws that).
+    private func ensurePage() -> NSView {
+        if let container = container { return container }
         compact = PanelTabs.compact
         loadSize()
 
@@ -287,9 +277,7 @@ final class SymbolsPanel: NSObject {
             aspectFill: fill, accessibilityDescription: artLabel)
 
         // The same title, tabs and close button as the other panels.
-        header = PanelTabs.makeHeader(selected: .symbols, panel: { [weak self] in self?.panel }) { [weak self] in
-            self?.close()
-        }
+        header = PanelTabs.makeHeader(selected: .symbols) { Navigator.shared.close() }
 
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
@@ -324,11 +312,6 @@ final class SymbolsPanel: NSObject {
         GlyphCaptionLayout.warmSymbols(entries: inventory, glyphSize: t.symbolsGlyphSize)
 
         container = DraggableView()
-        container.wantsLayer = true
-        container.layer?.backgroundColor = container.resolved(Theme.current.paper)
-        container.layer?.cornerRadius = Theme.current.panelRadius
-        container.layer?.borderWidth = Theme.current.panelBorder
-        container.layer?.borderColor = container.resolved(Theme.current.panelBorderColor)
         container.addSubview(root)
         // The far edges give way (priority 750) so a window mid-resize never
         // conflicts with controls that have a fixed size.
@@ -341,40 +324,10 @@ final class SymbolsPanel: NSObject {
             root.topAnchor.constraint(equalTo: container.topAnchor),
             trailing, bottom,
         ])
-        let grip = ResizeGrip()
-        grip.constrain = { [weak self] wanted in self?.proposedSize(wanted) ?? wanted }
-        container.addSubview(grip)
-        NSLayoutConstraint.activate([
-            grip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -9),
-            grip.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -9),
-        ])
-
         applyLayout()
         container.layoutSubtreeIfNeeded()
-        var size = container.fittingSize
-        if !compact { size.height = max(size.height, leftColumn.fittingSize.height + 40) }
-
-        let panel = NSPanel(
-            contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: false)
-        panel.contentView = container
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isMovableByWindowBackground = true
-        panel.appearance = Theme.current.appearance
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.setAccessibilityLabel("T-Time symbols")
-        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(panelMoved), name: name, object: panel)
-        }
-        self.panel = panel
         refresh()
-        return panel
+        return container
     }
 
     // MARK: Size
@@ -421,34 +374,22 @@ final class SymbolsPanel: NSObject {
         }
     }
 
-    /// Gives the table whatever height the navigator has left after the rest.
-    /// Brutalist defaults to the document height; extra space only when the user grows the window.
+    /// Gives the table whatever height the window has left after the rest.
     private func adaptHeight(_ height: CGFloat) {
         guard container != nil else { return }
         container.layoutSubtreeIfNeeded()
         let chrome = root.fittingSize.height - scrollHeight.constant
-        let rows = max(1, (model.results.count + columns - 1) / columns)
-        let docH = CGFloat(rows) * (Self.cellSize.height + Self.gapY) - Self.gapY
-        let available = max(140, height - chrome)
-        // Use remaining window space; when that exceeds the document the clip view
-        // simply shows paper below the last row (user-enlarged windows only).
-        tableHeight = Theme.current.usesComposeLayout ? max(docH, available) : available
+        // The window is shared with the other tabs, so the table takes the room left:
+        // it scrolls when it is taller, and shows paper below the last row when shorter.
+        tableHeight = max(140, height - chrome)
         scrollHeight.constant = tableHeight
         container.layoutSubtreeIfNeeded()
-    }
-
-    /// The size the window takes for a drag to `wanted`: only the height changes.
-    private func proposedSize(_ wanted: NSSize) -> NSSize {
-        let size = PanelTabs.proposed(wanted, tab: .symbols)
-        adaptHeight(size.height)
-        refresh()
-        return size
     }
 
     // MARK: Drawing the state
 
     func refresh() {
-        guard panel != nil else { return }
+        guard container != nil else { return }
 
         // The grid is rebuilt: about fifty cells.
         for v in documentView.subviews { v.removeFromSuperview() }
@@ -510,13 +451,6 @@ final class SymbolsPanel: NSObject {
                     .font: metaFont, .foregroundColor: t.secondaryText,
                 ]))
         hintLabel.attributedStringValue = text
-        panel?.invalidateShadow()
-    }
-
-    // MARK: Position
-
-    @objc private func panelMoved(_ note: Notification) {
-        guard let panel = panel else { return }
-        PanelTabs.save(panel, key: Self.originKey)
+        if isOpen { window?.invalidateShadow() }
     }
 }

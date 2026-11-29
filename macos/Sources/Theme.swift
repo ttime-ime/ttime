@@ -289,9 +289,11 @@ struct Theme {
     static func restyleAll() {
         GlyphCaptionLayout.clearCaches()
         Toolbar.shared.rebuild()
+        PanelTabs.forgetMeasurements()
         StackerPanel.rebuild()
         SymbolsPanel.rebuild()
         DictionaryPanel.rebuild()
+        Navigator.rebuild()
     }
 
     private static var observing = false
