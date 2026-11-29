@@ -2,6 +2,7 @@
 
 #include "lexicon_host.h"
 #include "mode_toolbar.h"
+#include "panel_theme.h"
 #include "prefs.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
@@ -58,6 +59,8 @@ static void start_component(void) {
         symbols_panel_ensure();
         stacker_panel_ensure();
         mode_toolbar_ensure();
+        /* Preferences writes the same ini from another process; pick up style. */
+        panel_theme_watch_prefs();
     }
 
     ibus_init();

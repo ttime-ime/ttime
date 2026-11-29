@@ -17,6 +17,9 @@ void stacker_panel_toggle(IBusEngine *engine, int caret_x, int caret_y);
 
 void stacker_panel_hide(void);
 
+/* Picture, colours and section names for the current look. */
+void stacker_panel_restyle(void);
+
 /* Queued insert for Wayland focus-return, for `engine` only (see the Symbols
  * panel); caller g_free's. */
 char *stacker_panel_take_queued_insert(IBusEngine *engine);

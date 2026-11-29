@@ -1,6 +1,7 @@
 #include "dictionary_panel.h"
 
 #include "navigator.h"
+#include "panel_theme.h"
 #include "ttime.h"
 
 #include <string.h>
@@ -8,29 +9,28 @@
 #include <gtk/gtk.h>
 #include <json-glib/json-glib.h>
 #include <libsoup/soup.h>
+#include <webkit/webkit.h>
 
-/* Fonts for Tibetan, best first; whichever is installed draws it. */
-#define TIBETAN_FONTS "Noto Serif Tibetan, Jomolhari, Tibetan Machine Uni, Noto Sans Tibetan, serif"
+/* Dictionary tab: shared dictionary.html in WebKitGTK, Steinert via libsoup,
+ * personal lexicon via ttime_user_* (SQLite under ~/.local/share/ttime/). */
 
 static struct {
     gboolean inited;
     GtkWidget *page;
-    GtkWidget *query; /* the search line (typed through the engine) */
     GtkWidget *spinner;
-    GtkWidget *view; /* GtkTextView, read-only */
-    GtkTextBuffer *buf;
-    GString *typed;
+    WebKitWebView *web;
+    gboolean page_ready;
+    char *pending_message;
     SoupSession *session;
     GCancellable *cancel;
     guint generation;
     gboolean showed_something;
-    /* The last entry, to draw again with every dictionary. */
-    char *entry_json;
-    char *entry_term;
-    char *entry_key;
-    /* Answers seen while the engine runs (no disk). */
-    GHashTable *picks;   /* check body -> GINT_TO_POINTER(index + 1), 0 for none */
-    GHashTable *entries; /* key -> ttime-core entry JSON */
+    char *last_key;
+    char *last_term;
+    char *html_path; /* dictionary.html on disk; the style is added when we load it */
+    /* Raw Steinert API bodies (before compose). */
+    GHashTable *picks;   /* check body -> GINT_TO_POINTER(index + 1) */
+    GHashTable *entries; /* key -> raw API JSON */
 } g;
 
 static char *take(char *p) {
@@ -39,126 +39,144 @@ static char *take(char *p) {
     return s;
 }
 
-/* ---- Drawing ---- */
-
-static void insert_with(GtkTextIter *at, const char *text, const char *tag) {
-    gtk_text_buffer_insert_with_tags_by_name(g.buf, at, text, -1, tag, NULL);
+static char *json_escape(const char *s) {
+    GString *out = g_string_new("\"");
+    for (const unsigned char *p = (const unsigned char *)(s ? s : ""); *p; p++) {
+        switch (*p) {
+        case '"':
+            g_string_append(out, "\\\"");
+            break;
+        case '\\':
+            g_string_append(out, "\\\\");
+            break;
+        case '\n':
+            g_string_append(out, "\\n");
+            break;
+        case '\r':
+            g_string_append(out, "\\r");
+            break;
+        case '\t':
+            g_string_append(out, "\\t");
+            break;
+        default:
+            if (*p < 0x20)
+                g_string_append_printf(out, "\\u%04x", *p);
+            else
+                g_string_append_c(out, (char)*p);
+        }
+    }
+    g_string_append_c(out, '"');
+    return g_string_free(out, FALSE);
 }
 
-/* A link: Tibetan to look up (wylie), the website (url), or "more". */
-static void insert_link(GtkTextIter *at, const char *text, const char *style, const char *key,
-                        const char *value) {
-    GtkTextTag *t = gtk_text_buffer_create_tag(g.buf, NULL, NULL);
-    g_object_set_data_full(G_OBJECT(t), key, g_strdup(value), g_free);
-    gtk_text_buffer_insert_with_tags(
-        g.buf, at, text, -1, t,
-        gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(g.buf), style), NULL);
+static void open_lexicon(void) {
+    char *dir = g_build_filename(g_get_user_data_dir(), "ttime", NULL);
+    g_mkdir_with_parents(dir, 0755);
+    char *path = g_build_filename(dir, "user-lexicon.sqlite", NULL);
+    ttime_user_lexicon_open(path);
+    g_free(path);
+    g_free(dir);
 }
 
-static void draw_message(const char *text) {
-    GtkTextIter at;
-    gtk_text_buffer_set_text(g.buf, "", -1);
-    gtk_text_buffer_get_end_iter(g.buf, &at);
-    insert_with(&at, text, "note");
+static char *find_dictionary_html(void) {
+    /* Prefer installed share, then build tree next to the engine, then source assets. */
+    const char *home = g_get_home_dir();
+    char *candidates[] = {
+        g_build_filename(home, ".local", "share", "ttime", "dictionary", "dictionary.html", NULL),
+        g_strdup("/usr/share/ttime/dictionary/dictionary.html"),
+        g_build_filename(g_get_current_dir(), "build", "linux", "dictionary", "dictionary.html",
+                         NULL),
+        g_build_filename(g_get_current_dir(), "assets", "dictionary", "dictionary.html", NULL),
+        NULL,
+    };
+    char *found = NULL;
+    for (int i = 0; candidates[i]; i++) {
+        if (!found && g_file_test(candidates[i], G_FILE_TEST_IS_REGULAR)) found = g_strdup(candidates[i]);
+        g_free(candidates[i]);
+    }
+    return found;
 }
 
-static void draw_headword(GtkTextIter *at, const char *term, const char *key) {
-    insert_with(at, term, "headword");
-    insert_with(at, "   ", "key");
-    insert_with(at, key, "key");
-    insert_with(at, "\n", "key");
-}
-
-static void draw_site_link(GtkTextIter *at, const char *text, const char *term) {
-    char *url = take(ttime_dictionary_url(term));
-    if (url[0]) insert_link(at, text, "link", "url", url);
-    g_free(url);
-}
-
-static void draw_entry(gboolean all) {
-    gtk_text_buffer_set_text(g.buf, "", -1);
-    GtkTextIter at;
-    gtk_text_buffer_get_end_iter(g.buf, &at);
-    draw_headword(&at, g.entry_term, g.entry_key);
-
-    JsonParser *parser = json_parser_new();
-    if (!json_parser_load_from_data(parser, g.entry_json, -1, NULL)) {
-        g_object_unref(parser);
+static void post_to_page(const char *json) {
+    if (!g.web) return;
+    if (!g.page_ready) {
+        g_free(g.pending_message);
+        g.pending_message = g_strdup(json);
         return;
     }
-    JsonObject *entry = json_node_get_object(json_parser_get_root(parser));
-    JsonArray *sections = json_object_get_array_member(entry, "sections");
-    const guint n = sections ? json_array_get_length(sections) : 0;
-    const guint shown =
-        all ? n : MIN(n, (guint)json_object_get_int_member_with_default(entry, "shownAtFirst", 8));
-    for (guint i = 0; i < shown; i++) {
-        JsonObject *sec = json_array_get_object_element(sections, i);
-        insert_with(&at, json_object_get_string_member_with_default(sec, "title", ""), "heading");
-        insert_with(&at, "\n", "body");
-        if (g_strcmp0(json_object_get_string_member_with_default(sec, "kind", ""), "scan") == 0) {
-            insert_with(&at, "A scanned page. ", "note");
-            draw_site_link(&at, "See it on the website", g.entry_term);
-            insert_with(&at, "\n", "body");
-            continue;
-        }
-        JsonArray *senses = json_object_get_array_member(sec, "senses");
-        const guint ns = senses ? json_array_get_length(senses) : 0;
-        for (guint s = 0; s < ns; s++) {
-            if (ns > 1) {
-                char *num = g_strdup_printf("%u. ", s + 1);
-                insert_with(&at, num, "number");
-                g_free(num);
-            }
-            JsonArray *segs = json_array_get_array_element(senses, s);
-            const guint nseg = segs ? json_array_get_length(segs) : 0;
-            for (guint k = 0; k < nseg; k++) {
-                JsonObject *seg = json_array_get_object_element(segs, k);
-                if (json_object_has_member(seg, "tibetan")) {
-                    insert_link(&at, json_object_get_string_member(seg, "tibetan"), "tibetan",
-                                "wylie",
-                                json_object_get_string_member_with_default(seg, "wylie", ""));
-                } else if (json_object_has_member(seg, "label")) {
-                    char *up = g_utf8_strup(json_object_get_string_member(seg, "label"), -1);
-                    insert_with(&at, up, "label");
-                    insert_with(&at, "  ", "body");
-                    g_free(up);
-                } else {
-                    insert_with(&at, json_object_get_string_member_with_default(seg, "text", ""),
-                                "body");
-                }
-            }
-            insert_with(&at, "\n", "body");
-        }
-    }
-    if (shown < n) {
-        char *more = g_strdup_printf("\n%u more %s\n", n - shown,
-                                     n - shown == 1 ? "dictionary" : "dictionaries");
-        insert_link(&at, more, "link", "more", "1");
-        g_free(more);
-    }
-    insert_with(&at,
-                "\nFrom Christian Steinert’s Tibetan–English dictionary; each "
-                "dictionary’s text belongs to its author. ",
-                "credit");
-    draw_site_link(&at, "Open this entry on the website", g.entry_term);
-    g_object_unref(parser);
-
-    GtkTextIter start;
-    gtk_text_buffer_get_start_iter(g.buf, &start);
-    if (!all) gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(g.view), &start, 0, FALSE, 0, 0);
+    char *esc = json_escape(json);
+    char *js = g_strdup_printf("window.ttimeShow && window.ttimeShow(JSON.parse(%s))", esc);
+    g_free(esc);
+    webkit_web_view_evaluate_javascript(g.web, js, -1, NULL, NULL, NULL, NULL, NULL);
+    g_free(js);
 }
 
-static void show_query(const char *text) {
-    gtk_label_set_text(GTK_LABEL(g.query), text && text[0] ? text : "");
+static char *compose_message(const char *type, const char *term, const char *key,
+                             const char *entry_json, gboolean can_add) {
+    char *site = take(ttime_dictionary_url(term && term[0] ? term : ""));
+    if (!site[0]) {
+        g_free(site);
+        site = take(ttime_dictionary_site());
+    }
+    char *t = json_escape(term ? term : "");
+    char *k = json_escape(key ? key : "");
+    char *s = json_escape(site);
+    GString *m = g_string_new(NULL);
+    g_string_printf(m,
+                    "{\"type\":\"%s\",\"term\":%s,\"key\":%s,\"site\":%s,\"canAddUserEntry\":%s",
+                    type, t, k, s, can_add ? "true" : "false");
+    if (entry_json && entry_json[0]) g_string_append_printf(m, ",\"entry\":%s", entry_json);
+    g_string_append_c(m, '}');
+    g_free(t);
+    g_free(k);
+    g_free(s);
+    g_free(site);
+    return g_string_free(m, FALSE);
 }
 
-/* ---- Looking up ---- */
+static char *not_found_or_user(const char *term, const char *key) {
+    char *composed = take(ttime_dictionary_compose_json(NULL, key, term));
+    if (ttime_dictionary_has_content(NULL, key)) {
+        char *msg = compose_message("entry", term, key, composed, FALSE);
+        g_free(composed);
+        return msg;
+    }
+    g_free(composed);
+    return compose_message("notFound", term, key, NULL, TRUE);
+}
+
+static char *recompose(void) {
+    if (!g.last_key || !g.last_key[0]) return g_strdup("{\"type\":\"empty\"}");
+    const char *raw = g_hash_table_lookup(g.entries, g.last_key);
+    if (!ttime_dictionary_has_content(raw, g.last_key)) {
+        return compose_message("notFound", g.last_term, g.last_key, NULL, TRUE);
+    }
+    char *composed = take(ttime_dictionary_compose_json(raw, g.last_key, g.last_term ? g.last_term : ""));
+    gboolean can_add = TRUE;
+    JsonParser *p = json_parser_new();
+    if (json_parser_load_from_data(p, composed, -1, NULL)) {
+        JsonObject *o = json_node_get_object(json_parser_get_root(p));
+        can_add = json_object_get_boolean_member_with_default(o, "canAddUserEntry", TRUE);
+    }
+    g_object_unref(p);
+    char *msg = compose_message("entry", g.last_term, g.last_key, composed, can_add);
+    g_free(composed);
+    return msg;
+}
+
+static void remember_headword(const char *term, const char *key) {
+    if (!key || !key[0]) return;
+    g_free(g.last_key);
+    g_free(g.last_term);
+    g.last_key = g_strdup(key);
+    g.last_term = g_strdup(term ? term : "");
+}
 
 typedef struct {
     guint generation;
     char *check_body;
     char *user_agent;
-    JsonArray *candidates; /* owned ref */
+    JsonArray *candidates;
     JsonParser *parser;
 } Lookup;
 
@@ -169,40 +187,24 @@ static void lookup_free(Lookup *l) {
     g_free(l);
 }
 
-static void finish(Lookup *l, const char *message) {
+static void finish(Lookup *l, const char *message_json) {
     if (l->generation == g.generation) {
         gtk_spinner_stop(GTK_SPINNER(g.spinner));
-        if (message) draw_message(message);
+        if (message_json) post_to_page(message_json);
     }
     lookup_free(l);
 }
 
-static void show_entry(Lookup *l, JsonObject *cand, const char *entry_json) {
+static void show_page_message(Lookup *l, const char *json) {
+    JsonParser *p = json_parser_new();
+    if (json_parser_load_from_data(p, json, -1, NULL)) {
+        JsonObject *o = json_node_get_object(json_parser_get_root(p));
+        remember_headword(json_object_get_string_member_with_default(o, "term", ""),
+                          json_object_get_string_member_with_default(o, "key", ""));
+    }
+    g_object_unref(p);
     gtk_spinner_stop(GTK_SPINNER(g.spinner));
-    g_free(g.entry_json);
-    g_free(g.entry_term);
-    g_free(g.entry_key);
-    g.entry_json = g_strdup(entry_json);
-    g.entry_term = g_strdup(json_object_get_string_member_with_default(cand, "term", ""));
-    g.entry_key = g_strdup(json_object_get_string_member_with_default(cand, "key", ""));
-    show_query(g.entry_key);
-    g_string_assign(g.typed, g.entry_key);
-    draw_entry(FALSE);
-    lookup_free(l);
-}
-
-static void show_not_found(Lookup *l, JsonObject *cand) {
-    gtk_spinner_stop(GTK_SPINNER(g.spinner));
-    const char *term = json_object_get_string_member_with_default(cand, "term", "");
-    const char *key = json_object_get_string_member_with_default(cand, "key", "");
-    show_query(key);
-    g_string_assign(g.typed, key);
-    gtk_text_buffer_set_text(g.buf, "", -1);
-    GtkTextIter at;
-    gtk_text_buffer_get_end_iter(g.buf, &at);
-    draw_headword(&at, term, key);
-    insert_with(&at, "\nNo entry in the dictionary for this word.\n", "note");
-    draw_site_link(&at, "Search the dictionary website", term);
+    post_to_page(json);
     lookup_free(l);
 }
 
@@ -211,16 +213,51 @@ static void on_entry_answer(GObject *source, GAsyncResult *res, gpointer data);
 static void fetch_entry(Lookup *l, int index) {
     JsonObject *cand = json_array_get_object_element(l->candidates, (guint)index);
     const char *key = json_object_get_string_member_with_default(cand, "key", "");
+    const char *term = json_object_get_string_member_with_default(cand, "term", "");
     const char *cached = g_hash_table_lookup(g.entries, key);
     if (cached) {
-        show_entry(l, cand, cached);
+        char *composed = take(ttime_dictionary_compose_json(cached, key, term));
+        gboolean can_add = TRUE;
+        JsonParser *p = json_parser_new();
+        if (json_parser_load_from_data(p, composed, -1, NULL)) {
+            JsonObject *o = json_node_get_object(json_parser_get_root(p));
+            can_add = json_object_get_boolean_member_with_default(o, "canAddUserEntry", TRUE);
+            if (!json_array_get_length(json_object_get_array_member(o, "sections"))) {
+                g_object_unref(p);
+                g_free(composed);
+                char *msg = not_found_or_user(term, key);
+                show_page_message(l, msg);
+                g_free(msg);
+                return;
+            }
+        }
+        g_object_unref(p);
+        char *msg = compose_message("entry", term, key, composed, can_add);
+        g_free(composed);
+        show_page_message(l, msg);
+        g_free(msg);
         return;
     }
     char *url = take(ttime_dictionary_entry_url(key));
     SoupMessage *msg = url[0] ? soup_message_new("GET", url) : NULL;
     g_free(url);
     if (!msg) {
-        finish(l, "The dictionary could not be reached. It needs an internet connection.");
+        if (ttime_dictionary_has_content(NULL, key)) {
+            char *composed = take(ttime_dictionary_compose_json(NULL, key, term));
+            char *out = compose_message("entry", term, key, composed, FALSE);
+            g_free(composed);
+            show_page_message(l, out);
+            g_free(out);
+        } else {
+            char *t = json_escape(term);
+            char *k = json_escape(key);
+            char *out = g_strdup_printf(
+                "{\"type\":\"failed\",\"term\":%s,\"key\":%s,\"canAddUserEntry\":true}", t, k);
+            g_free(t);
+            g_free(k);
+            show_page_message(l, out);
+            g_free(out);
+        }
         return;
     }
     g_object_set_data(G_OBJECT(msg), "index", GINT_TO_POINTER(index));
@@ -239,39 +276,69 @@ static void on_entry_answer(GObject *source, GAsyncResult *res, gpointer data) {
         lookup_free(l);
         return;
     }
+    JsonObject *cand = json_array_get_object_element(l->candidates, (guint)index);
+    const char *key = json_object_get_string_member_with_default(cand, "key", "");
+    const char *term = json_object_get_string_member_with_default(cand, "term", "");
     const guint status = msg ? soup_message_get_status(msg) : 0;
     if (!bytes || status < 200 || status >= 300) {
         if (bytes) g_bytes_unref(bytes);
-        finish(l, "The dictionary could not be reached. It needs an internet connection.");
+        if (ttime_dictionary_has_content(NULL, key)) {
+            char *composed = take(ttime_dictionary_compose_json(NULL, key, term));
+            char *out = compose_message("entry", term, key, composed, FALSE);
+            g_free(composed);
+            show_page_message(l, out);
+            g_free(out);
+        } else {
+            char *t = json_escape(term);
+            char *k = json_escape(key);
+            char *out = g_strdup_printf(
+                "{\"type\":\"failed\",\"term\":%s,\"key\":%s,\"canAddUserEntry\":true}", t, k);
+            g_free(t);
+            g_free(k);
+            show_page_message(l, out);
+            g_free(out);
+        }
         return;
     }
     gsize len = 0;
     const char *raw = g_bytes_get_data(bytes, &len);
     char *body = g_strndup(raw, len);
     g_bytes_unref(bytes);
-    char *entry = take(ttime_dictionary_entry_json(body));
+    if (g_hash_table_size(g.entries) > 200) g_hash_table_remove_all(g.entries);
+    g_hash_table_replace(g.entries, g_strdup(key), g_strdup(body));
+    char *composed = take(ttime_dictionary_compose_json(body, key, term));
     g_free(body);
-    JsonObject *cand = json_array_get_object_element(l->candidates, (guint)index);
-    if (!entry[0]) {
-        g_free(entry);
-        finish(l, "The dictionary could not be reached. It needs an internet connection.");
+    gboolean can_add = TRUE;
+    gboolean empty = FALSE;
+    JsonParser *p = json_parser_new();
+    if (json_parser_load_from_data(p, composed, -1, NULL)) {
+        JsonObject *o = json_node_get_object(json_parser_get_root(p));
+        can_add = json_object_get_boolean_member_with_default(o, "canAddUserEntry", TRUE);
+        JsonArray *secs = json_object_get_array_member(o, "sections");
+        empty = !secs || json_array_get_length(secs) == 0;
+    }
+    g_object_unref(p);
+    if (empty) {
+        g_free(composed);
+        char *out = not_found_or_user(term, key);
+        show_page_message(l, out);
+        g_free(out);
         return;
     }
-    if (g_hash_table_size(g.entries) > 200) g_hash_table_remove_all(g.entries);
-    g_hash_table_replace(g.entries,
-                         g_strdup(json_object_get_string_member_with_default(cand, "key", "")),
-                         g_strdup(entry));
-    if (strstr(entry, "\"sections\":[]")) {
-        show_not_found(l, cand);
-    } else {
-        show_entry(l, cand, entry);
-    }
-    g_free(entry);
+    char *out = compose_message("entry", term, key, composed, can_add);
+    g_free(composed);
+    show_page_message(l, out);
+    g_free(out);
 }
 
 static void picked(Lookup *l, int index) {
     if (index < 0 || (guint)index >= json_array_get_length(l->candidates)) {
-        show_not_found(l, json_array_get_object_element(l->candidates, 0));
+        JsonObject *first = json_array_get_object_element(l->candidates, 0);
+        char *out = not_found_or_user(
+            json_object_get_string_member_with_default(first, "term", ""),
+            json_object_get_string_member_with_default(first, "key", ""));
+        show_page_message(l, out);
+        g_free(out);
     } else {
         fetch_entry(l, index);
     }
@@ -289,7 +356,25 @@ static void on_check_answer(GObject *source, GAsyncResult *res, gpointer data) {
     const guint status = msg ? soup_message_get_status(msg) : 0;
     if (!bytes || status < 200 || status >= 300) {
         if (bytes) g_bytes_unref(bytes);
-        finish(l, "The dictionary could not be reached. It needs an internet connection.");
+        JsonObject *first = json_array_get_object_element(l->candidates, 0);
+        const char *key = json_object_get_string_member_with_default(first, "key", "");
+        const char *term = json_object_get_string_member_with_default(first, "term", "");
+        if (ttime_dictionary_has_content(NULL, key)) {
+            char *composed = take(ttime_dictionary_compose_json(NULL, key, term));
+            char *out = compose_message("entry", term, key, composed, FALSE);
+            g_free(composed);
+            show_page_message(l, out);
+            g_free(out);
+        } else {
+            char *t = json_escape(term);
+            char *k = json_escape(key);
+            char *out = g_strdup_printf(
+                "{\"type\":\"failed\",\"term\":%s,\"key\":%s,\"canAddUserEntry\":true}", t, k);
+            g_free(t);
+            g_free(k);
+            show_page_message(l, out);
+            g_free(out);
+        }
         return;
     }
     gsize len = 0;
@@ -312,6 +397,7 @@ static void look_up(const char *selection, const char *before, const char *after
         g_object_unref(g.cancel);
     }
     g.cancel = g_cancellable_new();
+    post_to_page("{\"type\":\"loading\"}");
 
     char *query = take(ttime_dictionary_lookup_json(selection, before, after));
     JsonParser *parser = json_parser_new();
@@ -325,9 +411,7 @@ static void look_up(const char *selection, const char *before, const char *after
     JsonArray *cands = json_object_get_array_member(q, "candidates");
     if (!cands || json_array_get_length(cands) == 0) {
         g_object_unref(parser);
-        draw_message(
-            "Select Tibetan text, or put the caret in a word, then open the dictionary. "
-            "Or type a word in Wylie and press Return.");
+        post_to_page("{\"type\":\"empty\"}");
         return;
     }
     g.showed_something = TRUE;
@@ -348,7 +432,7 @@ static void look_up(const char *selection, const char *before, const char *after
     SoupMessage *msg =
         soup_message_new("POST", json_object_get_string_member_with_default(q, "checkUrl", ""));
     if (!msg) {
-        finish(l, "The dictionary could not be reached. It needs an internet connection.");
+        finish(l, "{\"type\":\"failed\"}");
         return;
     }
     GBytes *body = g_bytes_new(l->check_body, strlen(l->check_body));
@@ -365,144 +449,234 @@ static void look_up_wylie(const char *wylie) {
     g_free(tib);
 }
 
-/* The search line: Wylie typed through the engine. */
-static void search(void) {
-    char *s = g_strstrip(g_strdup(g.typed->str));
-    if (s[0]) look_up_wylie(s);
-    g_free(s);
-}
-
-/* ---- Clicks ---- */
-
-static void on_click(GtkGestureClick *gesture, int n_press, double x, double y, gpointer data) {
-    (void)gesture;
-    (void)n_press;
-    (void)data;
-    int bx = 0, by = 0;
-    gtk_text_view_window_to_buffer_coords(GTK_TEXT_VIEW(g.view), GTK_TEXT_WINDOW_WIDGET, (int)x,
-                                          (int)y, &bx, &by);
-    GtkTextIter at;
-    if (!gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(g.view), &at, bx, by)) return;
-    GSList *tags = gtk_text_iter_get_tags(&at);
-    for (GSList *t = tags; t; t = t->next) {
-        GObject *tag = G_OBJECT(t->data);
-        const char *wylie = g_object_get_data(tag, "wylie");
-        const char *url = g_object_get_data(tag, "url");
-        if (wylie) {
-            g_string_assign(g.typed, wylie);
-            show_query(wylie);
-            look_up_wylie(wylie);
-            break;
+static void handle_page_object(JsonObject *o) {
+    if (json_object_has_member(o, "ready")) {
+        g.page_ready = TRUE;
+        if (g.pending_message) {
+            char *m = g.pending_message;
+            g.pending_message = NULL;
+            post_to_page(m);
+            g_free(m);
         }
-        if (url) {
-            /* Only the dictionary's own site. */
-            char *site = take(ttime_dictionary_site());
-            if (g_str_has_prefix(url, site)) {
-                GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
-                gtk_uri_launcher_launch(launcher, GTK_WINDOW(gtk_widget_get_root(g.page)), NULL,
-                                        NULL, NULL);
-                g_object_unref(launcher);
-            }
-            g_free(site);
-            break;
-        }
-        if (g_object_get_data(tag, "more")) {
-            draw_entry(TRUE);
-            break;
-        }
+        return;
     }
-    g_slist_free(tags);
+    if (json_object_has_member(o, "search")) {
+        const char *s = json_object_get_string_member(o, "search");
+        gboolean tibetan = FALSE;
+        for (const char *p = s; *p; p = g_utf8_next_char(p)) {
+            gunichar c = g_utf8_get_char(p);
+            if (c >= 0x0F00 && c <= 0x0FFF) {
+                tibetan = TRUE;
+                break;
+            }
+        }
+        if (tibetan)
+            look_up(s, NULL, NULL);
+        else
+            look_up_wylie(s);
+        return;
+    }
+    if (json_object_has_member(o, "lookup")) {
+        look_up_wylie(json_object_get_string_member(o, "lookup"));
+        return;
+    }
+    if (json_object_has_member(o, "open")) {
+        const char *url = json_object_get_string_member(o, "open");
+        char *site = take(ttime_dictionary_site());
+        if (g_str_has_prefix(url, site)) {
+            GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
+            gtk_uri_launcher_launch(launcher, GTK_WINDOW(gtk_widget_get_root(g.page)), NULL, NULL,
+                                    NULL);
+            g_object_unref(launcher);
+        }
+        g_free(site);
+        return;
+    }
+    if (json_object_has_member(o, "saveUserEntry")) {
+        JsonObject *s = json_object_get_object_member(o, "saveUserEntry");
+        const char *key = json_object_get_string_member_with_default(s, "key", "");
+        const char *term = json_object_get_string_member_with_default(s, "term", "");
+        const char *md = json_object_get_string_member_with_default(s, "markdown", "");
+        ttime_user_entry_set(key, term, md);
+        remember_headword(term, key);
+        char *msg = recompose();
+        post_to_page(msg);
+        g_free(msg);
+        return;
+    }
+    if (json_object_has_member(o, "deleteUserEntry")) {
+        JsonObject *s = json_object_get_object_member(o, "deleteUserEntry");
+        ttime_user_entry_delete(json_object_get_string_member_with_default(s, "key", g.last_key));
+        char *msg = recompose();
+        post_to_page(msg);
+        g_free(msg);
+        return;
+    }
+    if (json_object_has_member(o, "saveNote")) {
+        JsonObject *s = json_object_get_object_member(o, "saveNote");
+        ttime_user_note_set(json_object_get_string_member_with_default(s, "key", g.last_key),
+                            json_object_get_string_member_with_default(s, "dictionaryId", ""),
+                            json_object_get_string_member_with_default(s, "markdown", ""));
+        char *msg = recompose();
+        post_to_page(msg);
+        g_free(msg);
+        return;
+    }
+    if (json_object_has_member(o, "deleteNote")) {
+        JsonObject *s = json_object_get_object_member(o, "deleteNote");
+        ttime_user_note_delete(json_object_get_string_member_with_default(s, "key", g.last_key),
+                               json_object_get_string_member_with_default(s, "dictionaryId", ""));
+        char *msg = recompose();
+        post_to_page(msg);
+        g_free(msg);
+        return;
+    }
 }
 
-/* ---- Window ---- */
+static void on_script_message(WebKitUserContentManager *mgr, JSCValue *value, gpointer data) {
+    (void)mgr;
+    (void)data;
+    if (!value || !jsc_value_is_string(value)) return;
+    char *json = jsc_value_to_string(value);
+    if (!json) return;
+    JsonParser *p = json_parser_new();
+    if (json_parser_load_from_data(p, json, -1, NULL)) {
+        JsonNode *root = json_parser_get_root(p);
+        if (root && JSON_NODE_HOLDS_OBJECT(root)) handle_page_object(json_node_get_object(root));
+    }
+    g_object_unref(p);
+    g_free(json);
+}
 
-/* The search line's keys (Tab and Escape are the navigator's). */
+static void on_load_changed(WebKitWebView *web, WebKitLoadEvent event, gpointer data) {
+    (void)web;
+    (void)data;
+    if (event == WEBKIT_LOAD_FINISHED) g.page_ready = TRUE;
+}
+
+/* Inject into the page's search field. Keys arrive through IBus (the WebView would
+ * otherwise call back into this same engine as its IM and crash). */
+static void eval_js(const char *js) {
+    if (g.web) webkit_web_view_evaluate_javascript(g.web, js, -1, NULL, NULL, NULL, NULL, NULL);
+}
+
 static gboolean key(guint keyval, GdkModifierType state) {
     if (keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter) {
-        search();
+        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+                "var v=(e.value||'').trim();if(v&&window.webkit&&window.webkit.messageHandlers&&"
+                "window.webkit.messageHandlers.ttime)"
+                "window.webkit.messageHandlers.ttime.postMessage(JSON.stringify({search:v}));})()");
         return TRUE;
     }
     if (keyval == GDK_KEY_BackSpace) {
-        if (g.typed->len > 0) {
-            /* Drop the last character (Wylie is ASCII, but be safe). */
-            const char *end = g.typed->str + g.typed->len;
-            const char *prev = g_utf8_find_prev_char(g.typed->str, end);
-            g_string_truncate(g.typed, prev ? (gsize)(prev - g.typed->str) : 0);
-            show_query(g.typed->str);
-        }
+        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+                "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
+                "if(s!==t){e.value=v.slice(0,s)+v.slice(t);e.selectionStart=e.selectionEnd=s;}"
+                "else if(s>0){e.value=v.slice(0,s-1)+v.slice(s);e.selectionStart=e.selectionEnd=s-1;}"
+                "})()");
         return TRUE;
     }
-    if (!(state & (GDK_ALT_MASK | GDK_CONTROL_MASK | GDK_SUPER_MASK)) && keyval >= 0x20 &&
-        keyval <= 0x7e) {
-        g_string_append_c(g.typed, (char)keyval);
-        show_query(g.typed->str);
+    if (keyval == GDK_KEY_Delete) {
+        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+                "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
+                "if(s!==t){e.value=v.slice(0,s)+v.slice(t);}else{e.value=v.slice(0,s)+v.slice(s+1);}"
+                "e.selectionStart=e.selectionEnd=s;})()");
         return TRUE;
+    }
+    if (keyval == GDK_KEY_Left) {
+        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+                "var s=e.selectionStart|0;e.selectionStart=e.selectionEnd=Math.max(0,s-1);})()");
+        return TRUE;
+    }
+    if (keyval == GDK_KEY_Right) {
+        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+                "var s=e.selectionStart|0,v=e.value||'';"
+                "e.selectionStart=e.selectionEnd=Math.min(v.length,s+1);})()");
+        return TRUE;
+    }
+    if (!(state & (GDK_ALT_MASK | GDK_CONTROL_MASK | GDK_SUPER_MASK))) {
+        const guint32 ch = gdk_keyval_to_unicode(keyval);
+        if (ch && ch >= 0x20 && ch != 0x7f) {
+            char utf8[8];
+            const int n = g_unichar_to_utf8(ch, utf8);
+            utf8[n] = '\0';
+            char *esc = json_escape(utf8);
+            char *js = g_strdup_printf(
+                "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+                "var ch=%s,s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
+                "e.value=v.slice(0,s)+ch+v.slice(t);e.selectionStart=e.selectionEnd=s+ch.length;})()",
+                esc);
+            g_free(esc);
+            eval_js(js);
+            g_free(js);
+            return TRUE;
+        }
     }
     return FALSE;
 }
 
-static void add_tags(void) {
-    gtk_text_buffer_create_tag(g.buf, "body", "pixels-below-lines", 2, NULL);
-    gtk_text_buffer_create_tag(g.buf, "headword", "family", TIBETAN_FONTS, "size-points", 26.0,
-                               "pixels-below-lines", 4, NULL);
-    gtk_text_buffer_create_tag(g.buf, "key", "foreground", "#888888", NULL);
-    gtk_text_buffer_create_tag(g.buf, "heading", "weight", PANGO_WEIGHT_BOLD, "scale",
-                               PANGO_SCALE_SMALL, "pixels-above-lines", 12, NULL);
-    gtk_text_buffer_create_tag(g.buf, "number", "foreground", "#888888", NULL);
-    gtk_text_buffer_create_tag(g.buf, "label", "foreground", "#888888", "scale",
-                               PANGO_SCALE_X_SMALL, "weight", PANGO_WEIGHT_SEMIBOLD, NULL);
-    gtk_text_buffer_create_tag(g.buf, "tibetan", "family", TIBETAN_FONTS, "foreground", "#2a6fbb",
-                               NULL);
-    gtk_text_buffer_create_tag(g.buf, "link", "foreground", "#2a6fbb", "underline",
-                               PANGO_UNDERLINE_SINGLE, NULL);
-    gtk_text_buffer_create_tag(g.buf, "note", "foreground", "#777777", NULL);
-    gtk_text_buffer_create_tag(g.buf, "credit", "foreground", "#888888", "scale", PANGO_SCALE_SMALL,
-                               "pixels-above-lines", 12, NULL);
+static void load_styled_page(void) {
+    if (!g.web || !g.html_path) return;
+    char *uri = g_filename_to_uri(g.html_path, NULL, NULL);
+    if (!uri) return;
+    char *styled = g_strdup_printf("%s?style=%s&dark=%d", uri, panel_theme_brutal() ? "brutal" : "bubblegum",
+                                   panel_theme_dark() ? 1 : 0);
+    g_free(uri);
+    GdkRGBA paper;
+    if (gdk_rgba_parse(&paper, panel_theme_paper()))
+        webkit_web_view_set_background_color(g.web, &paper);
+    g.page_ready = FALSE;
+    webkit_web_view_load_uri(g.web, styled);
+    g_free(styled);
+    if (g.last_term && g.last_term[0]) look_up(g.last_term, NULL, NULL);
+}
+
+void dictionary_panel_restyle(void) {
+    if (!g.inited) return;
+    load_styled_page();
 }
 
 static void ensure(void) {
     if (g.inited) return;
     g.inited = TRUE;
-    g.typed = g_string_new("");
+    open_lexicon();
     g.picks = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     g.entries = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     g.session = soup_session_new_with_options("timeout", 12, NULL);
 
-    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_add_css_class(outer, "ttime-sheet");
     g.page = outer;
 
     GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *prompt = gtk_label_new("Look up:");
-    gtk_widget_add_css_class(prompt, "dim-label");
-    gtk_box_append(GTK_BOX(bar), prompt);
-    g.query = gtk_label_new("");
-    gtk_widget_set_hexpand(g.query, TRUE);
-    gtk_widget_set_halign(g.query, GTK_ALIGN_START);
-    gtk_label_set_selectable(GTK_LABEL(g.query), FALSE);
-    gtk_box_append(GTK_BOX(bar), g.query);
     g.spinner = gtk_spinner_new();
+    gtk_widget_set_halign(g.spinner, GTK_ALIGN_END);
+    gtk_widget_set_hexpand(bar, TRUE);
+    gtk_box_append(GTK_BOX(bar), gtk_label_new(""));
     gtk_box_append(GTK_BOX(bar), g.spinner);
     gtk_box_append(GTK_BOX(outer), bar);
 
-    g.view = gtk_text_view_new();
-    gtk_text_view_set_editable(GTK_TEXT_VIEW(g.view), FALSE);
-    gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(g.view), FALSE);
-    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(g.view), GTK_WRAP_WORD_CHAR);
-    gtk_text_view_set_left_margin(GTK_TEXT_VIEW(g.view), 6);
-    gtk_text_view_set_right_margin(GTK_TEXT_VIEW(g.view), 6);
-    gtk_widget_set_can_focus(g.view, FALSE);
-    g.buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(g.view));
-    add_tags();
-    GtkGesture *click = gtk_gesture_click_new();
-    g_signal_connect(click, "released", G_CALLBACK(on_click), NULL);
-    gtk_widget_add_controller(g.view, GTK_EVENT_CONTROLLER(click));
+    WebKitUserContentManager *mgr = webkit_user_content_manager_new();
+    webkit_user_content_manager_register_script_message_handler(mgr, "ttime", NULL);
+    g_signal_connect(mgr, "script-message-received::ttime", G_CALLBACK(on_script_message), NULL);
 
-    GtkWidget *scroll = gtk_scrolled_window_new();
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER,
-                                   GTK_POLICY_AUTOMATIC);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), g.view);
-    gtk_widget_set_vexpand(scroll, TRUE);
-    gtk_box_append(GTK_BOX(outer), scroll);
+    g.web = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "user-content-manager", mgr, NULL));
+    g_object_unref(mgr);
+    g_signal_connect(g.web, "load-changed", G_CALLBACK(on_load_changed), NULL);
+    gtk_widget_set_vexpand(GTK_WIDGET(g.web), TRUE);
+    gtk_widget_set_hexpand(GTK_WIDGET(g.web), TRUE);
+    gtk_box_append(GTK_BOX(outer), GTK_WIDGET(g.web));
+
+    g.html_path = find_dictionary_html();
+    if (g.html_path) {
+        load_styled_page();
+    } else {
+        webkit_web_view_load_html(
+            g.web,
+            "<p style='font:14px sans-serif;padding:12px'>Dictionary page missing. "
+            "Install T-Time’s dictionary assets under share/ttime/dictionary/.</p>",
+            NULL);
+    }
 
     navigator_add_page(NAV_DICTIONARY, g.page, key, NULL);
 }
@@ -523,7 +697,6 @@ void dictionary_panel_toggle(IBusEngine *engine, const char *selection, const ch
     navigator_show(NAV_DICTIONARY, engine);
     const gboolean nothing =
         !(selection && selection[0]) && !(before && before[0]) && !(after && after[0]);
-    /* Nothing at the caret: keep what you were reading. */
     if (nothing && g.showed_something) return;
     look_up(selection, before, after);
 }

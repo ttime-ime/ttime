@@ -1,8 +1,8 @@
-/* The Dictionary tab of the navigator window (GTK4, hosted in the engine): entries from Christian
- * Steinert's Tibetan-English dictionary for the word at the caret. Which word, the
- * requests and reading the answer are ttime-core's (ttime_dictionary_*); this file
- * sends the requests with libsoup and draws the entry. Entries are kept in memory
- * only while the engine runs. */
+/* The Dictionary tab of the navigator window (GTK4 + WebKitGTK, hosted in the engine):
+ * Christian Steinert's Tibetan-English dictionary for the word at the caret, composed
+ * with the scholar's personal SQLite lexicon (ttime_user_*). Which word and the
+ * Steinert requests are ttime-core's; this file sends HTTPS with libsoup and draws
+ * the shared dictionary.html page. Personal data lives under ~/.local/share/ttime/. */
 #ifndef TTIME_DICTIONARY_PANEL_H
 #define TTIME_DICTIONARY_PANEL_H
 
@@ -21,6 +21,9 @@ void dictionary_panel_toggle(IBusEngine *engine, const char *selection, const ch
                              const char *after);
 
 void dictionary_panel_hide(void);
+
+/* Reload the page with bubblegum or brutalist, and light or dark. */
+void dictionary_panel_restyle(void);
 
 #ifdef __cplusplus
 }

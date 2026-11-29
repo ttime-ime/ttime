@@ -27,6 +27,8 @@ pub const SHOWN_AT_FIRST: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
+    /// The scholar's own entry (local lexicon); sorted first when present.
+    User,
     English,
     Sanskrit,
     /// Written in Tibetan; the whole text is Wylie.
@@ -36,8 +38,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
+            Kind::User => "user",
             Kind::English => "english",
             Kind::Sanskrit => "sanskrit",
             Kind::Tibetan => "tibetan",
@@ -104,6 +107,20 @@ pub fn read(api_json: &str) -> Option<Vec<Section>> {
 /// `{"label":"..."}`. `None` if `api_json` isn't a JSON object.
 pub fn read_json(api_json: &str) -> Option<String> {
     let sections = read(api_json)?;
+    Some(sections_json(&sections, None))
+}
+
+/// Serialize Steinert sections (and optional per-id note markdown) for the apps.
+/// `notes` maps Steinert dictionary id → markdown. Each matching section gains
+/// `"note":{"markdown":"...","editable":true}`.
+pub fn sections_json(sections: &[Section], notes: Option<&[(String, String)]>) -> String {
+    let note_of = |id: &str| -> Option<&str> {
+        notes.and_then(|ns| {
+            ns.iter()
+                .find(|(k, _)| k == id)
+                .map(|(_, md)| md.as_str())
+        })
+    };
     let items: Vec<String> = sections
         .iter()
         .map(|s| {
@@ -126,19 +143,38 @@ pub fn read_json(api_json: &str) -> Option<String> {
                     format!("[{}]", segs.join(","))
                 })
                 .collect();
-            format!(
-                "{{\"id\":{},\"title\":{},\"kind\":{},\"senses\":[{}]}}",
+            let mut obj = format!(
+                "{{\"id\":{},\"title\":{},\"kind\":{},\"senses\":[{}]",
                 json::string(&s.id),
                 json::string(&s.title),
                 json::string(s.kind.as_str()),
                 senses.join(",")
-            )
+            );
+            if let Some(md) = note_of(&s.id) {
+                obj.push_str(&format!(
+                    ",\"note\":{{\"markdown\":{},\"editable\":true}}",
+                    json::string(md)
+                ));
+            }
+            obj.push('}');
+            obj
         })
         .collect();
-    Some(format!(
+    format!(
         "{{\"shownAtFirst\":{SHOWN_AT_FIRST},\"sections\":[{}]}}",
         items.join(",")
-    ))
+    )
+}
+
+/// A `kind: "user"` section object for the composed entry JSON.
+pub fn user_section_json(markdown: &str) -> String {
+    format!(
+        "{{\"id\":{},\"title\":{},\"kind\":{},\"markdown\":{},\"editable\":true}}",
+        json::string("User"),
+        json::string("Your dictionary"),
+        json::string(Kind::User.as_str()),
+        json::string(markdown)
+    )
 }
 
 fn kind_of(id: &str) -> Kind {

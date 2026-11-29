@@ -7,6 +7,7 @@
 #include "Settings.h"
 #include "StackerPanel.h"
 #include "SymbolsPanel.h"
+#include "ttime.h"
 
 #include <objbase.h>
 #include <shellapi.h>
@@ -69,6 +70,8 @@ struct Host {
     std::string pendingMessage;  // for the page, until it has loaded
     WPARAM generation = 0;       // of the latest lookup; older answers are dropped
     bool showedSomething = false;
+    std::string lastKey;   // headword for personal-lexicon saves
+    std::string lastTerm;
 
     // The tab on show. Symbols and Stacker are child windows that fill the navigator;
     // the Dictionary is the header strip, the WebView and the status line.
@@ -162,6 +165,22 @@ std::wstring UserDataFolder() {
     CreateDirectoryW((std::wstring(base) + L"\\T-Time").c_str(), nullptr);
     CreateDirectoryW(path.c_str(), nullptr);
     return path;
+}
+
+void OpenUserLexicon() {
+    wchar_t base[MAX_PATH] = {};
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, base))) return;
+    CreateDirectoryW((std::wstring(base) + L"\\T-Time").c_str(), nullptr);
+    const std::wstring wpath = std::wstring(base) + L"\\T-Time\\user-lexicon.sqlite";
+    const std::string path = WideToUtf8(wpath);
+    ttime_user_lexicon_open(path.c_str());
+}
+
+void PostToPage(const std::string &json);
+
+void RefreshAfterLexiconEdit() {
+    if (g.lastKey.empty()) return;
+    PostToPage(Recompose(g.lastKey, g.lastTerm));
 }
 
 const wchar_t *ThemeCss(bool brutal, bool dark) {
@@ -455,7 +474,7 @@ void LoadNative(const Request &r) {
     LookUpNative(c);
 }
 
-// {"search":...}, {"lookup":...} or {"open":...} from the page.
+// {"search"|"lookup"|"open":...} or personal-lexicon edits from the page.
 void PageMessage(const std::wstring &json) {
     ttime_json::Value m;
     if (!ttime_json::Parse(WideToUtf8(json).c_str(), &m)) return;
@@ -465,6 +484,24 @@ void PageMessage(const std::wstring &json) {
         LookUpNative(ContextForWylie(w->AsString()));
     } else if (const ttime_json::Value *o = m.Get("open")) {
         OpenSite(Utf8ToWide(o->AsString()));
+    } else if (const ttime_json::Value *s = m.Get("saveUserEntry")) {
+        ttime_user_entry_set(s->String("key").c_str(), s->String("term").c_str(),
+                             s->String("markdown").c_str());
+        if (!s->String("key").empty()) {
+            g.lastKey = s->String("key");
+            if (!s->String("term").empty()) g.lastTerm = s->String("term");
+        }
+        RefreshAfterLexiconEdit();
+    } else if (const ttime_json::Value *d = m.Get("deleteUserEntry")) {
+        ttime_user_entry_delete(d->String("key").c_str());
+        RefreshAfterLexiconEdit();
+    } else if (const ttime_json::Value *n = m.Get("saveNote")) {
+        ttime_user_note_set(n->String("key").c_str(), n->String("dictionaryId").c_str(),
+                            n->String("markdown").c_str());
+        RefreshAfterLexiconEdit();
+    } else if (const ttime_json::Value *dn = m.Get("deleteNote")) {
+        ttime_user_note_delete(dn->String("key").c_str(), dn->String("dictionaryId").c_str());
+        RefreshAfterLexiconEdit();
     }
 }
 
@@ -1005,7 +1042,18 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case kMsgLookupDone: {
         std::unique_ptr<std::string> message(reinterpret_cast<std::string *>(lParam));
-        if (message && wParam == g.generation) PostToPage(*message);
+        if (message && wParam == g.generation) {
+            ttime_json::Value m;
+            if (ttime_json::Parse(message->c_str(), &m)) {
+                const std::string key = m.String("key");
+                const std::string term = m.String("term");
+                if (!key.empty()) {
+                    g.lastKey = key;
+                    g.lastTerm = term;
+                }
+            }
+            PostToPage(*message);
+        }
         return 0;
     }
     case WM_CTLCOLORSTATIC: {
@@ -1086,6 +1134,7 @@ int RunDictionaryHost(HINSTANCE instance) {
     g = {};
     g.dpi = USER_DEFAULT_SCREEN_DPI;
     g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
+    OpenUserLexicon();
 
     g.hwnd = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kHostClassName, L"T-Time Dictionary",
@@ -1115,6 +1164,7 @@ int RunDictionaryHost(HINSTANCE instance) {
     }
 
     if (g.hwnd) DestroyWindow(g.hwnd);
+    ttime_user_lexicon_close();
     CoUninitialize();
     ReleaseMutex(mutex);
     CloseHandle(mutex);

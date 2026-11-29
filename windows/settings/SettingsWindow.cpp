@@ -459,8 +459,8 @@ void ShowSettingsWindow(HINSTANCE instance) {
         AddButton(hwnd, inst, L"Show the dictionary website instead of T-Time\u2019s own pages",
                   xLabel, yNext(y), kWinW - 2 * kPad, kRow, IDC_DICT_WEBSITE, BS_AUTOCHECKBOX);
     AddStatic(hwnd, inst,
-              L"Entries come from Christian Steinert\u2019s Tibetan\u2013English dictionary "
-              L"when you open the Dictionary tab, and are kept only while it is open.",
+              L"Steinert\u2019s dictionary when you open the tab; your entries and notes stay in "
+              L"%LOCALAPPDATA%\\T-Time. The website option hides the personal lexicon UI.",
               xLabel, y, kWinW - 2 * kPad, kRow * 2);
     y += kRow * 2 + kGap;
 

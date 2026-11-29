@@ -286,7 +286,7 @@ final class SettingsWindow: NSObject {
             heading("Dictionary"),
             dictionaryWebsite,
             note(
-                "Entries come from Christian Steinert’s Tibetan–English dictionary (dictionary.christian-steinert.de) when you open the Dictionary tab, and are kept only while T-Time runs. The website shows the same dictionaries with its own search and layout."
+                "Entries come from Christian Steinert’s Tibetan–English dictionary (dictionary.christian-steinert.de) when you open the Dictionary tab. Your own entries and notes are stored only on this Mac (Application Support). Turning on the website view uses Steinert’s site instead and hides the personal lexicon UI."
             ),
             heading("Updates"),
             background, status, approval, auto, pre, check,

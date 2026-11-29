@@ -20,5 +20,6 @@ let server = IMKServer(name: "TTime_Connection", bundleIdentifier: Bundle.main.b
 _ = server
 DispatchQueue.main.async { UpdateManager.shared.checkIfDue() }
 BubblegumFonts.registerIfNeeded()
+UserLexiconStore.open()
 Theme.observeSystemAppearance()
 NSApplication.shared.run()

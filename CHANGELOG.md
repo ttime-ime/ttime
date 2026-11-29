@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Linux Preferences window is back: GTK4 `ttime-settings` (IBus `<setup>`, desktop entry,
+  and an input-menu Preferences item that launches it). The IME menu keeps only
+  Preferences and Show Toolbar; start mode, style, precomposed, accents, Sanskrit and
+  debug live in the window again. `ttime-settings --get / --set / --list` (and the same
+  flags on the engine) edit `~/.config/t-time/ibus.ini`.
+- Linux toolbar: even vertical margins; lock glyph centred in its button.
+- Linux Stacker: illustration sits left of the stack result (macOS-style), not above it.
+- Linux Symbols: banner matches the table width and is left-aligned (no small centred art).
+- Linux navigator: drag empty chrome to move; corner grip resizes width and height;
+  size remembered in prefs.
+- Linux Preferences style / Show Toolbar apply live: the engine watches `ibus.ini`.
+- Personal dictionary lexicon (all three OSes): add your own headword entries and notes on
+  Steinert dictionary sections. Entries live in a local SQLite file and never leave the
+  device. The Dictionary UI is the shared `assets/dictionary/dictionary.html` page
+  (WebView2 / WKWebView / WebKitGTK) with an in-place markdown editor (+ on not-found,
+  “Your dictionary” first among sections, indented note bubbles). Website mode on macOS
+  and Windows still embeds Steinert’s site and does not show personal entries.
+  - Store: macOS `~/Library/Application Support/T-Time/user-lexicon.sqlite`; Windows
+    `%LOCALAPPDATA%\T-Time\user-lexicon.sqlite`; Linux `~/.local/share/ttime/user-lexicon.sqlite`.
+  - Core: `ttime_user_*` / `ttime_dictionary_compose_json` in `ttime-ffi` (feature
+    `user-lexicon` on `ttime-core`; off for wasm).
+  - Linux Dictionary now needs WebKitGTK 6 (`libwebkitgtk-6.0-dev` to build).
 - Symbols, Stacker and Dictionary are tabs of one window instead of separate windows, on
   macOS, Windows and Linux. Switching tabs changes only what is inside; the window keeps its place
   and one size for every tab, and the content scrolls when it is taller than the window.

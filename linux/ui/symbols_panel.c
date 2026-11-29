@@ -1,6 +1,7 @@
 #include "symbols_panel.h"
 
 #include "navigator.h"
+#include "panel_theme.h"
 #include "ttime.h"
 
 #include <string.h>
@@ -8,7 +9,18 @@
 #include <gtk/gtk.h>
 #include <json-glib/json-glib.h>
 
-enum { kCols = 8, kCellW = 52, kCellH = 48 };
+/* Bubblegum is a 7-wide confectionery grid; brutalist fills eight columns. */
+static int column_count(void) { return panel_theme_brutal() ? 8 : 7; }
+
+static void cell_size(int *width, int *height) {
+    if (panel_theme_brutal()) {
+        *width = 52;
+        *height = 48;
+    } else {
+        *width = 56;
+        *height = 50;
+    }
+}
 
 typedef struct {
     char *text;
@@ -19,6 +31,7 @@ typedef struct {
 static struct {
     gboolean inited;
     GtkWidget *page;
+    GtkWidget *banner;
     GtkWidget *title;
     GtkWidget *hint;
     GtkWidget *grid;
@@ -126,11 +139,11 @@ static gboolean nav_key(guint keyval) {
         reload_state();
         return TRUE;
     case GDK_KEY_Up:
-        ttime_symbols_model_move(g.model, -kCols);
+        ttime_symbols_model_move(g.model, -column_count());
         reload_state();
         return TRUE;
     case GDK_KEY_Down:
-        ttime_symbols_model_move(g.model, kCols);
+        ttime_symbols_model_move(g.model, column_count());
         reload_state();
         return TRUE;
     /* Tab moves to the next tab of the window; Page Down/Up go through the categories. */
@@ -175,23 +188,63 @@ static void rebuild_grid(void) {
     if (!g.grid) return;
     clear_grid_children(g.grid);
 
+    const int cols = column_count();
+    int cell_w = 0, cell_h = 0;
+    cell_size(&cell_w, &cell_h);
     for (int i = 0; i < g.n_entries; i++) {
-        const int row = i / kCols;
-        const int col = i % kCols;
+        const int row = i / cols;
+        const int col = i % cols;
         const char *label =
             (g.entries[i].display && g.entries[i].display[0]) ? g.entries[i].display : "·";
         GtkWidget *btn = gtk_button_new_with_label(label);
-        gtk_widget_set_size_request(btn, kCellW, kCellH);
+        gtk_button_set_has_frame(GTK_BUTTON(btn), FALSE);
+        gtk_widget_add_css_class(btn, "ttime-cell");
+        if (i == g.selected) gtk_widget_add_css_class(btn, "on");
+        gtk_widget_set_size_request(btn, cell_w, cell_h);
         /* Keep focus on the window so Enter is handled by nav_key, not as
          * “activate focused button” (which often fired the × close control). */
         gtk_widget_set_can_focus(btn, FALSE);
         gtk_widget_set_focus_on_click(btn, FALSE);
         if (g.entries[i].name && g.entries[i].name[0])
             gtk_widget_set_tooltip_text(btn, g.entries[i].name);
-        if (i == g.selected) gtk_widget_add_css_class(btn, "suggested-action");
         g_signal_connect(btn, "clicked", G_CALLBACK(on_cell_clicked), GINT_TO_POINTER(i));
         gtk_grid_attach(GTK_GRID(g.grid), btn, col, row, 1, 1);
     }
+}
+
+/* Same width as the symbol grid, so the art spans the table like macOS. */
+static int table_width(void) {
+    int cell_w = 0, cell_h = 0;
+    cell_size(&cell_w, &cell_h);
+    const int cols = column_count();
+    const int gap = panel_theme_brutal() ? 4 : 8;
+    return cols * cell_w + (cols - 1) * gap;
+}
+
+static void place_banner(void) {
+    if (!g.page) return;
+    if (g.banner) {
+        gtk_box_remove(GTK_BOX(g.page), g.banner);
+        g.banner = NULL;
+    }
+    const gboolean brutal = panel_theme_brutal();
+    /* Full table width, left-aligned, never cropped (height follows aspect). */
+    g.banner = panel_theme_banner_width(brutal ? "symbols-brutal.png" : "symbols-art.png",
+                                        table_width(), !brutal);
+    if (!g.banner) return;
+    /* Sit under the category title, above the grid. */
+    if (g.title)
+        gtk_box_insert_child_after(GTK_BOX(g.page), g.banner, g.title);
+    else
+        gtk_box_prepend(GTK_BOX(g.page), g.banner);
+}
+
+void symbols_panel_restyle(void) {
+    if (!g.inited) return;
+    place_banner();
+    gtk_grid_set_row_spacing(GTK_GRID(g.grid), panel_theme_brutal() ? 2 : 6);
+    gtk_grid_set_column_spacing(GTK_GRID(g.grid), panel_theme_brutal() ? 4 : 8);
+    rebuild_grid();
 }
 
 static void page_hidden(void) { clear_engine_ref(); }
@@ -204,26 +257,26 @@ void symbols_panel_ensure(void) {
     g.inited = TRUE;
     g.model = ttime_symbols_model_new();
 
-    g.page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    g.page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_add_css_class(g.page, "ttime-sheet");
 
     g.title = gtk_label_new("Category: all");
-    gtk_widget_add_css_class(g.title, "dim-label");
+    gtk_widget_add_css_class(g.title, "ttime-section");
     gtk_widget_set_halign(g.title, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(g.page), g.title);
 
     g.grid = gtk_grid_new();
-    gtk_grid_set_row_spacing(GTK_GRID(g.grid), 4);
-    gtk_grid_set_column_spacing(GTK_GRID(g.grid), 4);
     gtk_box_append(GTK_BOX(g.page), g.grid);
 
     g.hint = gtk_label_new(SYMBOLS_HINT);
-    gtk_widget_add_css_class(g.hint, "dim-label");
+    gtk_widget_add_css_class(g.hint, "ttime-hint");
     gtk_widget_set_halign(g.hint, GTK_ALIGN_START);
     gtk_label_set_wrap(GTK_LABEL(g.hint), TRUE);
     gtk_box_append(GTK_BOX(g.page), g.hint);
 
     /* Fill the table now: the window takes its width from its widest tab. */
     reload_state();
+    symbols_panel_restyle();
     navigator_add_page(NAV_SYMBOLS, g.page, page_key, page_hidden);
 }
 

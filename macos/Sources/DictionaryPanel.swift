@@ -9,10 +9,10 @@ private final class PassiveWebView: WKWebView, OwnsMouse {
 }
 
 /// The dictionary tab: Christian Steinert's Tibetan-English dictionary. By default
-/// T-Time draws entries itself from the site's API (DictionaryNative.swift); with
-/// `Prefs.dictionaryWebsite` it shows the website instead. Nothing from it is
-/// bundled, and nothing is requested until the tab is opened; opening it sends
-/// the word at the caret (or the selection) to that site.
+/// T-Time draws entries from the site's API in the shared local HTML page
+/// (DictionaryLocal.swift), including personal entries and notes; with
+/// `Prefs.dictionaryWebsite` it shows the website instead (no personal lexicon UI).
+/// Nothing from Steinert is bundled; personal data stays in Application Support.
 ///
 /// It does not take focus when it opens: the document keeps the caret and the term
 /// comes from there. Click into the page and it takes the keyboard like any

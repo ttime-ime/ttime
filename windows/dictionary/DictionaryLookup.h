@@ -2,9 +2,10 @@
 
 // The native dictionary view's lookups, in the dictionary host (TTime.exe). Which word
 // to look up, the requests and reading the entry are ttime-core's
-// (ttime_dictionary_*); this file sends the two HTTPS requests on a worker thread and
-// hands the page (windows/panel/assets/dictionary.html) a message to draw. Answers
-// are kept in memory only, for as long as the host runs.
+// (ttime_dictionary_* / ttime_dictionary_compose_json); this file sends the two HTTPS
+// requests on a worker thread and hands the page (dictionary.html) a message to draw.
+// Steinert API bodies are cached in memory while the host runs; personal entries come
+// from the SQLite lexicon opened by the host.
 
 #include <windows.h>
 
@@ -34,5 +35,9 @@ std::wstring SiteUrl(const std::string &termUtf8);
 
 std::string WideToUtf8(const std::wstring &w);
 std::wstring Utf8ToWide(const std::string &s);
+
+// Rebuild the page message for the current headword after a personal-lexicon edit
+// (uses the cached Steinert body when present).
+std::string Recompose(const std::string &key, const std::string &term);
 
 }  // namespace ttime_dictionary

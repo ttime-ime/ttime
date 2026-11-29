@@ -48,6 +48,11 @@ bool composer_host_is_latin(const ComposerHost *h);
  * Caller applies and frees the outcome (may commit a pending Tibetan run). */
 ttime_outcome composer_host_set_latin(ComposerHost *h, bool latin);
 
+/* The toolbar lock. The lock is shared by every field, so this does not need
+ * one host in particular; `h` is the field whose mode gets locked. */
+bool composer_host_is_locked(void);
+void composer_host_toggle_lock(ComposerHost *h);
+
 /* The application can (or cannot) delete text before the caret: turns accents and
  * Sanskrit suggestions on or off to match. */
 void composer_host_set_can_replace(ComposerHost *h, bool can_replace);

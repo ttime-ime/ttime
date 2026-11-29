@@ -11,6 +11,7 @@ Build-Depends:
  libgtk-4-dev,
  libjson-glib-dev,
  libsoup-3.0-dev,
+ libwebkitgtk-6.0-dev,
  libx11-dev,
 Standards-Version: 4.7.0
 Homepage: https://github.com/ttime-ime/ttime
@@ -26,7 +27,7 @@ Depends:
  ibus,
 Description: Tibetan EWTS input method for IBus (T-Time)
  T-Time is a Tibetan EWTS input method. This package provides the IBus
- engine (settings in the input menu), Symbols and Stacker palettes, Latin
+ engine, Preferences (ttime-settings), Symbols and Stacker palettes, Latin
  accents and Sanskrit suggestions via the native IBus candidate panel,
  and the bundled IAST lexicon.
  .

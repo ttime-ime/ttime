@@ -17,6 +17,9 @@ void symbols_panel_toggle(IBusEngine *engine, int caret_x, int caret_y);
 
 void symbols_panel_hide(void);
 
+/* Picture, colours and cell size for the current look. */
+void symbols_panel_restyle(void);
+
 /*
  * Text chosen in the panel, waiting for the document to regain focus.
  * Returns it only when `engine` is the field the panel was opened from; text

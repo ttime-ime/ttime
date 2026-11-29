@@ -61,7 +61,7 @@ for arch in $ARCHS; do
 
   swiftc $SWIFTFLAGS -target "$TARGET" -o "$OUT/TTime-$arch" \
     macos/Sources/Composer.swift macos/Sources/ShiftTap.swift macos/Sources/ModeLock.swift macos/Sources/ClientText.swift \
-    macos/Sources/SanskritSuggest.swift macos/Sources/SuggestionPanel.swift macos/Sources/AccentPanel.swift macos/Sources/Preferences.swift macos/Sources/DebugLog.swift macos/Sources/TibetanFont.swift macos/Sources/BubblegumFonts.swift macos/Sources/StackerModel.swift macos/Sources/SymbolsModel.swift macos/Sources/GlyphCaptionLayout.swift macos/Sources/StackPreviewView.swift macos/Sources/Theme.swift macos/Sources/Toolbar.swift macos/Sources/PanelChrome.swift macos/Sources/Navigator.swift macos/Sources/StackerPanel.swift macos/Sources/SymbolsPanel.swift macos/Sources/DictionaryModel.swift macos/Sources/DictionaryNative.swift macos/Sources/DictionaryPanel.swift \
+    macos/Sources/SanskritSuggest.swift macos/Sources/SuggestionPanel.swift macos/Sources/AccentPanel.swift macos/Sources/Preferences.swift macos/Sources/DebugLog.swift macos/Sources/TibetanFont.swift macos/Sources/BubblegumFonts.swift macos/Sources/StackerModel.swift macos/Sources/SymbolsModel.swift macos/Sources/GlyphCaptionLayout.swift macos/Sources/StackPreviewView.swift macos/Sources/Theme.swift macos/Sources/Toolbar.swift macos/Sources/PanelChrome.swift macos/Sources/Navigator.swift macos/Sources/StackerPanel.swift macos/Sources/SymbolsPanel.swift macos/Sources/DictionaryModel.swift macos/Sources/DictionaryLocal.swift macos/Sources/DictionaryPanel.swift \
     macos/Sources/Updater.swift macos/Sources/UpdateSettings.swift macos/Sources/InputController.swift macos/Sources/main.swift \
     "$LIB" -framework Cocoa -framework InputMethodKit -framework Carbon -framework ServiceManagement -framework WebKit
   BINS="$BINS $OUT/TTime-$arch"
@@ -89,6 +89,12 @@ mkdir -p "$APP/Contents/Resources/Fonts"
 cp macos/Resources/Fonts/Nunito-*.ttf macos/Resources/Fonts/OFL-Nunito.txt "$APP/Contents/Resources/Fonts/"
 cp data/sanskrit/iast-lexicon.tsv data/sanskrit/README.md "$APP/Contents/Resources/"
 mv "$APP/Contents/Resources/README.md" "$APP/Contents/Resources/iast-lexicon-README.md"
+# Shared Dictionary UI (local HTML + fonts for WKWebView).
+mkdir -p "$APP/Contents/Resources/dictionary/fonts"
+cp assets/dictionary/dictionary.html "$APP/Contents/Resources/dictionary/"
+cp macos/Resources/Fonts/Nunito-Regular.ttf macos/Resources/Fonts/Nunito-SemiBold.ttf \
+   macos/Resources/Fonts/Nunito-Bold.ttf macos/Resources/NotoSerifTibetan.ttf \
+   "$APP/Contents/Resources/dictionary/fonts/"
 cp -R macos/Resources/en.lproj "$APP/Contents/Resources/"
 # Resource files must be readable by every user: the input method runs as the
 # logged-in user, and a source file with mode 600 would silently lose its art.

@@ -4,14 +4,19 @@
 
 use std::ffi::{c_char, c_int, CStr, CString};
 use std::slice;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use ttime_core::policy::{
     dictionary_entry_json, dictionary_entry_url, dictionary_lookup_json, dictionary_pick,
     dictionary_term, dictionary_url, AccentPalette, Composer, KeyInput, ModeLock, Outcome,
-    SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel,
+    SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel, UserLexicon,
     DICTIONARY_SITE,
 };
 use ttime_core::{convert, unicode_to_ewts, Options, Session};
+
+fn lexicon_slot() -> &'static Mutex<Option<UserLexicon>> {
+    static SLOT: OnceLock<Mutex<Option<UserLexicon>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
 
 /// Opaque to C.
 #[allow(non_camel_case_types)]
@@ -1094,6 +1099,156 @@ pub unsafe extern "C" fn ttime_dictionary_entry_url(key: *const c_char) -> *mut 
 }
 
 /// # Safety
+/// `path` must be a NUL-terminated filesystem path. Returns 0 on success, -1 on error.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_user_lexicon_open(path: *const c_char) -> c_int {
+    if path.is_null() {
+        return -1;
+    }
+    match UserLexicon::open(cstr(path)) {
+        Ok(lex) => {
+            *lexicon_slot().lock().unwrap_or_else(|e| e.into_inner()) = Some(lex);
+            0
+        }
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_user_lexicon_close() {
+    *lexicon_slot().lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// # Safety
+/// Arguments null or NUL-terminated. `api_json` null/empty means no Steinert body.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_dictionary_compose_json(
+    api_json: *const c_char,
+    key: *const c_char,
+    term: *const c_char,
+) -> *mut c_char {
+    let api = cstr_opt(api_json);
+    let key = cstr(key);
+    let term = cstr(term);
+    let guard = lexicon_slot().lock().unwrap_or_else(|e| e.into_inner());
+    let json = match guard.as_ref() {
+        Some(lex) => lex.compose_json(api.as_deref(), &key, &term),
+        None => {
+            // No DB open: still shape Steinert-only JSON via empty lexicon semantics.
+            UserLexicon::open_in_memory()
+                .map(|lex| lex.compose_json(api.as_deref(), &key, &term))
+                .unwrap_or_else(|_| {
+                    format!(
+                        "{{\"shownAtFirst\":8,\"sections\":[],\"canAddUserEntry\":true,\"canAddNote\":false}}"
+                    )
+                })
+        }
+    };
+    to_c(json)
+}
+
+/// # Safety
+/// Arguments null or NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_dictionary_has_content(
+    api_json: *const c_char,
+    key: *const c_char,
+) -> c_int {
+    let api = cstr_opt(api_json);
+    let key = cstr(key);
+    let guard = lexicon_slot().lock().unwrap_or_else(|e| e.into_inner());
+    let yes = match guard.as_ref() {
+        Some(lex) => lex.has_content(api.as_deref(), &key),
+        None => api
+            .as_deref()
+            .and_then(ttime_core::policy::dictionary_entry)
+            .map(|s| !s.is_empty())
+            .unwrap_or(false),
+    };
+    if yes {
+        1
+    } else {
+        0
+    }
+}
+
+/// # Safety
+/// Arguments null or NUL-terminated. Returns 0 on success, -1 on error.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_user_entry_set(
+    key: *const c_char,
+    term: *const c_char,
+    markdown: *const c_char,
+) -> c_int {
+    let guard = lexicon_slot().lock().unwrap_or_else(|e| e.into_inner());
+    match guard.as_ref() {
+        Some(lex) => match lex.set_entry(&cstr(key), &cstr(term), &cstr(markdown)) {
+            Ok(()) => 0,
+            Err(_) => -1,
+        },
+        None => -1,
+    }
+}
+
+/// # Safety
+/// `key` null or NUL-terminated. Returns 0 on success, -1 if closed.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_user_entry_delete(key: *const c_char) -> c_int {
+    let guard = lexicon_slot().lock().unwrap_or_else(|e| e.into_inner());
+    match guard.as_ref() {
+        Some(lex) => match lex.delete_entry(&cstr(key)) {
+            Ok(()) => 0,
+            Err(_) => -1,
+        },
+        None => -1,
+    }
+}
+
+/// # Safety
+/// Arguments null or NUL-terminated. Returns 0 on success, -1 on error.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_user_note_set(
+    key: *const c_char,
+    dictionary_id: *const c_char,
+    markdown: *const c_char,
+) -> c_int {
+    let guard = lexicon_slot().lock().unwrap_or_else(|e| e.into_inner());
+    match guard.as_ref() {
+        Some(lex) => match lex.set_note(&cstr(key), &cstr(dictionary_id), &cstr(markdown)) {
+            Ok(()) => 0,
+            Err(_) => -1,
+        },
+        None => -1,
+    }
+}
+
+/// # Safety
+/// Arguments null or NUL-terminated. Returns 0 on success, -1 if closed.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_user_note_delete(
+    key: *const c_char,
+    dictionary_id: *const c_char,
+) -> c_int {
+    let guard = lexicon_slot().lock().unwrap_or_else(|e| e.into_inner());
+    match guard.as_ref() {
+        Some(lex) => match lex.delete_note(&cstr(key), &cstr(dictionary_id)) {
+            Ok(()) => 0,
+            Err(_) => -1,
+        },
+        None => -1,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_user_lexicon_export_json() -> *mut c_char {
+    let guard = lexicon_slot().lock().unwrap_or_else(|e| e.into_inner());
+    to_c(match guard.as_ref() {
+        Some(lex) => lex.export_json().unwrap_or_else(|_| "{}".into()),
+        None => "{}".into(),
+    })
+}
+
+/// # Safety
 /// `s` must be null or a string returned by this library, not yet freed.
 #[no_mangle]
 pub unsafe extern "C" fn ttime_string_free(s: *mut c_char) {
@@ -1409,6 +1564,48 @@ mod tests {
             assert!(take(ttime_dictionary_entry_json(api.as_ptr())).contains(r#""tibetan":"ཆོས""#));
             let bad = CString::new("oops").unwrap();
             assert_eq!(take(ttime_dictionary_entry_json(bad.as_ptr())), "");
+
+            let dir = std::env::temp_dir().join(format!("ttime-lex-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&dir);
+            let db = dir.join("user-lexicon.sqlite");
+            let path = CString::new(db.to_str().unwrap()).unwrap();
+            assert_eq!(ttime_user_lexicon_open(path.as_ptr()), 0);
+            let key = CString::new("chos").unwrap();
+            let term = CString::new("ཆོས").unwrap();
+            let md = CString::new("my gloss").unwrap();
+            assert_eq!(
+                ttime_user_entry_set(key.as_ptr(), term.as_ptr(), md.as_ptr()),
+                0
+            );
+            let composed = take(ttime_dictionary_compose_json(
+                std::ptr::null(),
+                key.as_ptr(),
+                term.as_ptr(),
+            ));
+            assert!(composed.contains(r#""kind":"user""#), "{composed}");
+            assert_eq!(
+                ttime_dictionary_has_content(std::ptr::null(), key.as_ptr()),
+                1
+            );
+            let dict = CString::new("Berzin").unwrap();
+            let note = CString::new("see p. 3").unwrap();
+            let api = CString::new(r#"{"Berzin":"dharma"}"#).unwrap();
+            assert_eq!(
+                ttime_user_note_set(key.as_ptr(), dict.as_ptr(), note.as_ptr()),
+                0
+            );
+            let composed = take(ttime_dictionary_compose_json(
+                api.as_ptr(),
+                key.as_ptr(),
+                term.as_ptr(),
+            ));
+            assert!(composed.contains("see p. 3"), "{composed}");
+            assert!(take(ttime_user_lexicon_export_json()).contains("my gloss"));
+            assert_eq!(ttime_user_entry_delete(key.as_ptr()), 0);
+            assert_eq!(ttime_user_note_delete(key.as_ptr(), dict.as_ptr()), 0);
+            ttime_user_lexicon_close();
+            let _ = std::fs::remove_dir_all(&dir);
+
             for (letter, want) in [("a", true), ("S", true), ("k", false), ("ab", false)] {
                 let l = CString::new(letter).unwrap();
                 assert_eq!(ttime_accent_has_variants(l.as_ptr()), want, "{letter}");

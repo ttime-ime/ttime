@@ -29,6 +29,9 @@ void navigator_show(NavTab tab, IBusEngine *engine);
 
 void navigator_hide(void);
 
+/* Tabs, close button and the wordmark, in the current bubblegum or brutalist look. */
+void navigator_restyle(void);
+
 bool navigator_is_visible(void);
 bool navigator_is_showing(NavTab tab);
 

@@ -4,7 +4,7 @@ import Foundation
 /// Steinert's Tibetan-English dictionary; nothing from it is bundled. The term
 /// rules, the API requests and the URLs live in `ttime-core`
 /// (`ttime_dictionary_*`); this file only carries them across and reads the
-/// answers. Drawing is in DictionaryNative.swift.
+/// answers. Drawing is in DictionaryLocal.swift (shared dictionary.html).
 enum DictionaryLookup {
     static let site = take(ttime_dictionary_site())
 
@@ -115,7 +115,7 @@ struct DictionaryEntry {
     }
 
     enum Kind: String {
-        case english, sanskrit, tibetan, scan
+        case user, english, sanskrit, tibetan, scan
     }
 
     struct Section: Equatable {

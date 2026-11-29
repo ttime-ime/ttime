@@ -9,8 +9,8 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/ttime-ime/ttime"
 # Code: MIT OR Apache-2.0. Bundled IAST lexicon: CC BY-NC-SA 3.0 (see data/sanskrit/).
 license=('MIT' 'Apache-2.0' 'CC-BY-NC-SA-3.0')
-depends=('ibus' 'gtk4' 'json-glib' 'libsoup3' 'libx11')
-makedepends=('rust' 'cargo' 'pkgconf' 'ibus' 'gtk4' 'json-glib' 'libsoup3' 'libx11')
+depends=('ibus' 'gtk4' 'json-glib' 'libsoup3' 'webkitgtk-6.0' 'libx11')
+makedepends=('rust' 'cargo' 'pkgconf' 'ibus' 'gtk4' 'json-glib' 'libsoup3' 'webkitgtk-6.0' 'libx11')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/ttime-ime/ttime/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 install=$pkgname.install

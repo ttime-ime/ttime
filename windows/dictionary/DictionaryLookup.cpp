@@ -119,19 +119,32 @@ bool Https(const wchar_t *method, const std::string &url, const std::string &use
     return ok;
 }
 
-// Answers seen while the host runs: which candidate a check picked, and entries as
-// ttime-core read them. Bounded; cleared when full.
+// Answers seen while the host runs: which candidate a check picked, and raw
+// Steinert API bodies (before compose with the personal lexicon). Bounded.
 std::mutex g_cacheLock;
 std::map<std::string, int> g_picks;
-std::map<std::string, std::string> g_entries;
+std::map<std::string, std::string> g_rawEntries;
+
+std::string Compose(const char *apiJsonOrNull, const std::string &key, const std::string &term) {
+    return Take(ttime_dictionary_compose_json(apiJsonOrNull, key.c_str(), term.c_str()));
+}
 
 std::string Message(const char *type, const std::string &term, const std::string &key,
-                    const std::string &entry = std::string()) {
+                    const std::string &entry = std::string(), bool canAddUser = true) {
     std::string m = std::string("{\"type\":\"") + type + "\",\"term\":" + JsonString(term) +
                     ",\"key\":" + JsonString(key) +
-                    ",\"site\":" + JsonString(WideToUtf8(SiteUrl(term)));
+                    ",\"site\":" + JsonString(WideToUtf8(SiteUrl(term))) +
+                    ",\"canAddUserEntry\":" + (canAddUser ? "true" : "false");
     if (!entry.empty()) m += ",\"entry\":" + entry;
     return m + "}";
+}
+
+std::string NotFoundOrUser(const std::string &term, const std::string &key) {
+    const std::string composed = Compose(nullptr, key, term);
+    if (ttime_dictionary_has_content(nullptr, key.c_str())) {
+        return Message("entry", term, key, composed, false);
+    }
+    return Message("notFound", term, key, std::string(), true);
 }
 
 std::string LookUp(const LookupContext &c) {
@@ -165,35 +178,41 @@ std::string LookUp(const LookupContext &c) {
     }
     const ttime_json::Value &first = candidates[0];
     if (pick < 0 || pick >= static_cast<int>(candidates.size())) {
-        return Message("notFound", first.String("term"), first.String("key"));
+        return NotFoundOrUser(first.String("term"), first.String("key"));
     }
     const ttime_json::Value &chosen = candidates[static_cast<size_t>(pick)];
     const std::string key = chosen.String("key");
     const std::string term = chosen.String("term");
 
-    std::string entry;
+    std::string raw;
     {
         std::lock_guard<std::mutex> lock(g_cacheLock);
-        auto it = g_entries.find(key);
-        if (it != g_entries.end()) entry = it->second;
+        auto it = g_rawEntries.find(key);
+        if (it != g_rawEntries.end()) raw = it->second;
     }
-    if (entry.empty()) {
+    if (raw.empty()) {
         const std::string url = Take(ttime_dictionary_entry_url(key.c_str()));
         std::string answer;
         if (url.empty() || !Https(L"GET", url, userAgent, std::string(), &answer)) {
-            return "{\"type\":\"failed\"}";
+            // Offline: still show a personal entry when we have one.
+            if (ttime_dictionary_has_content(nullptr, key.c_str())) {
+                return Message("entry", term, key, Compose(nullptr, key, term), false);
+            }
+            return std::string("{\"type\":\"failed\",\"term\":") + JsonString(term) +
+                   ",\"key\":" + JsonString(key) + ",\"canAddUserEntry\":true}";
         }
-        entry = Take(ttime_dictionary_entry_json(answer.c_str()));
-        if (entry.empty()) return "{\"type\":\"failed\"}";
+        raw = answer;
         std::lock_guard<std::mutex> lock(g_cacheLock);
-        if (g_entries.size() > 200) g_entries.clear();
-        g_entries[key] = entry;
+        if (g_rawEntries.size() > 200) g_rawEntries.clear();
+        g_rawEntries[key] = raw;
     }
+    const std::string entry = Compose(raw.c_str(), key, term);
     ttime_json::Value e;
     if (ttime_json::Parse(entry.c_str(), &e) && e.Array("sections").empty()) {
-        return Message("notFound", term, key);
+        return NotFoundOrUser(term, key);
     }
-    return Message("entry", term, key, entry);
+    const bool canAdd = e.Bool("canAddUserEntry", true);
+    return Message("entry", term, key, entry, canAdd);
 }
 
 bool HasTibetan(const std::wstring &s) {
@@ -251,6 +270,24 @@ void StartLookup(HWND notify, UINT doneMsg, WPARAM generation, const LookupConte
             delete message;
         }
     }).detach();
+}
+
+std::string Recompose(const std::string &key, const std::string &term) {
+    std::string raw;
+    {
+        std::lock_guard<std::mutex> lock(g_cacheLock);
+        auto it = g_rawEntries.find(key);
+        if (it != g_rawEntries.end()) raw = it->second;
+    }
+    const char *api = raw.empty() ? nullptr : raw.c_str();
+    if (!ttime_dictionary_has_content(api, key.c_str())) {
+        return Message("notFound", term, key, std::string(), true);
+    }
+    const std::string entry = Compose(api, key, term);
+    ttime_json::Value e;
+    const bool canAdd =
+        ttime_json::Parse(entry.c_str(), &e) ? e.Bool("canAddUserEntry", true) : true;
+    return Message("entry", term, key, entry, canAdd);
 }
 
 }  // namespace ttime_dictionary

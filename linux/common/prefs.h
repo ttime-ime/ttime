@@ -1,4 +1,5 @@
-/* T-Time preferences, set from the IBus input menu or `ibus-engine-ttime --set`.
+/* T-Time preferences, set from ttime-settings, the input-menu toolbar toggle,
+ * or `ttime-settings --set` / `ibus-engine-ttime --set`.
  * File: $XDG_CONFIG_HOME/t-time/ibus.ini (same path the mode lock already uses). */
 #ifndef TTIME_LINUX_PREFS_H
 #define TTIME_LINUX_PREFS_H
@@ -17,6 +18,8 @@ char *ttime_prefs_path(void);
 bool ttime_prefs_start_latin(void);
 bool ttime_prefs_precomposed(void);
 bool ttime_prefs_show_toolbar(void);
+/* False is bubblegum (the default), true is brutalist. Same names as macOS. */
+bool ttime_prefs_brutal(void);
 bool ttime_prefs_accents(void);
 bool ttime_prefs_sanskrit(void);
 bool ttime_prefs_debug_keys(void);
@@ -24,12 +27,29 @@ bool ttime_prefs_debug_keys(void);
 void ttime_prefs_set_start_latin(bool latin);
 void ttime_prefs_set_precomposed(bool on);
 void ttime_prefs_set_show_toolbar(bool on);
+void ttime_prefs_set_brutal(bool brutal);
+
+/* Where the user last dragged the toolbar, in screen pixels. False if they
+ * have never moved it (the toolbar then sits at the bottom-right). */
+bool ttime_prefs_get_toolbar_origin(int *x, int *y);
+void ttime_prefs_set_toolbar_origin(int x, int y);
+
+/* Shared Symbols / Stacker / Dictionary window size. False if never resized. */
+bool ttime_prefs_get_navigator_size(int *width, int *height);
+void ttime_prefs_set_navigator_size(int width, int height);
+
 void ttime_prefs_set_accents(bool on);
 void ttime_prefs_set_sanskrit(bool on);
 void ttime_prefs_set_debug_keys(bool on);
 
-/* CLI helpers. Names: start, precomposed, show_toolbar, accents, sanskrit, debug_keys.
- * start values: tibetan|latin|0|1. Bools: 0/1, true/false, on/off.
+/* Call when the settings file changes (another process wrote Preferences).
+ * Safe to call more than once; only the last callback is kept. */
+typedef void (*TTimePrefsChangedFn)(void);
+void ttime_prefs_watch(TTimePrefsChangedFn fn);
+
+/* CLI helpers. Names: start, precomposed, show_toolbar, style, accents, sanskrit,
+ * debug_keys. start values: tibetan|latin|0|1. style: bubblegum|brutal.
+ * Bools: 0/1, true/false, on/off.
  * get: writes value + newline to stdout; returns false if unknown.
  * set: returns false if unknown name or bad value. */
 bool ttime_prefs_get_text(const char *name, char **out_owned);

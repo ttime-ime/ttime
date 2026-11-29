@@ -4,3 +4,11 @@ version.workspace = true
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Platform-independent Tibetan input engine for T-Time"
+
+[features]
+default = ["user-lexicon"]
+# Local SQLite personal dictionary (native IMEs). Off for wasm builds.
+user-lexicon = ["dep:rusqlite"]
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }

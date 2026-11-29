@@ -1,18 +1,22 @@
 <!doctype html>
 <!--
-  The Windows Dictionary tab's page (TTime.exe dictionary host, WebView2). The host
-  serves this folder as https://ttime.assets/ and opens
-  dictionary.html?style=bubblegum|brutal&dark=0|1, then sends each lookup's result as
-  a web message:
+  Shared Dictionary tab page (Windows WebView2, macOS WKWebView, Linux WebKitGTK).
+  The host serves this folder (with fonts/) and opens
+  dictionary.html?style=bubblegum|brutal&dark=0|1, then sends each lookup as:
 
     {"type":"loading"} | {"type":"empty"} | {"type":"failed"}
-    {"type":"notFound","term","key","site"}
-    {"type":"entry","term","key","site","entry":<ttime_dictionary_entry_json>}
+    {"type":"notFound","term","key","site","canAddUserEntry":true}
+    {"type":"entry","term","key","site","entry":<ttime_dictionary_compose_json>}
 
-  The page sends back {"search":"<Wylie or Tibetan>"}, {"lookup":"<Wylie>"} or
-  {"open":"<website URL>"}. Nothing here goes on the network; entries come from
-  Christian Steinert's dictionary through the host. Outside WebView2 (a browser,
-  for testing) window.ttimeShow(message) draws a message.
+  The page sends back:
+    {"search"|"lookup"|"open": "..."}
+    {"ready": true}
+    {"saveUserEntry":{"key","term","markdown"}} | {"deleteUserEntry":{"key"}}
+    {"saveNote":{"key","dictionaryId","markdown"}} | {"deleteNote":{"key","dictionaryId"}}
+
+  Personal entries and notes stay on the device (SQLite via the host). Steinert
+  text is never stored unless the scholar types it. Outside a host WebView,
+  window.ttimeShow(message) draws a message for manual testing.
 -->
 <html lang="en">
 <head>
@@ -27,11 +31,10 @@
 @font-face { font-family: Nunito; font-weight: 700; src: url(fonts/Nunito-Bold.ttf); }
 @font-face { font-family: "Noto Serif Tibetan"; src: url(fonts/NotoSerifTibetan.ttf); }
 
-/* Bubblegum (the default) and Brutalist, light and dark: the macOS Theme colours. */
 :root {
   --paper: #FBE8EC; --surface: #FFF8F6; --tile: #FFF0E2; --ink: #773047;
   --secondary: #A65A72; --muted: #C07A90; --border: #EDB2BE; --link: #A33D60;
-  --heading: #A34465;
+  --heading: #A34465; --bubble: #FFF0E2; --bubble-border: #EDB2BE;
   --ui: Nunito, "Segoe UI", sans-serif; --body: Nunito, "Segoe UI", sans-serif;
   --body-size: 14px; --radius: 14px; --field-radius: 12px;
   --heading-size: 12px; --heading-weight: 700; --heading-case: none; --heading-track: 0.02em;
@@ -39,20 +42,20 @@
 .dark {
   --paper: #302029; --surface: #392630; --tile: #49303B; --ink: #F8DCE4;
   --secondary: #D5A5B6; --muted: #B88A9A; --border: #79505F; --link: #E0A0B4;
-  --heading: #E0A0B4;
+  --heading: #E0A0B4; --bubble: #49303B; --bubble-border: #79505F;
 }
 .brutal {
   --paper: #FFFFFF; --surface: #FFFFFF; --tile: #F7F7F7; --ink: #0E0E0E;
   --secondary: #595959; --muted: #767676; --border: #CCCCCC; --link: #0E0E0E;
-  --heading: #595959;
-  --ui: "Segoe UI", sans-serif; --body: Baskerville, Georgia, serif;
+  --heading: #595959; --bubble: #F7F7F7; --bubble-border: #CCCCCC;
+  --ui: "Segoe UI", system-ui, sans-serif; --body: Baskerville, Georgia, serif;
   --body-size: 15px; --radius: 6px; --field-radius: 0;
   --heading-size: 10px; --heading-weight: 500; --heading-case: uppercase; --heading-track: 0.12em;
 }
 .brutal.dark {
   --paper: #0E0E0E; --surface: #0E0E0E; --tile: #161616; --ink: #F2F2F2;
   --secondary: #A3A3A3; --muted: #8A8A8A; --border: #3D3D3D; --link: #F2F2F2;
-  --heading: #A3A3A3;
+  --heading: #A3A3A3; --bubble: #161616; --bubble-border: #3D3D3D;
 }
 
 * { box-sizing: border-box; }
@@ -78,7 +81,7 @@ body {
   background: var(--surface); border-radius: var(--radius); padding: 10px 14px 18px;
 }
 .brutal #page { border-top: 1px solid var(--border); border-radius: 0; padding-left: 0; padding-right: 6px; }
-.tib { font-family: "Noto Serif Tibetan", "Microsoft Himalaya", serif; }
+.tib { font-family: "Noto Serif Tibetan", "Microsoft Himalaya", "Noto Serif Tibetan", serif; }
 .head { margin: 2px 0 8px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .head .tib { font-size: 34px; line-height: 1.5; }
 .brutal .head .tib { font-size: 38px; }
@@ -86,7 +89,9 @@ body {
 h2 {
   margin: 14px 0 3px; font: var(--heading-weight) var(--heading-size) var(--ui);
   color: var(--heading); text-transform: var(--heading-case); letter-spacing: var(--heading-track);
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
 }
+h2 .sec-actions { font: 600 11px var(--ui); text-transform: none; letter-spacing: 0; color: var(--link); }
 p { margin: 0 0 3px; white-space: pre-line; }
 p .n { color: var(--muted); }
 .label { font: 600 9px var(--ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
@@ -98,7 +103,42 @@ a.tib { font-size: 0.95em; }
 .more { margin-top: 12px; display: inline-block; }
 .credit { margin-top: 18px; font: 11px/1.4 var(--ui); color: var(--muted); }
 .brutal .credit { font-size: 10px; }
-.hidden { display: none; }
+
+.actions { margin: 8px 0 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; height: 28px; padding: 0 10px;
+  font: 600 14px var(--ui); color: var(--link); background: var(--tile);
+  border: 1px solid var(--border); border-radius: var(--field-radius); cursor: pointer;
+}
+.btn.plus { font-size: 18px; line-height: 1; padding: 0 8px; }
+.btn:hover { border-color: var(--secondary); }
+.user-body, .md-body {
+  margin: 4px 0 8px; line-height: 1.5; cursor: text;
+}
+.user-body:hover, .note-bubble:hover { outline: 1px dashed var(--border); outline-offset: 2px; }
+.note-bubble {
+  margin: 6px 0 10px 12px; padding: 8px 10px;
+  background: var(--bubble); border: 1px solid var(--bubble-border);
+  border-radius: var(--radius); border-left-width: 3px;
+  cursor: text; font-size: 0.95em; color: var(--secondary);
+}
+.brutal .note-bubble { border-radius: 0; }
+.note-bubble .note-label {
+  font: 600 9px var(--ui); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 4px;
+}
+.md-body p, .user-body p, .note-bubble .md-body p { margin: 0 0 0.4em; white-space: normal; }
+.md-body ul, .user-body ul, .note-bubble ul { margin: 0.2em 0 0.4em 1.2em; padding: 0; }
+.md-body strong { font-weight: 700; }
+.md-body em { font-style: italic; }
+.editor {
+  display: block; width: 100%; min-height: 96px; margin: 6px 0 10px; padding: 8px 10px;
+  font: var(--body-size)/1.45 var(--ui); color: var(--ink);
+  background: var(--tile); border: 1px solid var(--secondary); border-radius: var(--field-radius);
+  resize: vertical; outline: none;
+}
+.editor-hint { font: 11px var(--ui); color: var(--muted); margin: 0 0 8px; }
 </style>
 </head>
 <body>
@@ -117,8 +157,18 @@ a.tib { font-size: 0.95em; }
 
   const page = document.getElementById("page");
   const q = document.getElementById("q");
-  const host = window.chrome && window.chrome.webview;
-  const send = (m) => { if (host) host.postMessage(m); };
+  let current = null; // last entry/notFound message
+  let activeEditor = null;
+
+  function send(m) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(m);
+    } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ttime) {
+      window.webkit.messageHandlers.ttime.postMessage(m);
+    } else if (window.ttimePostMessage) {
+      window.ttimePostMessage(typeof m === "string" ? m : JSON.stringify(m));
+    }
+  }
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -136,8 +186,68 @@ a.tib { font-size: 0.95em; }
 
   function headword(m) {
     const h = el("div", "head");
-    h.append(el("span", "tib", m.term), el("span", "key", m.key));
+    h.append(el("span", "tib", m.term || ""), el("span", "key", m.key || ""));
     return h;
+  }
+
+  // Minimal markdown: paragraphs, **bold**, *italic*, lists, links, `{wylie}`.
+  function renderMarkdown(src, into) {
+    into.textContent = "";
+    const text = (src || "").replace(/\r\n/g, "\n");
+    if (!text.trim()) {
+      into.append(el("p", "", "\u00a0"));
+      return;
+    }
+    const blocks = text.split(/\n\n+/);
+    blocks.forEach((block) => {
+      const lines = block.split("\n");
+      const listItems = lines.every((l) => /^\s*[-*]\s+/.test(l) || l.trim() === "");
+      if (listItems && lines.some((l) => l.trim())) {
+        const ul = el("ul");
+        lines.forEach((l) => {
+          const m = l.match(/^\s*[-*]\s+(.*)$/);
+          if (!m) return;
+          const li = el("li");
+          inline(m[1], li);
+          ul.append(li);
+        });
+        into.append(ul);
+        return;
+      }
+      const p = el("p");
+      inline(lines.join("\n"), p);
+      into.append(p);
+    });
+  }
+
+  function inline(s, into) {
+    // Tokenize: `{wylie}`, [text](url), **bold**, *italic*, plain
+    const re = /\{([^}]+)\}|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+    let last = 0;
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > last) into.append(document.createTextNode(s.slice(last, m.index)));
+      if (m[1] !== undefined) {
+        const a = el("a", "tib", m[1]);
+        a.href = "#";
+        a.title = m[1];
+        a.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          q.value = m[1];
+          send({ lookup: m[1] });
+        });
+        into.append(a);
+      } else if (m[2] !== undefined) {
+        into.append(siteLink(m[2], m[3]));
+      } else if (m[4] !== undefined) {
+        into.append(el("strong", "", m[4]));
+      } else if (m[5] !== undefined) {
+        into.append(el("em", "", m[5]));
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) into.append(document.createTextNode(s.slice(last)));
   }
 
   function segment(s) {
@@ -156,28 +266,150 @@ a.tib { font-size: 0.95em; }
     return document.createTextNode(s.text || "");
   }
 
-  function section(sec, m) {
-    const out = [el("h2", "", sec.title)];
+  function commitEditor(ed) {
+    if (!ed || !current) return;
+    const md = ed.textarea.value;
+    const kind = ed.kind;
+    const key = current.key;
+    const term = current.term || "";
+    activeEditor = null;
+    if (kind === "user") {
+      if (!md.trim()) send({ deleteUserEntry: { key: key } });
+      else send({ saveUserEntry: { key: key, term: term, markdown: md } });
+    } else if (kind === "note") {
+      const id = ed.dictionaryId;
+      if (!md.trim()) send({ deleteNote: { key: key, dictionaryId: id } });
+      else send({ saveNote: { key: key, dictionaryId: id, markdown: md } });
+    }
+  }
+
+  function openEditor(slot, kind, dictionaryId, initial) {
+    if (activeEditor && activeEditor.textarea !== slot.querySelector("textarea")) {
+      commitEditor(activeEditor);
+    }
+    slot.replaceChildren();
+    const ta = el("textarea", "editor");
+    ta.value = initial || "";
+    ta.setAttribute("aria-label", kind === "user" ? "Your dictionary entry" : "Your note");
+    const hint = el("p", "editor-hint",
+      "Markdown: **bold**, *italic*, lists, links. Use {wylie} for Tibetan. Click outside to save.");
+    slot.append(ta, hint);
+    activeEditor = { textarea: ta, kind: kind, dictionaryId: dictionaryId || null, slot: slot };
+    ta.focus();
+    ta.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ta.blur();
+      }
+    });
+    // Blur saves; ignore blur caused by clicking another control that opens an editor.
+    ta.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (activeEditor && activeEditor.textarea === ta) commitEditor(activeEditor);
+      }, 120);
+    });
+  }
+
+  function plusButton(label, onClick) {
+    const b = el("button", "btn plus", label || "+");
+    b.type = "button";
+    b.title = label === "+" ? "Add your entry" : label;
+    b.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      onClick();
+    });
+    return b;
+  }
+
+  function userSection(sec, m) {
+    const wrap = el("div", "user-sec");
+    wrap.append(el("h2", "", sec.title || "Your dictionary"));
+    const slot = el("div", "user-slot");
+    if (sec.markdown !== undefined && sec.markdown !== null) {
+      const body = el("div", "user-body md-body");
+      renderMarkdown(sec.markdown, body);
+      body.title = "Click to edit";
+      body.addEventListener("click", () => openEditor(slot, "user", null, sec.markdown));
+      slot.append(body);
+    }
+    wrap.append(slot);
+    return [wrap];
+  }
+
+  function noteBubble(sec, m) {
+    const wrap = el("div");
+    const slot = el("div", "note-slot");
+    if (sec.note && sec.note.markdown) {
+      const bubble = el("div", "note-bubble");
+      bubble.append(el("div", "note-label", "Your note"));
+      const body = el("div", "md-body");
+      renderMarkdown(sec.note.markdown, body);
+      bubble.append(body);
+      bubble.title = "Click to edit";
+      bubble.addEventListener("click", () =>
+        openEditor(slot, "note", sec.id, sec.note.markdown));
+      slot.append(bubble);
+    }
+    wrap.append(slot);
+    return { wrap: wrap, slot: slot };
+  }
+
+  function steinertSection(sec, m) {
+    const out = [];
+    const h = el("h2", "");
+    h.append(document.createTextNode(sec.title || sec.id));
+    const noteUi = noteBubble(sec, m);
+    if (m.entry && m.entry.canAddNote !== false) {
+      const add = el("a", "sec-actions", sec.note ? "Edit note" : "Add note");
+      add.href = "#";
+      add.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        const initial = (sec.note && sec.note.markdown) || "";
+        openEditor(noteUi.slot, "note", sec.id, initial);
+      });
+      h.append(add);
+    }
+    out.push(h);
     if (sec.kind === "scan") {
       const p = el("p", "", "A scanned page. ");
       p.append(siteLink("See it on the website", m.site));
       out.push(p);
-      return out;
+    } else {
+      (sec.senses || []).forEach((sense, i) => {
+        const p = el("p");
+        if ((sec.senses || []).length > 1) p.append(el("span", "n", (i + 1) + ". "));
+        sense.forEach((s) => p.append(segment(s)));
+        out.push(p);
+      });
     }
-    sec.senses.forEach((sense, i) => {
-      const p = el("p");
-      if (sec.senses.length > 1) p.append(el("span", "n", (i + 1) + ". "));
-      sense.forEach((s) => p.append(segment(s)));
-      out.push(p);
-    });
+    out.push(noteUi.wrap);
     return out;
+  }
+
+  function section(sec, m) {
+    if (sec.kind === "user") return userSection(sec, m);
+    return steinertSection(sec, m);
   }
 
   function note(text) { return el("p", "note", text); }
 
+  function addUserAffordance(m) {
+    const actions = el("div", "actions");
+    const slot = el("div", "user-slot");
+    actions.append(plusButton("+", () => openEditor(slot, "user", null, "")));
+    const label = el("span", "note", "Add your dictionary entry");
+    actions.append(label);
+    return [actions, slot];
+  }
+
   function show(m) {
     document.body.classList.toggle("loading", m.type === "loading");
     if (m.type === "loading") return;
+    if (activeEditor) {
+      // Host refreshed; drop editor without a second save race.
+      activeEditor = null;
+    }
+    current = (m.type === "entry" || m.type === "notFound") ? m : null;
     page.replaceChildren();
     page.scrollTop = 0;
     if (m.type === "empty") {
@@ -185,35 +417,52 @@ a.tib { font-size: 0.95em; }
                        "Or type a word above and press Enter."));
     } else if (m.type === "failed") {
       page.append(note("The dictionary could not be reached. It needs an internet connection."));
+      if (m.canAddUserEntry && m.key) {
+        current = m;
+        page.append(...addUserAffordance(m));
+      }
     } else if (m.type === "notFound") {
-      q.value = m.key;
+      q.value = m.key || "";
       page.append(headword(m), note("No entry in the dictionary for this word."));
+      if (m.canAddUserEntry !== false) page.append(...addUserAffordance(m));
       const p = el("p", "note");
       p.append(siteLink("Search the dictionary website", m.site));
       page.append(p);
     } else if (m.type === "entry") {
-      q.value = m.key;
+      q.value = m.key || "";
       page.append(headword(m));
-      const shown = m.entry.shownAtFirst || 8;
+      const entry = m.entry || { sections: [], shownAtFirst: 8 };
+      const hasUser = (entry.sections || []).some((s) => s.kind === "user");
+      if (!hasUser && entry.canAddUserEntry !== false) {
+        page.append(...addUserAffordance(m));
+      }
+      const shown = entry.shownAtFirst || 8;
       const rest = [];
-      m.entry.sections.forEach((sec, i) => {
+      (entry.sections || []).forEach((sec, i) => {
         const nodes = section(sec, m);
         if (i < shown) page.append(...nodes);
         else rest.push(...nodes);
       });
       if (rest.length) {
-        const hidden = m.entry.sections.length - shown;
+        const hidden = entry.sections.length - shown;
         const more = el("a", "more", hidden + (hidden === 1 ? " more dictionary" : " more dictionaries"));
         more.href = "#";
         more.addEventListener("click", (ev) => { ev.preventDefault(); more.replaceWith(...rest); });
         page.append(more);
       }
       const credit = el("p", "credit",
-        "From Christian Steinert’s Tibetan–English dictionary; each dictionary’s text belongs to its author. ");
+        "From Christian Steinert’s Tibetan–English dictionary; each dictionary’s text belongs to its author. Your entries and notes stay on this device. ");
       credit.append(siteLink("Open this entry on the website", m.site));
       page.append(credit);
     }
   }
+
+  // Click outside an open editor (on the page chrome) commits it.
+  page.addEventListener("mousedown", (ev) => {
+    if (!activeEditor) return;
+    if (activeEditor.slot.contains(ev.target)) return;
+    commitEditor(activeEditor);
+  });
 
   q.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.isComposing) {
@@ -221,7 +470,10 @@ a.tib { font-size: 0.95em; }
       if (v) send({ search: v });
     }
   });
-  if (host) host.addEventListener("message", (ev) => show(ev.data));
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener("message", (ev) => show(ev.data));
+  }
   window.ttimeShow = show;
   show({ type: "empty" });
   send({ ready: true });

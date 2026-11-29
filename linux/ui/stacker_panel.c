@@ -1,6 +1,7 @@
 #include "stacker_panel.h"
 
 #include "navigator.h"
+#include "panel_theme.h"
 #include "prefs.h"
 #include "ttime.h"
 
@@ -18,8 +19,14 @@ typedef struct {
 static struct {
     gboolean inited;
     GtkWidget *page;
+    GtkWidget *top_row;   /* art | compose, like macOS */
+    GtkWidget *compose;   /* preview + actions + hint */
+    GtkWidget *banner;
     GtkWidget *preview;
     GtkWidget *hint;
+    GtkWidget *cons_label;
+    GtkWidget *vowel_label;
+    GtkWidget *mark_label;
     GtkWidget *cons_grid;
     GtkWidget *vowel_box;
     GtkWidget *mark_box;
@@ -171,9 +178,14 @@ static void reload_ui(void) {
     /* Rebuild consonant grid with enabled state */
     clear_box_children(g.cons_grid);
     const int cols = 10;
+    const int cell_w = panel_theme_brutal() ? 40 : 42;
+    const int cell_h = panel_theme_brutal() ? 36 : 38;
     for (int i = 0; i < g.n_consonants; i++) {
         const AlphaKey *ak = &g.consonants[i];
         GtkWidget *btn = gtk_button_new_with_label(ak->example);
+        gtk_button_set_has_frame(GTK_BUTTON(btn), FALSE);
+        gtk_widget_add_css_class(btn, "ttime-cell");
+        gtk_widget_set_size_request(btn, cell_w, cell_h);
         gtk_widget_set_tooltip_text(btn, ak->key);
         gtk_widget_set_can_focus(btn, FALSE);
         gtk_widget_set_focus_on_click(btn, FALSE);
@@ -188,6 +200,9 @@ static void reload_ui(void) {
     clear_box_children(g.vowel_box);
     for (int i = 0; i < g.n_vowels; i++) {
         GtkWidget *btn = gtk_button_new_with_label(g.vowels[i].example);
+        gtk_button_set_has_frame(GTK_BUTTON(btn), FALSE);
+        gtk_widget_add_css_class(btn, "ttime-cell");
+        gtk_widget_set_size_request(btn, cell_w, cell_h);
         gtk_widget_set_tooltip_text(btn, g.vowels[i].key);
         gtk_widget_set_can_focus(btn, FALSE);
         gtk_widget_set_focus_on_click(btn, FALSE);
@@ -199,6 +214,9 @@ static void reload_ui(void) {
     clear_box_children(g.mark_box);
     for (int i = 0; i < g.n_marks; i++) {
         GtkWidget *btn = gtk_button_new_with_label(g.marks[i].example);
+        gtk_button_set_has_frame(GTK_BUTTON(btn), FALSE);
+        gtk_widget_add_css_class(btn, "ttime-cell");
+        gtk_widget_set_size_request(btn, cell_w, cell_h);
         gtk_widget_set_tooltip_text(btn, g.marks[i].key);
         gtk_widget_set_can_focus(btn, FALSE);
         gtk_widget_set_focus_on_click(btn, FALSE);
@@ -281,6 +299,51 @@ static gboolean nav_key(guint keyval, GdkModifierType state) {
 
 static void page_hidden(void) { clear_engine_ref(); }
 
+static void place_banner(void) {
+    if (!g.top_row) return;
+    if (g.banner) {
+        gtk_box_remove(GTK_BOX(g.top_row), g.banner);
+        g.banner = NULL;
+    }
+    const gboolean brutal = panel_theme_brutal();
+    /* macOS 50:50 composition: art left of the stack result (not above it). */
+    const int art_w = brutal ? 232 : 247;
+    const int art_h = brutal ? 174 : 224;
+    g.banner = panel_theme_banner(brutal ? "stacker-art-brutal.png" : "stacker-art.png", art_w,
+                                  art_h, !brutal);
+    if (!g.banner) return;
+    gtk_widget_set_valign(g.banner, GTK_ALIGN_START);
+    gtk_box_prepend(GTK_BOX(g.top_row), g.banner);
+}
+
+static GtkWidget *section_label(const char *plain) {
+    GtkWidget *label = gtk_label_new(plain);
+    gtk_widget_add_css_class(label, "ttime-section");
+    gtk_widget_set_halign(label, GTK_ALIGN_START);
+    return label;
+}
+
+static void retitle_sections(void) {
+    const gboolean brutal = panel_theme_brutal();
+    if (g.cons_label)
+        gtk_label_set_text(GTK_LABEL(g.cons_label), brutal ? "CONSONANTS" : "Consonants");
+    if (g.vowel_label)
+        gtk_label_set_text(GTK_LABEL(g.vowel_label), brutal ? "VOWELS" : "Vowels");
+    if (g.mark_label) gtk_label_set_text(GTK_LABEL(g.mark_label), brutal ? "MARKS" : "Marks");
+}
+
+void stacker_panel_restyle(void) {
+    if (!g.inited) return;
+    place_banner();
+    retitle_sections();
+    const int gap = panel_theme_brutal() ? 2 : 4;
+    gtk_grid_set_row_spacing(GTK_GRID(g.cons_grid), gap);
+    gtk_grid_set_column_spacing(GTK_GRID(g.cons_grid), gap);
+    gtk_box_set_spacing(GTK_BOX(g.vowel_box), gap);
+    gtk_box_set_spacing(GTK_BOX(g.mark_box), gap);
+    reload_ui();
+}
+
 void stacker_panel_ensure(void) {
     if (g.inited) return;
     g.inited = TRUE;
@@ -288,45 +351,65 @@ void stacker_panel_ensure(void) {
     g.stacker = ttime_stacker_new(ttime_prefs_precomposed());
 
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_add_css_class(outer, "ttime-sheet");
     g.page = outer;
 
+    /* Top: illustration | stack result (macOS compact / compose layout). */
+    g.top_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_widget_set_halign(g.top_row, GTK_ALIGN_FILL);
+    gtk_box_append(GTK_BOX(outer), g.top_row);
+
+    g.compose = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_set_hexpand(g.compose, TRUE);
+    gtk_widget_set_halign(g.compose, GTK_ALIGN_FILL);
+    gtk_widget_set_valign(g.compose, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(g.top_row), g.compose);
+
     g.preview = gtk_label_new("—");
-    gtk_widget_add_css_class(g.preview, "title-1");
+    gtk_widget_add_css_class(g.preview, "ttime-preview");
     gtk_widget_set_halign(g.preview, GTK_ALIGN_CENTER);
-    gtk_box_append(GTK_BOX(outer), g.preview);
-
-    gtk_box_append(GTK_BOX(outer), gtk_label_new("Consonants"));
-    g.cons_grid = gtk_grid_new();
-    gtk_grid_set_row_spacing(GTK_GRID(g.cons_grid), 3);
-    gtk_grid_set_column_spacing(GTK_GRID(g.cons_grid), 3);
-    gtk_box_append(GTK_BOX(outer), g.cons_grid);
-
-    gtk_box_append(GTK_BOX(outer), gtk_label_new("Vowels"));
-    g.vowel_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 3);
-    gtk_box_append(GTK_BOX(outer), g.vowel_box);
-
-    gtk_box_append(GTK_BOX(outer), gtk_label_new("Marks"));
-    g.mark_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 3);
-    gtk_box_append(GTK_BOX(outer), g.mark_box);
+    gtk_widget_set_hexpand(g.preview, TRUE);
+    gtk_box_append(GTK_BOX(g.compose), g.preview);
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_halign(actions, GTK_ALIGN_CENTER);
     GtkWidget *ins = gtk_button_new_with_label("Insert");
+    gtk_button_set_has_frame(GTK_BUTTON(ins), FALSE);
+    gtk_widget_add_css_class(ins, "ttime-go");
     gtk_widget_set_can_focus(ins, FALSE);
     g_signal_connect(ins, "clicked", G_CALLBACK(on_insert_clicked), NULL);
     GtkWidget *clr = gtk_button_new_with_label("Clear");
+    gtk_button_set_has_frame(GTK_BUTTON(clr), FALSE);
+    gtk_widget_add_css_class(clr, "ttime-action");
     gtk_widget_set_can_focus(clr, FALSE);
     g_signal_connect(clr, "clicked", G_CALLBACK(on_clear_clicked), NULL);
     gtk_box_append(GTK_BOX(actions), ins);
     gtk_box_append(GTK_BOX(actions), clr);
-    gtk_box_append(GTK_BOX(outer), actions);
+    gtk_box_append(GTK_BOX(g.compose), actions);
 
     g.hint = gtk_label_new("");
-    gtk_widget_add_css_class(g.hint, "dim-label");
+    gtk_widget_add_css_class(g.hint, "ttime-hint");
     gtk_label_set_wrap(GTK_LABEL(g.hint), TRUE);
-    gtk_box_append(GTK_BOX(outer), g.hint);
+    gtk_widget_set_halign(g.hint, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(g.compose), g.hint);
+
+    g.cons_label = section_label("Consonants");
+    gtk_box_append(GTK_BOX(outer), g.cons_label);
+    g.cons_grid = gtk_grid_new();
+    gtk_box_append(GTK_BOX(outer), g.cons_grid);
+
+    g.vowel_label = section_label("Vowels");
+    gtk_box_append(GTK_BOX(outer), g.vowel_label);
+    g.vowel_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_box_append(GTK_BOX(outer), g.vowel_box);
+
+    g.mark_label = section_label("Marks");
+    gtk_box_append(GTK_BOX(outer), g.mark_label);
+    g.mark_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_box_append(GTK_BOX(outer), g.mark_box);
 
     /* Fill the letters now: the window takes its width from its widest tab. */
-    reload_ui();
+    stacker_panel_restyle();
     navigator_add_page(NAV_STACKER, g.page, nav_key, page_hidden);
 }
 

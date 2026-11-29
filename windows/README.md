@@ -21,7 +21,7 @@ Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
 | `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` / `--dictionary` hosts, and `--get` / `--set` CLI |
 | `windows/toolbar/` | Out-of-process floating toolbar (linked into `TTime.exe`) |
 | `windows/navigator/` | The Symbols and Stacker tabs: child windows of the navigator window in `TTime.exe --dictionary` |
-| `windows/dictionary/` | The navigator window (Symbols, Stacker and Dictionary as tabs of one window, out of process) and the Dictionary's WebView2 page (linked into `TTime.exe`). `DictionaryLookup.cpp` sends the two HTTPS requests (WinHTTP, on a worker thread) and keeps answers in memory; the entry is drawn by `windows/panel/assets/dictionary.html`, served from the installed `assets\` folder as `https://ttime.assets/` |
+| `windows/dictionary/` | The navigator window (Symbols, Stacker and Dictionary as tabs of one window, out of process) and the Dictionary's WebView2 page (linked into `TTime.exe`). `DictionaryLookup.cpp` sends Steinert HTTPS (WinHTTP) and composes with the personal SQLite lexicon; the shared `dictionary.html` draws entries and the in-place editor (`https://ttime.assets/`) |
 | `windows/common/` | Shared HKCU settings, Latin-layout helpers, panel chrome, toolbar/dictionary IPC, debug log |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
@@ -244,7 +244,7 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, **Dictionary**; draggable; Bubblegum / Brutalist |
 | Symbols | Navigator tab; toolbar **Symbols**, or double-tap right Shift; arrows / Enter / click; Tab cycles tabs (Shift+Tab cycles categories) |
 | Stacker | Navigator tab; toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts; Tab cycles tabs |
-| Dictionary | Navigator tab; toolbar **Dictionary**, or Ctrl+Shift+F; looks up the selection, or the longest word around the caret, in Steinert’s dictionary API and draws the entry (WebView2; needs network). Tibetan in an entry looks itself up; the field at the top takes Wylie or Tibetan. Settings › Dictionary switches to the website |
+| Dictionary | Navigator tab; toolbar **Dictionary**, or Ctrl+Shift+F; Steinert API + personal lexicon (WebView2). Tibetan links look themselves up; + / notes edit markdown in place. Settings › Dictionary switches to the website (no personal lexicon UI) |
 | Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |

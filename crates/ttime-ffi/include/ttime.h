@@ -353,6 +353,25 @@ char *ttime_dictionary_entry_url(const char *key);
  * {"label":"person"}. Returns "" if the body isn't a JSON object. */
 char *ttime_dictionary_entry_json(const char *api_json);
 
+/* --- Personal lexicon (local SQLite; nothing is uploaded) ---
+ *
+ * Open once when the Dictionary host starts. Compose merges Christian Steinert's
+ * API body (or NULL/empty when he has no entry) with the scholar's own entry and
+ * notes. The result always includes canAddUserEntry / canAddNote flags and may
+ * include a kind:"user" section and per-section note objects. */
+int ttime_user_lexicon_open(const char *path);
+void ttime_user_lexicon_close(void);
+/* api_json may be NULL or "" when Steinert has nothing. Returns composed JSON. */
+char *ttime_dictionary_compose_json(const char *api_json, const char *key, const char *term);
+/* 1 if there is a Steinert body or a user entry for this key; else 0. */
+int ttime_dictionary_has_content(const char *api_json, const char *key);
+int ttime_user_entry_set(const char *key, const char *term, const char *markdown);
+int ttime_user_entry_delete(const char *key);
+int ttime_user_note_set(const char *key, const char *dictionary_id, const char *markdown);
+int ttime_user_note_delete(const char *key, const char *dictionary_id);
+/* Full dump {"entries":[...],"notes":[...]} for backup, or "{}" if closed. */
+char *ttime_user_lexicon_export_json(void);
+
 void ttime_string_free(char *s);
 
 #ifdef __cplusplus

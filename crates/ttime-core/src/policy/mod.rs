@@ -14,6 +14,8 @@ mod sanskrit;
 mod shift_tap;
 mod stacker;
 mod symbols_model;
+#[cfg(feature = "user-lexicon")]
+mod user_lexicon;
 
 pub use accent::AccentPalette;
 pub use composer::Composer;
@@ -29,6 +31,8 @@ pub use dictionary_entry::{
     Section as DictionarySection, Segment as DictionarySegment,
     SHOWN_AT_FIRST as DICTIONARY_SHOWN_AT_FIRST,
 };
+#[cfg(feature = "user-lexicon")]
+pub use user_lexicon::{UserEntry, UserLexicon, UserNote};
 pub use key::{KeyInput, Outcome};
 pub use mode_lock::ModeLock;
 pub use sanskrit::{SanskritLexicon, SanskritSuggester};

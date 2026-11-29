@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the T-Time IBus engine and preferences app against ttime-ffi (Linux).
-# Output: build/linux/ibus-engine-ttime, ttime.xml
+# Output: build/linux/ibus-engine-ttime, ttime-settings, ttime.xml
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="${HOME}/.cargo/bin:${PATH}"
@@ -32,10 +32,15 @@ if ! pkg-config --exists libsoup-3.0; then
   echo "libsoup-3.0 not found; install libsoup-3.0-dev (Debian/Ubuntu) or libsoup3" >&2
   exit 1
 fi
+if ! pkg-config --exists webkitgtk-6.0; then
+  echo "webkitgtk-6.0 not found; install libwebkitgtk-6.0-dev (Debian/Ubuntu) or webkitgtk6" >&2
+  exit 1
+fi
 
 LIB="$TARGET_DIR/release/libttime_ffi.a"
 INC=crates/ttime-ffi/include
 OUT=build/linux/ibus-engine-ttime
+SETTINGS=build/linux/ttime-settings
 IBUS_CFLAGS=$(pkg-config --cflags ibus-1.0)
 IBUS_LIBS=$(pkg-config --libs ibus-1.0)
 GTK_CFLAGS=$(pkg-config --cflags gtk4)
@@ -45,6 +50,9 @@ JSON_LIBS=$(pkg-config --libs json-glib-1.0)
 # libsoup 3: the Dictionary panel's two HTTPS requests.
 SOUP_CFLAGS=$(pkg-config --cflags libsoup-3.0)
 SOUP_LIBS=$(pkg-config --libs libsoup-3.0)
+# WebKitGTK 6: shared dictionary.html UI (personal lexicon + Steinert).
+WEBKIT_CFLAGS=$(pkg-config --cflags webkitgtk-6.0)
+WEBKIT_LIBS=$(pkg-config --libs webkitgtk-6.0)
 # X11 for marinaMoji-style DOCK / move hints on the floating toolbar (optional).
 X11_CFLAGS=""
 X11_LIBS=""
@@ -66,23 +74,65 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ui/stacker_panel.c \
   linux/ui/dictionary_panel.c \
   linux/ui/navigator.c \
+  linux/ui/panel_theme.c \
   -I "$INC" -I linux/ibus/src -I linux/common -I linux/ui \
-  $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS $SOUP_CFLAGS $X11_CFLAGS \
-  "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $SOUP_LIBS $X11_LIBS
+  $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS $SOUP_CFLAGS $WEBKIT_CFLAGS $X11_CFLAGS \
+  "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $SOUP_LIBS $WEBKIT_LIBS $X11_LIBS
+
+# Preferences window (GTK4 + shared prefs.c). Also supports --get / --set / --list.
+# shellcheck disable=SC2086
+cc -std=c11 -Wall -Wextra -O2 -o "$SETTINGS" \
+  linux/settings/main.c \
+  linux/common/prefs.c \
+  -I linux/common \
+  $GTK_CFLAGS \
+  $GTK_LIBS
 
 # Absolute paths so a user-local component can find the binaries without install.
 VERSION=$(./scripts/version.sh)
 EXEC_PATH=$(cd build/linux && pwd)/ibus-engine-ttime
-sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" \
+SETTINGS_PATH=$(cd build/linux && pwd)/ttime-settings
+sed -e "s|@EXEC_PATH@|$EXEC_PATH|g" -e "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
   -e "s|@VERSION@|$VERSION|g" \
   linux/ibus/ttime.xml.in > build/linux/ttime.xml
+sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
+  linux/settings/ttime-settings.desktop.in > build/linux/ttime-settings.desktop
 
 cp -f "$LIB" build/linux/libttime_ffi.a
 # Lexicon next to the engine for local runs; install script also copies it.
 if [ -f data/sanskrit/iast-lexicon.tsv ]; then
   cp -f data/sanskrit/iast-lexicon.tsv build/linux/iast-lexicon.tsv
 fi
+# Shared Dictionary UI (HTML + fonts) for WebKitGTK.
+mkdir -p build/linux/dictionary/fonts
+cp -f assets/dictionary/dictionary.html build/linux/dictionary/
+if [ -f macos/Resources/Fonts/Nunito-Regular.ttf ]; then
+  cp -f macos/Resources/Fonts/Nunito-Regular.ttf macos/Resources/Fonts/Nunito-SemiBold.ttf \
+     macos/Resources/Fonts/Nunito-Bold.ttf macos/Resources/NotoSerifTibetan.ttf \
+     build/linux/dictionary/fonts/
+elif [ -f windows/panel/assets/fonts/Nunito-Regular.ttf ]; then
+  cp -f windows/panel/assets/fonts/Nunito-Regular.ttf windows/panel/assets/fonts/Nunito-SemiBold.ttf \
+     windows/panel/assets/fonts/Nunito-Bold.ttf windows/panel/assets/fonts/NotoSerifTibetan.ttf \
+     build/linux/dictionary/fonts/
+fi
+# Toolbar logos. Bubblegum hangs a paw below the bar; brutalist is the
+# black-and-white wordmark (a dark-mode twin, as on macOS).
+for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.png; do
+  if [ -f "macos/Resources/$logo" ]; then
+    cp -f "macos/Resources/$logo" "build/linux/$logo"
+  fi
+done
+# Panel illustrations. Bubblegum art is a PNG in the Windows tree; brutalist is in macOS.
+for art in symbols-art.png:windows/panel/assets stacker-art.png:windows/panel/assets \
+           symbols-brutal.png:macos/Resources stacker-art-brutal.png:macos/Resources; do
+  file="${art%%:*}"
+  dir="${art#*:}"
+  if [ -f "$dir/$file" ]; then
+    cp -f "$dir/$file" "build/linux/$file"
+  fi
+done
 
 echo "built $OUT"
+echo "built $SETTINGS"
 echo "component: build/linux/ttime.xml"
 echo "Install (user-local): scripts/install-linux-ibus.sh"

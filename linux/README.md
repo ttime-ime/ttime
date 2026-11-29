@@ -3,7 +3,9 @@
 T-Time input method for IBus (GNOME and other IBus desktops). It links
 `ttime-ffi` and supports EWTS composition (underlined preedit, commit on
 Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap), a floating
-**mode toolbar**, custom GTK4 **Symbols** / **Stacker** palettes, and Latin
+**toolbar** in the macOS bubblegum style (pink bar, logo with the paw below it,
+Tibetan/Latin pill, lock, Symbols, Stacker, Dictionary), custom GTK4 **Symbols** /
+**Stacker** palettes, and Latin
 **accents** plus **Sanskrit suggestions** via the native IBus candidate panel
 (so they follow the caret on Wayland), and a **Dictionary** panel with entries from
 Christian Steinert’s Tibetan–English dictionary (needs network).
@@ -31,10 +33,10 @@ you want to type those letters on.
 - Development packages, e.g. Debian/Ubuntu:
 
 ```sh
-sudo apt install build-essential pkg-config libibus-1.0-dev libgtk-4-dev libjson-glib-dev libsoup-3.0-dev
+sudo apt install build-essential pkg-config libibus-1.0-dev libgtk-4-dev libjson-glib-dev libsoup-3.0-dev libwebkitgtk-6.0-dev
 ```
 
-Fedora: `ibus-devel gtk4-devel json-glib-devel libsoup3-devel`. Arch: `ibus gtk4 json-glib libsoup3`.
+Fedora: `ibus-devel gtk4-devel json-glib-devel libsoup3-devel webkitgtk6.0-devel`. Arch: `ibus gtk4 json-glib libsoup3 webkitgtk-6.0`.
 
 ## Build
 
@@ -113,32 +115,40 @@ and `DESTDIR`. These are upstream packages, not an official Debian upload
 
 ## Preferences
 
-Settings live in the input menu (the GNOME top-bar input indicator, or the IBus
-panel on other desktops) while T-Time is the input source. There is no separate
-preferences app.
+Open **Preferences** from the input menu (GNOME top-bar indicator, or the IBus
+panel — an engine menu item that launches `ttime-settings`), or run
+`ttime-settings` / the “T-Time Preferences” app. The same menu also has
+**Show Toolbar**.
 
-| Menu item | Effect |
+| Preference | Effect |
 |---|---|
-| Show Toolbar | Floating toolbar while T-Time is focused (Tibetan / Latin / Symbols / Stacker); hidden when there is no display |
-| Start In ▸ Tibetan / Latin | Mode when a field gains focus and no mode is locked |
-| Precomposed Letters | Compatibility precomposed code points (off = normalised default) |
-| Accents on Long Press | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
-| Sanskrit Suggestions | IAST completions from the bundled lexicon |
+| T-Time starts in | Tibetan or Latin when a field gains focus and no mode is locked |
+| Look of toolbar and panels | Bubblegum (pink) or Brutalist (black and white), same as macOS |
+| Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
+| Sanskrit suggestions | IAST completions from the bundled lexicon |
+| Accents on long press | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
+| Show floating toolbar | Mode, lock, Symbols, Stacker, Dictionary while T-Time is focused |
+| Log keys (debug) | Extra key logging |
 
-A change applies at once to the current field and is saved to
-`~/.config/t-time/ibus.ini`; other fields pick it up when they next gain focus.
+Changes are saved to `~/.config/t-time/ibus.ini`. Style and Show Toolbar apply as
+soon as you change them (the engine watches the file). Typing options take effect
+the next time a field gains focus. The shared Symbols / Stacker / Dictionary
+window is borderless: drag empty chrome to move it, and the corner grip
+(bottom-right) to resize width and height.
 
-From a terminal (same file; `debug_keys` is only set this way):
+From a terminal (same file):
 
 ```sh
-ibus-engine-ttime --list
-ibus-engine-ttime --get start
-ibus-engine-ttime --set start=latin
-ibus-engine-ttime --set debug_keys=on
+ttime-settings                    # window
+ttime-settings --list
+ttime-settings --get start
+ttime-settings --set start=latin
+ttime-settings --set style=brutal
+ttime-settings --set debug_keys=on
 ```
 
-The engine is in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from
-a package.
+`ibus-engine-ttime --get / --set / --list` still works the same way. Binaries are
+in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from a package.
 
 ## Test checklist
 
@@ -152,7 +162,7 @@ a package.
 | Right Shift double tap | Opens / closes the Symbols palette |
 | Alt+Shift+` | Opens / closes the Stacker palette |
 | Ctrl+Shift+F | Opens / closes the Dictionary on the word at the caret (or the selection) |
-| Toolbar buttons | Tibetan / Latin, Symbols, Stacker, Dictionary (if Show Toolbar is on) |
+| Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary (if Show Toolbar is on) |
 | Input menu: Show Toolbar off / on | Toolbar hides / reappears at once |
 | Input menu: Start In ▸ Latin, then focus another field | Starts in Latin (no mode locked) |
 | Latin mode: hold a / i / u / r / … | IBus accent candidates; arrows / Tab / 1–9; release commits |
@@ -160,6 +170,7 @@ a package.
 | Symbols: arrows / Page Down / Enter / click | Move, change category, insert |
 | Stacker: click letters / type EWTS / Enter | Build a stack and insert |
 | Dictionary: type Wylie / Return / click Tibetan | Look up a word |
+| Dictionary: + / Add note / click your entry | Personal lexicon (SQLite under `~/.local/share/ttime/`) |
 | Symbols, Stacker or Dictionary: Tab, or click a tab | The next tab, in the same window |
 | Symbols, Stacker or Dictionary: Esc or × | Close |
 | Switch to another window | Starts in the mode last chosen, or the locked mode |
@@ -168,9 +179,9 @@ a package.
 
 Try gedit or LibreOffice. The Dictionary finds the word at the caret from IBus’s
 surrounding text, which GTK and LibreOffice give; in an application that doesn’t,
-type the word in Wylie in the panel. Entries come from Christian Steinert’s
-dictionary API (`linux/ui/dictionary_panel.c`, libsoup) and are kept in memory only
-while the engine runs.
+type the word in Wylie in the panel. Steinert entries come from his API (libsoup);
+personal entries and notes are in `~/.local/share/ttime/user-lexicon.sqlite` and are
+drawn by the shared HTML page in WebKitGTK (`linux/ui/dictionary_panel.c`).
 
 Accents and Sanskrit suggestions use IBus’s built-in candidate panel (the same
 popup Mozc and pinyin use), which GNOME positions from relative caret
@@ -198,6 +209,9 @@ precomposed=false
 
 [ui]
 show_toolbar=true
+style=bubblegum     ; or brutal
+toolbar_x=0         ; written when you drag the bar (screen pixels)
+toolbar_y=0
 
 [input]
 accents=true

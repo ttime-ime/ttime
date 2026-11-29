@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <gio/gio.h>
 #include <glib.h>
 
 char *ttime_prefs_path(void) {
@@ -119,11 +120,134 @@ void ttime_prefs_set_precomposed(bool on) {
     g_key_file_unref(kf);
 }
 
+bool ttime_prefs_brutal(void) {
+    GKeyFile *kf = load_keyfile();
+    char *style = g_key_file_get_string(kf, "ui", "style", NULL);
+    g_key_file_unref(kf);
+    const bool brutal = style && (g_ascii_strcasecmp(style, "brutal") == 0 ||
+                                  g_ascii_strcasecmp(style, "brutalist") == 0);
+    g_free(style);
+    return brutal;
+}
+
+void ttime_prefs_set_brutal(bool brutal) {
+    GKeyFile *kf = load_keyfile();
+    g_key_file_set_string(kf, "ui", "style", brutal ? "brutal" : "bubblegum");
+    save_keyfile(kf);
+    g_key_file_unref(kf);
+}
+
 void ttime_prefs_set_show_toolbar(bool on) {
     GKeyFile *kf = load_keyfile();
     g_key_file_set_boolean(kf, "ui", "show_toolbar", on);
     save_keyfile(kf);
     g_key_file_unref(kf);
+}
+
+bool ttime_prefs_get_toolbar_origin(int *x, int *y) {
+    if (!x || !y) return false;
+    GKeyFile *kf = load_keyfile();
+    GError *err = NULL;
+    const int ox = g_key_file_get_integer(kf, "ui", "toolbar_x", &err);
+    if (err) {
+        g_error_free(err);
+        g_key_file_unref(kf);
+        return false;
+    }
+    const int oy = g_key_file_get_integer(kf, "ui", "toolbar_y", &err);
+    g_key_file_unref(kf);
+    if (err) {
+        g_error_free(err);
+        return false;
+    }
+    *x = ox;
+    *y = oy;
+    return true;
+}
+
+void ttime_prefs_set_toolbar_origin(int x, int y) {
+    GKeyFile *kf = load_keyfile();
+    g_key_file_set_integer(kf, "ui", "toolbar_x", x);
+    g_key_file_set_integer(kf, "ui", "toolbar_y", y);
+    save_keyfile(kf);
+    g_key_file_unref(kf);
+}
+
+bool ttime_prefs_get_navigator_size(int *width, int *height) {
+    if (!width || !height) return false;
+    GKeyFile *kf = load_keyfile();
+    GError *err = NULL;
+    const int w = g_key_file_get_integer(kf, "ui", "navigator_width", &err);
+    if (err) {
+        g_error_free(err);
+        g_key_file_unref(kf);
+        return false;
+    }
+    const int h = g_key_file_get_integer(kf, "ui", "navigator_height", &err);
+    g_key_file_unref(kf);
+    if (err) {
+        g_error_free(err);
+        return false;
+    }
+    if (w < 200 || h < 200) return false;
+    *width = w;
+    *height = h;
+    return true;
+}
+
+void ttime_prefs_set_navigator_size(int width, int height) {
+    if (width < 200 || height < 200) return;
+    GKeyFile *kf = load_keyfile();
+    g_key_file_set_integer(kf, "ui", "navigator_width", width);
+    g_key_file_set_integer(kf, "ui", "navigator_height", height);
+    save_keyfile(kf);
+    g_key_file_unref(kf);
+}
+
+static TTimePrefsChangedFn prefs_changed_fn = NULL;
+static GFileMonitor *prefs_monitor = NULL;
+static guint prefs_debounce_id = 0;
+
+static gboolean prefs_changed_idle(gpointer user_data) {
+    (void)user_data;
+    prefs_debounce_id = 0;
+    if (prefs_changed_fn) prefs_changed_fn();
+    return G_SOURCE_REMOVE;
+}
+
+static void on_prefs_file_changed(GFileMonitor *monitor, GFile *file, GFile *other,
+                                  GFileMonitorEvent event, gpointer user_data) {
+    (void)monitor;
+    (void)file;
+    (void)other;
+    (void)user_data;
+    if (event != G_FILE_MONITOR_EVENT_CHANGED && event != G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT &&
+        event != G_FILE_MONITOR_EVENT_CREATED)
+        return;
+    /* Preferences and the engine both write this file; coalesce bursts. */
+    if (prefs_debounce_id) g_source_remove(prefs_debounce_id);
+    prefs_debounce_id = g_timeout_add(150, prefs_changed_idle, NULL);
+}
+
+void ttime_prefs_watch(TTimePrefsChangedFn fn) {
+    prefs_changed_fn = fn;
+    if (prefs_monitor) return;
+    char *path = ttime_prefs_path();
+    char *dir = g_path_get_dirname(path);
+    g_mkdir_with_parents(dir, 0700);
+    /* Touch the file so the monitor has something to watch before the first save. */
+    if (!g_file_test(path, G_FILE_TEST_EXISTS)) {
+        GKeyFile *kf = g_key_file_new();
+        save_keyfile(kf);
+        g_key_file_unref(kf);
+    }
+    GFile *file = g_file_new_for_path(path);
+    prefs_monitor = g_file_monitor_file(file, G_FILE_MONITOR_NONE, NULL, NULL);
+    g_object_unref(file);
+    if (prefs_monitor)
+        g_signal_connect(prefs_monitor, "changed", G_CALLBACK(on_prefs_file_changed), NULL);
+    g_free(dir);
+    g_free(path);
 }
 
 void ttime_prefs_set_accents(bool on) {
@@ -176,6 +300,10 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
         *out_owned = g_strdup(ttime_prefs_show_toolbar() ? "true" : "false");
         return true;
     }
+    if (strcmp(name, "style") == 0) {
+        *out_owned = g_strdup(ttime_prefs_brutal() ? "brutal" : "bubblegum");
+        return true;
+    }
     if (strcmp(name, "accents") == 0) {
         *out_owned = g_strdup(ttime_prefs_accents() ? "true" : "false");
         return true;
@@ -215,6 +343,17 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         ttime_prefs_set_show_toolbar(on);
         return true;
     }
+    if (strcmp(name, "style") == 0) {
+        if (g_ascii_strcasecmp(value, "brutal") == 0 || g_ascii_strcasecmp(value, "brutalist") == 0) {
+            ttime_prefs_set_brutal(true);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "bubblegum") == 0 || g_ascii_strcasecmp(value, "pink") == 0) {
+            ttime_prefs_set_brutal(false);
+            return true;
+        }
+        return false;
+    }
     if (strcmp(name, "accents") == 0) {
         if (!parse_bool(value, &on)) return false;
         ttime_prefs_set_accents(on);
@@ -237,6 +376,7 @@ void ttime_prefs_list_names(void) {
     puts("start");
     puts("precomposed");
     puts("show_toolbar");
+    puts("style");
     puts("accents");
     puts("sanskrit");
     puts("debug_keys");

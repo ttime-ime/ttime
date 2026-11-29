@@ -1,13 +1,31 @@
 #include "navigator.h"
 
+#include "panel_theme.h"
+#include "prefs.h"
+
+#include <cairo.h>
+
+#ifdef GDK_WINDOWING_X11
+#include <gdk/x11/gdkx.h>
+#include <X11/Xlib.h>
+#endif
+
 /* Opening a tab goes through the engine, which knows the field and what to show
  * (the Dictionary reads the word at the caret there). Defined in engine.c. */
 extern void ttime_engine_toolbar_open_symbols(IBusEngine *engine);
 extern void ttime_engine_toolbar_open_stacker(IBusEngine *engine);
 extern void ttime_engine_toolbar_open_dictionary(IBusEngine *engine);
 
-/* One size for every tab, about the Stacker's; the user may resize it. */
-enum { kWidth = 560, kHeight = 660 };
+/* One size for every tab, about the Stacker's; drag the corner grip to change it. */
+enum {
+    kWidth = 560,
+    kHeight = 660,
+    kMinWidth = 420,
+    kMinHeight = 360,
+    kMaxWidth = 900,
+    kMaxHeight = 1400,
+    kGripSize = 18
+};
 
 static const char *const kTitles[NAV_TAB_COUNT] = {"Symbols", "Stacker", "Dictionary"};
 
@@ -15,7 +33,11 @@ static struct {
     gboolean inited;
     GtkWidget *win;
     GtkWidget *stack;
+    GtkWidget *brand;
+    GtkWidget *rule;
     GtkWidget *tabs[NAV_TAB_COUNT];
+    GtkWidget *close;
+    GtkWidget *grip;
     GtkWidget *pages[NAV_TAB_COUNT];
     NavKeyFn keys[NAV_TAB_COUNT];
     NavHiddenFn hidden[NAV_TAB_COUNT];
@@ -23,6 +45,11 @@ static struct {
     gboolean has_current;
     IBusEngine *engine; /* the field the window was opened from (strong ref) */
     gboolean syncing;   /* setting the tab buttons ourselves */
+    guint save_size_id;
+    /* Corner-grip resize (width and height). */
+    gboolean resizing;
+    int resize_w0;
+    int resize_h0;
 } g;
 
 static void open_tab(NavTab tab) {
@@ -48,11 +75,20 @@ static void next_tab(void) {
     open_tab((NavTab)((g.current + 1) % NAV_TAB_COUNT));
 }
 
+static void use_class(GtkWidget *widget, const char *name, gboolean on) {
+    if (!widget) return;
+    if (on)
+        gtk_widget_add_css_class(widget, name);
+    else
+        gtk_widget_remove_css_class(widget, name);
+}
+
 static void sync_tabs(void) {
     g.syncing = TRUE;
     for (int i = 0; i < NAV_TAB_COUNT; i++) {
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(g.tabs[i]),
-                                     g.has_current && (int)g.current == i);
+        const gboolean on = g.has_current && (int)g.current == i;
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(g.tabs[i]), on);
+        use_class(g.tabs[i], "on", on);
     }
     g.syncing = FALSE;
 }
@@ -111,19 +147,138 @@ static gboolean on_close_request(GtkWindow *w, gpointer data) {
     return TRUE;
 }
 
+void navigator_restyle(void) {
+    if (!g.inited) return;
+    /* Brutalist puts the name on the left of the tabs. Bubblegum is just the tabs. */
+    const gboolean brutal = panel_theme_brutal();
+    gtk_widget_set_visible(g.brand, brutal);
+    gtk_widget_set_visible(g.rule, brutal);
+    if (g.grip) gtk_widget_queue_draw(g.grip);
+}
+
+static void clamp_size(int *width, int *height) {
+    if (*width < kMinWidth) *width = kMinWidth;
+    if (*height < kMinHeight) *height = kMinHeight;
+    if (*width > kMaxWidth) *width = kMaxWidth;
+    if (*height > kMaxHeight) *height = kMaxHeight;
+}
+
+static gboolean save_size_idle(gpointer user_data) {
+    (void)user_data;
+    g.save_size_id = 0;
+    if (!g.win) return G_SOURCE_REMOVE;
+    const int w = gtk_widget_get_width(g.win);
+    const int h = gtk_widget_get_height(g.win);
+    if (w >= kMinWidth && h >= kMinHeight) ttime_prefs_set_navigator_size(w, h);
+    return G_SOURCE_REMOVE;
+}
+
+static void schedule_save_size(void) {
+    if (g.save_size_id) g_source_remove(g.save_size_id);
+    g.save_size_id = g_timeout_add(400, save_size_idle, NULL);
+}
+
+static void on_win_size(GObject *object, GParamSpec *pspec, gpointer user_data) {
+    (void)object;
+    (void)pspec;
+    (void)user_data;
+    schedule_save_size();
+}
+
+/* Three diagonal lines in the corner, like the macOS grip. */
+static void grip_draw(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data) {
+    (void)area;
+    (void)data;
+    if (panel_theme_brutal())
+        cairo_set_source_rgba(cr, 0.46, 0.46, 0.46, 1); /* muted */
+    else
+        cairo_set_source_rgba(cr, 0.66, 0.27, 0.37, 1); /* plum */
+    cairo_set_line_width(cr, 1.6);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    for (int i = 0; i < 3; i++) {
+        const double o = 3.0 + i * 4.0;
+        cairo_move_to(cr, width - o, height - 2.0);
+        cairo_line_to(cr, width - 2.0, height - o);
+    }
+    cairo_stroke(cr);
+}
+
+static void apply_window_size(int width, int height) {
+    clamp_size(&width, &height);
+    gtk_window_set_default_size(GTK_WINDOW(g.win), width, height);
+#ifdef GDK_WINDOWING_X11
+    /* Mapped X11 windows often ignore default-size alone; resize the surface too. */
+    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(g.win));
+    if (surface && GDK_IS_X11_SURFACE(surface)) {
+        Display *dpy = gdk_x11_display_get_xdisplay(gdk_surface_get_display(surface));
+        XResizeWindow(dpy, gdk_x11_surface_get_xid(surface), (unsigned)width, (unsigned)height);
+        XFlush(dpy);
+    }
+#endif
+    schedule_save_size();
+}
+
+/* Manual corner drag: both width and height (compositor begin_resize was height-only
+ * for us). Claims the sequence so the WindowHandle does not start a move. */
+static void on_grip_drag_begin(GtkGestureDrag *gesture, double x, double y, gpointer user_data) {
+    (void)x;
+    (void)y;
+    (void)user_data;
+    g.resizing = TRUE;
+    g.resize_w0 = gtk_widget_get_width(g.win);
+    g.resize_h0 = gtk_widget_get_height(g.win);
+    if (g.resize_w0 < kMinWidth) g.resize_w0 = kMinWidth;
+    if (g.resize_h0 < kMinHeight) g.resize_h0 = kMinHeight;
+    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+}
+
+static void on_grip_drag_update(GtkGestureDrag *gesture, double offset_x, double offset_y,
+                                gpointer user_data) {
+    (void)gesture;
+    (void)user_data;
+    if (!g.resizing) return;
+    apply_window_size(g.resize_w0 + (int)offset_x, g.resize_h0 + (int)offset_y);
+}
+
+static void on_grip_drag_end(GtkGestureDrag *gesture, double offset_x, double offset_y,
+                             gpointer user_data) {
+    (void)gesture;
+    (void)offset_x;
+    (void)offset_y;
+    (void)user_data;
+    if (g.resizing) {
+        apply_window_size(gtk_widget_get_width(g.win), gtk_widget_get_height(g.win));
+        const int w = gtk_widget_get_width(g.win);
+        const int h = gtk_widget_get_height(g.win);
+        if (w >= kMinWidth && h >= kMinHeight) ttime_prefs_set_navigator_size(w, h);
+    }
+    g.resizing = FALSE;
+}
+
 static void ensure(void) {
     if (g.inited) return;
     g.inited = TRUE;
+    panel_theme_ensure();
+
+    int width = kWidth, height = kHeight;
+    ttime_prefs_get_navigator_size(&width, &height);
+    clamp_size(&width, &height);
 
     g.win = gtk_window_new();
     gtk_window_set_title(GTK_WINDOW(g.win), "T-Time");
     gtk_window_set_decorated(GTK_WINDOW(g.win), FALSE);
+    gtk_window_set_resizable(GTK_WINDOW(g.win), TRUE);
     gtk_window_set_hide_on_close(GTK_WINDOW(g.win), TRUE);
-    gtk_window_set_default_size(GTK_WINDOW(g.win), kWidth, kHeight);
+    gtk_window_set_default_size(GTK_WINDOW(g.win), width, height);
+    /* Minimum only — do not pin the natural size, or width cannot grow. */
+    gtk_widget_set_size_request(g.win, kMinWidth, kMinHeight);
+    gtk_widget_add_css_class(g.win, "ttime-nav");
     /* Take keyboard focus so keys work under Wayland (IBus no longer receives them
      * once the document loses focus). */
     gtk_widget_set_focusable(g.win, TRUE);
     g_signal_connect(g.win, "close-request", G_CALLBACK(on_close_request), NULL);
+    g_signal_connect(g.win, "notify::default-width", G_CALLBACK(on_win_size), NULL);
+    g_signal_connect(g.win, "notify::default-height", G_CALLBACK(on_win_size), NULL);
 
     GtkEventController *keys = gtk_event_controller_key_new();
     /* Capture before the page's buttons, so Enter or Tab cannot activate one. */
@@ -131,19 +286,34 @@ static void ensure(void) {
     g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), NULL);
     gtk_widget_add_controller(g.win, keys);
 
-    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_set_margin_top(outer, 10);
-    gtk_widget_set_margin_bottom(outer, 10);
-    gtk_widget_set_margin_start(outer, 10);
-    gtk_widget_set_margin_end(outer, 10);
-    gtk_window_set_child(GTK_WINDOW(g.win), outer);
+    /* WindowHandle = drag the undecorated window (macOS DraggableView). Buttons
+     * and the resize grip still get their own events. */
+    GtkWidget *handle = gtk_window_handle_new();
+    gtk_window_set_child(GTK_WINDOW(g.win), handle);
 
-    /* One header for every tab: the tabs, and the close button. */
-    GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    GtkWidget *tabbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_widget_add_css_class(tabbar, "linked");
+    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_add_css_class(outer, "ttime-sheet");
+    gtk_widget_set_margin_top(outer, 12);
+    gtk_widget_set_margin_bottom(outer, 8);
+    gtk_widget_set_margin_start(outer, 16);
+    gtk_widget_set_margin_end(outer, 16);
+    gtk_window_handle_set_child(GTK_WINDOW_HANDLE(handle), outer);
+
+    /* One header for every tab: the name (brutalist), the tabs, and close. */
+    GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_add_css_class(header, "ttime-sheet");
+    g.brand = gtk_label_new("T-Time");
+    gtk_widget_add_css_class(g.brand, "ttime-brand");
+    g.rule = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
+    gtk_widget_add_css_class(g.rule, "ttime-rule");
+    gtk_widget_set_size_request(g.rule, 1, 18);
+    gtk_box_append(GTK_BOX(header), g.brand);
+    gtk_box_append(GTK_BOX(header), g.rule);
+    GtkWidget *tabbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     for (int i = 0; i < NAV_TAB_COUNT; i++) {
         g.tabs[i] = gtk_toggle_button_new_with_label(kTitles[i]);
+        gtk_button_set_has_frame(GTK_BUTTON(g.tabs[i]), FALSE);
+        gtk_widget_add_css_class(g.tabs[i], "ttime-tab");
         gtk_widget_set_focusable(g.tabs[i], FALSE);
         gtk_widget_set_focus_on_click(g.tabs[i], FALSE);
         if (i > 0)
@@ -155,12 +325,16 @@ static void ensure(void) {
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
     gtk_box_append(GTK_BOX(header), spacer);
-    GtkWidget *close = gtk_button_new_with_label("×");
-    gtk_widget_set_focusable(close, FALSE);
-    gtk_widget_set_focus_on_click(close, FALSE);
-    gtk_widget_set_tooltip_text(close, "Close (Esc)");
-    g_signal_connect(close, "clicked", G_CALLBACK(on_close_clicked), NULL);
-    gtk_box_append(GTK_BOX(header), close);
+    g.close = gtk_button_new_with_label("×");
+    gtk_button_set_has_frame(GTK_BUTTON(g.close), FALSE);
+    gtk_widget_add_css_class(g.close, "ttime-close");
+    gtk_widget_set_size_request(g.close, 28, 28);
+    gtk_widget_set_focusable(g.close, FALSE);
+    gtk_widget_set_focus_on_click(g.close, FALSE);
+    gtk_widget_set_tooltip_text(g.close, "Close (Esc)");
+    g_signal_connect(g.close, "clicked", G_CALLBACK(on_close_clicked), NULL);
+    gtk_box_append(GTK_BOX(header), g.close);
+    navigator_restyle();
     gtk_box_append(GTK_BOX(outer), header);
 
     /* The pages, one on show; no transition, so a tab change is just new content. */
@@ -169,7 +343,30 @@ static void ensure(void) {
     gtk_stack_set_hhomogeneous(GTK_STACK(g.stack), TRUE);
     gtk_stack_set_vhomogeneous(GTK_STACK(g.stack), TRUE);
     gtk_widget_set_vexpand(g.stack, TRUE);
+    gtk_widget_set_hexpand(g.stack, TRUE);
     gtk_box_append(GTK_BOX(outer), g.stack);
+
+    /* Corner grip: drag for width and height. */
+    GtkWidget *footer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    GtkWidget *foot_spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_hexpand(foot_spacer, TRUE);
+    gtk_box_append(GTK_BOX(footer), foot_spacer);
+    g.grip = gtk_drawing_area_new();
+    gtk_widget_set_size_request(g.grip, kGripSize, kGripSize);
+    gtk_widget_set_halign(g.grip, GTK_ALIGN_END);
+    gtk_widget_set_valign(g.grip, GTK_ALIGN_END);
+    gtk_widget_set_tooltip_text(g.grip, "Drag to resize");
+    gtk_widget_set_cursor_from_name(g.grip, "se-resize");
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(g.grip), grip_draw, NULL, NULL);
+    GtkGesture *drag = gtk_gesture_drag_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag), GDK_BUTTON_PRIMARY);
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drag), GTK_PHASE_CAPTURE);
+    g_signal_connect(drag, "drag-begin", G_CALLBACK(on_grip_drag_begin), NULL);
+    g_signal_connect(drag, "drag-update", G_CALLBACK(on_grip_drag_update), NULL);
+    g_signal_connect(drag, "drag-end", G_CALLBACK(on_grip_drag_end), NULL);
+    gtk_widget_add_controller(g.grip, GTK_EVENT_CONTROLLER(drag));
+    gtk_box_append(GTK_BOX(footer), g.grip);
+    gtk_box_append(GTK_BOX(outer), footer);
 
     g_object_ref_sink(g.win);
 }
@@ -177,11 +374,14 @@ static void ensure(void) {
 void navigator_add_page(NavTab tab, GtkWidget *page, NavKeyFn keyfn, NavHiddenFn hidden) {
     ensure();
     if (tab >= NAV_TAB_COUNT || g.pages[tab]) return;
-    /* Taller content scrolls: the window keeps one size for every tab. */
+    /* Content scrolls when taller/wider than the window; size is shared by every tab. */
     GtkWidget *scroll = gtk_scrolled_window_new();
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER,
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC,
                                    GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll), FALSE);
+    gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(scroll), FALSE);
+    gtk_widget_add_css_class(scroll, "ttime-page");
+    gtk_widget_add_css_class(page, "ttime-sheet");
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), page);
     gtk_stack_add_named(GTK_STACK(g.stack), scroll, kTitles[tab]);
     g.pages[tab] = scroll;
@@ -208,6 +408,10 @@ void navigator_show(NavTab tab, IBusEngine *engine) {
 
 void navigator_hide(void) {
     if (!g.win || !gtk_widget_get_visible(g.win)) return;
+    /* Remember the size before we go away. */
+    const int w = gtk_widget_get_width(g.win);
+    const int h = gtk_widget_get_height(g.win);
+    if (w >= kMinWidth && h >= kMinHeight) ttime_prefs_set_navigator_size(w, h);
     gtk_widget_set_visible(g.win, FALSE);
     leave_current();
 }

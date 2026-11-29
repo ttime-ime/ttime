@@ -218,6 +218,13 @@ ttime_outcome composer_host_set_latin(ComposerHost *h, bool latin) {
     return out;
 }
 
+bool composer_host_is_locked(void) { return ttime_mode_lock_get(shared_mode_lock()) >= 0; }
+
+void composer_host_toggle_lock(ComposerHost *h) {
+    ttime_mode_lock_toggle_lock(shared_mode_lock(), ttime_composer_is_latin(h->composer));
+    save_mode();
+}
+
 char *composer_host_accent_json(const ComposerHost *h) {
     return ttime_composer_accent_json(h->composer);
 }
