@@ -53,13 +53,20 @@ if (-not $Arch) {
     if (Test-Path $wv2) { Copy-Item -Force $wv2 $stage }
     $ico = "windows\settings\assets\ttime.ico"
     if (Test-Path $ico) { Copy-Item -Force $ico $stage }
-    # Floating-toolbar logos (TTime.exe --toolbar looks in assets\ next to the exe, then the exe dir).
+    # Toolbar logos + panel art/fonts (TIP / TTime.exe look in assets\ next to the binary).
     $tbAssets = Join-Path $PSScriptRoot "..\windows\toolbar\assets"
+    $panelAssets = Join-Path $PSScriptRoot "..\windows\panel\assets"
+    New-Item -ItemType Directory -Force -Path "$stage\assets" | Out-Null
     if (Test-Path $tbAssets) {
-        New-Item -ItemType Directory -Force -Path "$stage\assets" | Out-Null
         Copy-Item -Force "$tbAssets\*" "$stage\assets\"
-        # Also copy to stage root so older hosts that look beside the exe still find them.
         Copy-Item -Force "$tbAssets\*" $stage
+    }
+    if (Test-Path $panelAssets) {
+        Get-ChildItem $panelAssets -File | Copy-Item -Force -Destination "$stage\assets\"
+        if (Test-Path "$panelAssets\fonts") {
+            New-Item -ItemType Directory -Force -Path "$stage\assets\fonts" | Out-Null
+            Copy-Item -Force "$panelAssets\fonts\*" "$stage\assets\fonts\"
+        }
     }
     # Sanskrit word list next to the DLLs, the only place the text service reads it from.
     $lex = "data\sanskrit\iast-lexicon.tsv"
@@ -185,11 +192,17 @@ if (Test-Path $wv2Dll) {
 } else {
     Write-Warning "WebView2Loader.dll was not next to TTime.exe; Dictionary host needs it"
 }
-# Toolbar logos beside the exe (TTime.exe --toolbar looks in assets\).
+# Toolbar logos + panel art/fonts beside the exe / tip output.
 $tbAssets = Join-Path $PSScriptRoot "..\windows\toolbar\assets"
-if (Test-Path $tbAssets) {
-    New-Item -ItemType Directory -Force -Path "$outDir\assets" | Out-Null
-    Copy-Item -Force "$tbAssets\*" "$outDir\assets\"
+$panelAssets = Join-Path $PSScriptRoot "..\windows\panel\assets"
+New-Item -ItemType Directory -Force -Path "$outDir\assets" | Out-Null
+if (Test-Path $tbAssets) { Copy-Item -Force "$tbAssets\*" "$outDir\assets\" }
+if (Test-Path $panelAssets) {
+    Get-ChildItem $panelAssets -File | Copy-Item -Force -Destination "$outDir\assets\"
+    if (Test-Path "$panelAssets\fonts") {
+        New-Item -ItemType Directory -Force -Path "$outDir\assets\fonts" | Out-Null
+        Copy-Item -Force "$panelAssets\fonts\*" "$outDir\assets\fonts\"
+    }
 }
 
 # Old stamped tip-* folders pile up (one per configure); remove those no host has loaded.

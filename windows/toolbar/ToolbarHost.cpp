@@ -237,7 +237,8 @@ double RoundedRectCoverage(double px, double py, double w, double h, double rad)
     } else {
         signedDist = std::min({px, py, w - px, h - py});
     }
-    return std::clamp(signedDist + 0.5, 0.0, 1.0);
+    // No outward bias: expanding coverage (+0.35) left bright fringe on layered chrome.
+    return std::clamp(signedDist, 0.0, 1.0);
 }
 
 // Soft-edged rounded fill that *replaces* destination (for the outer bar on clear).
@@ -278,12 +279,33 @@ void BlendRoundedOver(uint8_t *bits, int strideW, int dstX, int dstY, int bw, in
 
 void BlendPng(uint8_t *dst, int dstW, int dstH, const PngBits &png, int dstX, int dstY,
               int drawW, int drawH) {
-    if (png.bgra.empty() || drawW <= 0 || drawH <= 0) return;
+    if (png.bgra.empty() || drawW <= 0 || drawH <= 0 || png.w <= 0 || png.h <= 0) return;
+    // Bilinear sample — nearest-neighbour made the logo look crunchy when downscaled.
+    auto sample = [&](double u, double v, uint8_t out[4]) {
+        u = std::clamp(u, 0.0, png.w - 1.001);
+        v = std::clamp(v, 0.0, png.h - 1.001);
+        const int x0 = static_cast<int>(u);
+        const int y0 = static_cast<int>(v);
+        const int x1 = (std::min)(x0 + 1, png.w - 1);
+        const int y1 = (std::min)(y0 + 1, png.h - 1);
+        const double fx = u - x0;
+        const double fy = v - y0;
+        const uint8_t *p00 = png.bgra.data() + (y0 * png.w + x0) * 4;
+        const uint8_t *p10 = png.bgra.data() + (y0 * png.w + x1) * 4;
+        const uint8_t *p01 = png.bgra.data() + (y1 * png.w + x0) * 4;
+        const uint8_t *p11 = png.bgra.data() + (y1 * png.w + x1) * 4;
+        for (int c = 0; c < 4; ++c) {
+            const double top = p00[c] * (1.0 - fx) + p10[c] * fx;
+            const double bot = p01[c] * (1.0 - fx) + p11[c] * fx;
+            out[c] = static_cast<uint8_t>(std::lround(top * (1.0 - fy) + bot * fy));
+        }
+    };
     for (int y = 0; y < drawH; ++y) {
-        const int sy = y * png.h / drawH;
+        const double sy = (y + 0.5) * png.h / drawH - 0.5;
         for (int x = 0; x < drawW; ++x) {
-            const int sx = x * png.w / drawW;
-            const uint8_t *s = png.bgra.data() + (sy * png.w + sx) * 4;
+            const double sx = (x + 0.5) * png.w / drawW - 0.5;
+            uint8_t s[4];
+            sample(sx, sy, s);
             const int dx = dstX + x;
             const int dy = dstY + y;
             if (dx < 0 || dy < 0 || dx >= dstW || dy >= dstH) continue;

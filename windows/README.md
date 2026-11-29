@@ -2,9 +2,9 @@
 
 T-Time input method for Windows 10/11. It links `ttime-ffi` and supports EWTS
 composition (underlined provisional text, commit on Space/Return, Backspace/Escape,
-Tibetan/Latin via left-Shift tap), a branded floating toolbar (out of process), a
-Symbols panel (toolbar or right-Shift double tap), a Stacker panel (toolbar or
-Alt+Shift+`), and a Dictionary panel (toolbar or Ctrl+Shift+F) that embeds Christian
+Tibetan/Latin via left-Shift tap), a branded floating toolbar (out of process), and a
+shared navigator for Symbols (toolbar or right-Shift double tap), Stacker (toolbar or
+Alt+Shift+`), and Dictionary (toolbar or Ctrl+Shift+F) that embeds Christian
 Steinert’s site in WebView2 (out of process).
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
@@ -21,7 +21,7 @@ Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
 | `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` / `--dictionary` hosts, and `--get` / `--set` CLI |
 | `windows/toolbar/` | Out-of-process floating toolbar (linked into `TTime.exe`) |
 | `windows/dictionary/` | Out-of-process Dictionary panel / WebView2 host (linked into `TTime.exe`) |
-| `windows/common/` | Shared HKCU settings, Latin-layout helpers, toolbar/dictionary IPC, debug log |
+| `windows/common/` | Shared HKCU settings, Latin-layout helpers, panel chrome, toolbar/dictionary IPC, debug log |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
 | `windows/register.ps1` | `regsvr32` register / unregister (elevated; for local builds) |
@@ -196,6 +196,8 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `Style` | `bubblegum` / `brutal` | Floating toolbar chrome (panels later) |
 | `ShowToolbar` | 0/1 (default on) | Floating branded toolbar (mode, lock, Symbols, Stacker, Dictionary stub) |
 | `ToolbarX` / `ToolbarY` | pixel origin of the floating toolbar | Yes (written when you drag the bar) |
+| `NavigatorX` / `NavigatorY` | pixel origin of the Symbols/Stacker/Dictionary navigator | Yes (written when you move a panel) |
+| `NavigatorHeight.0` / `.1` / `.2` | remembered height per tab (Symbols / Stacker / Dictionary) | Yes |
 | `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` (events and timing, never the characters typed) | Yes (next focus) |
 | `UpdateInBackground` | 0/1 (default on) the update task installs new versions | Yes (next run of the task) |
 | `UpdatePrereleases` | 0/1 (default off) include release candidates (a release candidate build always follows them) | Yes |
@@ -238,9 +240,9 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Return mid-syllable | Commits it, then a new line |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, **Dictionary**; draggable; Bubblegum / Brutalist |
-| Symbols | Toolbar **Symbols**, or double-tap right Shift; arrows / Tab / Enter / click |
-| Stacker | Toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts |
-| Dictionary | Toolbar **Dictionary**, or Ctrl+Shift+F; looks up selection or last syllable on Steinert’s site (WebView2; needs network) |
+| Symbols | Navigator tab; toolbar **Symbols**, or double-tap right Shift; arrows / Enter / click; Tab cycles tabs (Shift+Tab cycles categories) |
+| Stacker | Navigator tab; toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts; Tab cycles tabs |
+| Dictionary | Navigator tab; toolbar **Dictionary**, or Ctrl+Shift+F; looks up selection or last syllable on Steinert’s site (WebView2; needs network) |
 | Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |

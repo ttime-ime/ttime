@@ -1,6 +1,7 @@
 #include "DictionaryHost.h"
 
 #include "DictionaryIpc.h"
+#include "PanelChrome.h"
 #include "Settings.h"
 
 #include <objbase.h>
@@ -9,7 +10,11 @@
 
 #include <WebView2.h>
 
+#include <windowsx.h>
+
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -21,22 +26,19 @@ namespace {
 
 constexpr UINT_PTR kIdleTimerId = 1;
 constexpr UINT kIdleMs = 3 * 60 * 1000;
-constexpr int kDefaultW = 480;
-constexpr int kDefaultH = 640;
-constexpr int kCaptionH = 36;
-constexpr int kStatusH = 28;
-constexpr int kCloseW = 36;
+constexpr int kStatusH = 56;  // two tip lines + vertical padding (macOS status)
+constexpr UINT kMsgFocusWeb = WM_USER + 90;
 
 struct Host {
     HWND hwnd = nullptr;
     HWND ownerCallback = nullptr;
     HWND statusHwnd = nullptr;
-    HWND closeHwnd = nullptr;
     HWND captionHwnd = nullptr;
 
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> webview;
     bool webReady = false;
+    bool webStarting = false;
     bool pageReady = false;
     bool brutal = false;
     bool placed = false;
@@ -84,6 +86,39 @@ void SetStatus(const wchar_t *text) {
     if (g.statusHwnd) SetWindowTextW(g.statusHwnd, text ? text : L"");
 }
 
+// Dictionary must accept keyboard focus (macOS KeyablePanel). Other navigator
+// tabs stay NOACTIVATE; this host drops the bit the first time the user clicks.
+void AllowHostActivation() {
+    if (!g.hwnd) return;
+    const LONG_PTR ex = GetWindowLongPtrW(g.hwnd, GWL_EXSTYLE);
+    if (ex & WS_EX_NOACTIVATE) {
+        SetWindowLongPtrW(g.hwnd, GWL_EXSTYLE, ex & ~WS_EX_NOACTIVATE);
+    }
+}
+
+void FocusWebView() {
+    AllowHostActivation();
+    if (g.hwnd && IsWindowVisible(g.hwnd)) {
+        SetForegroundWindow(g.hwnd);
+        SetActiveWindow(g.hwnd);
+        SetFocus(g.hwnd);
+    }
+    if (g.controller) {
+        g.controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+    }
+}
+
+HFONT StatusFont() {
+    static HFONT font = nullptr;
+    static int dpiCached = 0;
+    if (!font || dpiCached != g.dpi) {
+        if (font) DeleteObject(font);
+        font = ttime_panel::MakeUiFont(ttime_panel::ScalePx(13, g.dpi), false);
+        dpiCached = g.dpi;
+    }
+    return font;
+}
+
 std::wstring UserDataFolder() {
     wchar_t base[MAX_PATH] = {};
     if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, base))) {
@@ -97,31 +132,77 @@ std::wstring UserDataFolder() {
 }
 
 const wchar_t *ThemeCss(bool brutal, bool dark) {
-    // Lightweight inject: paper/ink + a little top-bar padding so the search box is not clipped.
+    // Match macOS DictionaryPanel injection (paper / ink / padding / type scale).
     if (brutal) {
         return dark
-                   ? L"body,.page,.contentArea,.mainWrap{background:#0E0E0E!important;color:#F2F2F2!"
+                   ? L"[class*='_topbar_']{box-sizing:border-box!important;padding:2px 16px 4px 16px!"
+                     L"important;background:#0E0E0E!important;border-bottom:1px solid #2A2A2A!"
+                     L"important;box-shadow:none!important}"
+                     L"input.searchTerm{color:#F2F2F2!important;background:transparent!important;"
+                     L"font-family:Baskerville,Georgia,serif!important;font-size:17px!important;"
+                     L"padding:4px 2px!important}"
+                     L"body,.page,.contentArea,.mainWrap{background:#0E0E0E!important;color:#F2F2F2!"
                      L"important}"
-                     L"[class*='_topbar_']{padding:4px 0!important;background:#0E0E0E!important;"
-                     L"border-bottom:1px solid #2A2A2A!important;box-shadow:none!important}"
-                     L"input.searchTerm{color:#F2F2F2!important;background:transparent!important}"
-                   : L"body,.page,.contentArea,.mainWrap{background:#FFFFFF!important;color:#0E0E0E!"
+                     L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
                      L"important}"
-                     L"[class*='_topbar_']{padding:4px 0!important;background:#FFFFFF!important;"
-                     L"border-bottom:1px solid #E0E0E0!important;box-shadow:none!important}"
-                     L"input.searchTerm{color:#0E0E0E!important;background:transparent!important}";
+                     L".title{font-size:18px!important;font-weight:700!important;margin:10px 0 6px!"
+                     L"important}"
+                     L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.4!important;"
+                     L"color:#A3A3A3!important}"
+                     L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}"
+                   : L"[class*='_topbar_']{box-sizing:border-box!important;padding:2px 16px 4px 16px!"
+                     L"important;background:#FFFFFF!important;border-bottom:1px solid #E0E0E0!"
+                     L"important;box-shadow:none!important}"
+                     L"input.searchTerm{color:#0E0E0E!important;background:transparent!important;"
+                     L"font-family:Baskerville,Georgia,serif!important;font-size:17px!important;"
+                     L"padding:4px 2px!important}"
+                     L"body,.page,.contentArea,.mainWrap{background:#FFFFFF!important;color:#0E0E0E!"
+                     L"important}"
+                     L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
+                     L"important}"
+                     L".title{font-size:18px!important;font-weight:700!important;margin:10px 0 6px!"
+                     L"important}"
+                     L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.4!important;"
+                     L"color:#595959!important}"
+                     L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}";
     }
     return dark
-               ? L"body,.page,.contentArea,.mainWrap{background:#2A1F1C!important;color:#FEE8D4!"
-                 L"important}"
-                 L"[class*='_topbar_']{padding:4px 0!important;background:#2A1F1C!important;"
-                 L"border-bottom:1px solid #4A3832!important;box-shadow:none!important}"
-                 L"input.searchTerm{color:#FEE8D4!important;background:transparent!important}"
-               : L"body,.page,.contentArea,.mainWrap{background:#FEE8D4!important;color:#3D2A24!"
-                 L"important}"
-                 L"[class*='_topbar_']{padding:4px 0!important;background:#FEE8D4!important;"
-                 L"border-bottom:1px solid #E4BBC5!important;box-shadow:none!important}"
-                 L"input.searchTerm{color:#3D2A24!important;background:transparent!important}";
+               ? L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 16px 8px 16px!"
+                 L"important;background:#302029!important;border-bottom:1px solid #79505F!"
+                 L"important;box-shadow:none!important}"
+                 L"[class*='_textInputWrap_']{border:1px solid #79505F!important;border-radius:12px!"
+                 L"important;background:#49303B!important;padding:0 36px 0 10px!important;"
+                 L"min-height:34px!important}"
+                 L"input.searchTerm{color:#F8DCE4!important;background:transparent!important;"
+                 L"font-family:Nunito,Segoe UI,sans-serif!important;font-size:15px!important;"
+                 L"padding:0 4px!important}"
+                 L"body,.page,.contentArea,.mainWrap{background:#392630!important;color:#F8DCE4!"
+                 L"important;font-family:Nunito,Segoe UI,sans-serif!important}"
+                 L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
+                 L"important;background:#392630!important;border-radius:14px!important}"
+                 L".title{font-size:18px!important;font-weight:700!important;color:#F8DCE4!important;"
+                 L"margin:10px 0 6px!important}"
+                 L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
+                 L"color:#D5A5B6!important}"
+                 L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}"
+               : L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 16px 8px 16px!"
+                 L"important;background:#FBE8EC!important;border-bottom:1px solid #EDB2BE!"
+                 L"important;box-shadow:none!important}"
+                 L"[class*='_textInputWrap_']{border:1px solid #EDB2BE!important;border-radius:12px!"
+                 L"important;background:#FFF0E2!important;padding:0 36px 0 10px!important;"
+                 L"min-height:34px!important}"
+                 L"input.searchTerm{color:#773047!important;background:transparent!important;"
+                 L"font-family:Nunito,Segoe UI,sans-serif!important;font-size:15px!important;"
+                 L"padding:0 4px!important}"
+                 L"body,.page,.contentArea,.mainWrap{background:#FFF8F6!important;color:#773047!"
+                 L"important;font-family:Nunito,Segoe UI,sans-serif!important}"
+                 L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
+                 L"important;background:#FFF8F6!important;border-radius:14px!important}"
+                 L".title{font-size:18px!important;font-weight:700!important;color:#773047!important;"
+                 L"margin:10px 0 6px!important}"
+                 L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
+                 L"color:#A65A72!important}"
+                 L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}";
 }
 
 bool SystemIsDark() {
@@ -187,8 +268,8 @@ void LoadContent(const std::wstring &url, const std::wstring &term) {
     g.pendingTerm = term;
 
     if (term.empty()) {
-        SetStatus(L"Click the search box to type. Select Tibetan text, or put the caret after a "
-                  L"syllable, to look it up from the document.");
+        SetStatus(L"Click the search box to type.\n"
+                  L"Select Tibetan text, or put the caret after a syllable, to look it up.");
     } else {
         SetStatus(L"Dictionary: Christian Steinert, dictionary.christian-steinert.de");
     }
@@ -221,44 +302,39 @@ void LayoutChildren() {
     GetClientRect(g.hwnd, &rc);
     const int w = rc.right - rc.left;
     const int h = rc.bottom - rc.top;
-    const int cap = S(kCaptionH);
+    const int cap = ttime_panel::HeaderHeight(g.dpi);
     const int st = S(kStatusH);
-    const int close = S(kCloseW);
+    const int pad = ttime_panel::ContentInset(g.dpi);
 
     if (g.captionHwnd) {
-        MoveWindow(g.captionHwnd, 0, 0, w - close, cap, TRUE);
-    }
-    if (g.closeHwnd) {
-        MoveWindow(g.closeHwnd, w - close, 0, close, cap, TRUE);
+        MoveWindow(g.captionHwnd, 0, 0, w, cap, TRUE);
     }
     if (g.statusHwnd) {
-        MoveWindow(g.statusHwnd, S(8), h - st, w - S(16), st - S(4), TRUE);
+        // Inset like macOS; keep vertical padding so the second tip line is not clipped.
+        MoveWindow(g.statusHwnd, pad, h - st + S(10), (std::max)(0, w - pad * 2), st - S(18),
+                   TRUE);
+        SendMessageW(g.statusHwnd, WM_SETFONT, reinterpret_cast<WPARAM>(StatusFont()), TRUE);
     }
-    if (g.controller) {
-        RECT bounds = {0, cap, w, h - st};
-        g.controller->put_Bounds(bounds);
+    if (g.controller && w > 0 && h > cap + st) {
+        // Horizontal inset matches Symbols/Stacker ContentInset (macOS 22pt margins).
+        RECT bounds = {pad, cap, w - pad, h - st};
+        if (bounds.right > bounds.left && bounds.bottom > bounds.top) {
+            g.controller->put_Bounds(bounds);
+            g.controller->put_IsVisible(TRUE);
+        }
     }
 }
 
-void PlaceNear(int anchorX, int anchorY) {
-    const int w = S(kDefaultW);
-    const int h = S(kDefaultH);
-    int x = anchorX + S(12);
-    int y = anchorY + S(12);
-
-    HMONITOR mon = MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi = {sizeof(mi)};
-    if (GetMonitorInfoW(mon, &mi)) {
-        const RECT &wa = mi.rcWork;
-        if (x + w > wa.right) x = wa.right - w - S(8);
-        if (y + h > wa.bottom) y = wa.bottom - h - S(8);
-        if (x < wa.left) x = wa.left + S(8);
-        if (y < wa.top) y = wa.top + S(8);
+void PlaceNavigator() {
+    const int w = ttime_panel::NavigatorWidth(g.dpi);
+    const int h = ttime_panel::LoadHeight(ttime_panel::PanelTab::Dictionary, g.dpi);
+    ttime_panel::PlaceWindow(g.hwnd, w, h);
+    RECT wr = {};
+    if (GetWindowRect(g.hwnd, &wr)) {
+        g.originX = wr.left;
+        g.originY = wr.top;
     }
-    g.originX = x;
-    g.originY = y;
     g.placed = true;
-    SetWindowPos(g.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
     LayoutChildren();
 }
 
@@ -266,48 +342,96 @@ void HidePanel() {
     TouchIdle();
     if (!g.visible) return;
     g.visible = false;
+    ttime_panel::SaveWindowOrigin(g.hwnd);
+    RECT wr = {};
+    if (GetWindowRect(g.hwnd, &wr)) {
+        ttime_panel::SaveHeight(ttime_panel::PanelTab::Dictionary, wr.bottom - wr.top);
+    }
     ShowWindow(g.hwnd, SW_HIDE);
     NotifyClosed();
 }
 
+void RequestOpenTab(ttime_panel::PanelTab tab) {
+    if (tab == ttime_panel::PanelTab::Dictionary) return;
+    // Hide without MsgClosed so TIP can open the other tab without focus restore races.
+    if (g.visible) {
+        ttime_panel::SaveWindowOrigin(g.hwnd);
+        RECT wr = {};
+        if (GetWindowRect(g.hwnd, &wr)) {
+            ttime_panel::SaveHeight(ttime_panel::PanelTab::Dictionary, wr.bottom - wr.top);
+        }
+        g.visible = false;
+        ShowWindow(g.hwnd, SW_HIDE);
+    }
+    if (g.ownerCallback && IsWindow(g.ownerCallback)) {
+        PostMessageW(g.ownerCallback, MsgOpenTab(), static_cast<WPARAM>(tab), 0);
+    }
+}
+
+void EnsureWebView();
+
 void ShowPanel(const PayloadHeader &hdr, const std::wstring &url, const std::wstring &term) {
     TouchIdle();
     g.brutal = (hdr.flags & kFlagBrutal) != 0;
-    if (!g.placed || (hdr.anchorX != 0 || hdr.anchorY != 0)) {
-        PlaceNear(hdr.anchorX, hdr.anchorY);
-    } else {
-        LayoutChildren();
-    }
+    g.dpi = static_cast<int>(ttime_panel::GetWindowDpiSafe(g.hwnd));
+    PlaceNavigator();
     g.visible = true;
-    SetWindowPos(g.hwnd, HWND_TOPMOST, g.originX, g.originY, S(kDefaultW), S(kDefaultH),
-                 SWP_SHOWWINDOW | SWP_NOACTIVATE);
+    // Show first, then create WebView2: a controller made while the parent is hidden
+    // often stays blank.
+    ShowWindow(g.hwnd, SW_SHOWNOACTIVATE);
+    LayoutChildren();
+    if (!g.webReady && !g.envFailed) {
+        SetStatus(L"Loading dictionary…");
+    }
+    EnsureWebView();
     LoadContent(url, term);
+    (void)hdr;
+}
+
+std::wstring HresultHex(HRESULT hr) {
+    wchar_t buf[16] = {};
+    swprintf_s(buf, L"%08X", static_cast<unsigned>(hr));
+    return buf;
 }
 
 void EnsureWebView() {
-    if (g.webReady || g.envFailed) return;
+    if (g.webReady || g.envFailed || g.webStarting) return;
+    if (!g.hwnd || !IsWindow(g.hwnd)) return;
 
+    g.webStarting = true;
     const std::wstring userData = UserDataFolder();
     const HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
         nullptr, userData.empty() ? nullptr : userData.c_str(), nullptr,
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
             [](HRESULT result, ICoreWebView2Environment *env) -> HRESULT {
                 if (FAILED(result) || !env) {
+                    g.webStarting = false;
                     g.envFailed = true;
-                    SetStatus(L"WebView2 is not available. Install the Evergreen Runtime from "
-                              L"https://developer.microsoft.com/microsoft-edge/webview2/");
+                    SetStatus((L"WebView2 is not available (0x" + HresultHex(result) +
+                               L"). Install the Evergreen Runtime from "
+                               L"https://developer.microsoft.com/microsoft-edge/webview2/")
+                                  .c_str());
                     return S_OK;
                 }
-                env->CreateCoreWebView2Controller(
+                const HRESULT ch = env->CreateCoreWebView2Controller(
                     g.hwnd,
                     Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
                         [](HRESULT result, ICoreWebView2Controller *controller) -> HRESULT {
+                            g.webStarting = false;
                             if (FAILED(result) || !controller) {
                                 g.envFailed = true;
-                                SetStatus(L"The dictionary page could not be created.");
+                                SetStatus((L"The dictionary page could not be created (0x" +
+                                           HresultHex(result) + L").")
+                                              .c_str());
                                 return S_OK;
                             }
                             g.controller = controller;
+                            // Light paper so a blank control is obvious before Navigate finishes.
+                            ComPtr<ICoreWebView2Controller2> c2;
+                            if (SUCCEEDED(controller->QueryInterface(IID_PPV_ARGS(&c2))) && c2) {
+                                COREWEBVIEW2_COLOR paper{255, 0xD4, 0xE8, 0xFE};  // A,B,G,R cream
+                                c2->put_DefaultBackgroundColor(paper);
+                            }
                             controller->get_CoreWebView2(&g.webview);
                             if (!g.webview) {
                                 g.envFailed = true;
@@ -316,6 +440,7 @@ void EnsureWebView() {
                             }
                             g.webReady = true;
                             LayoutChildren();
+                            controller->put_IsVisible(TRUE);
 
                             EventRegistrationToken navToken{};
                             g.webview->add_NavigationCompleted(
@@ -348,6 +473,7 @@ void EnsureWebView() {
                                         (void)args;
                                         g.pageReady = false;
                                         g.webReady = false;
+                                        g.webStarting = false;
                                         g.webview = nullptr;
                                         g.controller = nullptr;
                                         SetStatus(L"The page stopped; reopen the dictionary to "
@@ -358,26 +484,62 @@ void EnsureWebView() {
                                 &procToken);
 
                             if (!g.pendingUrl.empty()) {
-                                LoadContent(g.pendingUrl, g.pendingTerm);
+                                const std::wstring url = g.pendingUrl;
+                                const std::wstring term = g.pendingTerm;
+                                LoadContent(url, term);
                             }
                             return S_OK;
                         })
                         .Get());
+                if (FAILED(ch)) {
+                    g.webStarting = false;
+                    g.envFailed = true;
+                    SetStatus((L"The dictionary page could not be created (0x" + HresultHex(ch) +
+                               L").")
+                                  .c_str());
+                }
                 return S_OK;
             })
             .Get());
 
     if (FAILED(hr)) {
+        g.webStarting = false;
         g.envFailed = true;
-        SetStatus(L"WebView2 is not available. Install the Evergreen Runtime from "
-                  L"https://developer.microsoft.com/microsoft-edge/webview2/");
+        SetStatus((L"WebView2 is not available (0x" + HresultHex(hr) +
+                   L"). Install the Evergreen Runtime from "
+                   L"https://developer.microsoft.com/microsoft-edge/webview2/")
+                      .c_str());
     }
 }
 
+ttime_panel::DragState g_captionDrag;
+
 LRESULT CALLBACK CaptionProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_LBUTTONDOWN) {
-        ReleaseCapture();
-        SendMessageW(GetParent(hwnd), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+        const int x = GET_X_LPARAM(lParam);
+        const int y = GET_Y_LPARAM(lParam);
+        RECT rc = {};
+        GetClientRect(hwnd, &rc);
+        const int hit =
+            ttime_panel::HitHeader(x, y, rc.right, g.dpi, ttime_panel::PanelTab::Dictionary);
+        if (hit == ttime_panel::kHitClose) {
+            HidePanel();
+            return 0;
+        }
+        if (hit >= 0 && hit < ttime_panel::kTabCount) {
+            RequestOpenTab(ttime_panel::TabFromIndex(hit));
+            return 0;
+        }
+        // Capture stays on the caption; the parent window moves (NOACTIVATE-safe).
+        ttime_panel::DragBegin(&g_captionDrag, GetParent(hwnd), hwnd);
+        return 0;
+    }
+    if (msg == WM_MOUSEMOVE && g_captionDrag.active) {
+        ttime_panel::DragUpdate(&g_captionDrag, GetParent(hwnd));
+        return 0;
+    }
+    if (msg == WM_LBUTTONUP && g_captionDrag.active) {
+        ttime_panel::DragEnd(&g_captionDrag, GetParent(hwnd));
         return 0;
     }
     if (msg == WM_PAINT) {
@@ -385,29 +547,7 @@ LRESULT CALLBACK CaptionProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         HDC hdc = BeginPaint(hwnd, &ps);
         RECT rc;
         GetClientRect(hwnd, &rc);
-        const bool dark = SystemIsDark();
-        COLORREF bg, fg;
-        if (g.brutal) {
-            bg = dark ? RGB(14, 14, 14) : RGB(255, 255, 255);
-            fg = dark ? RGB(242, 242, 242) : RGB(14, 14, 14);
-        } else {
-            bg = dark ? RGB(42, 31, 28) : RGB(228, 187, 197);
-            fg = dark ? RGB(254, 232, 212) : RGB(168, 68, 95);
-        }
-        HBRUSH br = CreateSolidBrush(bg);
-        FillRect(hdc, &rc, br);
-        DeleteObject(br);
-        SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, fg);
-        HFONT font = CreateFontW(S(16), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                 CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-        HGDIOBJ old = SelectObject(hdc, font);
-        RECT textRc = rc;
-        textRc.left += S(10);
-        DrawTextW(hdc, L"Dictionary", -1, &textRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        SelectObject(hdc, old);
-        DeleteObject(font);
+        ttime_panel::PaintHeader(hdc, rc.right, g.dpi, ttime_panel::PanelTab::Dictionary);
         EndPaint(hwnd, &ps);
         return 0;
     }
@@ -441,24 +581,25 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         g.captionHwnd = CreateWindowExW(0, L"TTimeDictionaryCaption", L"", WS_CHILD | WS_VISIBLE, 0,
                                         0, 10, 10, hwnd, nullptr, GetModuleHandleW(nullptr),
                                         nullptr);
-        g.closeHwnd =
-            CreateWindowExW(0, L"BUTTON", L"\x2715", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 0, 10,
-                            10, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(1)),
-                            GetModuleHandleW(nullptr), nullptr);
-        g.statusHwnd =
-            CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX, 0, 0,
-                            10, 10, hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+        g.statusHwnd = CreateWindowExW(
+            0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL, 0, 0,
+            10, 10, hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
 
-        EnsureWebView();
+        // WebView2 is created on first ShowPanel, once this window is visible.
         LayoutChildren();
         return 0;
     }
-    case WM_COMMAND:
-        if (LOWORD(wParam) == 1) {
-            HidePanel();
-            return 0;
+    case WM_EXITSIZEMOVE:
+        ttime_panel::SaveWindowOrigin(hwnd);
+        {
+            RECT wr = {};
+            if (GetWindowRect(hwnd, &wr)) {
+                g.originX = wr.left;
+                g.originY = wr.top;
+                ttime_panel::SaveHeight(ttime_panel::PanelTab::Dictionary, wr.bottom - wr.top);
+            }
         }
-        break;
+        return 0;
     case WM_SIZE:
         LayoutChildren();
         return 0;
@@ -504,8 +645,29 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return FALSE;
     }
     case WM_MOUSEACTIVATE:
-        // First open stays non-activating; a real click into chrome/WebView activates.
-        return MA_NOACTIVATE;
+        // Clicking the dictionary must activate so the search box can receive keys
+        // (macOS KeyablePanel). Other navigator tabs stay non-activating.
+        AllowHostActivation();
+        PostMessageW(hwnd, kMsgFocusWeb, 0, 0);
+        return MA_ACTIVATE;
+    case kMsgFocusWeb:
+        FocusWebView();
+        return 0;
+    case WM_CTLCOLORSTATIC: {
+        HDC hdc = reinterpret_cast<HDC>(wParam);
+        const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, th.mutedText.Ref());
+        static HBRUSH brush = nullptr;
+        static COLORREF last = 0;
+        const COLORREF paper = RGB(th.paper.r, th.paper.g, th.paper.b);
+        if (!brush || last != paper) {
+            if (brush) DeleteObject(brush);
+            brush = CreateSolidBrush(paper);
+            last = paper;
+        }
+        return reinterpret_cast<LRESULT>(brush);
+    }
     case WM_NCHITTEST: {
         LRESULT hit = DefWindowProcW(hwnd, msg, wParam, lParam);
         return hit;
@@ -514,13 +676,7 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         HDC hdc = reinterpret_cast<HDC>(wParam);
         RECT rc;
         GetClientRect(hwnd, &rc);
-        const bool dark = SystemIsDark();
-        COLORREF bg =
-            g.brutal ? (dark ? RGB(14, 14, 14) : RGB(255, 255, 255))
-                     : (dark ? RGB(42, 31, 28) : RGB(254, 232, 212));
-        HBRUSH br = CreateSolidBrush(bg);
-        FillRect(hdc, &rc, br);
-        DeleteObject(br);
+        ttime_panel::FillRectColor(hdc, rc, ttime_panel::CurrentTheme().paper);
         return 1;
     }
     case WM_DPICHANGED: {
@@ -578,7 +734,9 @@ int RunDictionaryHost(HINSTANCE instance) {
 
     g.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kHostClassName,
                              L"T-Time Dictionary", WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, 0, 0,
-                             S(kDefaultW), S(kDefaultH), nullptr, nullptr, instance, nullptr);
+                             ttime_panel::NavigatorWidth(g.dpi),
+                             ttime_panel::DefaultHeight(ttime_panel::PanelTab::Dictionary, g.dpi),
+                             nullptr, nullptr, instance, nullptr);
     if (!g.hwnd) {
         CoUninitialize();
         ReleaseMutex(mutex);
@@ -587,6 +745,8 @@ int RunDictionaryHost(HINSTANCE instance) {
     }
 
     g.dpi = static_cast<int>(GetWindowDpi(g.hwnd));
+    ttime_panel::ApplyRoundedCorners(g.hwnd);
+    ttime_panel::EnsurePanelFonts();
     ShowWindow(g.hwnd, SW_HIDE);
 
     MSG msg;

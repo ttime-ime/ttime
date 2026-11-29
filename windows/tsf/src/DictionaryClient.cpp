@@ -45,8 +45,9 @@ bool LaunchDictionaryHost() {
     PROCESS_INFORMATION pi = {};
     std::vector<wchar_t> buf(cmd.begin(), cmd.end());
     buf.push_back(0);
-    if (!CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE,
-                        DETACHED_PROCESS | CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+    // DETACHED only: CREATE_NO_WINDOW can leave WebView2 with a blank surface.
+    if (!CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr,
+                        nullptr, &si, &pi)) {
         return false;
     }
     CloseHandle(pi.hThread);
@@ -66,6 +67,11 @@ DictionaryClient::~DictionaryClient() {
 
 void DictionaryClient::SetOnClosed(ClosedFn fn, void *user) {
     onClosed_ = fn;
+    user_ = user;
+}
+
+void DictionaryClient::SetOnOpenTab(OpenTabFn fn, void *user) {
+    onOpenTab_ = fn;
     user_ = user;
 }
 
@@ -147,6 +153,13 @@ LRESULT CALLBACK DictionaryClient::CallbackWndProc(HWND hwnd, UINT msg, WPARAM w
     if (msg == ttime_dictionary::MsgClosed()) {
         self->visible_ = false;
         if (self->onClosed_) self->onClosed_(self->user_);
+        return 0;
+    }
+    if (msg == ttime_dictionary::MsgOpenTab()) {
+        self->visible_ = false;
+        if (self->onOpenTab_) {
+            self->onOpenTab_(ttime_panel::TabFromIndex(static_cast<int>(wParam)), self->user_);
+        }
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);

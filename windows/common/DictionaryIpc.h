@@ -11,13 +11,16 @@
 // Show/Lookup use WM_COPYDATA (strings); Hide/Closed use registered window messages.
 namespace ttime_dictionary {
 
-constexpr wchar_t kHostClassName[] = L"TTimeDictionaryHost";
-constexpr wchar_t kCallbackClassName[] = L"TTimeDictionaryCallback";
-constexpr wchar_t kHostMutexName[] = L"Local\\TTimeDictionaryHostSingleton";
+// Bump the suffix if the host protocol changes so a TIP never talks to an old blank host.
+constexpr wchar_t kHostClassName[] = L"TTimeDictionaryHost.2";
+constexpr wchar_t kCallbackClassName[] = L"TTimeDictionaryCallback.2";
+constexpr wchar_t kHostMutexName[] = L"Local\\TTimeDictionaryHostSingleton.2";
 
 constexpr wchar_t kMsgHideName[] = L"TTime.Dictionary.Hide";
 constexpr wchar_t kMsgClosedName[] = L"TTime.Dictionary.Closed";
 constexpr wchar_t kMsgHeartbeatName[] = L"TTime.Dictionary.Heartbeat";
+// Host → TIP: open another navigator tab. wParam = PanelTab index (0 Symbols, 1 Stacker).
+constexpr wchar_t kMsgOpenTabName[] = L"TTime.Dictionary.OpenTab";
 
 constexpr uint32_t kPayloadVersion = 1;
 constexpr uint32_t kFlagBrutal = 1u;
@@ -47,6 +50,10 @@ inline UINT MsgHeartbeat() {
     static const UINT m = RegisterWindowMessageW(kMsgHeartbeatName);
     return m;
 }
+inline UINT MsgOpenTab() {
+    static const UINT m = RegisterWindowMessageW(kMsgOpenTabName);
+    return m;
+}
 
 inline BOOL CALLBACK FindHostEnumProc(HWND hwnd, LPARAM lp) {
     wchar_t cls[64] = {};
@@ -68,6 +75,7 @@ inline void AllowCustomMessages(HWND hwnd) {
     ChangeWindowMessageFilterEx(hwnd, MsgHide(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, MsgClosed(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, MsgHeartbeat(), MSGFLT_ALLOW, nullptr);
+    ChangeWindowMessageFilterEx(hwnd, MsgOpenTab(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
 }
 

@@ -5,14 +5,16 @@
 #include <string>
 #include <vector>
 
+#include "PanelChrome.h"
 #include "ttime.h"
 
 // Non-activating Stacker: build a Tibetan stack by clicking letters or typing EWTS.
-// Open from the toolbar or Alt+Shift+` (same idea as macOS Option+Shift+`).
+// One tab of the shared navigator (Symbols / Stacker / Dictionary).
 class StackerPanel {
 public:
     using InsertFn = void (*)(const wchar_t *utf16, void *user);
     using CloseFn = void (*)(void *user);
+    using SelectTabFn = void (*)(ttime_panel::PanelTab tab, void *user);
 
     StackerPanel();
     ~StackerPanel();
@@ -22,30 +24,29 @@ public:
 
     void SetOnInsert(InsertFn fn, void *user);
     void SetOnClose(CloseFn fn, void *user);
-    void ShowNear(POINT nearScreen);
+    void SetOnSelectTab(SelectTabFn fn, void *user);
+    void Show();
     void Hide();
-    void ToggleNear(POINT nearScreen);
+    void Toggle();
     bool IsVisible() const;
 
     // Returns true if the key was handled (caller should eat it).
     bool HandleKey(WPARAM vk, LPARAM lParam);
 
-    // One letter, vowel or mark from the core's alphabet (public so the JSON reading
-    // in StackerPanel.cpp can build them).
     struct Letter {
-        std::string key;       // UTF-8 EWTS key for the FFI
-        std::wstring example;  // Tibetan sample glyph
-        std::wstring label;    // key as wide (button caption)
+        std::string key;
+        std::wstring example;
+        std::wstring label;
     };
 
 private:
-    enum class HitKind { None, Close, Insert, Clear, Consonant, Vowel, Mark, Preset };
+    enum class HitKind { None, Insert, Clear, Consonant, Vowel, Mark, Preset };
 
     struct Hit {
         RECT rc{};
         HitKind kind = HitKind::None;
         int index = -1;
-        std::string key;  // for consonant/vowel/mark/preset
+        std::string key;
     };
 
     HWND hwnd_ = nullptr;
@@ -62,19 +63,23 @@ private:
     std::wstring shortest_;
     std::wstring hint_;
     std::wstring typed_;
-    std::string resultKind_;  // empty / built / failed
+    std::string resultKind_;
 
     std::vector<Hit> hits_;
+    int dpi_ = USER_DEFAULT_SCREEN_DPI;
+    ttime_panel::DragState drag_{};
     InsertFn onInsert_ = nullptr;
     void *onInsertUser_ = nullptr;
     CloseFn onClose_ = nullptr;
     void *onCloseUser_ = nullptr;
+    SelectTabFn onSelectTab_ = nullptr;
+    void *onSelectTabUser_ = nullptr;
 
     void EnsureWindow();
     void LoadAlphabet();
     void ReloadState();
     void RebuildHits(int clientW);
-    void Place(POINT nearScreen);
+    void Place();
     void DoInsert();
     void DoClear();
     void InstallKeyHook();

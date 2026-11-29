@@ -127,12 +127,14 @@ private:
     void ToggleSymbols(ITfContext *pic);
     void ToggleStacker(ITfContext *pic);
     void ToggleDictionary(ITfContext *pic);
+    // Open one navigator tab (closes the other two). Used by toolbar, shortcuts, and tab clicks.
+    void ShowNavigatorTab(ttime_panel::PanelTab tab, ITfContext *pic);
+    ITfContext *FocusedDocumentContext();
     void InsertSymbol(const wchar_t *utf16);
     void InsertStackerText(const wchar_t *utf16);
     // Selection text and up to `beforeMax` chars before the caret (for dictionary).
     bool ReadDictionaryContext(ITfContext *pic, std::wstring *selection, std::wstring *before);
     void DictionaryTermAndUrl(ITfContext *pic, std::wstring *termOut, std::wstring *urlOut);
-    POINT PanelAnchorPoint(ITfContext *pic);
     void RememberHostFocus();
     void RestoreHostFocus();
     static void OnToolbarMode(bool latin, void *user);
@@ -145,6 +147,7 @@ private:
     static void OnStackerInsert(const wchar_t *utf16, void *user);
     static void OnStackerClosed(void *user);
     static void OnDictionaryClosed(void *user);
+    static void OnNavigatorSelectTab(ttime_panel::PanelTab tab, void *user);
 
     ITfContext *suggestCtx_ = nullptr;  // held while the suggestion panel is shown
     ITfContext *accentCtx_ = nullptr;   // document that was focused when accents opened
@@ -164,6 +167,8 @@ private:
     DictionaryClient dictionary_;
     SymbolsPanel symbols_;
     StackerPanel stacker_;
+    // True while ShowNavigatorTab is closing siblings so On*Closed skips RestoreHostFocus.
+    bool switchingNavigator_ = false;
 };
 
 HRESULT CreateTextService(IUnknown **ppunk);

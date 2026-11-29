@@ -29,11 +29,12 @@ add_library(ttime_win_common STATIC
   common/DebugLog.cpp
   common/Json.cpp
   common/UpdateLogic.cpp
+  common/PanelChrome.cpp
 )
 target_include_directories(ttime_win_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common)
 target_compile_definitions(ttime_win_common PUBLIC UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(ttime_win_common PRIVATE /utf-8 /W4 /EHsc)
-target_link_libraries(ttime_win_common PUBLIC advapi32 user32)
+target_link_libraries(ttime_win_common PUBLIC advapi32 user32 gdi32 dwmapi windowscodecs)
 
 # WebView2 SDK (NuGet) for TTime.exe --dictionary. Evergreen runtime is assumed installed.
 set(TTIME_WEBVIEW2_VERSION "1.0.2903.40")

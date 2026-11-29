@@ -5,14 +5,16 @@
 #include <string>
 #include <vector>
 
+#include "PanelChrome.h"
 #include "ttime.h"
 
 // Non-activating floating grid of Tibetan symbols (catalogue lives in ttime-core).
-// Open from the toolbar or a right-Shift tap; click / Enter inserts `text`.
+// One tab of the shared navigator (Symbols / Stacker / Dictionary).
 class SymbolsPanel {
 public:
     using InsertFn = void (*)(const wchar_t *utf16, void *user);
     using CloseFn = void (*)(void *user);
+    using SelectTabFn = void (*)(ttime_panel::PanelTab tab, void *user);
 
     SymbolsPanel();
     ~SymbolsPanel();
@@ -22,9 +24,10 @@ public:
 
     void SetOnInsert(InsertFn fn, void *user);
     void SetOnClose(CloseFn fn, void *user);
-    void ShowNear(POINT nearScreen);
+    void SetOnSelectTab(SelectTabFn fn, void *user);
+    void Show();
     void Hide();
-    void ToggleNear(POINT nearScreen);
+    void Toggle();
     bool IsVisible() const;
 
     // Keyboard while open: returns true if the key was handled (caller should eat it).
@@ -45,19 +48,21 @@ private:
     int selected_ = 0;
     std::wstring hint_;
     std::wstring categoryLabel_;
+    int dpi_ = USER_DEFAULT_SCREEN_DPI;
+    ttime_panel::DragState drag_{};
     InsertFn onInsert_ = nullptr;
     void *onInsertUser_ = nullptr;
     CloseFn onClose_ = nullptr;
     void *onCloseUser_ = nullptr;
+    SelectTabFn onSelectTab_ = nullptr;
+    void *onSelectTabUser_ = nullptr;
 
     void EnsureWindow();
     void ReloadState();
-    void Place(POINT nearScreen);
+    void Place();
     void InsertSelected();
     void InstallKeyHook();
     void RemoveKeyHook();
-    RECT CloseButtonRect() const;
-    bool HitClose(int x, int y) const;
     int HitTest(int x, int y) const;
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK KeyHookProc(int code, WPARAM wParam, LPARAM lParam);

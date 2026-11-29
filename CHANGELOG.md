@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Windows Symbols, Stacker, and Dictionary share one navigator (macOS-style): the same
+  tab header, width, and remembered position (`NavigatorX` / `NavigatorY`). Toolbar
+  buttons and shortcuts still open each tab; switching tabs (or Tab in Symbols/Stacker)
+  closes the others. Dictionary remains out-of-process (WebView2). Panels use the
+  Bubblegum / Brutalist colour tokens and fonts from macOS, Symbols banner art, rounded
+  corners, and can be dragged by the header (or empty paper).
 - Windows Dictionary panel: out-of-process WebView2 host (`TTime.exe --dictionary`)
   embeds Christian Steinert’s site; toolbar button and Ctrl+Shift+F look up the
   selection or last syllable (same term rules as macOS via `ttime-ffi`). Needs the

@@ -61,9 +61,12 @@ TextService::TextService() {
     // not take them over.
     symbols_.SetOnInsert(&TextService::OnSymbolInsert, this);
     symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
+    symbols_.SetOnSelectTab(&TextService::OnNavigatorSelectTab, this);
     stacker_.SetOnInsert(&TextService::OnStackerInsert, this);
     stacker_.SetOnClose(&TextService::OnStackerClosed, this);
+    stacker_.SetOnSelectTab(&TextService::OnNavigatorSelectTab, this);
     dictionary_.SetOnClosed(&TextService::OnDictionaryClosed, this);
+    dictionary_.SetOnOpenTab(&TextService::OnNavigatorSelectTab, this);
     toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarLock,
                           &TextService::OnToolbarSymbols, &TextService::OnToolbarStacker,
                           &TextService::OnToolbarDictionary, this);
@@ -856,6 +859,7 @@ void TextService::OnSymbolsClosed(void *user) {
         self->symbolsCtx_->Release();
         self->symbolsCtx_ = nullptr;
     }
+    if (self->switchingNavigator_) return;
     // Only restore focus if another panel did not take over.
     if (!self->stacker_.IsVisible() && !self->dictionary_.IsVisible()) self->RestoreHostFocus();
 }
@@ -867,20 +871,88 @@ void TextService::OnStackerClosed(void *user) {
         self->stackerCtx_->Release();
         self->stackerCtx_ = nullptr;
     }
+    if (self->switchingNavigator_) return;
     if (!self->symbols_.IsVisible() && !self->dictionary_.IsVisible()) self->RestoreHostFocus();
 }
 
 void TextService::OnDictionaryClosed(void *user) {
     auto *self = static_cast<TextService *>(user);
     if (!self) return;
+    if (self->switchingNavigator_) return;
     if (!self->symbols_.IsVisible() && !self->stacker_.IsVisible()) self->RestoreHostFocus();
 }
 
-POINT TextService::PanelAnchorPoint(ITfContext *pic) {
-    if (pic) return CaretScreenPoint(pic);
-    POINT pt = {};
-    GetCursorPos(&pt);
-    return pt;
+void TextService::OnNavigatorSelectTab(ttime_panel::PanelTab tab, void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    ITfContext *pic = self->FocusedDocumentContext();
+    // Prefer the context that opened the current panel when focus briefly left the doc.
+    if (!pic) {
+        if (tab != ttime_panel::PanelTab::Symbols && self->symbolsCtx_) {
+            pic = self->symbolsCtx_;
+            pic->AddRef();
+        } else if (tab != ttime_panel::PanelTab::Stacker && self->stackerCtx_) {
+            pic = self->stackerCtx_;
+            pic->AddRef();
+        }
+    }
+    self->ShowNavigatorTab(tab, pic);
+    if (pic) pic->Release();
+}
+
+ITfContext *TextService::FocusedDocumentContext() {
+    if (!threadMgr_) return nullptr;
+    ITfDocumentMgr *doc = nullptr;
+    ITfContext *pic = nullptr;
+    if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
+        doc->GetTop(&pic);
+        doc->Release();
+    }
+    return pic;
+}
+
+void TextService::ShowNavigatorTab(ttime_panel::PanelTab tab, ITfContext *pic) {
+    switchingNavigator_ = true;
+    // Close siblings; On*Closed skips RestoreHostFocus while this flag is set.
+    if (tab != ttime_panel::PanelTab::Symbols && symbols_.IsVisible()) symbols_.Hide();
+    if (tab != ttime_panel::PanelTab::Stacker && stacker_.IsVisible()) stacker_.Hide();
+    if (tab != ttime_panel::PanelTab::Dictionary && dictionary_.IsVisible()) dictionary_.Hide();
+
+    CommitPendingInto(pic);
+    SuggestionPanel::Instance().Hide();
+    AccentPanel::Instance().Hide();
+    accentHeldVk_ = 0;
+    RememberHostFocus();
+
+    switch (tab) {
+    case ttime_panel::PanelTab::Symbols:
+        if (symbolsCtx_) {
+            symbolsCtx_->Release();
+            symbolsCtx_ = nullptr;
+        }
+        symbolsCtx_ = pic;
+        if (symbolsCtx_) symbolsCtx_->AddRef();
+        symbols_.Show();
+        break;
+    case ttime_panel::PanelTab::Stacker:
+        if (stackerCtx_) {
+            stackerCtx_->Release();
+            stackerCtx_ = nullptr;
+        }
+        stackerCtx_ = pic;
+        if (stackerCtx_) stackerCtx_->AddRef();
+        stacker_.Show();
+        break;
+    case ttime_panel::PanelTab::Dictionary: {
+        std::wstring term, url;
+        DictionaryTermAndUrl(pic, &term, &url);
+        const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
+        POINT unused = {};
+        dictionary_.Show(url, term, brutal, unused);
+        break;
+    }
+    }
+    switchingNavigator_ = false;
 }
 
 void TextService::ToggleSymbols(ITfContext *pic) {
@@ -888,20 +960,7 @@ void TextService::ToggleSymbols(ITfContext *pic) {
         symbols_.Hide();
         return;
     }
-    if (stacker_.IsVisible()) stacker_.Hide();
-    if (dictionary_.IsVisible()) dictionary_.Hide();
-    CommitPendingInto(pic);
-    SuggestionPanel::Instance().Hide();
-    AccentPanel::Instance().Hide();
-    accentHeldVk_ = 0;
-    if (symbolsCtx_) {
-        symbolsCtx_->Release();
-        symbolsCtx_ = nullptr;
-    }
-    symbolsCtx_ = pic;
-    if (symbolsCtx_) symbolsCtx_->AddRef();
-    RememberHostFocus();
-    symbols_.ShowNear(PanelAnchorPoint(pic));
+    ShowNavigatorTab(ttime_panel::PanelTab::Symbols, pic);
 }
 
 void TextService::ToggleStacker(ITfContext *pic) {
@@ -909,20 +968,7 @@ void TextService::ToggleStacker(ITfContext *pic) {
         stacker_.Hide();
         return;
     }
-    if (symbols_.IsVisible()) symbols_.Hide();
-    if (dictionary_.IsVisible()) dictionary_.Hide();
-    CommitPendingInto(pic);
-    SuggestionPanel::Instance().Hide();
-    AccentPanel::Instance().Hide();
-    accentHeldVk_ = 0;
-    if (stackerCtx_) {
-        stackerCtx_->Release();
-        stackerCtx_ = nullptr;
-    }
-    stackerCtx_ = pic;
-    if (stackerCtx_) stackerCtx_->AddRef();
-    RememberHostFocus();
-    stacker_.ShowNear(PanelAnchorPoint(pic));
+    ShowNavigatorTab(ttime_panel::PanelTab::Stacker, pic);
 }
 
 void TextService::ToggleDictionary(ITfContext *pic) {
@@ -930,18 +976,7 @@ void TextService::ToggleDictionary(ITfContext *pic) {
         dictionary_.Hide();
         return;
     }
-    if (symbols_.IsVisible()) symbols_.Hide();
-    if (stacker_.IsVisible()) stacker_.Hide();
-    CommitPendingInto(pic);
-    SuggestionPanel::Instance().Hide();
-    AccentPanel::Instance().Hide();
-    accentHeldVk_ = 0;
-
-    std::wstring term, url;
-    DictionaryTermAndUrl(pic, &term, &url);
-    const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
-    RememberHostFocus();
-    dictionary_.Show(url, term, brutal, PanelAnchorPoint(pic));
+    ShowNavigatorTab(ttime_panel::PanelTab::Dictionary, pic);
 }
 
 bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection,
