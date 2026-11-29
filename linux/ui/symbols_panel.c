@@ -1,7 +1,6 @@
 #include "symbols_panel.h"
 
-#include "dictionary_panel.h"
-#include "stacker_panel.h"
+#include "navigator.h"
 #include "ttime.h"
 
 #include <string.h>
@@ -19,7 +18,7 @@ typedef struct {
 
 static struct {
     gboolean inited;
-    GtkWidget *win;
+    GtkWidget *page;
     GtkWidget *title;
     GtkWidget *hint;
     GtkWidget *grid;
@@ -94,7 +93,7 @@ static void reload_state(void) {
     const char *cat = NULL;
     if (json_object_has_member(obj, "category") && !json_object_get_null_member(obj, "category"))
         cat = json_object_get_string_member(obj, "category");
-    char *title = g_strdup_printf("Symbols — %s", cat && cat[0] ? cat : "all");
+    char *title = g_strdup_printf("Category: %s", cat && cat[0] ? cat : "all");
     if (g.title) gtk_label_set_text(GTK_LABEL(g.title), title);
     g_free(title);
 
@@ -118,9 +117,6 @@ static void reload_state(void) {
 static gboolean nav_key(guint keyval) {
     if (!g.model) return FALSE;
     switch (keyval) {
-    case GDK_KEY_Escape:
-        symbols_panel_hide();
-        return TRUE;
     case GDK_KEY_Left:
         ttime_symbols_model_move(g.model, -1);
         reload_state();
@@ -137,8 +133,9 @@ static gboolean nav_key(guint keyval) {
         ttime_symbols_model_move(g.model, kCols);
         reload_state();
         return TRUE;
-    case GDK_KEY_Tab:
-    case GDK_KEY_ISO_Left_Tab:
+    /* Tab moves to the next tab of the window; Page Down/Up go through the categories. */
+    case GDK_KEY_Page_Down:
+    case GDK_KEY_Page_Up:
         ttime_symbols_model_next_category(g.model);
         reload_state();
         return TRUE;
@@ -151,15 +148,9 @@ static gboolean nav_key(guint keyval) {
     }
 }
 
-static gboolean on_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode,
-                               GdkModifierType state, gpointer user_data) {
-    (void)controller;
-    (void)keycode;
+static gboolean page_key(guint keyval, GdkModifierType state) {
     (void)state;
-    (void)user_data;
-    /* Normalize keypad and rare Enter variants. */
-    if (keyval == GDK_KEY_KP_Enter || keyval == GDK_KEY_ISO_Enter) keyval = GDK_KEY_Return;
-    return nav_key(keyval) ? TRUE : FALSE;
+    return nav_key(keyval);
 }
 
 static void on_cell_clicked(GtkButton *btn, gpointer user_data) {
@@ -203,77 +194,43 @@ static void rebuild_grid(void) {
     }
 }
 
-static void on_close_clicked(GtkButton *btn, gpointer user_data) {
-    (void)btn;
-    (void)user_data;
-    symbols_panel_hide();
-}
+static void page_hidden(void) { clear_engine_ref(); }
 
-static gboolean on_close_request(GtkWindow *win, gpointer user_data) {
-    (void)win;
-    (void)user_data;
-    symbols_panel_hide();
-    return TRUE;
-}
+#define SYMBOLS_HINT \
+    "←→↑↓ move · Page Down: category · Enter / click insert · Tab: next tab · Esc close"
 
 void symbols_panel_ensure(void) {
     if (g.inited) return;
     g.inited = TRUE;
     g.model = ttime_symbols_model_new();
 
-    g.win = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(g.win), "T-Time Symbols");
-    gtk_window_set_decorated(GTK_WINDOW(g.win), FALSE);
-    gtk_window_set_resizable(GTK_WINDOW(g.win), FALSE);
-    gtk_window_set_hide_on_close(GTK_WINDOW(g.win), TRUE);
-    /* Take keyboard focus so arrows/Enter work under Wayland (IBus no longer
-     * receives keys once the document loses focus). */
-    gtk_widget_set_focusable(g.win, TRUE);
-    g_signal_connect(g.win, "close-request", G_CALLBACK(on_close_request), NULL);
+    g.page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
 
-    GtkEventController *keys = gtk_event_controller_key_new();
-    /* Capture before child buttons so Enter cannot activate × / a cell. */
-    gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
-    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), NULL);
-    gtk_widget_add_controller(g.win, keys);
-
-    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-    gtk_widget_set_margin_top(outer, 8);
-    gtk_widget_set_margin_bottom(outer, 8);
-    gtk_widget_set_margin_start(outer, 8);
-    gtk_widget_set_margin_end(outer, 8);
-    gtk_window_set_child(GTK_WINDOW(g.win), outer);
-
-    GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    g.title = gtk_label_new("Symbols");
+    g.title = gtk_label_new("Category: all");
+    gtk_widget_add_css_class(g.title, "dim-label");
     gtk_widget_set_halign(g.title, GTK_ALIGN_START);
-    gtk_widget_set_hexpand(g.title, TRUE);
-    gtk_box_append(GTK_BOX(header), g.title);
-
-    GtkWidget *close = gtk_button_new_with_label("×");
-    gtk_widget_set_can_focus(close, FALSE);
-    gtk_widget_set_focus_on_click(close, FALSE);
-    g_signal_connect(close, "clicked", G_CALLBACK(on_close_clicked), NULL);
-    gtk_box_append(GTK_BOX(header), close);
-    gtk_box_append(GTK_BOX(outer), header);
+    gtk_box_append(GTK_BOX(g.page), g.title);
 
     g.grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(g.grid), 4);
     gtk_grid_set_column_spacing(GTK_GRID(g.grid), 4);
-    gtk_box_append(GTK_BOX(outer), g.grid);
+    gtk_box_append(GTK_BOX(g.page), g.grid);
 
-    g.hint = gtk_label_new("←→↑↓ move · Tab category · Enter / click insert · Esc close");
+    g.hint = gtk_label_new(SYMBOLS_HINT);
     gtk_widget_add_css_class(g.hint, "dim-label");
     gtk_widget_set_halign(g.hint, GTK_ALIGN_START);
-    gtk_box_append(GTK_BOX(outer), g.hint);
+    gtk_label_set_wrap(GTK_LABEL(g.hint), TRUE);
+    gtk_box_append(GTK_BOX(g.page), g.hint);
 
-    g_object_ref_sink(g.win);
+    /* Fill the table now: the window takes its width from its widest tab. */
+    reload_state();
+    navigator_add_page(NAV_SYMBOLS, g.page, page_key, page_hidden);
 }
 
-bool symbols_panel_is_visible(void) { return g.win && gtk_widget_get_visible(g.win); }
+bool symbols_panel_is_visible(void) { return navigator_is_showing(NAV_SYMBOLS); }
 
 void symbols_panel_hide(void) {
-    if (g.win) gtk_widget_set_visible(g.win, FALSE);
+    if (symbols_panel_is_visible()) navigator_hide();
     clear_engine_ref();
 }
 
@@ -292,8 +249,6 @@ char *symbols_panel_take_queued_insert(IBusEngine *engine) {
 
 static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
     symbols_panel_ensure();
-    stacker_panel_hide(); /* mutual exclusion */
-    dictionary_panel_hide();
     clear_engine_ref();
     g.engine = g_object_ref(engine);
     g.caret_x = caret_x;
@@ -304,18 +259,9 @@ static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
     ttime_symbols_model_clear_query(g.model);
     ttime_symbols_model_set_category(g.model, NULL);
     ttime_symbols_model_select(g.model, 0);
-    ttime_symbols_model_set_hint(g.model,
-                                 "←→↑↓ move · Tab category · Enter / click insert · Esc close");
+    ttime_symbols_model_set_hint(g.model, SYMBOLS_HINT);
     reload_state();
-
-    const int rows = g.n_entries > 0 ? (g.n_entries + kCols - 1) / kCols : 1;
-    const int w = 16 + kCols * kCellW + (kCols - 1) * 4;
-    const int h = 56 + rows * kCellH + (rows - 1) * 4 + 36;
-    gtk_window_set_default_size(GTK_WINDOW(g.win), w, h);
-
-    gtk_widget_set_visible(g.win, TRUE);
-    gtk_window_present(GTK_WINDOW(g.win));
-    gtk_widget_grab_focus(g.win);
+    navigator_show(NAV_SYMBOLS, engine);
 }
 
 void symbols_panel_toggle(IBusEngine *engine, int caret_x, int caret_y) {
@@ -323,12 +269,4 @@ void symbols_panel_toggle(IBusEngine *engine, int caret_x, int caret_y) {
         symbols_panel_hide();
     else
         show_near(engine, caret_x, caret_y);
-}
-
-gboolean symbols_panel_handle_key(guint keyval, guint modifiers) {
-    if (!symbols_panel_is_visible() || !g.model) return FALSE;
-    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
-    if (keyval == IBUS_KEY_Return || keyval == IBUS_KEY_KP_Enter || keyval == IBUS_KEY_ISO_Enter)
-        keyval = GDK_KEY_Return;
-    return nav_key(keyval) ? TRUE : FALSE;
 }

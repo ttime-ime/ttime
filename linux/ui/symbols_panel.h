@@ -1,4 +1,4 @@
-/* Custom GTK4 Symbols palette (macOS/Windows-style grid), hosted in the engine. */
+/* The Symbols tab of the navigator window (GTK4, hosted in the engine). */
 #ifndef TTIME_SYMBOLS_PANEL_H
 #define TTIME_SYMBOLS_PANEL_H
 
@@ -16,13 +16,6 @@ bool symbols_panel_is_visible(void);
 void symbols_panel_toggle(IBusEngine *engine, int caret_x, int caret_y);
 
 void symbols_panel_hide(void);
-
-/*
- * Keys while the panel is open *and* the document still has IBus focus
- * (X11 / rare Wayland cases). On GNOME Wayland the panel usually takes focus;
- * navigation is then handled inside GTK instead.
- */
-gboolean symbols_panel_handle_key(guint keyval, guint modifiers);
 
 /*
  * Text chosen in the panel, waiting for the document to regain focus.

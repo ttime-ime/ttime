@@ -4,6 +4,7 @@
 #include "dictionary_panel.h"
 #include "lexicon_host.h"
 #include "mode_toolbar.h"
+#include "navigator.h"
 #include "prefs.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
@@ -183,7 +184,7 @@ static void free_string_array(char **items, int n) {
 }
 
 static void refresh_lookup(IBusEngine *engine, TTimeEngine *self) {
-    if (symbols_panel_is_visible() || stacker_panel_is_visible() || dictionary_panel_is_visible()) {
+    if (navigator_is_visible()) {
         hide_lookup(engine, self);
         return;
     }
@@ -286,7 +287,7 @@ static void toggle_dictionary(IBusEngine *engine, TTimeEngine *self) {
             after = utf8_slice(t, hi, hi + 40);
         }
     }
-    dictionary_panel_toggle(selection, before, after);
+    dictionary_panel_toggle(engine, selection, before, after);
     g_free(selection);
     g_free(before);
     g_free(after);
@@ -387,16 +388,8 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
         toggle_dictionary(engine, self);
         return TRUE;
     }
-    if (dictionary_panel_is_visible() && dictionary_panel_handle_key(keyval, modifiers)) {
-        return TRUE;
-    }
-
-    if (symbols_panel_is_visible() && symbols_panel_handle_key(keyval, modifiers)) {
-        return TRUE;
-    }
-    if (stacker_panel_is_visible() && stacker_panel_handle_key(keyval, modifiers)) {
-        return TRUE;
-    }
+    /* Symbols, Stacker or Dictionary on show: their keys, and Tab for the next tab. */
+    if (navigator_handle_key(keyval, modifiers)) return TRUE;
 
     ttime_outcome out = {0};
     const bool handled = composer_host_handle_key(&self->host, keyval, modifiers, &out);

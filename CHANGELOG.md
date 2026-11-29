@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- macOS: Symbols, Stacker and Dictionary are tabs of one window instead of three windows
-  lined up. Switching tabs changes only what is inside; the window keeps its place and one
-  size for every tab (resize it with the grip; the Stacker's last height carries over),
-  and the content scrolls when it is taller than the window.
+- Symbols, Stacker and Dictionary are tabs of one window instead of separate windows, on
+  macOS and Linux. Switching tabs changes only what is inside; the window keeps its place
+  and one size for every tab, and the content scrolls when it is taller than the window.
+  - macOS: resize it with the grip; the Stacker's last height carries over.
+  - Linux: the window has one header (the tabs and ×); Tab moves to the next tab, as on
+    macOS, so Symbols' categories are now on Page Down.
 - The Dictionary draws entries itself from Christian Steinert's dictionary API instead of
   embedding his website, on macOS and Windows, and is new on Linux (Ctrl+Shift+F or the
   toolbar). It finds the whole word around the caret (not just the syllable before it),

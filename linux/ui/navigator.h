@@ -1,0 +1,43 @@
+/* The one floating window that holds Symbols, the Stacker and the Dictionary as
+ * tabs (GTK4, hosted in the engine). It has one header (tabs and ×) and one size;
+ * switching tabs changes only what is inside, the way a browser's tabs do. Each
+ * panel builds its page and registers it here; the window, the header, the size
+ * and the keys that reach the panels belong to the navigator. */
+#ifndef TTIME_NAVIGATOR_H
+#define TTIME_NAVIGATOR_H
+
+#include <gtk/gtk.h>
+#include <ibus.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum { NAV_SYMBOLS = 0, NAV_STACKER = 1, NAV_DICTIONARY = 2, NAV_TAB_COUNT = 3 } NavTab;
+
+/* A page's keys (GDK keyvals; Tab and the tab shortcuts never reach it). TRUE when used. */
+typedef gboolean (*NavKeyFn)(guint keyval, GdkModifierType state);
+/* The page stopped being shown (another tab, or the window closed). */
+typedef void (*NavHiddenFn)(void);
+
+/* Registers a tab's page once; the navigator owns it from then on. */
+void navigator_add_page(NavTab tab, GtkWidget *page, NavKeyFn key, NavHiddenFn hidden);
+
+/* Shows `tab` for the field `engine` (opening the window, or switching to it). */
+void navigator_show(NavTab tab, IBusEngine *engine);
+
+void navigator_hide(void);
+
+bool navigator_is_visible(void);
+bool navigator_is_showing(NavTab tab);
+
+/* Keys from IBus while the window is open and the document still has focus: Tab
+ * moves to the next tab, the rest go to the page. TRUE when taken. */
+gboolean navigator_handle_key(guint keyval, guint modifiers);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

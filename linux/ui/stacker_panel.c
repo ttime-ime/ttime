@@ -1,8 +1,7 @@
 #include "stacker_panel.h"
 
+#include "navigator.h"
 #include "prefs.h"
-#include "dictionary_panel.h"
-#include "symbols_panel.h"
 #include "ttime.h"
 
 #include <string.h>
@@ -18,7 +17,7 @@ typedef struct {
 
 static struct {
     gboolean inited;
-    GtkWidget *win;
+    GtkWidget *page;
     GtkWidget *preview;
     GtkWidget *hint;
     GtkWidget *cons_grid;
@@ -250,27 +249,10 @@ static void on_clear_clicked(GtkButton *btn, gpointer user_data) {
     reload_ui();
 }
 
-static void on_close_clicked(GtkButton *btn, gpointer user_data) {
-    (void)btn;
-    (void)user_data;
-    stacker_panel_hide();
-}
-
-static gboolean on_close_request(GtkWindow *win, gpointer user_data) {
-    (void)win;
-    (void)user_data;
-    stacker_panel_hide();
-    return TRUE;
-}
-
 static gboolean nav_key(guint keyval, GdkModifierType state) {
     if (!g.stacker) return FALSE;
     if (keyval == GDK_KEY_KP_Enter || keyval == GDK_KEY_ISO_Enter) keyval = GDK_KEY_Return;
 
-    if (keyval == GDK_KEY_Escape) {
-        stacker_panel_hide();
-        return TRUE;
-    }
     if (keyval == GDK_KEY_Return) {
         if (g.typed && g.typed[0]) {
             ttime_stacker_confirm_typed(g.stacker);
@@ -297,13 +279,7 @@ static gboolean nav_key(guint keyval, GdkModifierType state) {
     return FALSE;
 }
 
-static gboolean on_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode,
-                               GdkModifierType state, gpointer user_data) {
-    (void)controller;
-    (void)keycode;
-    (void)user_data;
-    return nav_key(keyval, state) ? TRUE : FALSE;
-}
+static void page_hidden(void) { clear_engine_ref(); }
 
 void stacker_panel_ensure(void) {
     if (g.inited) return;
@@ -311,36 +287,8 @@ void stacker_panel_ensure(void) {
     load_alphabet();
     g.stacker = ttime_stacker_new(ttime_prefs_precomposed());
 
-    g.win = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(g.win), "T-Time Stacker");
-    gtk_window_set_decorated(GTK_WINDOW(g.win), FALSE);
-    gtk_window_set_resizable(GTK_WINDOW(g.win), FALSE);
-    gtk_window_set_hide_on_close(GTK_WINDOW(g.win), TRUE);
-    gtk_widget_set_focusable(g.win, TRUE);
-    g_signal_connect(g.win, "close-request", G_CALLBACK(on_close_request), NULL);
-
-    GtkEventController *keys = gtk_event_controller_key_new();
-    gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
-    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), NULL);
-    gtk_widget_add_controller(g.win, keys);
-
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_set_margin_top(outer, 10);
-    gtk_widget_set_margin_bottom(outer, 10);
-    gtk_widget_set_margin_start(outer, 10);
-    gtk_widget_set_margin_end(outer, 10);
-    gtk_window_set_child(GTK_WINDOW(g.win), outer);
-
-    GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *title = gtk_label_new("Stacker");
-    gtk_widget_set_halign(title, GTK_ALIGN_START);
-    gtk_widget_set_hexpand(title, TRUE);
-    gtk_box_append(GTK_BOX(header), title);
-    GtkWidget *close = gtk_button_new_with_label("×");
-    gtk_widget_set_can_focus(close, FALSE);
-    g_signal_connect(close, "clicked", G_CALLBACK(on_close_clicked), NULL);
-    gtk_box_append(GTK_BOX(header), close);
-    gtk_box_append(GTK_BOX(outer), header);
+    g.page = outer;
 
     g.preview = gtk_label_new("—");
     gtk_widget_add_css_class(g.preview, "title-1");
@@ -377,13 +325,15 @@ void stacker_panel_ensure(void) {
     gtk_label_set_wrap(GTK_LABEL(g.hint), TRUE);
     gtk_box_append(GTK_BOX(outer), g.hint);
 
-    g_object_ref_sink(g.win);
+    /* Fill the letters now: the window takes its width from its widest tab. */
+    reload_ui();
+    navigator_add_page(NAV_STACKER, g.page, nav_key, page_hidden);
 }
 
-bool stacker_panel_is_visible(void) { return g.win && gtk_widget_get_visible(g.win); }
+bool stacker_panel_is_visible(void) { return navigator_is_showing(NAV_STACKER); }
 
 void stacker_panel_hide(void) {
-    if (g.win) gtk_widget_set_visible(g.win, FALSE);
+    if (stacker_panel_is_visible()) navigator_hide();
     clear_engine_ref();
 }
 
@@ -404,21 +354,16 @@ static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
     (void)caret_x;
     (void)caret_y;
     stacker_panel_ensure();
-    symbols_panel_hide(); /* mutual exclusion */
-    dictionary_panel_hide();
 
     clear_engine_ref();
     g.engine = g_object_ref(engine);
 
     ttime_stacker_set_precomposed(g.stacker, ttime_prefs_precomposed());
     ttime_stacker_clear(g.stacker);
-    ttime_stacker_set_hint(g.stacker, "Click letters or type EWTS. Enter inserts.");
+    ttime_stacker_set_hint(
+        g.stacker, "Click letters or type EWTS. Enter inserts · Tab: next tab · Esc closes.");
     reload_ui();
-
-    gtk_window_set_default_size(GTK_WINDOW(g.win), 560, 520);
-    gtk_widget_set_visible(g.win, TRUE);
-    gtk_window_present(GTK_WINDOW(g.win));
-    gtk_widget_grab_focus(g.win);
+    navigator_show(NAV_STACKER, engine);
 }
 
 void stacker_panel_toggle(IBusEngine *engine, int caret_x, int caret_y) {
@@ -426,17 +371,4 @@ void stacker_panel_toggle(IBusEngine *engine, int caret_x, int caret_y) {
         stacker_panel_hide();
     else
         show_near(engine, caret_x, caret_y);
-}
-
-gboolean stacker_panel_handle_key(guint keyval, guint modifiers) {
-    if (!stacker_panel_is_visible() || !g.stacker) return FALSE;
-    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
-    GdkModifierType state = 0;
-    if (modifiers & IBUS_SHIFT_MASK) state |= GDK_SHIFT_MASK;
-    if (modifiers & IBUS_CONTROL_MASK) state |= GDK_CONTROL_MASK;
-    if (modifiers & IBUS_MOD1_MASK) state |= GDK_ALT_MASK;
-    if (keyval == IBUS_KEY_Return || keyval == IBUS_KEY_KP_Enter) keyval = GDK_KEY_Return;
-    if (keyval == IBUS_KEY_BackSpace) keyval = GDK_KEY_BackSpace;
-    if (keyval == IBUS_KEY_Escape) keyval = GDK_KEY_Escape;
-    return nav_key(keyval, state) ? TRUE : FALSE;
 }

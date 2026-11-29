@@ -1,7 +1,6 @@
 #include "dictionary_panel.h"
 
-#include "stacker_panel.h"
-#include "symbols_panel.h"
+#include "navigator.h"
 #include "ttime.h"
 
 #include <string.h>
@@ -15,7 +14,7 @@
 
 static struct {
     gboolean inited;
-    GtkWidget *win;
+    GtkWidget *page;
     GtkWidget *query; /* the search line (typed through the engine) */
     GtkWidget *spinner;
     GtkWidget *view; /* GtkTextView, read-only */
@@ -400,7 +399,8 @@ static void on_click(GtkGestureClick *gesture, int n_press, double x, double y, 
             char *site = take(ttime_dictionary_site());
             if (g_str_has_prefix(url, site)) {
                 GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
-                gtk_uri_launcher_launch(launcher, GTK_WINDOW(g.win), NULL, NULL, NULL);
+                gtk_uri_launcher_launch(launcher, GTK_WINDOW(gtk_widget_get_root(g.page)), NULL,
+                                        NULL, NULL);
                 g_object_unref(launcher);
             }
             g_free(site);
@@ -416,24 +416,8 @@ static void on_click(GtkGestureClick *gesture, int n_press, double x, double y, 
 
 /* ---- Window ---- */
 
-static void on_close_clicked(GtkButton *btn, gpointer data) {
-    (void)btn;
-    (void)data;
-    dictionary_panel_hide();
-}
-
-static gboolean on_close_request(GtkWindow *w, gpointer data) {
-    (void)w;
-    (void)data;
-    dictionary_panel_hide();
-    return TRUE;
-}
-
+/* The search line's keys (Tab and Escape are the navigator's). */
 static gboolean key(guint keyval, GdkModifierType state) {
-    if (keyval == GDK_KEY_Escape) {
-        dictionary_panel_hide();
-        return TRUE;
-    }
     if (keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter) {
         search();
         return TRUE;
@@ -455,14 +439,6 @@ static gboolean key(guint keyval, GdkModifierType state) {
         return TRUE;
     }
     return FALSE;
-}
-
-static gboolean on_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode,
-                               GdkModifierType state, gpointer data) {
-    (void)controller;
-    (void)keycode;
-    (void)data;
-    return key(keyval, state);
 }
 
 static void add_tags(void) {
@@ -492,35 +468,8 @@ static void ensure(void) {
     g.entries = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     g.session = soup_session_new_with_options("timeout", 12, NULL);
 
-    g.win = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(g.win), "T-Time Dictionary");
-    gtk_window_set_decorated(GTK_WINDOW(g.win), FALSE);
-    gtk_window_set_hide_on_close(GTK_WINDOW(g.win), TRUE);
-    gtk_widget_set_focusable(g.win, TRUE);
-    g_signal_connect(g.win, "close-request", G_CALLBACK(on_close_request), NULL);
-
-    GtkEventController *keys = gtk_event_controller_key_new();
-    gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
-    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), NULL);
-    gtk_widget_add_controller(g.win, keys);
-
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_set_margin_top(outer, 10);
-    gtk_widget_set_margin_bottom(outer, 10);
-    gtk_widget_set_margin_start(outer, 10);
-    gtk_widget_set_margin_end(outer, 10);
-    gtk_window_set_child(GTK_WINDOW(g.win), outer);
-
-    GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *title = gtk_label_new("Dictionary");
-    gtk_widget_set_halign(title, GTK_ALIGN_START);
-    gtk_widget_set_hexpand(title, TRUE);
-    gtk_box_append(GTK_BOX(header), title);
-    GtkWidget *close = gtk_button_new_with_label("×");
-    gtk_widget_set_can_focus(close, FALSE);
-    g_signal_connect(close, "clicked", G_CALLBACK(on_close_clicked), NULL);
-    gtk_box_append(GTK_BOX(header), close);
-    gtk_box_append(GTK_BOX(outer), header);
+    g.page = outer;
 
     GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *prompt = gtk_label_new("Look up:");
@@ -555,42 +504,26 @@ static void ensure(void) {
     gtk_widget_set_vexpand(scroll, TRUE);
     gtk_box_append(GTK_BOX(outer), scroll);
 
-    g_object_ref_sink(g.win);
+    navigator_add_page(NAV_DICTIONARY, g.page, key, NULL);
 }
 
-bool dictionary_panel_is_visible(void) { return g.win && gtk_widget_get_visible(g.win); }
+bool dictionary_panel_is_visible(void) { return navigator_is_showing(NAV_DICTIONARY); }
 
 void dictionary_panel_hide(void) {
-    if (g.win) gtk_widget_set_visible(g.win, FALSE);
+    if (dictionary_panel_is_visible()) navigator_hide();
 }
 
-void dictionary_panel_toggle(const char *selection, const char *before, const char *after) {
+void dictionary_panel_toggle(IBusEngine *engine, const char *selection, const char *before,
+                             const char *after) {
     if (dictionary_panel_is_visible()) {
         dictionary_panel_hide();
         return;
     }
     ensure();
-    symbols_panel_hide();
-    stacker_panel_hide();
-    gtk_window_set_default_size(GTK_WINDOW(g.win), 520, 640);
-    gtk_widget_set_visible(g.win, TRUE);
-    gtk_window_present(GTK_WINDOW(g.win));
+    navigator_show(NAV_DICTIONARY, engine);
     const gboolean nothing =
         !(selection && selection[0]) && !(before && before[0]) && !(after && after[0]);
     /* Nothing at the caret: keep what you were reading. */
     if (nothing && g.showed_something) return;
     look_up(selection, before, after);
-}
-
-gboolean dictionary_panel_handle_key(guint keyval, guint modifiers) {
-    if (!dictionary_panel_is_visible()) return FALSE;
-    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
-    GdkModifierType state = 0;
-    if (modifiers & IBUS_SHIFT_MASK) state |= GDK_SHIFT_MASK;
-    if (modifiers & IBUS_CONTROL_MASK) state |= GDK_CONTROL_MASK;
-    if (modifiers & IBUS_MOD1_MASK) state |= GDK_ALT_MASK;
-    if (keyval == IBUS_KEY_Return || keyval == IBUS_KEY_KP_Enter) keyval = GDK_KEY_Return;
-    if (keyval == IBUS_KEY_BackSpace) keyval = GDK_KEY_BackSpace;
-    if (keyval == IBUS_KEY_Escape) keyval = GDK_KEY_Escape;
-    return key(keyval, state);
 }

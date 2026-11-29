@@ -53,7 +53,7 @@ if pkg-config --exists x11; then
   X11_LIBS=$(pkg-config --libs x11)
 fi
 
-# Engine: IBus + GTK4 (toolbar / Symbols / Stacker / Dictionary) + json-glib + libsoup + prefs
+# Engine: IBus + GTK4 (toolbar, and the Symbols / Stacker / Dictionary navigator) + json-glib + libsoup + prefs
 # shellcheck disable=SC2086
 cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ibus/src/main.c \
@@ -65,6 +65,7 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ui/symbols_panel.c \
   linux/ui/stacker_panel.c \
   linux/ui/dictionary_panel.c \
+  linux/ui/navigator.c \
   -I "$INC" -I linux/ibus/src -I linux/common -I linux/ui \
   $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS $SOUP_CFLAGS $X11_CFLAGS \
   "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $SOUP_LIBS $X11_LIBS

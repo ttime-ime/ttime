@@ -12,7 +12,7 @@ Christian Steinert’s Tibetan–English dictionary (needs network).
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `linux/ui/` | Floating toolbar + Symbols / Stacker (GTK4) |
+| `linux/ui/` | Floating toolbar, and the navigator window whose tabs are Symbols, Stacker and Dictionary (GTK4) |
 | `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine |
 | `scripts/install-linux-ibus.sh` | Install into `~/.local` for the current user |
@@ -157,9 +157,10 @@ a package.
 | Input menu: Start In ▸ Latin, then focus another field | Starts in Latin (no mode locked) |
 | Latin mode: hold a / i / u / r / … | IBus accent candidates; arrows / Tab / 1–9; release commits |
 | Latin mode: type a Sanskrit stem (e.g. `dhar`) | IBus suggestion list; arrows / Tab / click accept |
-| Symbols: arrows / Tab / Enter / click | Move, change category, insert |
+| Symbols: arrows / Page Down / Enter / click | Move, change category, insert |
 | Stacker: click letters / type EWTS / Enter | Build a stack and insert |
 | Dictionary: type Wylie / Return / click Tibetan | Look up a word |
+| Symbols, Stacker or Dictionary: Tab, or click a tab | The next tab, in the same window |
 | Symbols, Stacker or Dictionary: Esc or × | Close |
 | Switch to another window | Starts in the mode last chosen, or the locked mode |
 | Ctrl+S, Alt+F, … | Reach the application |
