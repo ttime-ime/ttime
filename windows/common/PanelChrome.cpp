@@ -852,15 +852,34 @@ void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int 
         return;
     }
 
+    // Scaling straight-alpha pixels bleeds the (black) colour of transparent pixels into the
+    // edges as dark halos. With a backdrop to sit on, scale premultiplied instead.
+    std::vector<uint8_t> premul;
+    const BYTE *srcBits = img.bgra.data();
+    if (over) {
+        premul = img.bgra;
+        for (size_t i = 0; i + 3 < premul.size(); i += 4) {
+            const int a = premul[i + 3];
+            premul[i] = static_cast<uint8_t>((premul[i] * a + 127) / 255);
+            premul[i + 1] = static_cast<uint8_t>((premul[i + 1] * a + 127) / 255);
+            premul[i + 2] = static_cast<uint8_t>((premul[i + 2] * a + 127) / 255);
+        }
+        srcBits = premul.data();
+    }
     IWICBitmap *src = nullptr;
-    HRESULT hr = factory->CreateBitmapFromMemory(img.w, img.h, GUID_WICPixelFormat32bppBGRA,
-                                                 img.w * 4, static_cast<UINT>(img.bgra.size()),
-                                                 const_cast<BYTE *>(img.bgra.data()), &src);
+    HRESULT hr = factory->CreateBitmapFromMemory(
+        img.w, img.h, over ? GUID_WICPixelFormat32bppPBGRA : GUID_WICPixelFormat32bppBGRA,
+        img.w * 4, static_cast<UINT>(img.bgra.size()), const_cast<BYTE *>(srcBits), &src);
     IWICBitmapScaler *scaler = nullptr;
     if (SUCCEEDED(hr) && src) hr = factory->CreateBitmapScaler(&scaler);
     if (SUCCEEDED(hr) && scaler && src) {
-        // Cubic looks sharper than Fant for illustration downscales.
-        hr = scaler->Initialize(src, dstW, dstH, WICBitmapInterpolationModeCubic);
+        // Fant averages every source pixel, so a big reduction (a 1600 px banner into a
+        // 500 px panel, or any picture on a 150% display) stays smooth; Cubic skips pixels
+        // and aliases there. Cubic is kept for near-1:1 draws, where it is sharper.
+        const bool bigReduction = img.w > dstW * 3 / 2 || img.h > dstH * 3 / 2;
+        hr = scaler->Initialize(
+            src, dstW, dstH,
+            bigReduction ? WICBitmapInterpolationModeFant : WICBitmapInterpolationModeCubic);
     }
 
     BITMAPINFO bi = {};
@@ -875,13 +894,13 @@ void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int 
     if (SUCCEEDED(hr) && scaler && dib && bits) {
         scaler->CopyPixels(nullptr, dstW * 4, dstW * dstH * 4, static_cast<BYTE *>(bits));
         if (over) {
-            // Straight alpha over a flat colour, so a transparent logo shows the paper.
+            // Premultiplied pixels over a flat colour, so a transparent logo shows the paper.
             auto *px = static_cast<uint8_t *>(bits);
             for (int i = 0; i < dstW * dstH; ++i, px += 4) {
-                const int a = px[3];
-                px[0] = static_cast<uint8_t>((px[0] * a + over->b * (255 - a) + 127) / 255);
-                px[1] = static_cast<uint8_t>((px[1] * a + over->g * (255 - a) + 127) / 255);
-                px[2] = static_cast<uint8_t>((px[2] * a + over->r * (255 - a) + 127) / 255);
+                const int inv = 255 - px[3];
+                px[0] = static_cast<uint8_t>((std::min)(255, px[0] + (over->b * inv + 127) / 255));
+                px[1] = static_cast<uint8_t>((std::min)(255, px[1] + (over->g * inv + 127) / 255));
+                px[2] = static_cast<uint8_t>((std::min)(255, px[2] + (over->r * inv + 127) / 255));
                 px[3] = 255;
             }
         }

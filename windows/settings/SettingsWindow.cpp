@@ -13,6 +13,7 @@
 #include <commctrl.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <windowsx.h>
 
 #include <algorithm>
 #include <string>
@@ -65,8 +66,8 @@ enum Ids {
 
 struct State {
     HWND hwnd = nullptr;
-    HWND left = nullptr;       // clip + scrollbar
-    HWND leftCanvas = nullptr; // all prefs controls; moved as one piece when scrolling
+    HWND left = nullptr;        // clip + scrollbar
+    HWND leftCanvas = nullptr;  // all prefs controls; moved as one piece when scrolling
     HWND about = nullptr;
     HWND aboutWin = nullptr;
     HWND output = nullptr;
@@ -87,6 +88,12 @@ struct State {
     HFONT uiFont = nullptr;
     HFONT headingFont = nullptr;
     HFONT noteFont = nullptr;
+    HFONT linkFont = nullptr;
+    struct Link {
+        RECT rc;
+        const wchar_t *url;
+    };
+    std::vector<Link> links;  // About links, in client coordinates as last painted
     HBRUSH leftBrush = nullptr;
     HBRUSH aboutBrush = nullptr;
     bool loading = false;
@@ -108,7 +115,107 @@ struct State {
 
 State g;
 
-bool Checked(HWND box) { return SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED; }
+int S(int logical) { return ttime_panel::ScalePx(logical, g.dpi > 0 ? g.dpi : 96); }
+
+// Dark controls: comboboxes, buttons and scroll bars take their dark look from the
+// "DarkMode_Explorer" visual style (Windows 10 1809 and later; harmless where missing).
+void ThemeControl(HWND hwnd) {
+    using Fn = HRESULT(WINAPI *)(HWND, LPCWSTR, LPCWSTR);
+    static Fn fn = [] {
+        HMODULE ux = LoadLibraryW(L"uxtheme.dll");
+        return ux ? reinterpret_cast<Fn>(GetProcAddress(ux, "SetWindowTheme")) : nullptr;
+    }();
+    if (!fn || !hwnd) return;
+    if (ttime_panel::SystemDark()) {
+        fn(hwnd, L"DarkMode_Explorer", nullptr);
+    } else {
+        fn(hwnd, L"Explorer", nullptr);
+    }
+}
+
+BOOL CALLBACK ThemeChild(HWND child, LPARAM) {
+    ThemeControl(child);
+    return TRUE;
+}
+
+// Checkboxes are drawn here (BS_OWNERDRAW) so their text and box follow the look and dark
+// mode on every Windows version; the themed ones ignore a custom text colour. The state is
+// kept in the window's user data.
+bool Checked(HWND box) { return GetWindowLongPtrW(box, GWLP_USERDATA) != 0; }
+void SetChecked(HWND box, bool on) {
+    SetWindowLongPtrW(box, GWLP_USERDATA, on ? 1 : 0);
+    InvalidateRect(box, nullptr, FALSE);
+}
+
+bool IsCheckboxId(int id) {
+    switch (id) {
+    case IDC_SANSKRIT:
+    case IDC_ACCENTS:
+    case IDC_TOOLBAR:
+    case IDC_DICT_WEBSITE:
+    case IDC_DEBUG:
+    case IDC_UPD_BACKGROUND:
+    case IDC_UPD_PRE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+void DrawCheckbox(const DRAWITEMSTRUCT *di) {
+    const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+    auto ref = [](const ttime_panel::Color &c) { return RGB(c.r, c.g, c.b); };
+    HDC hdc = di->hDC;
+    RECT rc = di->rcItem;
+    HBRUSH bg = CreateSolidBrush(ref(th.paper));
+    FillRect(hdc, &rc, bg);
+    DeleteObject(bg);
+
+    const bool on = Checked(di->hwndItem);
+    const int box = S(16);
+    const int top = rc.top + (rc.bottom - rc.top - box) / 2;
+    RECT b{rc.left, top, rc.left + box, top + box};
+    const COLORREF accent = th.brutal ? ref(th.ink) : ref(th.selection);
+    HPEN pen = CreatePen(PS_SOLID, (std::max)(1, S(1)), on ? accent : ref(th.controlBorder));
+    HBRUSH fill = CreateSolidBrush(on ? accent : ref(th.surface));
+    HGDIOBJ oldPen = SelectObject(hdc, pen);
+    HGDIOBJ oldBrush = SelectObject(hdc, fill);
+    RoundRect(hdc, b.left, b.top, b.right, b.bottom, S(4), S(4));
+    if (on) {
+        // A check mark in the colour that reads on the fill.
+        HPEN tick = CreatePen(PS_SOLID, (std::max)(2, S(2)),
+                              th.brutal ? ref(th.paper) : RGB(0xFF, 0xFF, 0xFF));
+        SelectObject(hdc, tick);
+        MoveToEx(hdc, b.left + box * 22 / 100, b.top + box * 52 / 100, nullptr);
+        LineTo(hdc, b.left + box * 43 / 100, b.top + box * 72 / 100);
+        LineTo(hdc, b.left + box * 78 / 100, b.top + box * 30 / 100);
+        SelectObject(hdc, pen);
+        DeleteObject(tick);
+    }
+    SelectObject(hdc, oldPen);
+    SelectObject(hdc, oldBrush);
+    DeleteObject(pen);
+    DeleteObject(fill);
+
+    wchar_t text[256] = {};
+    GetWindowTextW(di->hwndItem, text, 256);
+    RECT tr{b.right + S(8), rc.top, rc.right, rc.bottom};
+    HGDIOBJ oldFont = SelectObject(hdc, g.uiFont);
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, ref(th.ink));
+    DrawTextW(hdc, text, -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(hdc, oldFont);
+    if (di->itemState & ODS_FOCUS) {
+        RECT f = tr;
+        DrawTextW(hdc, text, -1, &f,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
+        f.left -= S(3);
+        f.right += S(3);
+        f.top = rc.top + 2;
+        f.bottom = rc.bottom - 2;
+        DrawFocusRect(hdc, &f);
+    }
+}
 
 bool IsConsumer() {
     const auto s = ttime_settings::Style();
@@ -201,17 +308,23 @@ void RecreateFonts() {
     if (g.uiFont) DeleteObject(g.uiFont);
     if (g.headingFont) DeleteObject(g.headingFont);
     if (g.noteFont) DeleteObject(g.noteFont);
+    if (g.linkFont) DeleteObject(g.linkFont);
     const ttime_panel::Theme th = ttime_panel::CurrentTheme();
     const int dpi = g.dpi > 0 ? g.dpi : 96;
     const int ui = ttime_panel::ScalePx(13, dpi);
     const int head = ttime_panel::ScalePx(IsConsumer() ? 17 : 13, dpi);
     const int note = ttime_panel::ScalePx(11, dpi);
-    g.uiFont = th.brutal ? ttime_panel::MakeSerifFont(ui, false) : ttime_panel::MakeUiFont(ui, false);
-    g.headingFont =
-        th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(15, dpi), true)
-                  : ttime_panel::MakeUiFont(head, true);
+    g.uiFont =
+        th.brutal ? ttime_panel::MakeSerifFont(ui, false) : ttime_panel::MakeUiFont(ui, false);
+    g.headingFont = th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(15, dpi), true)
+                              : ttime_panel::MakeUiFont(head, true);
     g.noteFont =
         th.brutal ? ttime_panel::MakeSerifFont(note, false) : ttime_panel::MakeUiFont(note, false);
+    // Links are the note face, underlined.
+    LOGFONTW lf{};
+    GetObjectW(g.noteFont, sizeof(lf), &lf);
+    lf.lfUnderline = TRUE;
+    g.linkFont = CreateFontIndirectW(&lf);
 }
 
 bool g_leftBrushOwned = false;
@@ -220,13 +333,10 @@ void ApplyLeftBrush() {
     if (g.leftBrush && g_leftBrushOwned) DeleteObject(g.leftBrush);
     g.leftBrush = nullptr;
     g_leftBrushOwned = false;
-    if (IsConsumer()) {
-        const ttime_panel::Theme th = ttime_panel::CurrentTheme();
-        g.leftBrush = CreateSolidBrush(RGB(th.paper.r, th.paper.g, th.paper.b));
-        g_leftBrushOwned = true;
-    } else {
-        g.leftBrush = GetSysColorBrush(COLOR_WINDOW);
-    }
+    // Every look paints the settings column in its own paper (and follows dark mode).
+    const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+    g.leftBrush = CreateSolidBrush(RGB(th.paper.r, th.paper.g, th.paper.b));
+    g_leftBrushOwned = true;
     if (g.aboutBrush) DeleteObject(g.aboutBrush);
     g.aboutBrush = CreateSolidBrush(AboutBackground());
 }
@@ -257,15 +367,15 @@ HWND AddButton(HWND parent, HINSTANCE inst, const wchar_t *text, int x, int y, i
 }
 
 HWND AddCombo(HWND parent, HINSTANCE inst, int x, int y, int w, int h, int id) {
-    return CreateWindowExW(0, L"COMBOBOX", L"",
-                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, x, y,
-                           w, h * 10, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-                           inst, nullptr);
+    return CreateWindowExW(
+        0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, x,
+        y, w, h * 10, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst, nullptr);
 }
 
+// y and the sizes below are device pixels; `step` is logical and scaled to the display.
 int yNext(int &y, int step = kRow + kGap) {
     int cur = y;
-    y += step;
+    y += S(step);
     return cur;
 }
 
@@ -290,19 +400,13 @@ void LoadIntoUi() {
                             ? 2
                             : (ttime_settings::Style() == ttime_settings::kStyleVessel ? 3 : 0)),
                  0);
-    SendMessageW(g.sanskrit, BM_SETCHECK,
-                 ttime_settings::SanskritSuggestions() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.accents, BM_SETCHECK,
-                 ttime_settings::AccentPalette() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.toolbar, BM_SETCHECK,
-                 ttime_settings::ShowToolbar() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.debug, BM_SETCHECK, ttime_settings::DebugKeys() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.dictWebsite, BM_SETCHECK,
-                 ttime_settings::DictionaryWebsite() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.updBackground, BM_SETCHECK,
-                 ttime_settings::UpdateInBackground() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.updPre, BM_SETCHECK,
-                 ttime_settings::UpdatePrereleases() ? BST_CHECKED : BST_UNCHECKED, 0);
+    SetChecked(g.sanskrit, ttime_settings::SanskritSuggestions());
+    SetChecked(g.accents, ttime_settings::AccentPalette());
+    SetChecked(g.toolbar, ttime_settings::ShowToolbar());
+    SetChecked(g.debug, ttime_settings::DebugKeys());
+    SetChecked(g.dictWebsite, ttime_settings::DictionaryWebsite());
+    SetChecked(g.updBackground, ttime_settings::UpdateInBackground());
+    SetChecked(g.updPre, ttime_settings::UpdatePrereleases());
 }
 
 void SaveFromUi(bool restyleIfNeeded) {
@@ -508,8 +612,7 @@ void PlaceLeftCanvas() {
     const int canvasH = (std::max)(static_cast<int>(rc.bottom), g.contentH);
     // One window moves; its children keep their positions. Avoids ScrollWindowEx trails
     // and the “labels vanish” bug from moving dozens of STATIC controls by hand.
-    SetWindowPos(g.leftCanvas, nullptr, 0, -g.scrollY, w, canvasH,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(g.leftCanvas, nullptr, 0, -g.scrollY, w, canvasH, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void ScrollLeftTo(HWND left, int pos) {
@@ -569,12 +672,12 @@ void LayoutColumns() {
     GetClientRect(g.hwnd, &rc);
     const int w = rc.right - rc.left;
     const int h = rc.bottom - rc.top;
-    const bool collapse = w < kCollapseBelow;
+    const bool collapse = w < S(kCollapseBelow);
     int aboutW = 0;
     if (!collapse) {
         aboutW = static_cast<int>(w * 0.4);
-        if (aboutW < kAboutMin) aboutW = kAboutMin;
-        if (aboutW > kAboutMax) aboutW = kAboutMax;
+        if (aboutW < S(kAboutMin)) aboutW = S(kAboutMin);
+        if (aboutW > S(kAboutMax)) aboutW = S(kAboutMax);
         if (aboutW > w / 2) aboutW = w / 2;
     }
     g.collapsed = collapse;
@@ -615,19 +718,20 @@ void PaintAbout(HWND hwnd) {
     ttime_panel::Color paper{GetRValue(AboutBackground()), GetGValue(AboutBackground()),
                              GetBValue(AboutBackground())};
     ttime_panel::FillRectColor(hdc, rc, paper);
-    const int x = kAboutInset;
-    int y = 22 - g.aboutScrollY;
-    const int maxW = (std::max)(80, static_cast<int>(rc.right) - 2 * kAboutInset);
+    g.links.clear();
+    const int x = S(kAboutInset);
+    int y = S(22) - g.aboutScrollY;
+    const int maxW = (std::max)(S(80), static_cast<int>(rc.right) - 2 * S(kAboutInset));
     const COLORREF ink = RGB(th.ink.r, th.ink.g, th.ink.b);
     const COLORREF muted = RGB(th.secondaryText.r, th.secondaryText.g, th.secondaryText.b);
     const COLORREF head = HeadingInk();
 
     if (g.wordmark.w > 0) {
-        const double s = (std::min)(1.0, static_cast<double>(g.wordmarkMaxW) / g.wordmark.w);
+        const double s = (std::min)(1.0, static_cast<double>(S(g.wordmarkMaxW)) / g.wordmark.w);
         const int dw = (std::max)(1, static_cast<int>(g.wordmark.w * s));
         const int dh = (std::max)(1, static_cast<int>(g.wordmark.h * s));
-        ttime_panel::DrawImage(hdc, g.wordmark, x, y, dw, dh);
-        y += dh + 20;
+        ttime_panel::DrawImage(hdc, g.wordmark, x, y, dw, dh, &paper);
+        y += dh + S(20);
     } else {
         const int dpiMark = g.dpi > 0 ? g.dpi : 96;
         HFONT big =
@@ -635,25 +739,24 @@ void PaintAbout(HWND hwnd) {
                 ? ttime_panel::MakeUiFont(ttime_panel::ScalePx(23, dpiMark), true)
                 : (th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(22, dpiMark), true)
                              : ttime_panel::MakeUiFont(ttime_panel::ScalePx(20, dpiMark), true));
-        y += DrawWrapped(hdc, L"T-Time", x, y, maxW, head, big) + 20;
+        y += DrawWrapped(hdc, L"T-Time", x, y, maxW, head, big) + S(20);
         DeleteObject(big);
     }
 
     if (g.art.w > 0) {
-        const int artMax = (std::min)(320, maxW);
+        const int artMax = (std::min)(S(320), maxW);
         const double s = (std::min)(1.0, static_cast<double>(artMax) / g.art.w);
         const int dw = (std::max)(1, static_cast<int>(g.art.w * s));
         const int dh = (std::max)(1, static_cast<int>(g.art.h * s));
-        ttime_panel::DrawImage(hdc, g.art, x, y, dw, dh);
-        y += dh + 18;
+        ttime_panel::DrawImage(hdc, g.art, x, y, dw, dh, &paper);
+        y += dh + S(18);
     }
 
     const int dpi = g.dpi > 0 ? g.dpi : 96;
     HFONT headlineF =
-        IsConsumer()
-            ? ttime_panel::MakeUiFont(ttime_panel::ScalePx(23, dpi), true)
-            : (th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(22, dpi), true)
-                         : ttime_panel::MakeUiFont(ttime_panel::ScalePx(20, dpi), true));
+        IsConsumer() ? ttime_panel::MakeUiFont(ttime_panel::ScalePx(23, dpi), true)
+                     : (th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(22, dpi), true)
+                                  : ttime_panel::MakeUiFont(ttime_panel::ScalePx(20, dpi), true));
     if (!g.headline.empty()) {
         y += DrawWrapped(hdc, g.headline.c_str(), x, y, maxW, head, headlineF) + 12;
     }
@@ -664,14 +767,14 @@ void PaintAbout(HWND hwnd) {
         y += DrawWrapped(hdc, g.body.c_str(), x, y, maxW, muted, g.noteFont) + 0;
     }
     if (!g.headline.empty() || !g.body.empty()) {
-        y += 20;
+        y += S(20);
         HPEN pen = CreatePen(PS_SOLID, 1, RGB(th.separator.r, th.separator.g, th.separator.b));
         HGDIOBJ oldPen = SelectObject(hdc, pen);
         MoveToEx(hdc, x, y, nullptr);
         LineTo(hdc, x + maxW, y);
         SelectObject(hdc, oldPen);
         DeleteObject(pen);
-        y += 18;
+        y += S(18);
     }
     DeleteObject(headlineF);
 
@@ -683,12 +786,14 @@ void PaintAbout(HWND hwnd) {
     y += DrawWrapped(hdc, L"An input method for Tibetan (EWTS) and Sanskrit (IAST).", x, y, maxW,
                      ink, g.noteFont) +
          6;
-    y += DrawWrapped(hdc, L"Website: https://ttime-ime.github.io/site/", x, y, maxW, head,
-                     g.noteFont) +
-         3;
-    y += DrawWrapped(hdc, L"Source code: https://github.com/ttime-ime/ttime", x, y, maxW, head,
-                     g.noteFont) +
-         8;
+    auto link = [&](const wchar_t *text, const wchar_t *url) {
+        const int h = DrawWrapped(hdc, text, x, y, maxW, head, g.linkFont);
+        g.links.push_back({RECT{x, y, x + maxW, y + h}, url});
+        y += h + S(3);
+    };
+    link(L"Website: https://ttime-ime.github.io/site/", L"https://ttime-ime.github.io/site/");
+    link(L"Source code: https://github.com/ttime-ime/ttime", L"https://github.com/ttime-ime/ttime");
+    y += S(5);
     y += DrawWrapped(hdc,
                      L"T-Time\u2019s code is licensed under MIT or Apache-2.0, at your option. Its "
                      L"illustrations and logos were made for T-Time and are not covered by that "
@@ -722,6 +827,29 @@ LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_PAINT:
         PaintAbout(hwnd);
         return 0;
+    case WM_SETCURSOR: {
+        POINT pt{};
+        GetCursorPos(&pt);
+        ScreenToClient(hwnd, &pt);
+        for (const auto &l : g.links) {
+            if (PtInRect(&l.rc, pt)) {
+                SetCursor(LoadCursor(nullptr, IDC_HAND));
+                return TRUE;
+            }
+        }
+        SetCursor(LoadCursor(nullptr, IDC_ARROW));
+        return TRUE;
+    }
+    case WM_LBUTTONUP: {
+        const POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        for (const auto &l : g.links) {
+            if (PtInRect(&l.rc, pt)) {
+                ShellExecuteW(hwnd, L"open", l.url, nullptr, nullptr, SW_SHOWNORMAL);
+                break;
+            }
+        }
+        return 0;
+    }
     case WM_VSCROLL:
         ScrollAboutTo(hwnd, ScrollPosFromMessage(hwnd, wParam, g.aboutScrollY));
         return 0;
@@ -750,7 +878,8 @@ LRESULT CALLBACK LeftProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         if (id == IDC_SHOW_LOG) {
             std::wstring dir = ttime_settings::DebugLogDir();
-            if (!dir.empty()) ShellExecuteW(hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            if (!dir.empty())
+                ShellExecuteW(hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             return 0;
         }
         if (id == IDC_REG_TIP) {
@@ -778,11 +907,23 @@ LRESULT CALLBACK LeftProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             return 0;
         }
+        if (code == BN_CLICKED && IsCheckboxId(id)) {
+            HWND box = reinterpret_cast<HWND>(lParam);
+            SetChecked(box, !Checked(box));
+        }
         if (!g.loading && (code == CBN_SELCHANGE || code == BN_CLICKED)) {
             SaveFromUi(true);
             return 0;
         }
         return 0;
+    }
+    case WM_DRAWITEM: {
+        const auto *di = reinterpret_cast<const DRAWITEMSTRUCT *>(lParam);
+        if (di && di->CtlType == ODT_BUTTON && IsCheckboxId(static_cast<int>(di->CtlID))) {
+            DrawCheckbox(di);
+            return TRUE;
+        }
+        return FALSE;
     }
     case WM_VSCROLL:
         ScrollLeftTo(hwnd, ScrollPosFromMessage(hwnd, wParam, g.scrollY));
@@ -797,29 +938,19 @@ LRESULT CALLBACK LeftProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         HDC hdc = reinterpret_cast<HDC>(wParam);
         HWND child = reinterpret_cast<HWND>(lParam);
         if (!g.leftBrush) ApplyLeftBrush();
-        if (IsConsumer()) {
-            const ttime_panel::Theme th = ttime_panel::CurrentTheme();
-            const COLORREF paper = RGB(th.paper.r, th.paper.g, th.paper.b);
-            SetBkMode(hdc, OPAQUE);
-            SetBkColor(hdc, paper);
-            SetTextColor(hdc, IsHeading(child) ? HeadingInk() : RGB(th.ink.r, th.ink.g, th.ink.b));
-            return reinterpret_cast<LRESULT>(g.leftBrush);
-        }
+        const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+        const COLORREF paper = RGB(th.paper.r, th.paper.g, th.paper.b);
         SetBkMode(hdc, OPAQUE);
-        SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
-        SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
-        return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
+        SetBkColor(hdc, paper);
+        SetTextColor(hdc, IsHeading(child) ? HeadingInk() : RGB(th.ink.r, th.ink.g, th.ink.b));
+        return reinterpret_cast<LRESULT>(g.leftBrush);
     }
     case WM_ERASEBKGND: {
         HDC hdc = reinterpret_cast<HDC>(wParam);
         RECT rc{};
         GetClientRect(hwnd, &rc);
         if (!g.leftBrush) ApplyLeftBrush();
-        if (IsConsumer()) {
-            FillRect(hdc, &rc, g.leftBrush);
-        } else {
-            FillRect(hdc, &rc, GetSysColorBrush(COLOR_WINDOW));
-        }
+        FillRect(hdc, &rc, g.leftBrush);
         return 1;
     }
     case WM_SIZE:
@@ -832,36 +963,36 @@ LRESULT CALLBACK LeftProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
 void BuildLeftControls(HINSTANCE inst) {
     HWND p = g.leftCanvas ? g.leftCanvas : g.left;
-    int y = 22;
-    const int x = kInset;
-    const int inner = 480;  // width of control column; parent may be wider
+    int y = S(22);
+    const int x = S(kInset);
+    const int inner = S(480);  // width of control column; parent may be wider
 
     auto heading = [&](const wchar_t *t) {
-        HWND h = AddStatic(p, inst, t, x, yNext(y, kRow + 4), 240, kRow);
+        HWND h = AddStatic(p, inst, t, x, yNext(y, kRow + 4), S(240), S(kRow));
         SetChildFont(h, true, false);
         g.headings.push_back(h);
     };
     auto labelled = [&](const wchar_t *label, HWND *comboOut, int id) {
-        HWND lab = AddStatic(p, inst, label, x, yNext(y, kRow - 4), inner, kRow);
+        HWND lab = AddStatic(p, inst, label, x, yNext(y, kRow - 4), inner, S(kRow));
         SetChildFont(lab, false, false);
-        HWND c = AddCombo(p, inst, x, y, (std::max)(kCtrlMinW, inner - 40), kRow, id);
+        HWND c = AddCombo(p, inst, x, y, (std::max)(S(kCtrlMinW), inner - S(40)), S(kRow), id);
         SetChildFont(c, false, false);
         yNext(y, kRow + 14);
         *comboOut = c;
         return c;
     };
     auto note = [&](const wchar_t *t, int lines) {
-        HWND n = AddStatic(p, inst, t, x, y, inner, kRow * lines);
+        HWND n = AddStatic(p, inst, t, x, y, inner, S(kRow) * lines);
         SetChildFont(n, false, true);
-        y += kRow * lines + kGap;
+        y += S(kRow) * lines + S(kGap);
         return n;
     };
     auto rule = [&]() {
-        y += 8;
+        y += S(8);
         // Hairline: a 1px static is enough.
         HWND r = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_ETCHEDHORZ, x, y,
                                  inner, 2, p, nullptr, inst, nullptr);
-        y += 14;
+        y += S(14);
         return r;
     };
 
@@ -889,69 +1020,88 @@ void BuildLeftControls(HINSTANCE inst) {
     SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
 
     g.sanskrit = AddButton(p, inst, L"Suggest Sanskrit (IAST) words in Latin mode", x, yNext(y),
-                           inner, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);
+                           inner, S(kRow), IDC_SANSKRIT, BS_OWNERDRAW);
     SetChildFont(g.sanskrit, false, false);
-    g.accents = AddButton(p, inst, L"Hold a letter for accented variants in Latin mode", x, yNext(y),
-                          inner, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
+    g.accents = AddButton(p, inst, L"Hold a letter for accented variants in Latin mode", x,
+                          yNext(y), inner, S(kRow), IDC_ACCENTS, BS_OWNERDRAW);
     SetChildFont(g.accents, false, false);
 
     rule();
     heading(L"Dictionary");
     g.dictWebsite =
         AddButton(p, inst, L"Show the dictionary website instead of T-Time\u2019s own pages", x,
-                  yNext(y), inner, kRow, IDC_DICT_WEBSITE, BS_AUTOCHECKBOX);
+                  yNext(y), inner, S(kRow), IDC_DICT_WEBSITE, BS_OWNERDRAW);
     SetChildFont(g.dictWebsite, false, false);
-    note(L"Entries come from Christian Steinert\u2019s Tibetan\u2013English dictionary, read "
-         L"through its API (dictionary.christian-steinert.de). Turning on the website view shows "
-         L"Steinert\u2019s website itself instead, and hides the personal lexicon.",
-         3);
+    note(
+        L"Entries come from Christian Steinert\u2019s Tibetan\u2013English dictionary, read "
+        L"through its API (dictionary.christian-steinert.de). Turning on the website view shows "
+        L"Steinert\u2019s website itself instead, and hides the personal lexicon.",
+        3);
 
     rule();
     heading(L"Updates");
     g.updBackground = AddButton(p, inst, L"Install updates in the background", x, yNext(y), inner,
-                                kRow, IDC_UPD_BACKGROUND, BS_AUTOCHECKBOX);
+                                S(kRow), IDC_UPD_BACKGROUND, BS_OWNERDRAW);
     SetChildFont(g.updBackground, false, false);
     g.updPre = AddButton(p, inst, L"Include release candidates (pre-releases)", x, yNext(y), inner,
-                         kRow, IDC_UPD_PRE, BS_AUTOCHECKBOX);
+                         S(kRow), IDC_UPD_PRE, BS_OWNERDRAW);
     SetChildFont(g.updPre, false, false);
-    g.updCheck = AddButton(p, inst, L"Check Now", x, y, 110, kRow, IDC_UPD_CHECK);
+    g.updCheck = AddButton(p, inst, L"Check Now", x, y, S(110), S(kRow), IDC_UPD_CHECK);
     SetChildFont(g.updCheck, false, false);
-    g.updResult = AddStatic(p, inst, L"", x + 120, y + 4, inner - 120, kRow, IDC_UPD_RESULT);
+    g.updResult =
+        AddStatic(p, inst, L"", x + S(120), y + S(4), inner - S(120), S(kRow), IDC_UPD_RESULT);
     SetChildFont(g.updResult, false, true);
     yNext(y);
 
     rule();
     heading(L"Other");
     g.toolbar = AddButton(p, inst, L"Show the floating toolbar", x, yNext(y), inner, kRow,
-                          IDC_TOOLBAR, BS_AUTOCHECKBOX);
+                          IDC_TOOLBAR, BS_OWNERDRAW);
     SetChildFont(g.toolbar, false, false);
-    g.debug = AddButton(p, inst, L"Record a key log (for troubleshooting)", x, y, 300, kRow,
-                        IDC_DEBUG, BS_AUTOCHECKBOX);
+    g.debug = AddButton(p, inst, L"Record a key log (for troubleshooting)", x, y, S(300), S(kRow),
+                        IDC_DEBUG, BS_OWNERDRAW);
     SetChildFont(g.debug, false, false);
-    HWND showLog = AddButton(p, inst, L"Show Log", x + 310, y, 90, kRow, IDC_SHOW_LOG);
+    HWND showLog = AddButton(p, inst, L"Show Log", x + S(310), y, S(90), S(kRow), IDC_SHOW_LOG);
     SetChildFont(showLog, false, false);
     yNext(y);
-    g.aboutBtn = AddButton(p, inst, L"About T-Time\u2026", x, yNext(y), 140, kRow, IDC_ABOUT_BTN);
+    g.aboutBtn =
+        AddButton(p, inst, L"About T-Time\u2026", x, yNext(y), S(140), S(kRow), IDC_ABOUT_BTN);
     SetChildFont(g.aboutBtn, false, false);
     ShowWindow(g.aboutBtn, SW_HIDE);
 
     rule();
     heading(L"Input method (admin once)");
-    HWND reg = AddButton(p, inst, L"Register input method\u2026", x, y, 180, kRow, IDC_REG_TIP);
+    HWND reg =
+        AddButton(p, inst, L"Register input method\u2026", x, y, S(180), S(kRow), IDC_REG_TIP);
     SetChildFont(reg, false, false);
-    HWND unreg = AddButton(p, inst, L"Unregister\u2026", x + 190, y, 110, kRow, IDC_UNREG_TIP);
+    HWND unreg =
+        AddButton(p, inst, L"Unregister\u2026", x + S(190), y, S(110), S(kRow), IDC_UNREG_TIP);
     SetChildFont(unreg, false, false);
     yNext(y);
-    g.tipStatus = AddStatic(p, inst, L"", x, yNext(y, kRow * 2), inner, kRow * 2, IDC_TIP_STATUS);
+    g.tipStatus =
+        AddStatic(p, inst, L"", x, yNext(y, kRow * 2), inner, S(kRow) * 2, IDC_TIP_STATUS);
     SetChildFont(g.tipStatus, false, true);
 
-    y += 16;
-    HWND close = AddButton(p, inst, L"Close", x, y, 90, kRow + 4, IDC_CLOSE);
+    y += S(16);
+    HWND close = AddButton(p, inst, L"Close", x, y, S(90), S(kRow + 4), IDC_CLOSE);
     SetChildFont(close, false, false);
     // Close is handled on the left; forward by making it post to parent via command id.
     // Remap: use BN_CLICKED IDC_CLOSE in LeftProc → destroy main.
-    y += kRow + 24;
+    y += S(kRow + 24);
     g.contentH = y;
+    EnumChildWindows(p, ThemeChild, 0);
+}
+
+// Controls are placed in device pixels, so a new DPI means laying them out again.
+void RebuildLeft() {
+    if (!g.leftCanvas) return;
+    while (HWND child = GetWindow(g.leftCanvas, GW_CHILD)) DestroyWindow(child);
+    g.headings.clear();
+    BuildLeftControls(GetModuleHandleW(nullptr));
+    g.loading = true;
+    LoadIntoUi();
+    g.loading = false;
+    PlaceLeftCanvas();
 }
 
 LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -965,14 +1115,7 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                          SWP_NOZORDER | SWP_NOACTIVATE);
         }
         RecreateFonts();
-        EnumChildWindows(
-            g.leftCanvas ? g.leftCanvas : g.left,
-            [](HWND child, LPARAM) -> BOOL {
-                SetChildFont(child, IsHeading(child), false);
-                InvalidateRect(child, nullptr, TRUE);
-                return TRUE;
-            },
-            0);
+        RebuildLeft();
         if (g.about) InvalidateRect(g.about, nullptr, TRUE);
         LayoutColumns();
         return 0;
@@ -982,8 +1125,8 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_GETMINMAXINFO: {
         auto *mmi = reinterpret_cast<MINMAXINFO *>(lParam);
-        mmi->ptMinTrackSize.x = kMinW;
-        mmi->ptMinTrackSize.y = kMinH;
+        mmi->ptMinTrackSize.x = S(kMinW);
+        mmi->ptMinTrackSize.y = S(kMinH);
         return 0;
     }
     case WM_COMMAND: {
@@ -996,6 +1139,13 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         // Forward Close button clicks that were sent to left — LeftProc should handle IDC_CLOSE.
         return 0;
     }
+    case WM_SETTINGCHANGE:
+        // Windows switched between light and dark: restyle like a change of look.
+        if (lParam &&
+            wcscmp(reinterpret_cast<const wchar_t *>(lParam), L"ImmersiveColorSet") == 0) {
+            PostMessageW(hwnd, kMsgRestyleUi, 0, 0);
+        }
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
     case kMsgChecked:
         OnChecked(hwnd, wParam, lParam);
         return 0;
@@ -1007,6 +1157,7 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         EnumChildWindows(
             g.leftCanvas ? g.leftCanvas : g.left,
             [](HWND child, LPARAM) -> BOOL {
+                ThemeControl(child);
                 SetChildFont(child, IsHeading(child), false);
                 InvalidateRect(child, nullptr, TRUE);
                 return TRUE;
@@ -1037,6 +1188,10 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         if (g.noteFont) {
             DeleteObject(g.noteFont);
             g.noteFont = nullptr;
+        }
+        if (g.linkFont) {
+            DeleteObject(g.linkFont);
+            g.linkFont = nullptr;
         }
         if (g.leftBrush && g_leftBrushOwned) DeleteObject(g.leftBrush);
         g.leftBrush = nullptr;
@@ -1094,7 +1249,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
     aboutWc.lpfnWndProc = AboutProc;
     aboutWc.hInstance = instance;
     aboutWc.lpszClassName = L"TTimeAboutPane";
-    aboutWc.hCursor = LoadCursor(nullptr, IDC_HAND);
+    aboutWc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     aboutWc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
     aboutWc.hIcon = mainWc.hIcon;
     RegisterClassW(&aboutWc);
@@ -1105,12 +1260,19 @@ void ShowSettingsWindow(HINSTANCE instance) {
     RECT work{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     // Logical sizes; with per-monitor DPI awareness Windows maps them to physical pixels.
-    const int winW = (std::min)(kDefaultW, static_cast<int>(work.right - work.left) - 40);
-    const int winH = (std::min)(kDefaultH, static_cast<int>(work.bottom - work.top) - 40);
+    using SysDpiFn = UINT(WINAPI *)();
+    UINT sysDpi = 96;
+    if (auto fn = reinterpret_cast<SysDpiFn>(
+            GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForSystem")))
+        sysDpi = fn();
+    const int winW = (std::min)(ttime_panel::ScalePx(kDefaultW, static_cast<int>(sysDpi)),
+                                static_cast<int>(work.right - work.left) - 40);
+    const int winH = (std::min)(ttime_panel::ScalePx(kDefaultH, static_cast<int>(sysDpi)),
+                                static_cast<int>(work.bottom - work.top) - 40);
 
-    g.hwnd = CreateWindowExW(0, L"TTimeSettingsMain", L"T-Time Settings",
-                             WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, winW, winH, nullptr,
-                             nullptr, instance, nullptr);
+    g.hwnd = CreateWindowExW(0, L"TTimeSettingsMain", L"T-Time Settings", WS_OVERLAPPEDWINDOW,
+                             CW_USEDEFAULT, CW_USEDEFAULT, winW, winH, nullptr, nullptr, instance,
+                             nullptr);
     if (!g.hwnd) return;
     g.dpi = static_cast<int>(ttime_panel::GetWindowDpiSafe(g.hwnd));
     RecreateFonts();

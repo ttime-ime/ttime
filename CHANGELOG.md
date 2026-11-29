@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Windows Settings: sizes now follow the display scale (the window was laid out in raw
+  pixels while its fonts scaled, so it was cramped at 125-150%), and rebuild when the scale
+  changes. Pictures are shrunk with an averaging filter and blended in premultiplied
+  alpha, so they no longer alias or show dark edges (this also improves the panel
+  banners). Every look paints the settings column in its own paper, checkboxes are drawn
+  to match the look in light and dark, the window follows Windows switching between light
+  and dark, and the About links are clickable. Untested on a Windows machine.
 - Linux Preferences now match macOS Settings: two columns with the settings on the left
   (Output form, start mode, look, Sanskrit, accents, Dictionary note, toolbar, key log)
   and an About column on the right in the current look: wordmark, illustration, the

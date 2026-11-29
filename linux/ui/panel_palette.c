@@ -78,4 +78,3 @@ Palette panel_palette_current(void) {
                      "#A33D60", "#FFFFFF", "#E98CA4", "#FFF8F6", "#F3DDE3", 24,
                      8,         14,        13,        700};
 }
-

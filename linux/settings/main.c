@@ -117,9 +117,7 @@ static void ttime_picture_class_init(TTimePictureClass *klass) {
     G_OBJECT_CLASS(klass)->dispose = ttime_picture_dispose;
 }
 
-static void ttime_picture_init(TTimePicture *self) {
-    (void)self;
-}
+static void ttime_picture_init(TTimePicture *self) { (void)self; }
 
 static void picture_set_width(GtkWidget *pic, int width) {
     TTimePicture *self = (TTimePicture *)pic;
@@ -149,8 +147,7 @@ static GtkWidget *picture_new(const char *filename, int width, const char *alt) 
     gtk_widget_set_valign(pic, GTK_ALIGN_START);
     gtk_widget_set_overflow(pic, GTK_OVERFLOW_HIDDEN);
     if (alt) {
-        gtk_accessible_update_property(GTK_ACCESSIBLE(pic), GTK_ACCESSIBLE_PROPERTY_LABEL, alt,
-                                       -1);
+        gtk_accessible_update_property(GTK_ACCESSIBLE(pic), GTK_ACCESSIBLE_PROPERTY_LABEL, alt, -1);
     }
     return pic;
 }
@@ -172,29 +169,46 @@ static AboutLook about_look(int style) {
     switch (style) {
     case 2:
         return (AboutLook){
-            "greentea-wordmark.png", "greentea-wordmark-dark.png", 280, "about-greentea.jpg",
+            "greentea-wordmark.png",
+            "greentea-wordmark-dark.png",
+            280,
+            "about-greentea.jpg",
             "Two large hands in green suit sleeves cupped around five small people working "
             "with laptops, coffee, books and plants",
-            "You\xe2\x80\x99re in good hands.", "Connecting people through language.",
+            "You\xe2\x80\x99re in good hands.",
+            "Connecting people through language.",
             "T-Time brings Tibetan and Sanskrit typing together in one seamless experience, "
             "wherever life takes you."};
     case 3:
-        return (AboutLook){"vessel-wordmark.png", "vessel-wordmark-dark.png", 280,
+        return (AboutLook){"vessel-wordmark.png",
+                           "vessel-wordmark-dark.png",
+                           280,
                            "about-vessel.jpg",
                            "A vast marble hall with red banners, a giant stone vessel on a "
                            "stepped plinth, and people climbing the stairs",
-                           "Beyond the self.", NULL, NULL};
+                           "Beyond the self.",
+                           NULL,
+                           NULL};
     case 1:
-        return (AboutLook){"toolbar-logo-brutal.png", "toolbar-logo-brutal-dark.png", 180,
+        return (AboutLook){"toolbar-logo-brutal.png",
+                           "toolbar-logo-brutal-dark.png",
+                           180,
                            "about-brutal.jpg",
                            "A lone figure sitting on a concrete bench in a vast brutalist "
                            "courtyard under a cloudy sky",
-                           NULL, NULL, NULL};
+                           NULL,
+                           NULL,
+                           NULL};
     default:
-        return (AboutLook){"toolbar-logo.png", "toolbar-logo.png", 180, "about-bubblegum.jpg",
+        return (AboutLook){"toolbar-logo.png",
+                           "toolbar-logo.png",
+                           180,
+                           "about-bubblegum.jpg",
                            "A cat-maid hugging a yak that carries a stack of books, under cherry "
                            "blossom, with a Tibetan palace behind",
-                           NULL, NULL, NULL};
+                           NULL,
+                           NULL,
+                           NULL};
     }
 }
 
@@ -263,8 +277,8 @@ static char *platform_text(void) {
     const char *arch = "";
     if (uname(&u) == 0) {
         arch = strcmp(u.machine, "aarch64") == 0 || strcmp(u.machine, "arm64") == 0 ? "ARM64"
-               : strcmp(u.machine, "x86_64") == 0                                    ? "x86-64"
-                                                                                     : u.machine;
+               : strcmp(u.machine, "x86_64") == 0                                   ? "x86-64"
+                                                                                    : u.machine;
     }
     char *out = g_strdup_printf("%s, %s", pretty ? pretty : "Linux", arch);
     g_free(pretty);
@@ -280,7 +294,8 @@ typedef struct {
 #define REPO_BLOB "https://github.com/ttime-ime/ttime/blob/main/"
 
 static const Credit credits[] = {
-    {"Dictionary entries from Christian Steinert\xe2\x80\x99s Tibetan\xe2\x80\x93" "English "
+    {"Dictionary entries from Christian Steinert\xe2\x80\x99s Tibetan\xe2\x80\x93"
+     "English "
      "dictionary.",
      "dictionary.christian-steinert.de", "https://dictionary.christian-steinert.de"},
     {"Sanskrit word list: headwords from Monier-Williams and Edgerton as digitised by the "
@@ -359,8 +374,8 @@ static GtkWidget *build_about_content(int art_width, GtkWidget **art_out) {
         GtkWidget *h = text_label(look.headline, "ttime-heading", 1.7);
         PangoAttrList *attrs = pango_attr_list_new();
         pango_attr_list_insert(attrs, pango_attr_scale_new(1.7));
-        pango_attr_list_insert(attrs, pango_attr_weight_new(consumer ? PANGO_WEIGHT_BOLD
-                                                                     : PANGO_WEIGHT_SEMIBOLD));
+        pango_attr_list_insert(
+            attrs, pango_attr_weight_new(consumer ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_SEMIBOLD));
         gtk_label_set_attributes(GTK_LABEL(h), attrs);
         pango_attr_list_unref(attrs);
         add_spaced(box, h, 12);
@@ -387,15 +402,14 @@ static GtkWidget *build_about_content(int art_width, GtkWidget **art_out) {
     char *platform = platform_text();
     add_spaced(box, text_label(platform, NULL, 0.92), 3);
     g_free(platform);
-    add_spaced(box,
-               text_label("An input method for Tibetan (EWTS) and Sanskrit (IAST).", NULL, 0.92),
-               6);
-    add_spaced(box, link_new("Source code: github.com/ttime-ime/ttime",
-                             "https://github.com/ttime-ime/ttime"),
-               2);
-    add_spaced(box,
-               link_new("Website: ttime-ime.github.io/site", "https://ttime-ime.github.io/site/"),
-               8);
+    add_spaced(
+        box, text_label("An input method for Tibetan (EWTS) and Sanskrit (IAST).", NULL, 0.92), 6);
+    add_spaced(
+        box,
+        link_new("Source code: github.com/ttime-ime/ttime", "https://github.com/ttime-ime/ttime"),
+        2);
+    add_spaced(
+        box, link_new("Website: ttime-ime.github.io/site", "https://ttime-ime.github.io/site/"), 8);
     add_spaced(box,
                text_label("T-Time\xe2\x80\x99s code is licensed under MIT or Apache-2.0, at "
                           "your option. Its illustrations and logos were made for T-Time and "
@@ -509,8 +523,7 @@ static void on_about_clicked(GtkButton *btn, gpointer user_data) {
         gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER,
                                        GTK_POLICY_AUTOMATIC);
         gtk_widget_add_css_class(scroll, "ttime-about");
-        gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll),
-                                      build_about_content(332, NULL));
+        gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), build_about_content(332, NULL));
         gtk_window_set_child(GTK_WINDOW(w), scroll);
         g_signal_connect(w, "destroy", G_CALLBACK(on_about_window_destroyed), a);
         a->about_win = w;
@@ -592,19 +605,18 @@ static GtkWidget *settings_column_new(App *a) {
     g_signal_connect(style, "notify::selected", G_CALLBACK(on_style_changed), a);
     gtk_box_append(GTK_BOX(outer), labelled("Look of the toolbar and panels:", style));
 
-    gtk_box_append(GTK_BOX(outer),
-                   check("Suggest Sanskrit (IAST) words in Latin mode", ttime_prefs_sanskrit(),
-                         G_CALLBACK(on_sanskrit_toggled)));
-    gtk_box_append(GTK_BOX(outer),
-                   check("Hold a letter for accented variants in Latin mode", ttime_prefs_accents(),
-                         G_CALLBACK(on_accents_toggled)));
+    gtk_box_append(GTK_BOX(outer), check("Suggest Sanskrit (IAST) words in Latin mode",
+                                         ttime_prefs_sanskrit(), G_CALLBACK(on_sanskrit_toggled)));
+    gtk_box_append(GTK_BOX(outer), check("Hold a letter for accented variants in Latin mode",
+                                         ttime_prefs_accents(), G_CALLBACK(on_accents_toggled)));
 
     /* --- Dictionary --- */
     gtk_box_append(GTK_BOX(outer), rule_new());
     gtk_box_append(GTK_BOX(outer), heading("Dictionary"));
     gtk_box_append(GTK_BOX(outer),
                    note("Entries come from Christian Steinert\xe2\x80\x99s "
-                        "Tibetan\xe2\x80\x93" "English dictionary, read through its API "
+                        "Tibetan\xe2\x80\x93"
+                        "English dictionary, read through its API "
                         "(dictionary.christian-steinert.de). Your own entries and notes stay in "
                         "a personal lexicon on this computer."));
 
@@ -613,9 +625,8 @@ static GtkWidget *settings_column_new(App *a) {
     gtk_box_append(GTK_BOX(outer), heading("Other"));
     gtk_box_append(GTK_BOX(outer), check("Show the floating toolbar", ttime_prefs_show_toolbar(),
                                          G_CALLBACK(on_toolbar_toggled)));
-    gtk_box_append(GTK_BOX(outer),
-                   check("Log keys to the system journal (for troubleshooting)",
-                         ttime_prefs_debug_keys(), G_CALLBACK(on_debug_toggled)));
+    gtk_box_append(GTK_BOX(outer), check("Log keys to the system journal (for troubleshooting)",
+                                         ttime_prefs_debug_keys(), G_CALLBACK(on_debug_toggled)));
 
     char *path = ttime_prefs_path();
     char *path_note =
@@ -669,9 +680,8 @@ static void activate(GtkApplication *app, gpointer user_data) {
     gtk_widget_add_css_class(win, "ttime-prefs");
 
     a->css = gtk_css_provider_new();
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
-                                               GTK_STYLE_PROVIDER(a->css),
-                                               GTK_STYLE_PROVIDER_PRIORITY_USER);
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(), GTK_STYLE_PROVIDER(a->css), GTK_STYLE_PROVIDER_PRIORITY_USER);
     apply_css(a);
 
     GtkWidget *columns = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
