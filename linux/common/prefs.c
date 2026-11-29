@@ -344,7 +344,8 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         return true;
     }
     if (strcmp(name, "style") == 0) {
-        if (g_ascii_strcasecmp(value, "brutal") == 0 || g_ascii_strcasecmp(value, "brutalist") == 0) {
+        if (g_ascii_strcasecmp(value, "brutal") == 0 ||
+            g_ascii_strcasecmp(value, "brutalist") == 0) {
             ttime_prefs_set_brutal(true);
             return true;
         }

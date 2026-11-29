@@ -91,7 +91,8 @@ static char *find_dictionary_html(void) {
     };
     char *found = NULL;
     for (int i = 0; candidates[i]; i++) {
-        if (!found && g_file_test(candidates[i], G_FILE_TEST_IS_REGULAR)) found = g_strdup(candidates[i]);
+        if (!found && g_file_test(candidates[i], G_FILE_TEST_IS_REGULAR))
+            found = g_strdup(candidates[i]);
         g_free(candidates[i]);
     }
     return found;
@@ -122,8 +123,7 @@ static char *compose_message(const char *type, const char *term, const char *key
     char *k = json_escape(key ? key : "");
     char *s = json_escape(site);
     GString *m = g_string_new(NULL);
-    g_string_printf(m,
-                    "{\"type\":\"%s\",\"term\":%s,\"key\":%s,\"site\":%s,\"canAddUserEntry\":%s",
+    g_string_printf(m, "{\"type\":\"%s\",\"term\":%s,\"key\":%s,\"site\":%s,\"canAddUserEntry\":%s",
                     type, t, k, s, can_add ? "true" : "false");
     if (entry_json && entry_json[0]) g_string_append_printf(m, ",\"entry\":%s", entry_json);
     g_string_append_c(m, '}');
@@ -151,7 +151,8 @@ static char *recompose(void) {
     if (!ttime_dictionary_has_content(raw, g.last_key)) {
         return compose_message("notFound", g.last_term, g.last_key, NULL, TRUE);
     }
-    char *composed = take(ttime_dictionary_compose_json(raw, g.last_key, g.last_term ? g.last_term : ""));
+    char *composed =
+        take(ttime_dictionary_compose_json(raw, g.last_key, g.last_term ? g.last_term : ""));
     gboolean can_add = TRUE;
     JsonParser *p = json_parser_new();
     if (json_parser_load_from_data(p, composed, -1, NULL)) {
@@ -334,9 +335,8 @@ static void on_entry_answer(GObject *source, GAsyncResult *res, gpointer data) {
 static void picked(Lookup *l, int index) {
     if (index < 0 || (guint)index >= json_array_get_length(l->candidates)) {
         JsonObject *first = json_array_get_object_element(l->candidates, 0);
-        char *out = not_found_or_user(
-            json_object_get_string_member_with_default(first, "term", ""),
-            json_object_get_string_member_with_default(first, "key", ""));
+        char *out = not_found_or_user(json_object_get_string_member_with_default(first, "term", ""),
+                                      json_object_get_string_member_with_default(first, "key", ""));
         show_page_message(l, out);
         g_free(out);
     } else {
@@ -481,15 +481,15 @@ static void handle_page_object(JsonObject *o) {
         return;
     }
     if (json_object_has_member(o, "open")) {
+        /* Web links only (the dictionary's site, or a link in your own note), never
+         * files or other applications' schemes. */
         const char *url = json_object_get_string_member(o, "open");
-        char *site = take(ttime_dictionary_site());
-        if (g_str_has_prefix(url, site)) {
+        if (url && (g_str_has_prefix(url, "https://") || g_str_has_prefix(url, "http://"))) {
             GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
             gtk_uri_launcher_launch(launcher, GTK_WINDOW(gtk_widget_get_root(g.page)), NULL, NULL,
                                     NULL);
             g_object_unref(launcher);
         }
-        g_free(site);
         return;
     }
     if (json_object_has_member(o, "saveUserEntry")) {
@@ -562,36 +562,41 @@ static void eval_js(const char *js) {
 
 static gboolean key(guint keyval, GdkModifierType state) {
     if (keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter) {
-        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-                "var v=(e.value||'').trim();if(v&&window.webkit&&window.webkit.messageHandlers&&"
-                "window.webkit.messageHandlers.ttime)"
-                "window.webkit.messageHandlers.ttime.postMessage(JSON.stringify({search:v}));})()");
+        eval_js(
+            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+            "var v=(e.value||'').trim();if(v&&window.webkit&&window.webkit.messageHandlers&&"
+            "window.webkit.messageHandlers.ttime)"
+            "window.webkit.messageHandlers.ttime.postMessage(JSON.stringify({search:v}));})()");
         return TRUE;
     }
     if (keyval == GDK_KEY_BackSpace) {
-        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-                "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
-                "if(s!==t){e.value=v.slice(0,s)+v.slice(t);e.selectionStart=e.selectionEnd=s;}"
-                "else if(s>0){e.value=v.slice(0,s-1)+v.slice(s);e.selectionStart=e.selectionEnd=s-1;}"
-                "})()");
+        eval_js(
+            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+            "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
+            "if(s!==t){e.value=v.slice(0,s)+v.slice(t);e.selectionStart=e.selectionEnd=s;}"
+            "else if(s>0){e.value=v.slice(0,s-1)+v.slice(s);e.selectionStart=e.selectionEnd=s-1;}"
+            "})()");
         return TRUE;
     }
     if (keyval == GDK_KEY_Delete) {
-        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-                "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
-                "if(s!==t){e.value=v.slice(0,s)+v.slice(t);}else{e.value=v.slice(0,s)+v.slice(s+1);}"
-                "e.selectionStart=e.selectionEnd=s;})()");
+        eval_js(
+            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+            "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
+            "if(s!==t){e.value=v.slice(0,s)+v.slice(t);}else{e.value=v.slice(0,s)+v.slice(s+1);}"
+            "e.selectionStart=e.selectionEnd=s;})()");
         return TRUE;
     }
     if (keyval == GDK_KEY_Left) {
-        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-                "var s=e.selectionStart|0;e.selectionStart=e.selectionEnd=Math.max(0,s-1);})()");
+        eval_js(
+            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+            "var s=e.selectionStart|0;e.selectionStart=e.selectionEnd=Math.max(0,s-1);})()");
         return TRUE;
     }
     if (keyval == GDK_KEY_Right) {
-        eval_js("(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-                "var s=e.selectionStart|0,v=e.value||'';"
-                "e.selectionStart=e.selectionEnd=Math.min(v.length,s+1);})()");
+        eval_js(
+            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+            "var s=e.selectionStart|0,v=e.value||'';"
+            "e.selectionStart=e.selectionEnd=Math.min(v.length,s+1);})()");
         return TRUE;
     }
     if (!(state & (GDK_ALT_MASK | GDK_CONTROL_MASK | GDK_SUPER_MASK))) {
@@ -604,7 +609,8 @@ static gboolean key(guint keyval, GdkModifierType state) {
             char *js = g_strdup_printf(
                 "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
                 "var ch=%s,s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
-                "e.value=v.slice(0,s)+ch+v.slice(t);e.selectionStart=e.selectionEnd=s+ch.length;})()",
+                "e.value=v.slice(0,s)+ch+v.slice(t);e.selectionStart=e.selectionEnd=s+ch.length;})("
+                ")",
                 esc);
             g_free(esc);
             eval_js(js);
@@ -619,8 +625,9 @@ static void load_styled_page(void) {
     if (!g.web || !g.html_path) return;
     char *uri = g_filename_to_uri(g.html_path, NULL, NULL);
     if (!uri) return;
-    char *styled = g_strdup_printf("%s?style=%s&dark=%d", uri, panel_theme_brutal() ? "brutal" : "bubblegum",
-                                   panel_theme_dark() ? 1 : 0);
+    char *styled =
+        g_strdup_printf("%s?style=%s&dark=%d", uri, panel_theme_brutal() ? "brutal" : "bubblegum",
+                        panel_theme_dark() ? 1 : 0);
     g_free(uri);
     GdkRGBA paper;
     if (gdk_rgba_parse(&paper, panel_theme_paper()))

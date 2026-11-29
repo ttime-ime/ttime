@@ -9,7 +9,8 @@ import WebKit
 enum UserLexiconStore {
     /// Open `~/Library/Application Support/T-Time/user-lexicon.sqlite` once.
     static func open() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let base =
+            FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         let dir = base.appendingPathComponent("T-Time", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -133,7 +134,9 @@ final class DictionaryClient {
         req.setValue(q.userAgent, forHTTPHeaderField: "User-Agent")
         start(req) { [weak self] data in
             guard let data = data, let answer = String(data: data, encoding: .utf8) else {
-                return finish(self?.failedOrUser(term: first.term, key: first.key) ?? DictionaryPage.jsonObject(["type": "failed"]))
+                return finish(
+                    self?.failedOrUser(term: first.term, key: first.key)
+                        ?? DictionaryPage.jsonObject(["type": "failed"]))
             }
             let i = DictionaryLookup.pick(answer)
             DispatchQueue.main.async {
@@ -197,7 +200,10 @@ final class DictionaryClient {
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         start(req) { [weak self] data in
             guard let self = self, let data = data, let raw = String(data: data, encoding: .utf8)
-            else { return finish(self?.failedOrUser(term: c.term, key: c.key) ?? DictionaryPage.jsonObject(["type": "failed"])) }
+            else {
+                return finish(
+                    self?.failedOrUser(term: c.term, key: c.key) ?? DictionaryPage.jsonObject(["type": "failed"]))
+            }
             DispatchQueue.main.async { self.remember(c.key, raw) }
             finish(self.composedEntry(raw: raw, term: c.term, key: c.key))
         }
@@ -363,7 +369,11 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
             lookUp(DictionaryContext(selection: DictionaryLookup.tibetan(wylie)))
             return
         }
-        if let open = body["open"] as? String, let url = URL(string: open) {
+        // Web links only (the dictionary's site, or a link in your own note), never
+        // files or other applications' schemes.
+        if let open = body["open"] as? String, let url = URL(string: open),
+            ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+        {
             NSWorkspace.shared.open(url)
             return
         }

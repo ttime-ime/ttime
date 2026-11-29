@@ -157,19 +157,17 @@ static void chrome_size_allocate(GtkWidget *widget, int width, int height, int b
 
     if (g.logo) {
         const int logo_y = g.brutal ? (kBarHeight - logo_h) / 2 : 0;
-        gtk_widget_size_allocate(g.logo,
-                                 &(GtkAllocation){.x = start, .y = logo_y, .width = logo_w,
-                                                  .height = logo_h},
-                                 -1);
+        gtk_widget_size_allocate(
+            g.logo, &(GtkAllocation){.x = start, .y = logo_y, .width = logo_w, .height = logo_h},
+            -1);
     }
     if (g.controls) {
         /* Centre on the bar band — never on the full window (which includes the paw). */
         const int ctrl_y = (kBarHeight - ctrl_h) / 2;
         const int ctrl_x = start + logo_w + gap;
-        gtk_widget_size_allocate(g.controls,
-                                 &(GtkAllocation){.x = ctrl_x, .y = ctrl_y, .width = ctrl_w,
-                                                  .height = ctrl_h},
-                                 -1);
+        gtk_widget_size_allocate(
+            g.controls,
+            &(GtkAllocation){.x = ctrl_x, .y = ctrl_y, .width = ctrl_w, .height = ctrl_h}, -1);
     }
     (void)height;
     (void)widget;
@@ -868,8 +866,8 @@ static void install_logo(const char *key) {
 
     const gboolean brutal = g_strcmp0(key, "bubble") != 0;
     const char *file = g_strcmp0(key, "brutal-dark") == 0 ? "toolbar-logo-brutal-dark.png"
-                        : brutal                       ? "toolbar-logo-brutal.png"
-                                                        : "toolbar-logo.png";
+                       : brutal                           ? "toolbar-logo-brutal.png"
+                                                          : "toolbar-logo.png";
     const int width = brutal ? kBrutalLogoW : kLogoWidth;
     const int height = brutal ? kBrutalLogoH : kLogoHeight;
     GtkWidget *logo = load_logo(file, width, height);
@@ -923,69 +921,68 @@ static void ensure_css(void) {
     GtkCssProvider *provider = gtk_css_provider_new();
     /* Buttons are drawn ourselves so the desktop theme (Yaru, Adwaita) cannot
      * turn the selected mode blue or make the bar a tall titlebar. */
-    gtk_css_provider_load_from_string(
-        provider,
-        "window.ttime-toolbar-window { background: transparent; }"
-        ".ttime-toolbar { background: transparent; }"
-        ".ttime-toolbar button {"
-        "  border: none; box-shadow: none; outline: none;"
-        "  padding: 0; margin: 0;"
-        "  min-height: 22px; max-height: 22px;"
-        "  min-width: 0;"
-        "}"
-        ".ttime-toolbar button:focus { outline: none; }"
-        ".ttime-pill {"
-        "  background: rgba(254, 232, 212, 0.55);"
-        "  border: 1px solid rgba(168, 68, 95, 0.40);"
-        "  border-radius: 10px;"
-        "  padding: 2px;"
-        "  min-height: 26px; max-height: 26px;"
-        "}"
-        ".ttime-mode {"
-        "  background: transparent;"
-        "  border-radius: 8px;"
-        "}"
-        ".ttime-mode.picked, .ttime-mode.picked:hover {"
-        "  background: #A8445F;"
-        "}"
-        ".ttime-tool {"
-        "  background: rgba(254, 232, 212, 0.75);"
-        "  border-radius: 8px;"
-        "}"
-        ".ttime-tool:hover { background: rgba(254, 232, 212, 0.95); }"
-        ".ttime-lock { background: transparent; }"
-        ".ttime-wordmark {"
-        "  color: #A8445F;"
-        "  font-weight: 700;"
-        "  font-size: 18px;"
-        "}"
-        /* Own names, not overrides of the pink rules above. */
-        ".ttime-pill-ink, .ttime-pill-dark {"
-        "  background: transparent;"
-        "  border-radius: 12px;"
-        "  padding: 2px;"
-        "  min-height: 26px; max-height: 26px;"
-        "}"
-        ".ttime-pill-ink { border: 1px solid #CCCCCC; }"
-        ".ttime-pill-dark { border: 1px solid #3D3D3D; }"
-        ".ttime-mode-ink, .ttime-mode-dark {"
-        "  background: transparent;"
-        "  border-radius: 5px;"
-        "}"
-        ".ttime-mode-ink.filled, .ttime-mode-ink.filled:hover {"
-        "  background: #0E0E0E;"
-        "}"
-        ".ttime-mode-dark.filled, .ttime-mode-dark.filled:hover {"
-        "  background: #F2F2F2;"
-        "}"
-        ".ttime-tool-ink, .ttime-tool-dark {"
-        "  background: transparent;"
-        "  border-radius: 5px;"
-        "}"
-        ".ttime-tool-ink { border: 1px solid #CCCCCC; }"
-        ".ttime-tool-dark { border: 1px solid #3D3D3D; }");
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
-                                               GTK_STYLE_PROVIDER_PRIORITY_USER);
+    gtk_css_provider_load_from_string(provider,
+                                      "window.ttime-toolbar-window { background: transparent; }"
+                                      ".ttime-toolbar { background: transparent; }"
+                                      ".ttime-toolbar button {"
+                                      "  border: none; box-shadow: none; outline: none;"
+                                      "  padding: 0; margin: 0;"
+                                      "  min-height: 22px; max-height: 22px;"
+                                      "  min-width: 0;"
+                                      "}"
+                                      ".ttime-toolbar button:focus { outline: none; }"
+                                      ".ttime-pill {"
+                                      "  background: rgba(254, 232, 212, 0.55);"
+                                      "  border: 1px solid rgba(168, 68, 95, 0.40);"
+                                      "  border-radius: 10px;"
+                                      "  padding: 2px;"
+                                      "  min-height: 26px; max-height: 26px;"
+                                      "}"
+                                      ".ttime-mode {"
+                                      "  background: transparent;"
+                                      "  border-radius: 8px;"
+                                      "}"
+                                      ".ttime-mode.picked, .ttime-mode.picked:hover {"
+                                      "  background: #A8445F;"
+                                      "}"
+                                      ".ttime-tool {"
+                                      "  background: rgba(254, 232, 212, 0.75);"
+                                      "  border-radius: 8px;"
+                                      "}"
+                                      ".ttime-tool:hover { background: rgba(254, 232, 212, 0.95); }"
+                                      ".ttime-lock { background: transparent; }"
+                                      ".ttime-wordmark {"
+                                      "  color: #A8445F;"
+                                      "  font-weight: 700;"
+                                      "  font-size: 18px;"
+                                      "}"
+                                      /* Own names, not overrides of the pink rules above. */
+                                      ".ttime-pill-ink, .ttime-pill-dark {"
+                                      "  background: transparent;"
+                                      "  border-radius: 12px;"
+                                      "  padding: 2px;"
+                                      "  min-height: 26px; max-height: 26px;"
+                                      "}"
+                                      ".ttime-pill-ink { border: 1px solid #CCCCCC; }"
+                                      ".ttime-pill-dark { border: 1px solid #3D3D3D; }"
+                                      ".ttime-mode-ink, .ttime-mode-dark {"
+                                      "  background: transparent;"
+                                      "  border-radius: 5px;"
+                                      "}"
+                                      ".ttime-mode-ink.filled, .ttime-mode-ink.filled:hover {"
+                                      "  background: #0E0E0E;"
+                                      "}"
+                                      ".ttime-mode-dark.filled, .ttime-mode-dark.filled:hover {"
+                                      "  background: #F2F2F2;"
+                                      "}"
+                                      ".ttime-tool-ink, .ttime-tool-dark {"
+                                      "  background: transparent;"
+                                      "  border-radius: 5px;"
+                                      "}"
+                                      ".ttime-tool-ink { border: 1px solid #CCCCCC; }"
+                                      ".ttime-tool-dark { border: 1px solid #3D3D3D; }");
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_USER);
     g_object_unref(provider);
 }
 
@@ -996,15 +993,16 @@ static void watch_color_scheme(void) {
             g_settings_schema_source_lookup(src, "org.gnome.desktop.interface", TRUE);
         if (schema && g_settings_schema_has_key(schema, "color-scheme")) {
             g.scheme = g_settings_new("org.gnome.desktop.interface");
-            g_signal_connect(g.scheme, "changed::color-scheme", G_CALLBACK(on_scheme_changed), NULL);
+            g_signal_connect(g.scheme, "changed::color-scheme", G_CALLBACK(on_scheme_changed),
+                             NULL);
         }
         if (schema) g_settings_schema_unref(schema);
     }
     GtkSettings *settings = gtk_settings_get_default();
     if (settings) {
         g_signal_connect(settings, "notify::gtk-theme-name", G_CALLBACK(on_gtk_theme), NULL);
-        g_signal_connect(settings, "notify::gtk-application-prefer-dark-theme", G_CALLBACK(on_gtk_theme),
-                         NULL);
+        g_signal_connect(settings, "notify::gtk-application-prefer-dark-theme",
+                         G_CALLBACK(on_gtk_theme), NULL);
     }
 }
 
@@ -1057,8 +1055,8 @@ void mode_toolbar_ensure(void) {
     never_focus(g.pill);
     gtk_box_append(GTK_BOX(g.pill), g.tibetan);
     gtk_box_append(GTK_BOX(g.pill), g.latin);
-    gtk_accessible_update_property(GTK_ACCESSIBLE(g.pill), GTK_ACCESSIBLE_PROPERTY_LABEL, "Input mode",
-                                   -1);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(g.pill), GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                   "Input mode", -1);
 
     g.lock_icon = g_object_new(ttime_lock_icon_get_type(), NULL);
     g.lock = gtk_button_new();

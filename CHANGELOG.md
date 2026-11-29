@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Linux navigator: dragging the corner grip now follows the pointer. The drag was
+  measured in the grip's own coordinates, and the grip moves with the corner, so the
+  window grew only about half as far as the pointer and stuttered. Symbols, Stacker and
+  the pictures already reflow to the new width.
+- Dictionary links open only web pages (`http`/`https`) on every platform: the Mac
+  opened any URL the page sent, and Linux and Windows opened only Steinert's site, so
+  links in your own notes did nothing there.
 - Linux Preferences window is back: GTK4 `ttime-settings` (IBus `<setup>`, desktop entry,
   and an input-menu Preferences item that launches it). The IME menu keeps only
   Preferences and Show Toolbar; start mode, style, precomposed, accents, Sanskrit and

@@ -31,11 +31,11 @@ pub use dictionary_entry::{
     Section as DictionarySection, Segment as DictionarySegment,
     SHOWN_AT_FIRST as DICTIONARY_SHOWN_AT_FIRST,
 };
-#[cfg(feature = "user-lexicon")]
-pub use user_lexicon::{UserEntry, UserLexicon, UserNote};
 pub use key::{KeyInput, Outcome};
 pub use mode_lock::ModeLock;
 pub use sanskrit::{SanskritLexicon, SanskritSuggester};
 pub use shift_tap::{ShiftSide, ShiftTap, ShiftTapEvent, ShiftTapKind};
 pub use stacker::{BuiltStack, StackLetter, StackResult, StackerModel};
 pub use symbols_model::{SymbolEntry, SymbolsModel};
+#[cfg(feature = "user-lexicon")]
+pub use user_lexicon::{UserEntry, UserLexicon, UserNote};

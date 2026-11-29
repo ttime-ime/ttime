@@ -115,11 +115,7 @@ pub fn read_json(api_json: &str) -> Option<String> {
 /// `"note":{"markdown":"...","editable":true}`.
 pub fn sections_json(sections: &[Section], notes: Option<&[(String, String)]>) -> String {
     let note_of = |id: &str| -> Option<&str> {
-        notes.and_then(|ns| {
-            ns.iter()
-                .find(|(k, _)| k == id)
-                .map(|(_, md)| md.as_str())
-        })
+        notes.and_then(|ns| ns.iter().find(|(k, _)| k == id).map(|(_, md)| md.as_str()))
     };
     let items: Vec<String> = sections
         .iter()

@@ -1138,9 +1138,8 @@ pub unsafe extern "C" fn ttime_dictionary_compose_json(
             UserLexicon::open_in_memory()
                 .map(|lex| lex.compose_json(api.as_deref(), &key, &term))
                 .unwrap_or_else(|_| {
-                    format!(
-                        "{{\"shownAtFirst\":8,\"sections\":[],\"canAddUserEntry\":true,\"canAddNote\":false}}"
-                    )
+                    r#"{"shownAtFirst":8,"sections":[],"canAddUserEntry":true,"canAddNote":false}"#
+                        .to_string()
                 })
         }
     };

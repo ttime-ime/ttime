@@ -49,7 +49,7 @@ static struct {
     SymEntry *entries;
     int n_entries;
     int selected;
-    int cols; /* how many tiles fit on the current line */
+    int cols;           /* how many tiles fit on the current line */
     IBusEngine *engine; /* strong ref while open */
     int caret_x;
     int caret_y;

@@ -100,8 +100,7 @@ static void activate(GtkApplication *app, gpointer user_data) {
     g_signal_connect(start, "notify::selected", G_CALLBACK(on_start_changed), NULL);
     gtk_box_append(GTK_BOX(start_row), start);
     gtk_box_append(GTK_BOX(outer), start_row);
-    gtk_box_append(GTK_BOX(outer),
-                   hint("Used when a field gains focus and no mode is locked."));
+    gtk_box_append(GTK_BOX(outer), hint("Used when a field gains focus and no mode is locked."));
 
     GtkWidget *style_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     gtk_box_append(GTK_BOX(style_row), gtk_label_new("Look of toolbar and panels:"));
@@ -132,9 +131,8 @@ static void activate(GtkApplication *app, gpointer user_data) {
     gtk_check_button_set_active(GTK_CHECK_BUTTON(acc), ttime_prefs_accents());
     g_signal_connect(acc, "toggled", G_CALLBACK(on_accents_toggled), NULL);
     gtk_box_append(GTK_BOX(outer), acc);
-    gtk_box_append(GTK_BOX(outer),
-                   hint("In Latin mode, hold a, i, u, r, … for IAST variants. "
-                        "Takes effect the next time a field gains focus."));
+    gtk_box_append(GTK_BOX(outer), hint("In Latin mode, hold a, i, u, r, … for IAST variants. "
+                                        "Takes effect the next time a field gains focus."));
 
     /* --- Other --- */
     gtk_box_append(GTK_BOX(outer), section("Other"));
@@ -153,7 +151,8 @@ static void activate(GtkApplication *app, gpointer user_data) {
     gtk_box_append(GTK_BOX(outer), dbg);
 
     char *path = ttime_prefs_path();
-    char *path_note = g_strdup_printf("Settings file: %s", path ? path : "~/.config/t-time/ibus.ini");
+    char *path_note =
+        g_strdup_printf("Settings file: %s", path ? path : "~/.config/t-time/ibus.ini");
     g_free(path);
     gtk_box_append(GTK_BOX(outer), hint(path_note));
     g_free(path_note);

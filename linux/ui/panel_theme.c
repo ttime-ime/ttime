@@ -37,7 +37,8 @@ typedef struct {
 static gboolean prefer_dark(void) {
     GSettingsSchemaSource *src = g_settings_schema_source_get_default();
     if (src) {
-        GSettingsSchema *schema = g_settings_schema_source_lookup(src, "org.gnome.desktop.interface", TRUE);
+        GSettingsSchema *schema =
+            g_settings_schema_source_lookup(src, "org.gnome.desktop.interface", TRUE);
         if (schema && g_settings_schema_has_key(schema, "color-scheme")) {
             GSettings *settings = g_settings_new("org.gnome.desktop.interface");
             char *scheme = g_settings_get_string(settings, "color-scheme");
@@ -69,21 +70,21 @@ static Palette current_palette(void) {
     if (ttime_prefs_brutal()) {
         if (dark) {
             return (Palette){"#0E0E0E", "#F2F2F2", "#A3A3A3", "#8A8A8A", "#3D3D3D", "#161616",
-                             "#F2F2F2", "#0E0E0E", "#333333", "#0E0E0E", "#141414",
-                             18, 5, 0, 15, 500};
+                             "#F2F2F2", "#0E0E0E", "#333333", "#0E0E0E", "#141414", 18,
+                             5,         0,         15,        500};
         }
         return (Palette){"#FFFFFF", "#0E0E0E", "#595959", "#767676", "#CCCCCC", "#F7F7F7",
-                         "#0E0E0E", "#FFFFFF", "#D8D8D8", "#FFFFFF", "#F2F2F2",
-                         18, 5, 0, 15, 500};
+                         "#0E0E0E", "#FFFFFF", "#D8D8D8", "#FFFFFF", "#F2F2F2", 18,
+                         5,         0,         15,        500};
     }
     if (dark) {
         return (Palette){"#302029", "#F8DCE4", "#D5A5B6", "#B88A9A", "#79505F", "#49303B",
-                         "#AD4267", "#FFFFFF", "#79505F", "#392630", "#35252D",
-                         24, 8, 14, 13, 700};
+                         "#AD4267", "#FFFFFF", "#79505F", "#392630", "#35252D", 24,
+                         8,         14,        13,        700};
     }
     return (Palette){"#FBE8EC", "#773047", "#A65A72", "#C07A90", "#EDB2BE", "#FFF0E2",
-                     "#A33D60", "#FFFFFF", "#E98CA4", "#FFF8F6", "#F3DDE3",
-                     24, 8, 14, 13, 700};
+                     "#A33D60", "#FFFFFF", "#E98CA4", "#FFF8F6", "#F3DDE3", 24,
+                     8,         14,        13,        700};
 }
 
 gboolean panel_theme_brutal(void) { return ttime_prefs_brutal(); }
@@ -173,10 +174,9 @@ GtkWidget *panel_theme_banner(const char *filename, int max_width, int max_heigh
         return NULL;
     }
     /* Fit inside the box; never crop. */
-    const double scale =
-        ((double)max_width / (double)src_w) < ((double)max_height / (double)src_h)
-            ? ((double)max_width / (double)src_w)
-            : ((double)max_height / (double)src_h);
+    const double scale = ((double)max_width / (double)src_w) < ((double)max_height / (double)src_h)
+                             ? ((double)max_width / (double)src_w)
+                             : ((double)max_height / (double)src_h);
     const int scaled_w = (int)(src_w * scale + 0.5);
     const int scaled_h = (int)(src_h * scale + 0.5);
     GtkWidget *picture = make_banner(src, scaled_w, scaled_h, round_corners);
@@ -290,7 +290,8 @@ GtkWidget *panel_theme_banner_flex(const char *filename, gboolean round_corners)
     GdkPixbuf *used = src;
     if (src_w > max_w) {
         const int scaled_h = (int)((double)src_h * ((double)max_w / (double)src_w) + 0.5);
-        used = gdk_pixbuf_scale_simple(src, max_w, scaled_h > 0 ? scaled_h : 1, GDK_INTERP_BILINEAR);
+        used =
+            gdk_pixbuf_scale_simple(src, max_w, scaled_h > 0 ? scaled_h : 1, GDK_INTERP_BILINEAR);
         g_object_unref(src);
         if (!used) return NULL;
     }
@@ -353,7 +354,8 @@ static void apply_css(void) {
         "  border-radius: %dpx;"
         "}"
         ".ttime-sheet, .ttime-page, .ttime-page viewport { background-color: transparent; }"
-        "button.ttime-tab, button.ttime-close, button.ttime-cell, button.ttime-action, button.ttime-go {"
+        "button.ttime-tab, button.ttime-close, button.ttime-cell, button.ttime-action, "
+        "button.ttime-go {"
         "  border: none; box-shadow: none; outline: none;"
         "  padding: 0 8px; margin: 0; min-height: 0; min-width: 0;"
         "  background-image: none;"
@@ -442,12 +444,12 @@ static void apply_css(void) {
         "  border-radius: %dpx;"
         "  border: 1px solid %s;"
         "}",
-        p.paper, p.ink, p.window_radius, p.ink, p.cell_radius, p.tab_size, p.tab_weight, p.selection,
-        p.selected_ink, p.secondary, p.cell_radius, p.tile, p.ink, p.border, p.secondary, p.tab_weight,
-        ttime_prefs_brutal() ? "1.5px" : "0px", p.muted, p.ink, p.surface, p.banner_radius, p.tile, p.ink,
-        p.border, p.cell_radius, p.selection, p.selected_ink, p.selection, p.unavailable, p.muted, p.tile,
-        p.ink, p.border, p.cell_radius, p.selection, p.selected_ink, p.cell_radius, p.banner_radius,
-        p.border);
+        p.paper, p.ink, p.window_radius, p.ink, p.cell_radius, p.tab_size, p.tab_weight,
+        p.selection, p.selected_ink, p.secondary, p.cell_radius, p.tile, p.ink, p.border,
+        p.secondary, p.tab_weight, ttime_prefs_brutal() ? "1.5px" : "0px", p.muted, p.ink,
+        p.surface, p.banner_radius, p.tile, p.ink, p.border, p.cell_radius, p.selection,
+        p.selected_ink, p.selection, p.unavailable, p.muted, p.tile, p.ink, p.border, p.cell_radius,
+        p.selection, p.selected_ink, p.cell_radius, p.banner_radius, p.border);
     gtk_css_provider_load_from_string(provider, css);
     g_free(css);
 }
@@ -471,25 +473,28 @@ static void watch_appearance(void) {
     watching = TRUE;
     GSettingsSchemaSource *src = g_settings_schema_source_get_default();
     if (src) {
-        GSettingsSchema *schema = g_settings_schema_source_lookup(src, "org.gnome.desktop.interface", TRUE);
+        GSettingsSchema *schema =
+            g_settings_schema_source_lookup(src, "org.gnome.desktop.interface", TRUE);
         if (schema && g_settings_schema_has_key(schema, "color-scheme")) {
             GSettings *settings = g_settings_new("org.gnome.desktop.interface");
-            g_signal_connect(settings, "changed::color-scheme", G_CALLBACK(on_scheme_changed), NULL);
+            g_signal_connect(settings, "changed::color-scheme", G_CALLBACK(on_scheme_changed),
+                             NULL);
         }
         if (schema) g_settings_schema_unref(schema);
     }
     GtkSettings *gtk = gtk_settings_get_default();
     if (gtk) {
         g_signal_connect(gtk, "notify::gtk-theme-name", G_CALLBACK(on_gtk_theme), NULL);
-        g_signal_connect(gtk, "notify::gtk-application-prefer-dark-theme", G_CALLBACK(on_gtk_theme), NULL);
+        g_signal_connect(gtk, "notify::gtk-application-prefer-dark-theme", G_CALLBACK(on_gtk_theme),
+                         NULL);
     }
 }
 
 void panel_theme_ensure(void) {
     if (provider) return;
     provider = gtk_css_provider_new();
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
-                                               GTK_STYLE_PROVIDER_PRIORITY_USER);
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_USER);
     apply_css();
     watch_appearance();
 }

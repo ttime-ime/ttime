@@ -19,8 +19,8 @@ typedef struct {
 static struct {
     gboolean inited;
     GtkWidget *page;
-    GtkWidget *top_row;   /* art | compose, like macOS */
-    GtkWidget *compose;   /* preview + actions + hint */
+    GtkWidget *top_row; /* art | compose, like macOS */
+    GtkWidget *compose; /* preview + actions + hint */
     GtkWidget *banner;
     GtkWidget *preview;
     GtkWidget *hint;
@@ -344,7 +344,8 @@ static void place_banner(void) {
     }
     const gboolean brutal = panel_theme_brutal();
     /* Shares the row with the result, half and half. Height follows the picture. */
-    g.banner = panel_theme_banner_flex(brutal ? "stacker-art-brutal.png" : "stacker-art.png", !brutal);
+    g.banner =
+        panel_theme_banner_flex(brutal ? "stacker-art-brutal.png" : "stacker-art.png", !brutal);
     if (!g.banner) return;
     gtk_widget_set_valign(g.banner, GTK_ALIGN_START);
     gtk_box_prepend(GTK_BOX(g.top_row), g.banner);
@@ -361,8 +362,7 @@ static void retitle_sections(void) {
     const gboolean brutal = panel_theme_brutal();
     if (g.cons_label)
         gtk_label_set_text(GTK_LABEL(g.cons_label), brutal ? "CONSONANTS" : "Consonants");
-    if (g.vowel_label)
-        gtk_label_set_text(GTK_LABEL(g.vowel_label), brutal ? "VOWELS" : "Vowels");
+    if (g.vowel_label) gtk_label_set_text(GTK_LABEL(g.vowel_label), brutal ? "VOWELS" : "Vowels");
     if (g.mark_label) gtk_label_set_text(GTK_LABEL(g.mark_label), brutal ? "MARKS" : "Marks");
 }
 

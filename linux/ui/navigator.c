@@ -50,6 +50,8 @@ static struct {
     gboolean resizing;
     int resize_w0;
     int resize_h0;
+    double press_x; /* where the drag started, in the window's coordinates */
+    double press_y;
 } g;
 
 static void open_tab(NavTab tab) {
@@ -218,12 +220,23 @@ static void apply_window_size(int width, int height) {
     schedule_save_size();
 }
 
+/* Where the pointer is, in the window's own coordinates. The drag's offsets are in the
+ * grip's coordinates, and the grip moves with the corner being dragged: as the window
+ * grew, the offset shrank back, so the window followed the pointer only half way (and
+ * stuttered). The window's top-left stays put while its bottom-right corner is dragged,
+ * so its coordinates are a steady frame. */
+static gboolean pointer_in_window(GtkGesture *gesture, double *x, double *y) {
+    GdkEvent *event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture));
+    return event && gdk_event_get_position(event, x, y);
+}
+
 /* Manual corner drag: both width and height (compositor begin_resize was height-only
  * for us). Claims the sequence so the WindowHandle does not start a move. */
 static void on_grip_drag_begin(GtkGestureDrag *gesture, double x, double y, gpointer user_data) {
     (void)x;
     (void)y;
     (void)user_data;
+    if (!pointer_in_window(GTK_GESTURE(gesture), &g.press_x, &g.press_y)) return;
     g.resizing = TRUE;
     g.resize_w0 = gtk_widget_get_width(g.win);
     g.resize_h0 = gtk_widget_get_height(g.win);
@@ -234,10 +247,12 @@ static void on_grip_drag_begin(GtkGestureDrag *gesture, double x, double y, gpoi
 
 static void on_grip_drag_update(GtkGestureDrag *gesture, double offset_x, double offset_y,
                                 gpointer user_data) {
-    (void)gesture;
+    (void)offset_x;
+    (void)offset_y;
     (void)user_data;
-    if (!g.resizing) return;
-    apply_window_size(g.resize_w0 + (int)offset_x, g.resize_h0 + (int)offset_y);
+    double x = 0, y = 0;
+    if (!g.resizing || !pointer_in_window(GTK_GESTURE(gesture), &x, &y)) return;
+    apply_window_size(g.resize_w0 + (int)(x - g.press_x), g.resize_h0 + (int)(y - g.press_y));
 }
 
 static void on_grip_drag_end(GtkGestureDrag *gesture, double offset_x, double offset_y,

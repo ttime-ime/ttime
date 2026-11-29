@@ -70,7 +70,7 @@ struct Host {
     std::string pendingMessage;  // for the page, until it has loaded
     WPARAM generation = 0;       // of the latest lookup; older answers are dropped
     bool showedSomething = false;
-    std::string lastKey;   // headword for personal-lexicon saves
+    std::string lastKey;  // headword for personal-lexicon saves
     std::string lastTerm;
 
     // The tab on show. Symbols and Stacker are child windows that fill the navigator;
@@ -435,9 +435,10 @@ void PostToPage(const std::string &json) {
 }
 
 // Opens a link from the page in the browser: only Steinert's site.
+// Opens a link from the page in the browser: web links only (the dictionary's site, or a
+// link in your own note), never files or other applications' schemes.
 void OpenSite(const std::wstring &url) {
-    const std::wstring site = SiteUrl(std::string());
-    if (url.compare(0, site.size(), site) != 0) return;
+    if (url.rfind(L"https://", 0) != 0 && url.rfind(L"http://", 0) != 0) return;
     ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 

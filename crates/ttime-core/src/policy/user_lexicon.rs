@@ -155,7 +155,9 @@ impl UserLexicon {
             )
             .map_err(|e| e.to_string())?;
         let rows = stmt
-            .query_map(params![k], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+            .query_map(params![k], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
             .map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for r in rows {
@@ -207,9 +209,7 @@ impl UserLexicon {
         {
             let mut stmt = self
                 .conn
-                .prepare(
-                    "SELECT key, term, markdown, updated_at FROM user_entries ORDER BY key",
-                )
+                .prepare("SELECT key, term, markdown, updated_at FROM user_entries ORDER BY key")
                 .map_err(|e| e.to_string())?;
             let rows = stmt
                 .query_map([], |row| {
