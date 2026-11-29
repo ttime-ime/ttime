@@ -30,19 +30,19 @@ int ContentPad(int dpi) { return ttime_panel::ContentInset(dpi); }
 constexpr UINT kMsgHide = WM_USER + 70;
 
 ttime_panel::ImageBits g_stackerArt;
-bool g_stackerArtTried = false;
+int g_stackerArtStyle = -1;  // 0 bubblegum, 1 brutal
 
 void EnsureStackerArt() {
-    if (g_stackerArtTried) return;
-    g_stackerArtTried = true;
+    const int style = ttime_panel::IsBrutalStyle() ? 1 : 0;
+    if (g_stackerArtStyle == style) return;
+    g_stackerArtStyle = style;
+    g_stackerArt = ttime_panel::ImageBits{};
     const std::wstring dir = ttime_panel::FindAssetsDir();
     if (dir.empty()) return;
-    if (ttime_panel::IsBrutalStyle()) {
-        if (!ttime_panel::LoadImageFile(dir + L"\\stacker-art-brutal.png", &g_stackerArt))
-            ttime_panel::LoadImageFile(dir + L"\\stacker-art-brutal.webp", &g_stackerArt);
-    } else {
-        ttime_panel::LoadImageFile(dir + L"\\stacker-art.webp", &g_stackerArt);
-    }
+    // PNG first: WIC has no WebP decoder on a stock Windows 10.
+    const wchar_t *stem = style ? L"\\stacker-art-brutal" : L"\\stacker-art";
+    if (!ttime_panel::LoadImageFile(dir + stem + L".png", &g_stackerArt))
+        ttime_panel::LoadImageFile(dir + stem + L".webp", &g_stackerArt);
 }
 
 struct Preset {
@@ -353,7 +353,7 @@ void StackerPanel::Place() {
 
 void StackerPanel::Show() {
     EnsureWindow();
-    g_stackerArtTried = false;
+    g_stackerArtStyle = -1;
     g_stackerArt = {};
     EnsureStackerArt();
     LoadAlphabet();
@@ -682,19 +682,12 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                   DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS);
         DeleteObject(hintF);
 
-        HPEN borderPen = CreatePen(PS_SOLID, th.brutal ? 1 : 2, th.panelBorder.Ref());
-        HGDIOBJ oldP = SelectObject(hdc, borderPen);
-        HGDIOBJ oldB = SelectObject(hdc, GetStockObject(NULL_BRUSH));
-        Rectangle(hdc, 0, 0, rc.right, rc.bottom);
-        SelectObject(hdc, oldB);
-        SelectObject(hdc, oldP);
-        DeleteObject(borderPen);
-
         DeleteObject(glyphFont);
         DeleteObject(smallGlyph);
         DeleteObject(capFont);
         SelectObject(hdc, old);
         DeleteObject(uiFont);
+        ttime_panel::PaintPanelBorder(hdc, rc, self->dpi_);
         EndPaint(hwnd, &ps);
         return 0;
     }

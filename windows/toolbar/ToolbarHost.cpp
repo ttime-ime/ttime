@@ -1,5 +1,6 @@
 #include "ToolbarHost.h"
 
+#include "PanelChrome.h"
 #include "Settings.h"
 #include "ToolbarIpc.h"
 
@@ -322,25 +323,11 @@ void BlendPng(uint8_t *dst, int dstW, int dstH, const PngBits &png, int dstX, in
     }
 }
 
-HFONT MakeUiFont(int px, bool bold) {
-    // Grayscale AA only — ClearType fringes become rainbow junk on layered windows.
-    return CreateFontW(px, 0, 0, 0, bold ? FW_SEMIBOLD : FW_NORMAL, FALSE, FALSE, FALSE,
-                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                       ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-}
-
-HFONT MakeTibetanFont(int px) {
-    static const wchar_t *kFaces[] = {L"Microsoft Himalaya", L"Noto Serif Tibetan",
-                                      L"Noto Sans Tibetan", L"Tibetan Machine Uni"};
-    for (const wchar_t *face : kFaces) {
-        HFONT f = CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-                              DEFAULT_PITCH | FF_DONTCARE, face);
-        if (!f) continue;
-        return f;
-    }
-    return MakeUiFont(px, false);
-}
+// Same faces as the panels (Nunito / Noto Serif Tibetan, bundled in assets\fonts), so the
+// toolbar matches them. Grayscale AA is requested there: ClearType fringes become rainbow
+// junk on layered windows.
+HFONT MakeUiFont(int px, bool bold) { return ttime_panel::MakeUiFont(px, bold); }
+HFONT MakeTibetanFont(int px) { return ttime_panel::MakeTibetanFont(px); }
 
 HFONT MakeIconFont(int px) {
     return CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,

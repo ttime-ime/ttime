@@ -38,7 +38,10 @@ void SaveOrigin(int x, int y);
 
 void PlaceWindow(HWND hwnd, int w, int h);
 void SaveWindowOrigin(HWND hwnd);
+// Clips the window to the style's panel radius; call again after every resize.
 void ApplyRoundedCorners(HWND hwnd);
+// Rounded outline in the style's panelBorder colour; call last in WM_PAINT.
+void PaintPanelBorder(HDC hdc, const RECT &client, int dpi);
 
 // --- Theme (macOS Theme.swift tokens) ----------------------------------------
 

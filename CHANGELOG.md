@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Windows panels and toolbar look like macOS again (fixes after the style harmonisation):
+  - The MSI now installs the panel art, the Nunito and Noto Serif Tibetan fonts and their
+    licences; before, only the toolbar logos shipped, so the panels fell back to default
+    fonts and had no banners. The MSI build fails if they are missing from the payload.
+  - Font fallbacks work: GDI substitutes silently for a missing face, so each maker now
+    checks that the face exists (Nunito → Segoe UI; Didot → Georgia; Noto Serif Tibetan →
+    Microsoft Himalaya → …). The toolbar uses the same fonts as the panels.
+  - Tabs, tiles and chips get their full 1px border (it used to show only at the corners).
+  - Panels use the style's own corner radius (24 / 18) and Symbols draws the same panel
+    border as the Stacker; the Dictionary re-rounds when resized.
+  - The Dictionary page gets Nunito embedded in its CSS (Bubblegum), instead of Segoe UI.
+  - Bubblegum Symbols and Stacker art also ship as PNG (Windows 10 cannot decode WebP), and
+    the art reloads when you switch style.
+  - Repainting is faster: rounded-cell shapes are computed once and reused.
 - Windows Symbols, Stacker, and Dictionary share one navigator (macOS-style): the same
   tab header, width, and remembered position (`NavigatorX` / `NavigatorY`). Toolbar
   buttons and shortcuts still open each tab; switching tabs (or Tab in Symbols/Stacker)

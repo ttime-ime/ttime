@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
+#include <vector>
 
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "windowscodecs.lib")
@@ -41,6 +43,43 @@ const wchar_t *HeightKey(PanelTab tab) {
 }
 
 bool g_fontsLoaded = false;
+
+int CALLBACK FoundFace(const LOGFONTW *, const TEXTMETRICW *, DWORD, LPARAM param) {
+    *reinterpret_cast<bool *>(param) = true;
+    return 0;  // one match is enough
+}
+
+// CreateFontW never fails for a missing face (GDI substitutes another font), so a
+// fallback chain has to ask whether the face exists first. Private fonts loaded by
+// EnsurePanelFonts are enumerated too.
+bool FaceInstalled(const wchar_t *face) {
+    HDC dc = GetDC(nullptr);
+    if (!dc) return false;
+    LOGFONTW lf = {};
+    lf.lfCharSet = DEFAULT_CHARSET;
+    wcsncpy_s(lf.lfFaceName, face, _TRUNCATE);
+    bool found = false;
+    EnumFontFamiliesExW(dc, &lf, FoundFace, reinterpret_cast<LPARAM>(&found), 0);
+    ReleaseDC(nullptr, dc);
+    return found;
+}
+
+// Cached per face. Callers run EnsurePanelFonts first, so bundled faces are already added.
+bool FaceAvailable(const wchar_t *face) {
+    static std::map<std::wstring, bool> cache;
+    auto it = cache.find(face);
+    if (it != cache.end()) return it->second;
+    const bool ok = FaceInstalled(face);
+    cache[face] = ok;
+    return ok;
+}
+
+HFONT MakeFace(int px, int weight, const wchar_t *face, int family) {
+    // Positive height (cell height), as before: the panel layouts are tuned to it.
+    return CreateFontW(px, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                       DEFAULT_PITCH | family, face);
+}
 
 }  // namespace
 
@@ -155,41 +194,30 @@ void EnsurePanelFonts() {
 
 HFONT MakeUiFont(int px, bool bold) {
     EnsurePanelFonts();
-    if (!IsBrutalStyle()) {
-        HFONT nunito =
-            CreateFontW(px, 0, 0, 0, bold ? FW_BOLD : FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Nunito");
-        if (nunito) return nunito;
-    }
-    return CreateFontW(px, 0, 0, 0, bold ? FW_BOLD : FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                       ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    const int weight = bold ? FW_BOLD : FW_SEMIBOLD;
+    if (!IsBrutalStyle() && FaceAvailable(L"Nunito")) return MakeFace(px, weight, L"Nunito", FF_SWISS);
+    return MakeFace(px, weight, L"Segoe UI", FF_SWISS);
 }
 
 HFONT MakeSerifFont(int px, bool bold) {
-    HFONT f = CreateFontW(px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE,
-                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                          ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_ROMAN, L"Didot");
-    if (!f) {
-        f = CreateFontW(px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE,
-                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_ROMAN, L"Georgia");
+    const int weight = bold ? FW_BOLD : FW_NORMAL;
+    // Didot ships with macOS only; Windows gets Georgia (or whatever serif GDI maps to).
+    static const wchar_t *kFaces[] = {L"Didot", L"Georgia", L"Times New Roman"};
+    for (const wchar_t *face : kFaces) {
+        if (FaceAvailable(face)) return MakeFace(px, weight, face, FF_ROMAN);
     }
-    return f;
+    return MakeFace(px, weight, L"Georgia", FF_ROMAN);
 }
 
 HFONT MakeTibetanFont(int px) {
     EnsurePanelFonts();
+    // Same order the toolbar uses: the bundled face first, then what Windows ships.
     static const wchar_t *kFaces[] = {L"Noto Serif Tibetan", L"Microsoft Himalaya",
                                       L"Noto Sans Tibetan", L"Tibetan Machine Uni"};
     for (const wchar_t *face : kFaces) {
-        HFONT f = CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-                              DEFAULT_PITCH | FF_DONTCARE, face);
-        if (f) return f;
+        if (FaceAvailable(face)) return MakeFace(px, FW_NORMAL, face, FF_DONTCARE);
     }
-    return MakeUiFont(px, false);
+    return MakeFace(px, FW_NORMAL, L"Microsoft Himalaya", FF_DONTCARE);
 }
 
 void FillRectColor(HDC hdc, const RECT &rc, Color c) {
@@ -199,7 +227,8 @@ void FillRectColor(HDC hdc, const RECT &rc, Color c) {
 }
 
 void FillRoundRectColor(HDC hdc, const RECT &rc, int radiusPx, Color fill, Color *border) {
-    // Prefer soft AA path (same look as macOS BubbleButton).
+    // Prefer soft AA path (same look as macOS BubbleButton). CurrentTheme() reads the
+    // registry, so hot paths call FillRoundRectSoft with a theme they already hold.
     FillRoundRectSoft(hdc, rc, radiusPx, fill, CurrentTheme().paper, border);
 }
 
@@ -219,12 +248,73 @@ double RoundedCoverage(double px, double py, double w, double h, double rad) {
     return std::clamp(signedDist + 0.5, 0.0, 1.0);
 }
 
+namespace {
+
+// Coverage of a rounded rectangle (and its 1px border ring), as 0..255. It depends only on
+// the size, radius and whether there is a border, and a panel draws dozens of identically
+// sized cells, so it is computed once per shape rather than per cell per paint.
+struct RoundMask {
+    std::vector<uint8_t> body;  // fill coverage
+    std::vector<uint8_t> ring;  // border coverage (empty without a border)
+};
+
+const RoundMask &MaskFor(int bw, int bh, int radiusPx, bool border) {
+    struct Key {
+        int w, h, r;
+        bool border;
+        bool operator<(const Key &o) const {
+            if (w != o.w) return w < o.w;
+            if (h != o.h) return h < o.h;
+            if (r != o.r) return r < o.r;
+            return border < o.border;
+        }
+    };
+    // Per thread: the text service runs panels on whichever thread the host application uses.
+    thread_local std::map<Key, RoundMask> cache;
+    const Key key{bw, bh, radiusPx, border};
+    auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
+    if (cache.size() > 48) cache.clear();  // sizes change while resizing; keep it bounded
+
+    const double rad = (std::max)(1, radiusPx);
+    const double innerRad = (std::max)(0.5, rad - 1.0);
+    RoundMask m;
+    m.body.resize(static_cast<size_t>(bw) * bh);
+    if (border) m.ring.resize(m.body.size());
+    for (int y = 0; y < bh; ++y) {
+        for (int x = 0; x < bw; ++x) {
+            const double cov = RoundedCoverage(x + 0.5, y + 0.5, bw, bh, rad);
+            double body = cov, ring = 0.0;
+            if (border) {
+                // The ring is the outer shape minus the same shape inset 1px on every side.
+                body = (bw > 2 && bh > 2)
+                           ? RoundedCoverage(x - 0.5, y - 0.5, bw - 2, bh - 2, innerRad)
+                           : 0.0;
+                body = (std::min)(body, cov);
+                ring = cov - body;
+            }
+            const size_t i = static_cast<size_t>(y) * bw + x;
+            m.body[i] = static_cast<uint8_t>(std::lround(body * 255.0));
+            if (border) m.ring[i] = static_cast<uint8_t>(std::lround(ring * 255.0));
+        }
+    }
+    return cache.emplace(key, std::move(m)).first->second;
+}
+
+inline uint8_t Mix(int fill, int bodyA, int border, int ringA, int paper) {
+    // body + ring can reach 256 after rounding each to a byte; keep the weights within 255.
+    const int paperA = (std::max)(0, 255 - bodyA - ringA);
+    const int v = (fill * bodyA + border * ringA + paper * paperA + 127) / 255;
+    return static_cast<uint8_t>((std::min)(v, 255));
+}
+
+}  // namespace
+
 void FillRoundRectSoft(HDC hdc, const RECT &rc, int radiusPx, Color fill, Color paper,
                        Color *border) {
     const int bw = rc.right - rc.left;
     const int bh = rc.bottom - rc.top;
     if (bw <= 0 || bh <= 0) return;
-    const double rad = (std::max)(1, radiusPx);
 
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -238,34 +328,16 @@ void FillRoundRectSoft(HDC hdc, const RECT &rc, int radiusPx, Color fill, Color 
     if (!dib || !bits) return;
     auto *p = static_cast<uint8_t *>(bits);
 
-    for (int y = 0; y < bh; ++y) {
-        for (int x = 0; x < bw; ++x) {
-            double cov = RoundedCoverage(x + 0.5, y + 0.5, bw, bh, rad);
-            if (border) {
-                // 1px ring: outer coverage minus inset.
-                const double inner =
-                    RoundedCoverage(x + 0.5, y + 0.5, bw, bh, (std::max)(0.5, rad - 1.0));
-                const double ring = std::clamp(cov - inner, 0.0, 1.0);
-                const double body = inner;
-                const double fr = fill.r * body + border->r * ring + paper.r * (1.0 - cov);
-                const double fg = fill.g * body + border->g * ring + paper.g * (1.0 - cov);
-                const double fb = fill.b * body + border->b * ring + paper.b * (1.0 - cov);
-                uint8_t *d = p + (y * bw + x) * 4;
-                d[0] = static_cast<uint8_t>(std::lround(fb));
-                d[1] = static_cast<uint8_t>(std::lround(fg));
-                d[2] = static_cast<uint8_t>(std::lround(fr));
-                d[3] = 255;
-            } else {
-                const double fr = fill.r * cov + paper.r * (1.0 - cov);
-                const double fg = fill.g * cov + paper.g * (1.0 - cov);
-                const double fb = fill.b * cov + paper.b * (1.0 - cov);
-                uint8_t *d = p + (y * bw + x) * 4;
-                d[0] = static_cast<uint8_t>(std::lround(fb));
-                d[1] = static_cast<uint8_t>(std::lround(fg));
-                d[2] = static_cast<uint8_t>(std::lround(fr));
-                d[3] = 255;
-            }
-        }
+    const RoundMask &m = MaskFor(bw, bh, radiusPx, border != nullptr);
+    const size_t n = static_cast<size_t>(bw) * bh;
+    for (size_t i = 0; i < n; ++i) {
+        const int b = m.body[i];
+        const int r = border ? m.ring[i] : 0;
+        uint8_t *d = p + i * 4;
+        d[0] = Mix(fill.b, b, border ? border->b : 0, r, paper.b);
+        d[1] = Mix(fill.g, b, border ? border->g : 0, r, paper.g);
+        d[2] = Mix(fill.r, b, border ? border->r : 0, r, paper.r);
+        d[3] = 255;
     }
     HDC mem = CreateCompatibleDC(hdc);
     HGDIOBJ old = SelectObject(mem, dib);
@@ -386,14 +458,40 @@ void SaveWindowOrigin(HWND hwnd) {
 
 void ApplyRoundedCorners(HWND hwnd) {
     if (!hwnd) return;
+    // The style's own radius (24 / 18, as on macOS) as a window region. DWM's built-in
+    // rounding is fixed at about 8px and absent on Windows 10, so it is switched off.
 #ifndef DWMWA_WINDOW_CORNER_PREFERENCE
 #define DWMWA_WINDOW_CORNER_PREFERENCE 33
 #endif
-#ifndef DWMWCP_ROUND
-#define DWMWCP_ROUND 2
+#ifndef DWMWCP_DONOTROUND
+#define DWMWCP_DONOTROUND 1
 #endif
-    DWORD pref = DWMWCP_ROUND;
+    DWORD pref = DWMWCP_DONOTROUND;
     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref, sizeof(pref));
+
+    RECT wr = {};
+    if (!GetWindowRect(hwnd, &wr)) return;
+    const int w = wr.right - wr.left;
+    const int h = wr.bottom - wr.top;
+    if (w <= 0 || h <= 0) return;
+    const int diameter = 2 * ScalePx(CurrentTheme().panelRadius, GetWindowDpiSafe(hwnd));
+    // The region is owned by the window once set.
+    HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, diameter, diameter);
+    if (rgn && !SetWindowRgn(hwnd, rgn, TRUE)) DeleteObject(rgn);
+}
+
+void PaintPanelBorder(HDC hdc, const RECT &client, int dpi) {
+    const Theme th = CurrentTheme();
+    // macOS: 1.5pt bubblegum, 1pt brutal.
+    const int width = (std::max)(1, ScalePx(th.brutal ? 1 : 2, dpi));
+    HPEN pen = CreatePen(PS_INSIDEFRAME, width, th.panelBorder.Ref());
+    HGDIOBJ oldPen = SelectObject(hdc, pen);
+    HGDIOBJ oldBrush = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+    const int diameter = 2 * ScalePx(th.panelRadius, dpi);
+    RoundRect(hdc, client.left, client.top, client.right, client.bottom, diameter, diameter);
+    SelectObject(hdc, oldBrush);
+    SelectObject(hdc, oldPen);
+    DeleteObject(pen);
 }
 
 void LayoutHeader(int clientW, int dpi, HeaderMetrics *out) {
@@ -463,7 +561,7 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
         } else {
             Color fill = on ? th.selection : th.surface;
             Color border = th.controlBorder;
-            FillRoundRectColor(hdc, m.tabRc[i], ScalePx(13, dpi), fill, on ? nullptr : &border);
+            FillRoundRectSoft(hdc, m.tabRc[i], ScalePx(13, dpi), fill, th.paper, on ? nullptr : &border);
             SetTextColor(hdc, on ? th.selectedInk.Ref() : th.ink.Ref());
             DrawTextW(hdc, TabTitle(TabFromIndex(i)), -1, &m.tabRc[i],
                       DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -474,7 +572,7 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
     SetTextColor(hdc, th.mutedText.Ref());
     if (!th.brutal) {
         Color border = th.controlBorder;
-        FillRoundRectColor(hdc, m.closeRc, ScalePx(8, dpi), th.surface, &border);
+        FillRoundRectSoft(hdc, m.closeRc, ScalePx(8, dpi), th.surface, th.paper, &border);
     }
     DrawTextW(hdc, L"\x2715", -1, &m.closeRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 

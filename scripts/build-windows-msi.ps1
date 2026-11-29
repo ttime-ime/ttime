@@ -18,7 +18,9 @@ $shell = (Get-Process -Id $PID).Path
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $payload = "build\windows\stage"
-$needed = @("TTimeTSF.dll", "TTimeTSF32.dll", "TTime.exe", "WebView2Loader.dll", "ttime.ico", "iast-lexicon.tsv")
+$needed = @("TTimeTSF.dll", "TTimeTSF32.dll", "TTime.exe", "WebView2Loader.dll", "ttime.ico", "iast-lexicon.tsv",
+    "assets\symbols-art.png", "assets\stacker-art.png", "assets\symbols-brutal.png",
+    "assets\stacker-art-brutal.png", "assets\fonts\Nunito-Regular.ttf", "assets\fonts\NotoSerifTibetan.ttf")
 if ($msiArch -eq "arm64") { $needed += @("TTimeTSFArm64.dll", "TTimeTSF64X.dll") }
 foreach ($f in $needed) {
     if (-not (Test-Path (Join-Path $payload $f))) {

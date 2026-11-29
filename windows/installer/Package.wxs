@@ -115,7 +115,9 @@
   <Fragment>
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="T-Time">
-        <Directory Id="ToolbarAssetsDir" Name="assets" />
+        <Directory Id="ToolbarAssetsDir" Name="assets">
+          <Directory Id="PanelFontsDir" Name="fonts" />
+        </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
@@ -176,6 +178,49 @@
         <File Id="toolbar_logo_brutal_dark_png"
               Source="$(var.TTimePayloadDir)\assets\toolbar-logo-brutal-dark.png"
               KeyPath="yes" />
+      </Component>
+      <!-- Panel art and fonts: PanelChrome::FindAssetsDir / EnsurePanelFonts read these. -->
+      <Component Id="Panel_symbols_art_png" Directory="ToolbarAssetsDir">
+        <File Id="panel_symbols_art_png" Source="$(var.TTimePayloadDir)\assets\symbols-art.png" KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_symbols_art_webp" Directory="ToolbarAssetsDir">
+        <File Id="panel_symbols_art_webp" Source="$(var.TTimePayloadDir)\assets\symbols-art.webp" KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_symbols_brutal_png" Directory="ToolbarAssetsDir">
+        <File Id="panel_symbols_brutal_png" Source="$(var.TTimePayloadDir)\assets\symbols-brutal.png" KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_stacker_art_png" Directory="ToolbarAssetsDir">
+        <File Id="panel_stacker_art_png" Source="$(var.TTimePayloadDir)\assets\stacker-art.png" KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_stacker_art_webp" Directory="ToolbarAssetsDir">
+        <File Id="panel_stacker_art_webp" Source="$(var.TTimePayloadDir)\assets\stacker-art.webp" KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_stacker_art_brutal_png" Directory="ToolbarAssetsDir">
+        <File Id="panel_stacker_art_brutal_png" Source="$(var.TTimePayloadDir)\assets\stacker-art-brutal.png" KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_stacker_art_brutal_webp" Directory="ToolbarAssetsDir">
+        <File Id="panel_stacker_art_brutal_webp" Source="$(var.TTimePayloadDir)\assets\stacker-art-brutal.webp" KeyPath="yes" />
+      </Component>
+      <Component Id="Font_Nunito_Regular_ttf" Directory="PanelFontsDir">
+        <File Id="font_Nunito_Regular_ttf" Source="$(var.TTimePayloadDir)\assets\fonts\Nunito-Regular.ttf" KeyPath="yes" />
+      </Component>
+      <Component Id="Font_Nunito_Medium_ttf" Directory="PanelFontsDir">
+        <File Id="font_Nunito_Medium_ttf" Source="$(var.TTimePayloadDir)\assets\fonts\Nunito-Medium.ttf" KeyPath="yes" />
+      </Component>
+      <Component Id="Font_Nunito_SemiBold_ttf" Directory="PanelFontsDir">
+        <File Id="font_Nunito_SemiBold_ttf" Source="$(var.TTimePayloadDir)\assets\fonts\Nunito-SemiBold.ttf" KeyPath="yes" />
+      </Component>
+      <Component Id="Font_Nunito_Bold_ttf" Directory="PanelFontsDir">
+        <File Id="font_Nunito_Bold_ttf" Source="$(var.TTimePayloadDir)\assets\fonts\Nunito-Bold.ttf" KeyPath="yes" />
+      </Component>
+      <Component Id="Font_NotoSerifTibetan_ttf" Directory="PanelFontsDir">
+        <File Id="font_NotoSerifTibetan_ttf" Source="$(var.TTimePayloadDir)\assets\fonts\NotoSerifTibetan.ttf" KeyPath="yes" />
+      </Component>
+      <Component Id="Font_OFL_Nunito_txt" Directory="PanelFontsDir">
+        <File Id="font_OFL_Nunito_txt" Source="$(var.TTimePayloadDir)\assets\fonts\OFL-Nunito.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="Font_OFL_NotoSerifTibetan_txt" Directory="PanelFontsDir">
+        <File Id="font_OFL_NotoSerifTibetan_txt" Source="$(var.TTimePayloadDir)\assets\fonts\OFL-NotoSerifTibetan.txt" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>

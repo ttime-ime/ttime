@@ -17,18 +17,19 @@ constexpr int kCols = 7;
 constexpr UINT kMsgHide = WM_USER + 60;
 
 ttime_panel::ImageBits g_banner;
-bool g_bannerTried = false;
+int g_bannerStyle = -1;  // 0 bubblegum, 1 brutal; reloaded when the style changes
 
 void EnsureBanner() {
-    if (g_bannerTried) return;
-    g_bannerTried = true;
+    const int style = ttime_panel::IsBrutalStyle() ? 1 : 0;
+    if (g_bannerStyle == style) return;
+    g_bannerStyle = style;
+    g_banner = ttime_panel::ImageBits{};
     const std::wstring dir = ttime_panel::FindAssetsDir();
     if (dir.empty()) return;
-    if (ttime_panel::IsBrutalStyle()) {
-        ttime_panel::LoadImageFile(dir + L"\\symbols-brutal.png", &g_banner);
-    } else {
-        ttime_panel::LoadImageFile(dir + L"\\symbols-art.webp", &g_banner);
-    }
+    // PNG first: WIC has no WebP decoder on a stock Windows 10.
+    const wchar_t *stem = style ? L"\\symbols-brutal" : L"\\symbols-art";
+    if (!ttime_panel::LoadImageFile(dir + stem + L".png", &g_banner))
+        ttime_panel::LoadImageFile(dir + stem + L".webp", &g_banner);
 }
 
 std::wstring CategoryUpper(const std::wstring &s) {
@@ -230,7 +231,7 @@ void SymbolsPanel::Place() {
 
 void SymbolsPanel::Show() {
     EnsureWindow();
-    g_bannerTried = false;
+    g_bannerStyle = -1;
     g_banner = {};
     EnsureBanner();
     ttime_panel::EnsurePanelFonts();
@@ -410,6 +411,7 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         DeleteObject(glyphFont);
         DeleteObject(capFont);
 
+        ttime_panel::PaintPanelBorder(hdc, rc, self->dpi_);
         EndPaint(hwnd, &ps);
         return 0;
     }

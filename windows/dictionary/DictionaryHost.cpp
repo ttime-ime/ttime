@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -220,10 +221,56 @@ bool SystemIsDark() {
     return ok == ERROR_SUCCESS && type == REG_DWORD && value == 0;
 }
 
+// Nunito as data: URIs. The fonts PanelChrome loads are private to this process, and the
+// WebView2 renderer is another one, so the page's `font-family:Nunito` would otherwise fall
+// through to Segoe UI.
+const std::wstring &NunitoFontFaceCss() {
+    static std::wstring css;
+    static bool built = false;
+    if (built) return css;
+    built = true;
+    const std::wstring dir = ttime_panel::FindAssetsDir();
+    if (dir.empty()) return css;
+    static const char kB64[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    struct Face {
+        const wchar_t *file;
+        int weight;
+    };
+    for (const Face &f : {Face{L"Nunito-Regular.ttf", 400}, Face{L"Nunito-SemiBold.ttf", 600},
+                          Face{L"Nunito-Bold.ttf", 700}}) {
+        HANDLE h = CreateFileW((dir + L"\\fonts\\" + f.file).c_str(), GENERIC_READ,
+                               FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                               nullptr);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        std::string bytes;
+        char buf[8192];
+        DWORD got = 0;
+        while (ReadFile(h, buf, sizeof(buf), &got, nullptr) && got > 0) bytes.append(buf, got);
+        CloseHandle(h);
+        if (bytes.empty()) continue;
+        std::wstring b64;
+        b64.reserve(bytes.size() * 4 / 3 + 4);
+        for (size_t i = 0; i < bytes.size(); i += 3) {
+            const uint32_t n = (static_cast<uint8_t>(bytes[i]) << 16) |
+                               (i + 1 < bytes.size() ? static_cast<uint8_t>(bytes[i + 1]) << 8 : 0) |
+                               (i + 2 < bytes.size() ? static_cast<uint8_t>(bytes[i + 2]) : 0);
+            b64.push_back(kB64[(n >> 18) & 63]);
+            b64.push_back(kB64[(n >> 12) & 63]);
+            b64.push_back(i + 1 < bytes.size() ? kB64[(n >> 6) & 63] : L'=');
+            b64.push_back(i + 2 < bytes.size() ? kB64[n & 63] : L'=');
+        }
+        css += L"@font-face{font-family:Nunito;font-weight:" + std::to_wstring(f.weight) +
+               L";src:url(data:font/ttf;base64," + b64 + L") format('truetype')}";
+    }
+    return css;
+}
+
 void InjectTheme() {
     if (!g.webview) return;
     const bool dark = SystemIsDark();
-    std::wstring css = ThemeCss(g.brutal, dark);
+    std::wstring css = g.brutal ? std::wstring() : NunitoFontFaceCss();
+    css += ThemeCss(g.brutal, dark);
     // Escape for embedding in a JS string (css has no backslashes or quotes in our constants).
     std::wstring js =
         L"(function(){var id='ttime-dict-theme';var el=document.getElementById(id);"
@@ -602,6 +649,7 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case WM_SIZE:
         LayoutChildren();
+        ttime_panel::ApplyRoundedCorners(hwnd);
         return 0;
     case WM_TIMER:
         if (wParam == kIdleTimerId) {
