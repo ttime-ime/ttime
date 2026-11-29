@@ -1,4 +1,4 @@
-/* Bubblegum and brutalist colours for the Symbols, Stacker and Dictionary
+/* Bubblegum, brutalist and GreenTea colours for the Symbols, Stacker and Dictionary
  * window. The names and the colours are the ones in macOS Theme.swift.
  * The toolbar has its own painting; this file is only the panels. */
 #ifndef TTIME_PANEL_THEME_H
@@ -16,6 +16,7 @@ void panel_theme_restyle(void);
 void panel_theme_watch_prefs(void);
 
 gboolean panel_theme_brutal(void);
+gboolean panel_theme_greentea(void);
 gboolean panel_theme_dark(void);
 
 /* Paper colour as #RRGGBB, for the dictionary page background. */

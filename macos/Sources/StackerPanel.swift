@@ -115,6 +115,7 @@ final class BubbleButton: NSButton {
         switch look {
         case .heading:
             if t.bubblegum { layer?.cornerRadius = 13 }
+            if t.greenTea { layer?.cornerRadius = t.actionRadius }
         case .tile: layer?.cornerRadius = t.tileRadius
         case .soft:
             if isCell {
@@ -175,7 +176,7 @@ final class BubbleButton: NSButton {
         if TibetanFont.contains(glyph) {
             font = TibetanFont.font(glyphSize)
         } else if caption.isEmpty {
-            font = t.bubblegum ? BubblegumFonts.ui(glyphSize, weight: .bold) : t.serif(glyphSize)
+            font = t.displayFont(glyphSize)
         } else {
             font = GlyphCaptionLayout.tibetan(glyphSize)
         }
@@ -270,6 +271,13 @@ final class BubbleButton: NSButton {
                 layer?.backgroundColor = NSColor.clear.cgColor
                 layer?.borderWidth = 0
                 labelFont = t.serif(16)
+            } else if t.greenTea {
+                // A segment of the tab control: green when selected, quiet otherwise.
+                ink = filled ? t.selectedInk : t.secondaryText
+                layer?.cornerRadius = t.actionRadius
+                layer?.backgroundColor = filled ? resolved(t.selection) : NSColor.clear.cgColor
+                layer?.borderWidth = 0
+                labelFont = NSFont.systemFont(ofSize: 13, weight: filled ? .semibold : .medium)
             } else {
                 // Confectionery tab pills: raspberry selected, cream inactive.
                 ink = filled ? t.selectedInk : t.ink
@@ -381,7 +389,7 @@ final class BubbleButton: NSButton {
         } else if let labelFont {
             font = labelFont
         } else if look == .tile && caption.isEmpty {
-            font = t.bubblegum ? BubblegumFonts.ui(glyphSize, weight: .bold) : t.serif(glyphSize)
+            font = t.displayFont(glyphSize)
         } else if t.bubblegum {
             font = BubblegumFonts.ui(glyphSize, weight: caption.isEmpty || inlineCaption ? .semibold : .medium)
         } else {
@@ -665,6 +673,17 @@ final class StackerPanel: NSObject, NavigatorPage {
             art.layer?.cornerRadius = Theme.current.artRadius
             art.layer?.masksToBounds = true
             art.setAccessibilityLabel("A stencil of a Tibetan vessel on weathered concrete panels")
+        } else if Theme.current.greenTea {
+            // The picture carries its own slogan ("Life, elevated.").
+            if let url = Bundle.main.url(forResource: "stacker-art-greentea", withExtension: "png") {
+                art.image = NSImage(contentsOf: url)
+            }
+            art.imageScaling = .scaleProportionallyUpOrDown
+            art.wantsLayer = true
+            art.layer?.cornerRadius = Theme.current.artRadius
+            art.layer?.masksToBounds = true
+            art.setAccessibilityLabel(
+                "Life, elevated. Seven people relaxing, working and shopping on green hexagonal pillars")
         } else if let url = Bundle.main.url(forResource: "stacker-art", withExtension: "webp") {
             art.image = NSImage(contentsOf: url)
             art.imageScaling = .scaleProportionallyUpOrDown
@@ -945,7 +964,7 @@ final class StackerPanel: NSObject, NavigatorPage {
             hintLabel.stringValue = "Type a letter · Space adds · Return inserts · Esc closes"
         }
 
-        let actionSize: CGFloat = meta.usesComposeLayout ? (meta.bubblegum ? 12 : 10) : 13
+        let actionSize: CGFloat = meta.usesComposeLayout ? (meta.bubblegum ? 12 : (meta.greenTea ? 11 : 10)) : 13
         insertButton = BubbleButton(
             glyph: "Insert  ⏎", glyphSize: actionSize, tip: "Put it in the document (Return)", label: "Insert"
         ) { [weak self] in

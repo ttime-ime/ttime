@@ -35,13 +35,16 @@ fi
 
 # Same artwork as macOS/Windows. The engine also looks next to its own binary.
 for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.png \
-           symbols-art.png symbols-brutal.png stacker-art.png stacker-art-brutal.png; do
+           symbols-art.png symbols-brutal.png stacker-art.png stacker-art-brutal.png \
+           toolbar-logo-greentea.png toolbar-logo-greentea-dark.png symbols-greentea.png stacker-art-greentea.png; do
   if [ -f "build/linux/$logo" ]; then
     install -m 644 "build/linux/$logo" "$SHARE/$logo"
   elif [ -f "macos/Resources/$logo" ]; then
     install -m 644 "macos/Resources/$logo" "$SHARE/$logo"
   elif [ -f "windows/panel/assets/$logo" ]; then
     install -m 644 "windows/panel/assets/$logo" "$SHARE/$logo"
+  elif [ -f "windows/toolbar/assets/$logo" ]; then
+    install -m 644 "windows/toolbar/assets/$logo" "$SHARE/$logo"
   fi
 done
 

@@ -120,22 +120,34 @@ void ttime_prefs_set_precomposed(bool on) {
     g_key_file_unref(kf);
 }
 
-bool ttime_prefs_brutal(void) {
+int ttime_prefs_style(void) {
     GKeyFile *kf = load_keyfile();
     char *style = g_key_file_get_string(kf, "ui", "style", NULL);
     g_key_file_unref(kf);
-    const bool brutal = style && (g_ascii_strcasecmp(style, "brutal") == 0 ||
-                                  g_ascii_strcasecmp(style, "brutalist") == 0);
+    int result = 0;
+    if (style &&
+        (g_ascii_strcasecmp(style, "brutal") == 0 || g_ascii_strcasecmp(style, "brutalist") == 0))
+        result = 1;
+    else if (style && (g_ascii_strcasecmp(style, "greentea") == 0 ||
+                       g_ascii_strcasecmp(style, "green") == 0))
+        result = 2;
     g_free(style);
-    return brutal;
+    return result;
 }
 
-void ttime_prefs_set_brutal(bool brutal) {
+bool ttime_prefs_brutal(void) { return ttime_prefs_style() == 1; }
+
+bool ttime_prefs_greentea(void) { return ttime_prefs_style() == 2; }
+
+void ttime_prefs_set_style(int style) {
     GKeyFile *kf = load_keyfile();
-    g_key_file_set_string(kf, "ui", "style", brutal ? "brutal" : "bubblegum");
+    g_key_file_set_string(kf, "ui", "style",
+                          style == 1 ? "brutal" : (style == 2 ? "greentea" : "bubblegum"));
     save_keyfile(kf);
     g_key_file_unref(kf);
 }
+
+void ttime_prefs_set_brutal(bool brutal) { ttime_prefs_set_style(brutal ? 1 : 0); }
 
 void ttime_prefs_set_show_toolbar(bool on) {
     GKeyFile *kf = load_keyfile();
@@ -301,7 +313,8 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
         return true;
     }
     if (strcmp(name, "style") == 0) {
-        *out_owned = g_strdup(ttime_prefs_brutal() ? "brutal" : "bubblegum");
+        const int style = ttime_prefs_style();
+        *out_owned = g_strdup(style == 1 ? "brutal" : (style == 2 ? "greentea" : "bubblegum"));
         return true;
     }
     if (strcmp(name, "accents") == 0) {
@@ -347,6 +360,10 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         if (g_ascii_strcasecmp(value, "brutal") == 0 ||
             g_ascii_strcasecmp(value, "brutalist") == 0) {
             ttime_prefs_set_brutal(true);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "greentea") == 0 || g_ascii_strcasecmp(value, "green") == 0) {
+            ttime_prefs_set_style(2);
             return true;
         }
         if (g_ascii_strcasecmp(value, "bubblegum") == 0 || g_ascii_strcasecmp(value, "pink") == 0) {

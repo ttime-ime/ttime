@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+- macOS: a third style, **GreenTea** (white and green), chosen in Settings. It is a
+  polished corporate product: white surfaces, soft-mint tiles, one institutional green
+  sampled from the T-TIME™ logo (#006341) for selection, the system face throughout, and
+  a separate dark palette. It has its own toolbar (the teacup tile and wordmark, a
+  green segmented mode switch), panel header and tab control, Stacker and Symbols
+  pictures, and Dictionary styles for T-Time's own
+  pages and the website view. The converter in T-Time Tools follows it too.
+  - The Stacker ("Life, elevated.") and Symbols ("Express yourself.") pictures carry
+    their slogans in the artwork.
+  - The logo assets are generated from `visual_design/logos/logo-consumer.svg` by
+    `scripts/export-greentea-assets.sh`.
+  - The macOS installer offers GreenTea as a third look (its menu-bar icon,
+    `icon-greentea.tiff`, is installed with it; changing the look later in Settings does
+    not change the menu-bar icon, for any look).
+  - GreenTea is also on Windows and Linux: Settings choice, toolbar, panel palette and
+    metrics, the logo in the panel header, the Stacker and Symbols pictures, and the
+    Dictionary page (on Windows, the website view too). These ports were written without
+    a Windows or Linux machine and have only been through CI's format checks; check them
+    on each platform before release.
+- New Bubblegum Symbols illustration. The Symbols pictures of all three looks are now
+  3:1 and are shown whole, scaled to the panel width and never cropped (Brutalist and
+  GreenTea used to be cropped to a fixed height). The Brutalist Stacker and Symbols
+  pictures are shrunk to about the size of the GreenTea ones.
+- About now has an illustration for every look and shows the version, the project
+  website (https://ttime-ime.github.io/site/), the source link and how to uninstall, on
+  macOS, Windows and Linux Settings. The explanatory notes under each setting are gone,
+  except the Dictionary's, which now says Steinert's dictionary is read through its API
+  and that the website view shows his website.
+- macOS Settings is two columns: the settings on the left, which scroll on their own,
+  and an About column on the right (version, platform, source, licences and
+  acknowledgements). In GreenTea the About
+  column carries the T-TIME wordmark, an illustration and the product's marketing copy;
+  Bubblegum and Brutalist show their logo and the facts. The window is resizable
+  (940 × 760 at first, remembered afterwards); narrower than 760 points the About
+  column moves to an "About T-Time…" window of its own.
 - The navigator's width follows the window on macOS and Windows too, as on Linux: drag
   the grip (macOS) or an edge (Windows) and Symbols adds or drops columns, its banner
   scales (never more than 40% of the height), and the Stacker re-flows. The width is

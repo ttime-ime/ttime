@@ -103,6 +103,7 @@ PanelTab TabFromIndex(int index) {
 }
 
 bool IsBrutalStyle() { return ttime_settings::Style() == ttime_settings::kStyleBrutal; }
+bool IsGreenTeaStyle() { return ttime_settings::Style() == ttime_settings::kStyleGreenTea; }
 
 bool SystemDark() {
     DWORD appsLight = 1;
@@ -132,7 +133,28 @@ Theme CurrentTheme() {
     Theme t;
     t.brutal = IsBrutalStyle();
     t.dark = SystemDark();
-    if (t.brutal) {
+    t.greentea = IsGreenTeaStyle();
+    if (t.greentea) {
+        // macOS Theme.greenTeaTheme: white surfaces, soft-mint tiles, one green (#006341).
+        t.paper = Pick(t.dark, 0xFFFFFF, 0x17221D);
+        t.ink = Pick(t.dark, 0x25352E, 0xEEF5F0);
+        t.secondaryText = Pick(t.dark, 0x52665C, 0xB6C9BE);
+        t.mutedText = Pick(t.dark, 0x718078, 0x92A79B);
+        t.controlBorder = Pick(t.dark, 0xCBDAD1, 0x41594C);
+        t.separator = Pick(t.dark, 0xD5E1D9, 0x394E42);
+        t.tile = Pick(t.dark, 0xF1F6F3, 0x202E27);
+        t.surface = Pick(t.dark, 0xFFFFFF, 0x202E27);
+        t.accent = Pick(t.dark, 0x57947E, 0x83C6A9);
+        t.selection = Hex(0x006341);
+        t.selectedInk = Hex(0xFFFFFF);
+        t.selectedCaption = Pick(t.dark, 0xDCEDE4, 0xD3EBDF);
+        t.panelBorder = Pick(t.dark, 0xD5E1D9, 0x394E42);
+        t.dimmedFill = Pick(t.dark, 0xE4ECE7, 0x1C2721);
+        t.unavailableFill = Pick(t.dark, 0xE9EEEB, 0x28352E);
+        t.glyphCaption = Pick(t.dark, 0x52665C, 0xB6C9BE);
+        t.panelRadius = 14;
+        t.cellRadius = 8;
+    } else if (t.brutal) {
         t.paper = Pick(t.dark, 0xFFFFFF, 0x0E0E0E);
         t.ink = Pick(t.dark, 0x0E0E0E, 0xF2F2F2);
         t.secondaryText = Pick(t.dark, 0x595959, 0xA3A3A3);
@@ -191,7 +213,7 @@ void EnsurePanelFonts() {
 HFONT MakeUiFont(int px, bool bold) {
     EnsurePanelFonts();
     const int weight = bold ? FW_BOLD : FW_SEMIBOLD;
-    if (!IsBrutalStyle() && FaceAvailable(L"Nunito"))
+    if (!IsBrutalStyle() && !IsGreenTeaStyle() && FaceAvailable(L"Nunito"))
         return MakeFace(px, weight, L"Nunito", FF_SWISS);
     return MakeFace(px, weight, L"Segoe UI", FF_SWISS);
 }
@@ -350,7 +372,6 @@ void FillRoundRectSoft(HDC hdc, const RECT &rc, int radiusPx, Color fill, Color 
 int BannerHeight(int imageW, int imageH, int drawW, int dpi, bool brutal) {
     if (imageW <= 0 || imageH <= 0 || drawW <= 0) return 0;
     // Box height only — callers must DrawImageContain into (drawW × this), never stretch.
-    if (brutal) return ScalePx(120, dpi);
     const int natural = (std::max)(1, drawW * imageH / imageW);
     const int cap = ScalePx(160, dpi);
     return (std::min)(natural, cap);
@@ -358,10 +379,13 @@ int BannerHeight(int imageW, int imageH, int drawW, int dpi, bool brutal) {
 
 int ContentInset(int dpi) { return ScalePx(22, dpi); }
 
-int HeaderHeight(int dpi) { return ScalePx(IsBrutalStyle() ? 44 : 42, dpi); }
+int HeaderHeight(int dpi) {
+    return ScalePx(IsBrutalStyle() ? 44 : (IsGreenTeaStyle() ? 40 : 42), dpi);
+}
 
 int NavigatorWidth(int dpi) {
     if (IsBrutalStyle()) return ScalePx(520, dpi);
+    if (IsGreenTeaStyle()) return ScalePx(524, dpi);
     return ScalePx(550, dpi);
 }
 
@@ -499,7 +523,7 @@ void ApplyRoundedCorners(HWND hwnd) {
 void PaintPanelBorder(HDC hdc, const RECT &client, int dpi) {
     const Theme th = CurrentTheme();
     // macOS: 1.5pt bubblegum, 1pt brutal.
-    const int width = (std::max)(1, ScalePx(th.brutal ? 1 : 2, dpi));
+    const int width = (std::max)(1, ScalePx(th.brutal || th.greentea ? 1 : 2, dpi));
     HPEN pen = CreatePen(PS_INSIDEFRAME, width, th.panelBorder.Ref());
     HGDIOBJ oldPen = SelectObject(hdc, pen);
     HGDIOBJ oldBrush = SelectObject(hdc, GetStockObject(NULL_BRUSH));
@@ -515,6 +539,7 @@ void LayoutHeader(int clientW, int dpi, HeaderMetrics *out) {
     *out = {};
     out->headerH = HeaderHeight(dpi);
     const bool brutal = IsBrutalStyle();
+    const bool greentea = IsGreenTeaStyle();
     const int pad = ContentInset(dpi);
     const int gap = ScalePx(brutal ? 14 : 8, dpi);
     const int pillH = ScalePx(32, dpi);
@@ -526,6 +551,10 @@ void LayoutHeader(int clientW, int dpi, HeaderMetrics *out) {
     if (brutal) {
         out->wordmarkRc = {x, 0, x + ScalePx(72, dpi), out->headerH};
         x = out->wordmarkRc.right + ScalePx(12, dpi);
+    } else if (greentea) {
+        // The logo (tile and wordmark, 3.18 : 1) at 22 logical pixels high, as on macOS.
+        out->wordmarkRc = {x, 0, x + ScalePx(70, dpi), out->headerH};
+        x = out->wordmarkRc.right + ScalePx(14, dpi);
     }
     for (int i = 0; i < kTabCount; ++i) {
         out->tabRc[i] = {x, top, x + pillW, top + pillH};
@@ -544,15 +573,36 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
     RECT headerRc = {0, 0, clientW, m.headerH};
     FillRectColor(hdc, headerRc, th.paper);
 
-    if (th.brutal) {
-        HFONT word = MakeSerifFont(ScalePx(22, dpi), false);
-        HGDIOBJ old = SelectObject(hdc, word);
-        SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, th.ink.Ref());
-        DrawTextW(hdc, L"T-Time", -1, &m.wordmarkRc,
-                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        SelectObject(hdc, old);
-        DeleteObject(word);
+    if (th.brutal || th.greentea) {
+        if (th.brutal) {
+            HFONT word = MakeSerifFont(ScalePx(22, dpi), false);
+            HGDIOBJ old = SelectObject(hdc, word);
+            SetBkMode(hdc, TRANSPARENT);
+            SetTextColor(hdc, th.ink.Ref());
+            DrawTextW(hdc, L"T-Time", -1, &m.wordmarkRc,
+                      DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            SelectObject(hdc, old);
+            DeleteObject(word);
+        } else {
+            // Loaded once per light/dark variant; the PNGs ship in assets\.
+            static ImageBits logo[2];
+            static bool tried[2] = {false, false};
+            const int v = th.dark ? 1 : 0;
+            if (!tried[v]) {
+                tried[v] = true;
+                const std::wstring dir = FindAssetsDir();
+                if (!dir.empty())
+                    LoadImageFile(dir + (v ? L"\\toolbar-logo-greentea-dark.png"
+                                           : L"\\toolbar-logo-greentea.png"),
+                                  &logo[v]);
+            }
+            if (logo[v].w > 0 && logo[v].h > 0) {
+                const int h = ScalePx(22, dpi);
+                const int w = (std::min)(static_cast<int>(m.wordmarkRc.right - m.wordmarkRc.left),
+                                         h * logo[v].w / logo[v].h);
+                DrawImage(hdc, logo[v], m.wordmarkRc.left, (m.headerH - h) / 2, w, h, &th.paper);
+            }
+        }
         // Vertical rule after wordmark.
         HPEN pen = CreatePen(PS_SOLID, 1, th.separator.Ref());
         HGDIOBJ oldPen = SelectObject(hdc, pen);
@@ -577,7 +627,7 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
         } else {
             Color fill = on ? th.selection : th.surface;
             Color border = th.controlBorder;
-            FillRoundRectSoft(hdc, m.tabRc[i], ScalePx(13, dpi), fill, th.paper,
+            FillRoundRectSoft(hdc, m.tabRc[i], ScalePx(th.greentea ? 8 : 13, dpi), fill, th.paper,
                               on ? nullptr : &border);
             SetTextColor(hdc, on ? th.selectedInk.Ref() : th.ink.Ref());
             DrawTextW(hdc, TabTitle(TabFromIndex(i)), -1, &m.tabRc[i],
@@ -589,7 +639,8 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
     SetTextColor(hdc, th.mutedText.Ref());
     if (!th.brutal) {
         Color border = th.controlBorder;
-        FillRoundRectSoft(hdc, m.closeRc, ScalePx(8, dpi), th.surface, th.paper, &border);
+        FillRoundRectSoft(hdc, m.closeRc, ScalePx(th.greentea ? 6 : 8, dpi), th.surface, th.paper,
+                          &border);
     }
     DrawTextW(hdc, L"\x2715", -1, &m.closeRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
@@ -740,7 +791,8 @@ bool LoadImageFile(const std::wstring &path, ImageBits *out) {
     return SUCCEEDED(hr);
 }
 
-void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int dstH) {
+void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int dstH,
+               const Color *over) {
     if (img.bgra.empty() || dstW <= 0 || dstH <= 0) return;
 
     // Never upscale past ~2× native — keeps pixelation from looking worse than the source.
@@ -794,6 +846,17 @@ void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int 
     HBITMAP dib = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
     if (SUCCEEDED(hr) && scaler && dib && bits) {
         scaler->CopyPixels(nullptr, dstW * 4, dstW * dstH * 4, static_cast<BYTE *>(bits));
+        if (over) {
+            // Straight alpha over a flat colour, so a transparent logo shows the paper.
+            auto *px = static_cast<uint8_t *>(bits);
+            for (int i = 0; i < dstW * dstH; ++i, px += 4) {
+                const int a = px[3];
+                px[0] = static_cast<uint8_t>((px[0] * a + over->b * (255 - a) + 127) / 255);
+                px[1] = static_cast<uint8_t>((px[1] * a + over->g * (255 - a) + 127) / 255);
+                px[2] = static_cast<uint8_t>((px[2] * a + over->r * (255 - a) + 127) / 255);
+                px[3] = 255;
+            }
+        }
         HDC mem = CreateCompatibleDC(hdc);
         HGDIOBJ old = SelectObject(mem, dib);
         BitBlt(hdc, dstX, dstY, dstW, dstH, mem, 0, 0, SRCCOPY);

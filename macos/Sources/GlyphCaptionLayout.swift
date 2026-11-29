@@ -51,10 +51,14 @@ enum GlyphCaptionLayout {
             ?? .systemFont(ofSize: size)
     }
 
-    /// Roman caption face for the active theme (Didot / Nunito).
+    /// Roman caption face for the active theme (Didot / Nunito / the system face).
     static func captionFont(_ size: CGFloat) -> NSFont {
-        if Theme.current.bubblegum {
+        let t = Theme.current
+        if t.bubblegum {
             return BubblegumFonts.ui(size, weight: .semibold)
+        }
+        if t.greenTea {
+            return NSFont.systemFont(ofSize: size, weight: .regular)
         }
         return didot(size)
     }

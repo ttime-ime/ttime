@@ -104,7 +104,10 @@ void LoadIntoUi() {
     SendMessageW(g.layout, CB_SETCURSEL, layoutSel, 0);
 
     SendMessageW(g.style, CB_SETCURSEL,
-                 ttime_settings::Style() == ttime_settings::kStyleBrutal ? 1 : 0, 0);
+                 ttime_settings::Style() == ttime_settings::kStyleBrutal
+                     ? 1
+                     : (ttime_settings::Style() == ttime_settings::kStyleGreenTea ? 2 : 0),
+                 0);
     SendMessageW(g.sanskrit, BM_SETCHECK,
                  ttime_settings::SanskritSuggestions() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.accents, BM_SETCHECK,
@@ -208,9 +211,12 @@ void SaveFromUi() {
         ttime_settings::SetLatinLayout(g.layouts[static_cast<size_t>(layoutSel - 1)].klid.c_str());
     }
 
-    ttime_settings::SetStyle(SendMessageW(g.style, CB_GETCURSEL, 0, 0) == 1
-                                 ? ttime_settings::kStyleBrutal
-                                 : ttime_settings::kStyleBubblegum);
+    {
+        const LRESULT sel = SendMessageW(g.style, CB_GETCURSEL, 0, 0);
+        ttime_settings::SetStyle(sel == 1   ? ttime_settings::kStyleBrutal
+                                 : sel == 2 ? ttime_settings::kStyleGreenTea
+                                            : ttime_settings::kStyleBubblegum);
+    }
     ttime_settings::SetSanskritSuggestions(SendMessageW(g.sanskrit, BM_GETCHECK, 0, 0) ==
                                            BST_CHECKED);
     ttime_settings::SetAccentPalette(SendMessageW(g.accents, BM_GETCHECK, 0, 0) == BST_CHECKED);
@@ -402,7 +408,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
 
     int contentH = 0;
     // Rough height: headings + rows + notes + buttons.
-    contentH = kPad * 2 + (kRow + kGap) * 29 + 80;
+    contentH = kPad * 2 + (kRow + kGap) * 30 + 80;
 
     HWND hwnd =
         CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT,
@@ -445,8 +451,8 @@ void ShowSettingsWindow(HINSTANCE instance) {
     SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
     SendMessageW(g.style, CB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
-    AddStatic(hwnd, inst, L"(Style applies to the floating toolbar; panels follow later.)", xLabel,
-              yNext(y), kWinW - 2 * kPad, kRow);
+    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
+    yNext(y);
 
     g.sanskrit = AddButton(hwnd, inst, L"Suggest Sanskrit (IAST) words in Latin mode", xLabel,
                            yNext(y), kWinW - 2 * kPad, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);
@@ -459,8 +465,9 @@ void ShowSettingsWindow(HINSTANCE instance) {
         AddButton(hwnd, inst, L"Show the dictionary website instead of T-Time\u2019s own pages",
                   xLabel, yNext(y), kWinW - 2 * kPad, kRow, IDC_DICT_WEBSITE, BS_AUTOCHECKBOX);
     AddStatic(hwnd, inst,
-              L"Steinert\u2019s dictionary when you open the tab; your entries and notes stay in "
-              L"%LOCALAPPDATA%\\T-Time. The website option hides the personal lexicon UI.",
+              L"Entries come from Christian Steinert\u2019s dictionary, read through its API "
+              L"(dictionary.christian-steinert.de). The website option shows his website itself "
+              L"and hides the personal lexicon.",
               xLabel, y, kWinW - 2 * kPad, kRow * 2);
     y += kRow * 2 + kGap;
 
@@ -468,11 +475,6 @@ void ShowSettingsWindow(HINSTANCE instance) {
     AddStatic(hwnd, inst, L"Updates", xLabel, yNext(y), 200, kRow);
     g.updBackground = AddButton(hwnd, inst, L"Install updates in the background", xLabel, yNext(y),
                                 kWinW - 2 * kPad, kRow, IDC_UPD_BACKGROUND, BS_AUTOCHECKBOX);
-    AddStatic(hwnd, inst,
-              L"Checked at startup and every 6 hours; a new version is installed without "
-              L"interrupting typing or restarting.",
-              xLabel, y, kWinW - 2 * kPad, kRow * 2);
-    y += kRow * 2 + kGap;
     g.updPre = AddButton(hwnd, inst, L"Include release candidates (pre-releases)", xLabel, yNext(y),
                          kWinW - 2 * kPad, kRow, IDC_UPD_PRE, BS_AUTOCHECKBOX);
     g.updCheck = AddButton(hwnd, inst, L"Check Now", xLabel, y, 110, kRow, IDC_UPD_CHECK);
@@ -495,13 +497,22 @@ void ShowSettingsWindow(HINSTANCE instance) {
     AddButton(hwnd, inst, L"Unregister…", xLabel + 190, y, 110, kRow, IDC_UNREG_TIP);
     yNext(y);
     g.tipStatus =
-        AddStatic(hwnd, inst, L"Needed after an MSIX install. The MSI registers automatically.",
-                  xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_TIP_STATUS);
+        AddStatic(hwnd, inst, L"", xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_TIP_STATUS);
 
-    std::wstring ver = L"T-Time ";
+    y += kGap;
+    AddStatic(hwnd, inst, L"About T-Time", xLabel, yNext(y), 200, kRow);
+    std::wstring ver = L"Version ";
     ver += TTIME_VERSION_W;
-    ver += L". Close apps using T-Time after changing typing prefs, or switch away and back.";
-    AddStatic(hwnd, inst, ver.c_str(), xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_VERSION);
+    AddStatic(hwnd, inst, ver.c_str(), xLabel, yNext(y), kWinW - 2 * kPad, kRow, IDC_VERSION);
+    AddStatic(hwnd, inst, L"Website: https://ttime-ime.github.io/site/", xLabel, yNext(y),
+              kWinW - 2 * kPad, kRow);
+    AddStatic(hwnd, inst, L"Source code: https://github.com/ttime-ime/ttime", xLabel, yNext(y),
+              kWinW - 2 * kPad, kRow);
+    AddStatic(hwnd, inst,
+              L"To uninstall, use Settings > Apps > Installed apps > T-Time (or run "
+              L"msiexec /x). Unregister the input method first if you used the MSIX.",
+              xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2);
+    y += kRow;
 
     y += kGap;
     AddButton(hwnd, inst, L"OK", kWinW - kPad - 90, y, 80, kRow + 4, IDC_OK);

@@ -2,7 +2,7 @@
 <!--
   Shared Dictionary tab page (Windows WebView2, macOS WKWebView, Linux WebKitGTK).
   The host serves this folder (with fonts/) and opens
-  dictionary.html?style=bubblegum|brutal&dark=0|1, then sends each lookup as:
+  dictionary.html?style=bubblegum|brutal|greentea&dark=0|1, then sends each lookup as:
 
     {"type":"loading"} | {"type":"empty"} | {"type":"failed"}
     {"type":"notFound","term","key","site","canAddUserEntry":true}
@@ -57,6 +57,24 @@
   --secondary: #A3A3A3; --muted: #8A8A8A; --border: #3D3D3D; --link: #F2F2F2;
   --heading: #A3A3A3; --bubble: #161616; --bubble-border: #3D3D3D;
 }
+
+/* GreenTea: an enterprise reading surface; white, soft mint and one green. */
+.greentea {
+  --paper: #FFFFFF; --surface: #FFFFFF; --tile: #F1F6F3; --ink: #25352E;
+  --secondary: #52665C; --muted: #718078; --border: #D5E1D9; --link: #006341;
+  --heading: #006341; --bubble: #F1F6F3; --bubble-border: #D5E1D9;
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --body-size: 14px; --radius: 10px; --field-radius: 8px;
+  --heading-size: 12px; --heading-weight: 600; --heading-case: none; --heading-track: 0;
+}
+.greentea.dark {
+  --paper: #17221D; --surface: #202E27; --tile: #293A31; --ink: #EEF5F0;
+  --secondary: #B6C9BE; --muted: #92A79B; --border: #394E42; --link: #83C6A9;
+  --heading: #83C6A9; --bubble: #293A31; --bubble-border: #394E42;
+}
+.greentea #page { border: 1px solid var(--border); }
+.greentea #q:focus { border-color: var(--link); box-shadow: 0 0 0 3px rgba(0, 99, 65, 0.12); outline: none; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -152,7 +170,7 @@ a.tib { font-size: 0.95em; }
 "use strict";
 (function () {
   const params = new URLSearchParams(location.search);
-  if (params.get("style") === "brutal") document.body.classList.add("brutal");
+  { const st = params.get("style"); if (st === "brutal" || st === "greentea") document.body.classList.add(st); }
   if (params.get("dark") === "1") document.body.classList.add("dark");
 
   const page = document.getElementById("page");

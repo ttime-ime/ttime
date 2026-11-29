@@ -28,26 +28,32 @@ constexpr int kArtColW = 220;
 constexpr int kPresetH = 28;
 constexpr int kFooterH = 40;
 
-int CellW(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 40 : 42, dpi); }
-int CellH(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 50 : 52, dpi); }
-int GapX(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 2 : 4, dpi); }
+// GreenTea shares Brutalist's 40x50 tiles (macOS stackerCell), with 3px gaps.
+bool TightGrid() { return ttime_panel::IsBrutalStyle() || ttime_panel::IsGreenTeaStyle(); }
+int CellW(int dpi) { return ttime_panel::ScalePx(TightGrid() ? 40 : 42, dpi); }
+int CellH(int dpi) { return ttime_panel::ScalePx(TightGrid() ? 50 : 52, dpi); }
+int GapX(int dpi) {
+    return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 2 : (TightGrid() ? 3 : 4), dpi);
+}
 int GapY(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 2 : 3, dpi); }
 
 int ContentPad(int dpi) { return ttime_panel::ContentInset(dpi); }
 constexpr UINT kMsgHide = WM_USER + 70;
 
 ttime_panel::ImageBits g_stackerArt;
-int g_stackerArtStyle = -1;  // 0 bubblegum, 1 brutal
+int g_stackerArtStyle = -1;  // 0 bubblegum, 1 brutal, 2 greentea
 
 void EnsureStackerArt() {
-    const int style = ttime_panel::IsBrutalStyle() ? 1 : 0;
+    const int style = ttime_panel::IsBrutalStyle() ? 1 : (ttime_panel::IsGreenTeaStyle() ? 2 : 0);
     if (g_stackerArtStyle == style) return;
     g_stackerArtStyle = style;
     g_stackerArt = ttime_panel::ImageBits{};
     const std::wstring dir = ttime_panel::FindAssetsDir();
     if (dir.empty()) return;
     // PNG first: WIC has no WebP decoder on a stock Windows 10.
-    const wchar_t *stem = style ? L"\\stacker-art-brutal" : L"\\stacker-art";
+    const wchar_t *stem = style == 2   ? L"\\stacker-art-greentea"
+                          : style == 1 ? L"\\stacker-art-brutal"
+                                       : L"\\stacker-art";
     if (!ttime_panel::LoadImageFile(dir + stem + L".png", &g_stackerArt))
         ttime_panel::LoadImageFile(dir + stem + L".webp", &g_stackerArt);
 }
@@ -651,8 +657,8 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         const int prevLeft = pad + artW + gutter;
         RECT prev = {prevLeft, composeTop, rc.right - ttime_panel::ScalePx(200, self->dpi_),
                      composeTop + previewH - ttime_panel::ScalePx(32, self->dpi_)};
-        HFONT previewFont =
-            ttime_panel::MakeTibetanFont(ttime_panel::ScalePx(th.brutal ? 56 : 52, self->dpi_));
+        HFONT previewFont = ttime_panel::MakeTibetanFont(
+            ttime_panel::ScalePx(th.brutal || th.greentea ? 56 : 52, self->dpi_));
         SelectObject(hdc, previewFont);
         SetTextColor(hdc, th.ink.Ref());
         std::wstring previewLine = self->preview_.empty() ? L"—" : self->preview_;

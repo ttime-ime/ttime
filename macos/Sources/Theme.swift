@@ -2,11 +2,19 @@ import Cocoa
 
 /// The visual styles. A style is a palette, a typeface and a few shapes; the
 /// layouts are shared. Pink is the original; brutalist is black and white, set in
-/// Didot with tracked capitals and hairlines, and follows light and dark mode.
+/// Didot with tracked capitals and hairlines; GreenTea is a polished corporate
+/// product in white and one institutional green, set in the system face. All three
+/// follow light and dark mode.
 enum StyleID: String, CaseIterable {
-    case bubblegum, brutal
+    case bubblegum, brutal, greentea
 
-    var title: String { self == .bubblegum ? "Bubblegum (pink)" : "Brutalist (black and white)" }
+    var title: String {
+        switch self {
+        case .bubblegum: return "Bubblegum (pink)"
+        case .brutal: return "Brutalist (black and white)"
+        case .greentea: return "GreenTea (white and green)"
+        }
+    }
 }
 
 extension Prefs {
@@ -27,6 +35,7 @@ struct Theme {
     let id: StyleID
     var brutal: Bool { id == .brutal }
     var bubblegum: Bool { id == .bubblegum }
+    var greenTea: Bool { id == .greentea }
     /// 50:50 Stacker composition + alphabet scroll (both refined themes).
     var usesComposeLayout: Bool { composeColumnWidth > 0 }
     /// Core Text shared-baseline glyph+caption cells.
@@ -132,7 +141,13 @@ struct Theme {
         return v == "Dark"
     }
 
-    static var current: Theme { Prefs.style == .brutal ? brutalTheme : bubblegumTheme }
+    static var current: Theme {
+        switch Prefs.style {
+        case .bubblegum: return bubblegumTheme
+        case .brutal: return brutalTheme
+        case .greentea: return greenTeaTheme
+        }
+    }
 
     private static func srgb(_ hex: UInt32, _ a: CGFloat = 1) -> NSColor {
         NSColor(
@@ -214,6 +229,48 @@ struct Theme {
         glyphCaption: dynamic(light: srgb(0x666666), dark: srgb(0xA3A3A3)),
         appearance: nil)
 
+    /// GreenTea: white surfaces, soft-mint tiles, one institutional green (sampled from
+    /// the T-TIME logo, #006341) for selection; a separate dark palette, not an inversion.
+    private static let greenTeaTheme = Theme(
+        id: .greentea,
+        paper: dynamic(light: srgb(0xFFFFFF), dark: srgb(0x17221D)),
+        ink: dynamic(light: srgb(0x25352E), dark: srgb(0xEEF5F0)),
+        secondaryText: dynamic(light: srgb(0x52665C), dark: srgb(0xB6C9BE)),
+        mutedText: dynamic(light: srgb(0x718078), dark: srgb(0x92A79B)),
+        controlBorder: dynamic(light: srgb(0xCBDAD1), dark: srgb(0x41594C)),
+        separator: dynamic(light: srgb(0xD5E1D9), dark: srgb(0x394E42)),
+        tile: dynamic(light: srgb(0xF1F6F3), dark: srgb(0x202E27)),
+        card: dynamic(light: srgb(0xFFFFFF), dark: srgb(0x202E27)),
+        surface: dynamic(light: srgb(0xFFFFFF), dark: srgb(0x202E27)),
+        accent: dynamic(light: srgb(0x57947E), dark: srgb(0x83C6A9)),
+        selection: dynamic(light: srgb(0x006341), dark: srgb(0x006341)),
+        selectedInk: dynamic(light: srgb(0xFFFFFF), dark: srgb(0xFFFFFF)),
+        selectedCaption: dynamic(light: srgb(0xDCEDE4), dark: srgb(0xD3EBDF)),
+        bar: dynamic(light: srgb(0xFFFFFF), dark: srgb(0x202E27)),
+        panelBorderColor: dynamic(light: srgb(0xD5E1D9), dark: srgb(0x394E42)),
+        panelRadius: 14, panelBorder: 1,
+        cellRadius: 7.5, tileRadius: 7.5, actionRadius: 8, presetRadius: 8, artRadius: 11, toolbarRadius: 12,
+        stackerCell: NSSize(width: 40, height: 50),
+        symbolsCell: NSSize(width: 56, height: 52),
+        stackerGlyphSize: 15, symbolsGlyphSize: 18, glyphCaptionSize: 10,
+        // Symbols: (480 − 7×56) / 6 ≈ 14.67, a hair less so seven columns always fit.
+        stackerGapX: 3, stackerGapY: 3, symbolsGapX: 14.6, symbolsGapY: 3,
+        rootSpacing: 6, sectionSpacing: 4, presetHeight: 24, railTracking: 0, railSize: 11,
+        // 50:50 at the default width: (480 − 12) / 2 = 234; the picture is 4:3.
+        stackerArtHeight: 176, composeColumnWidth: 234, composeGutter: 12, railWidth: 88,
+        symbolsBannerHeight: 120, previewNominalSize: 54, actionButtonHeight: 26,
+        dimmedFill: dynamic(light: srgb(0xE4ECE7), dark: srgb(0x1C2721)),
+        unavailableFill: dynamic(light: srgb(0xE9EEEB), dark: srgb(0x28352E)),
+        hoverFill: dynamic(light: srgb(0xEAF2ED), dark: srgb(0x293A31)),
+        glyphCaption: dynamic(light: srgb(0x52665C), dark: srgb(0xB6C9BE)),
+        appearance: nil)
+
+    /// GreenTea's brand green, for the few places that use it outside `selection`.
+    static let greenTeaBrand = NSColor(srgbRed: 0, green: 0x63 / 255.0, blue: 0x41 / 255.0, alpha: 1)
+    /// Green text and glyphs on GreenTea's surfaces: the brand green in light mode, a
+    /// lighter green that keeps its contrast on the dark surfaces.
+    static let greenTeaInk = dynamic(light: srgb(0x006341), dark: srgb(0x83C6A9))
+
     /// Shared disabled treatment for primary and secondary actions.
     var disabledActionFill: NSColor { brutal ? hoverFill : unavailableFill }
     var disabledActionInk: NSColor { mutedText }
@@ -241,7 +298,22 @@ struct Theme {
         return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? base
     }
 
-    /// A row or section name. Brutalist: small capitals, tracked. Bubblegum: title-case Nunito.
+    /// Interface text in the style's face: Nunito for Bubblegum, the system face otherwise.
+    func uiFont(_ size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont {
+        bubblegum ? BubblegumFonts.ui(size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
+    }
+
+    /// A Roman letter shown as a glyph (the inherent “a”): Nunito, Didot or the system face.
+    func displayFont(_ size: CGFloat) -> NSFont {
+        switch id {
+        case .bubblegum: return BubblegumFonts.ui(size, weight: .bold)
+        case .brutal: return serif(size)
+        case .greentea: return NSFont.systemFont(ofSize: size, weight: .medium)
+        }
+    }
+
+    /// A row or section name. Brutalist: small capitals, tracked. Bubblegum: title-case
+    /// Nunito. GreenTea: sentence case in the system face.
     func railLabel(_ s: String, width: CGFloat) -> NSTextField {
         let l: NSTextField
         if brutal {
@@ -254,7 +326,9 @@ struct Theme {
                 ])
         } else {
             l = NSTextField(labelWithString: s)
-            l.font = BubblegumFonts.ui(railSize, weight: .bold)
+            l.font =
+                greenTea
+                ? NSFont.systemFont(ofSize: railSize, weight: .semibold) : BubblegumFonts.ui(railSize, weight: .bold)
             l.textColor = secondaryText
         }
         l.translatesAutoresizingMaskIntoConstraints = false
@@ -277,6 +351,9 @@ struct Theme {
         if brutal {
             l.font = serif(size + 3)
             l.textColor = ink
+        } else if greenTea {
+            l.font = NSFont.systemFont(ofSize: size, weight: .medium)
+            l.textColor = secondaryText
         } else {
             l.font = BubblegumFonts.ui(size, weight: .semibold)
             l.textColor = secondaryText
@@ -294,6 +371,7 @@ struct Theme {
         SymbolsPanel.rebuild()
         DictionaryPanel.rebuild()
         Navigator.rebuild()
+        SettingsWindow.shared.restyle()
     }
 
     private static var observing = false

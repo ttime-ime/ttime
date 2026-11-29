@@ -52,6 +52,7 @@ struct Host {
     bool latin = false;
     bool locked = false;
     bool brutal = false;
+    bool greentea = false;  // read from settings; flat like brutal, in white and green
     bool placed = false;
     int originX = 0;
     int originY = 0;
@@ -63,6 +64,8 @@ struct Host {
     PngBits logoBubble;
     PngBits logoBrutal;
     PngBits logoBrutalDark;
+    PngBits logoGreenTea;
+    PngBits logoGreenTeaDark;
     bool logosTried = false;
     ULONGLONG showGraceUntil = 0;  // ignore Hide until this tick (GetTickCount64)
 };
@@ -202,12 +205,22 @@ void EnsureLogos() {
             LoadPngFile(base + L"toolbar-logo-brutal.png", &g.logoBrutal);
         if (g.logoBrutalDark.bgra.empty())
             LoadPngFile(base + L"toolbar-logo-brutal-dark.png", &g.logoBrutalDark);
-        if (!g.logoBubble.bgra.empty() && !g.logoBrutal.bgra.empty()) break;
+        if (g.logoGreenTea.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-greentea.png", &g.logoGreenTea);
+        if (g.logoGreenTeaDark.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-greentea-dark.png", &g.logoGreenTeaDark);
+        if (!g.logoBubble.bgra.empty() && !g.logoBrutal.bgra.empty() &&
+            !g.logoGreenTea.bgra.empty())
+            break;
     }
 }
 
 const PngBits *CurrentLogo() {
     EnsureLogos();
+    if (g.greentea) {
+        if (SystemDark() && !g.logoGreenTeaDark.bgra.empty()) return &g.logoGreenTeaDark;
+        if (!g.logoGreenTea.bgra.empty()) return &g.logoGreenTea;
+    }
     if (g.brutal) {
         if (SystemDark() && !g.logoBrutalDark.bgra.empty()) return &g.logoBrutalDark;
         if (!g.logoBrutal.bgra.empty()) return &g.logoBrutal;
@@ -502,9 +515,23 @@ void LayoutAndPaint() {
     if (!g.hwnd) return;
     EnsureLogos();
 
-    const bool brutal = g.brutal;
+    const bool greentea = g.greentea;
+    // Flat, outlined bar (Brutalist and GreenTea); Bubblegum's paw hangs below it.
+    const bool brutal = g.brutal || greentea;
     const bool dark = SystemDark();
     const PngBits *logo = CurrentLogo();
+    // GreenTea palette (macOS Theme.greenTeaTheme), as r, g, b.
+    struct Rgb {
+        uint8_t r, g, b;
+    };
+    auto pick = [&](uint32_t light, uint32_t darkHex) {
+        const uint32_t v = dark ? darkHex : light;
+        return Rgb{static_cast<uint8_t>(v >> 16), static_cast<uint8_t>(v >> 8),
+                   static_cast<uint8_t>(v)};
+    };
+    const Rgb gtPaper = pick(0xFFFFFF, 0x202E27), gtBorder = pick(0xD5E1D9, 0x394E42),
+              gtInk = pick(0x25352E, 0xEEF5F0), gtTile = pick(0xF1F6F3, 0x2B3D33);
+    const Rgb gtSel = {0x00, 0x63, 0x41};
 
     // Logical sizes mirror macOS Toolbar.swift (controls at the 0.7 scale:
     // mode ≥31×21, tool ≥27×21, from 44×30 and 38×30).
@@ -550,11 +577,15 @@ void LayoutAndPaint() {
     auto *bits = static_cast<uint8_t *>(bitsPtr);
     std::memset(bits, 0, static_cast<size_t>(winW * winH * 4));
 
-    const double radius = brutal ? S(3) : S(12);
+    const double radius = greentea ? S(12) : (brutal ? S(3) : S(12));
     if (brutal) {
         const uint8_t paper = dark ? 28 : 255;
-        FillRoundedOpaque(bits, winW, 0, 0, winW, barH, radius, paper, paper, paper);
-        // 1px border in ink.
+        if (greentea)
+            FillRoundedOpaque(bits, winW, 0, 0, winW, barH, radius, gtPaper.b, gtPaper.g,
+                              gtPaper.r);
+        else
+            FillRoundedOpaque(bits, winW, 0, 0, winW, barH, radius, paper, paper, paper);
+        // 1px border in ink (GreenTea: the soft green hairline).
         const uint8_t ink = dark ? 230 : 20;
         for (int y = 0; y < barH; ++y) {
             for (int x = 0; x < winW; ++x) {
@@ -562,7 +593,10 @@ void LayoutAndPaint() {
                 if (cov <= 0) continue;
                 const bool onEdge = (x < 1 || y < 1 || x >= winW - 1 || y >= barH - 1);
                 if (!onEdge) continue;
-                PremulPixel(bits + (y * winW + x) * 4, ink, ink, ink, cov);
+                if (greentea)
+                    PremulPixel(bits + (y * winW + x) * 4, gtBorder.b, gtBorder.g, gtBorder.r, cov);
+                else
+                    PremulPixel(bits + (y * winW + x) * 4, ink, ink, ink, cov);
             }
         }
     } else {
@@ -583,13 +617,15 @@ void LayoutAndPaint() {
 
     int x = pad + logoDrawW + gap;
     const int btnY = (barH - btnH) / 2;
-    const uint8_t inkB = brutal ? (dark ? 235 : 20) : kPlumB;
-    const uint8_t inkG = brutal ? (dark ? 235 : 20) : kPlumG;
-    const uint8_t inkR = brutal ? (dark ? 235 : 20) : kPlumR;
+    const uint8_t inkB = greentea ? gtInk.b : (brutal ? (dark ? 235 : 20) : kPlumB);
+    const uint8_t inkG = greentea ? gtInk.g : (brutal ? (dark ? 235 : 20) : kPlumG);
+    const uint8_t inkR = greentea ? gtInk.r : (brutal ? (dark ? 235 : 20) : kPlumR);
 
     // Mode pill tray + selected fill, composited over the bar (no GDI on the DIB).
     const int pillW = modeW * 2 + S(4);
-    if (!brutal) {
+    if (greentea) {
+        BlendRoundedOver(bits, winW, x, btnY, pillW, btnH, S(8), gtTile.b, gtTile.g, gtTile.r);
+    } else if (!brutal) {
         BlendRoundedOver(bits, winW, x, btnY, pillW, btnH, S(10), kCreamB, kCreamG, kCreamR);
     }
     setHit(kHitTibetan, x, btnY, modeW, btnH);
@@ -598,7 +634,10 @@ void LayoutAndPaint() {
     auto paintMode = [&](int id, const wchar_t *label, bool selected, bool tibetan) {
         const RECT &rc = g.hits[id];
         if (selected) {
-            if (brutal) {
+            if (greentea) {
+                BlendRoundedOver(bits, winW, rc.left, rc.top, modeW, btnH, S(7), gtSel.b, gtSel.g,
+                                 gtSel.r);
+            } else if (brutal) {
                 BlendRoundedOver(bits, winW, rc.left, rc.top, modeW, btnH, S(3), dark ? 230 : 20,
                                  dark ? 230 : 20, dark ? 230 : 20);
             } else {
@@ -606,9 +645,10 @@ void LayoutAndPaint() {
                                  kPlumR);
             }
         }
-        const uint8_t tb = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkB;
-        const uint8_t tg = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkG;
-        const uint8_t tr = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkR;
+        const bool darkOnLight = brutal && !greentea;  // GreenTea's selected text is white
+        const uint8_t tb = selected ? (darkOnLight ? (dark ? 20 : 255) : 255) : inkB;
+        const uint8_t tg = selected ? (darkOnLight ? (dark ? 20 : 255) : 255) : inkG;
+        const uint8_t tr = selected ? (darkOnLight ? (dark ? 20 : 255) : 255) : inkR;
         HFONT f = tibetan ? MakeTibetanFont(S(11)) : MakeUiFont(S(11), false);
         DrawTextBlend(bits, winW, winH, rc, label, f, tb, tg, tr);
         DeleteObject(f);
@@ -628,7 +668,9 @@ void LayoutAndPaint() {
 
     auto paintTool = [&](int id, const wchar_t *tibetanLabel) {
         setHit(id, x, btnY, toolW, btnH);
-        if (!brutal) {
+        if (greentea) {
+            BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(8), gtTile.b, gtTile.g, gtTile.r);
+        } else if (!brutal) {
             BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(8), kCreamB, kCreamG, kCreamR);
         } else {
             BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(3), dark ? 40 : 245,
@@ -701,7 +743,8 @@ void ApplyState(WPARAM w, HWND callback) {
     UnpackState(w, &latin, &locked, &brutal);
     g.latin = latin;
     g.locked = locked;
-    g.brutal = brutal;
+    g.greentea = ttime_settings::Style() == ttime_settings::kStyleGreenTea;
+    g.brutal = brutal && !g.greentea;
     if (IsWindowVisible(g.hwnd)) LayoutAndPaint();
 }
 
@@ -861,6 +904,7 @@ int RunToolbarHost(HINSTANCE instance) {
     g = {};
     g.dpi = USER_DEFAULT_SCREEN_DPI;
     g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
+    g.greentea = (ttime_settings::Style() == ttime_settings::kStyleGreenTea);
 
     g.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
                              kHostClassName, L"T-Time Toolbar", WS_POPUP, 0, 0, 10, 10, nullptr,

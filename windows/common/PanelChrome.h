@@ -23,6 +23,7 @@ PanelTab NextTab(PanelTab tab);
 PanelTab TabFromIndex(int index);
 
 bool IsBrutalStyle();
+bool IsGreenTeaStyle();
 bool SystemDark();
 
 int ScalePx(int logical, int dpi);
@@ -58,6 +59,7 @@ struct Color {
 
 struct Theme {
     bool brutal = false;
+    bool greentea = false;  // flat like brutal, in white and green
     bool dark = false;
     Color paper, ink, secondaryText, mutedText, controlBorder, separator;
     Color tile, surface, accent, selection, selectedInk, selectedCaption;
@@ -85,7 +87,7 @@ int BannerHeight(int imageW, int imageH, int drawW, int dpi, bool brutal);
 struct HeaderMetrics {
     RECT tabRc[kTabCount]{};
     RECT closeRc{};
-    RECT wordmarkRc{};  // brutal only
+    RECT wordmarkRc{};  // brutal (the name) and GreenTea (the logo)
     int headerH = 0;
 };
 
@@ -115,7 +117,9 @@ struct ImageBits {
 };
 bool LoadImageFile(const std::wstring &path, ImageBits *out);
 // Stretch to exact dstW×dstH (prefer DrawImageContain for art).
-void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int dstH);
+// `over`, if given, is the colour the picture sits on: its transparent parts show it.
+void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int dstH,
+               const Color *over = nullptr);
 // Aspect-fit inside the box; letterbox with `paper`. Never stretches.
 void DrawImageContain(HDC hdc, const ImageBits &img, int boxX, int boxY, int boxW, int boxH,
                       Color paper);

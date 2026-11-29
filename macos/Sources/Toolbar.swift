@@ -80,6 +80,8 @@ final class Toolbar: NSObject {
     private static let imageSize = NSSize(width: 208 * pointsPerUnit, height: 66.9267 * pointsPerUnit)
     /// The brutalist logo (a tile and a wordmark), 3.7 : 1.
     private static let brutalLogo = NSSize(width: 92, height: 25)
+    /// The GreenTea logo (the teacup tile and the T-TIME wordmark, no slogan), 3.18 : 1.
+    private static let greenTeaLogo = NSSize(width: 70, height: 22)
     private static let barHeight: CGFloat = 59.0728 * pointsPerUnit
 
     /// Actions, set by the active controller. A nil action disables its control.
@@ -158,18 +160,24 @@ final class Toolbar: NSObject {
         let bar = NSView()
         bar.wantsLayer = true
         let t = Theme.current
+        // Brutalist and GreenTea share a flat, outlined bar; Bubblegum's paw hangs below it.
+        let flat = !t.bubblegum
         bar.layer?.backgroundColor = bar.resolved(t.bar)
-        bar.layer?.cornerRadius = t.brutal ? t.toolbarRadius : 15 * Self.c
-        if t.brutal {
+        bar.layer?.cornerRadius = flat ? t.toolbarRadius : 15 * Self.c
+        if flat {
             bar.layer?.borderWidth = 1
-            bar.layer?.borderColor = bar.resolved(t.controlBorder)
+            bar.layer?.borderColor = bar.resolved(t.greenTea ? t.separator : t.controlBorder)
         }
         bar.translatesAutoresizingMaskIntoConstraints = false
 
         let logo = NSImageView()
-        logo.image = Bundle.main.image(
-            forResource: t.brutal
-                ? (Theme.systemIsDark ? "toolbar-logo-brutal-dark" : "toolbar-logo-brutal") : "toolbar-logo")
+        let logoName: String
+        switch t.id {
+        case .bubblegum: logoName = "toolbar-logo"
+        case .brutal: logoName = Theme.systemIsDark ? "toolbar-logo-brutal-dark" : "toolbar-logo-brutal"
+        case .greentea: logoName = Theme.systemIsDark ? "toolbar-logo-greentea-dark" : "toolbar-logo-greentea"
+        }
+        logo.image = Bundle.main.image(forResource: logoName)
         logo.imageScaling = .scaleProportionallyUpOrDown
         logo.setAccessibilityLabel("T-Time, Tibetan input method")
         logo.translatesAutoresizingMaskIntoConstraints = false
@@ -188,11 +196,20 @@ final class Toolbar: NSObject {
         pill.translatesAutoresizingMaskIntoConstraints = false
         let pillBox = NSView()
         pillBox.wantsLayer = true
-        pillBox.layer?.cornerRadius = t.brutal ? t.toolbarRadius : 12 * Self.c
+        pillBox.layer?.cornerRadius = t.greenTea ? t.actionRadius + 2 : (flat ? t.toolbarRadius : 12 * Self.c)
         pillBox.layer?.borderWidth = 1
-        pillBox.layer?.borderColor =
-            t.brutal ? pillBox.resolved(t.controlBorder) : Self.plum.withAlphaComponent(0.4).cgColor
-        pillBox.layer?.backgroundColor = t.brutal ? NSColor.clear.cgColor : Self.cream.withAlphaComponent(0.55).cgColor
+        switch t.id {
+        case .bubblegum:
+            pillBox.layer?.borderColor = Self.plum.withAlphaComponent(0.4).cgColor
+            pillBox.layer?.backgroundColor = Self.cream.withAlphaComponent(0.55).cgColor
+        case .brutal:
+            pillBox.layer?.borderColor = pillBox.resolved(t.controlBorder)
+            pillBox.layer?.backgroundColor = NSColor.clear.cgColor
+        case .greentea:
+            // A segmented control on a soft-mint track.
+            pillBox.layer?.borderColor = pillBox.resolved(t.separator)
+            pillBox.layer?.backgroundColor = pillBox.resolved(t.tile)
+        }
         pillBox.addSubview(pill)
         NSLayoutConstraint.activate([
             pill.leadingAnchor.constraint(equalTo: pillBox.leadingAnchor, constant: 2),
@@ -228,15 +245,16 @@ final class Toolbar: NSObject {
 
         let container = DraggableView()
         for v in [bar, logo, controls] { container.addSubview(v) }
-        let logoW = t.brutal ? Self.brutalLogo.width : Self.imageSize.width
-        let logoH = t.brutal ? Self.brutalLogo.height : Self.imageSize.height
+        let logoSize = t.greenTea ? Self.greenTeaLogo : (t.brutal ? Self.brutalLogo : Self.imageSize)
+        let logoW = logoSize.width
+        let logoH = logoSize.height
         NSLayoutConstraint.activate([
-            logo.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: t.brutal ? 8 : 0),
-            // Bubblegum hangs the paw below the bar; brutalist centres the logo on it.
-            t.brutal
+            logo.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: t.greenTea ? 10 : (flat ? 8 : 0)),
+            // Bubblegum hangs the paw below the bar; the flat styles centre the logo on it.
+            flat
                 ? logo.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
                 : logo.topAnchor.constraint(equalTo: container.topAnchor),
-            t.brutal
+            flat
                 ? container.bottomAnchor.constraint(equalTo: bar.bottomAnchor)
                 : logo.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             logo.widthAnchor.constraint(equalToConstant: logoW),
@@ -244,12 +262,13 @@ final class Toolbar: NSObject {
 
             bar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             bar.topAnchor.constraint(equalTo: container.topAnchor),
-            bar.heightAnchor.constraint(equalToConstant: t.brutal ? 34 : Self.barHeight),
+            bar.heightAnchor.constraint(equalToConstant: flat ? 34 : Self.barHeight),
             bar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
 
-            controls.leadingAnchor.constraint(equalTo: logo.trailingAnchor, constant: t.brutal ? 12 : 3),
+            controls.leadingAnchor.constraint(equalTo: logo.trailingAnchor, constant: flat ? 12 : 3),
             controls.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            bar.trailingAnchor.constraint(equalTo: controls.trailingAnchor, constant: t.brutal ? 12 : 10),
+            bar.trailingAnchor.constraint(
+                equalTo: controls.trailingAnchor, constant: flat ? (t.greenTea ? 8 : 12) : 10),
         ])
         container.layoutSubtreeIfNeeded()
 
@@ -300,6 +319,11 @@ final class Toolbar: NSObject {
             b.layer?.borderWidth = 1
             b.layer?.borderColor = b.resolved(t.controlBorder)
             b.layer?.backgroundColor = NSColor.clear.cgColor
+        } else if t.greenTea {
+            b.layer?.cornerRadius = t.actionRadius
+            b.layer?.borderWidth = 1
+            b.layer?.borderColor = b.resolved(t.separator)
+            b.layer?.backgroundColor = b.resolved(t.tile)
         } else {
             b.layer?.backgroundColor = Self.cream.withAlphaComponent(0.75).cgColor
         }
@@ -307,7 +331,7 @@ final class Toolbar: NSObject {
             string: title,
             attributes: [
                 .font: NSFont.systemFont(ofSize: 18 * Self.c),
-                .foregroundColor: t.brutal ? t.ink : Self.plum,
+                .foregroundColor: t.greenTea ? Theme.greenTeaInk : Self.tint(t),
             ])
         b.toolTip = tip
         b.setAccessibilityLabel(label)
@@ -317,15 +341,26 @@ final class Toolbar: NSObject {
         return b
     }
 
+    /// The colour of the toolbar's glyphs and its selected mode.
+    private static func tint(_ t: Theme) -> NSColor {
+        switch t.id {
+        case .bubblegum: return plum
+        case .brutal: return t.ink
+        case .greentea: return t.selection
+        }
+    }
+
     private func style(_ b: NSButton, selected: Bool) {
         let t = Theme.current
-        b.layer?.backgroundColor = selected ? b.resolved(t.brutal ? t.ink : Self.plum) : NSColor.clear.cgColor
+        b.layer?.backgroundColor = selected ? b.resolved(Self.tint(t)) : NSColor.clear.cgColor
         if t.brutal { b.layer?.cornerRadius = t.actionRadius }
+        if t.greenTea { b.layer?.cornerRadius = t.actionRadius }
+        let idle = t.greenTea ? t.secondaryText : Self.tint(t)
         b.attributedTitle = NSAttributedString(
             string: b.title,
             attributes: [
                 .font: NSFont.systemFont(ofSize: 16 * Self.c, weight: .semibold),
-                .foregroundColor: selected ? (t.brutal ? t.paper : NSColor.white) : (t.brutal ? t.ink : Self.plum),
+                .foregroundColor: selected ? (t.brutal ? t.paper : NSColor.white) : idle,
             ])
         b.setAccessibilityValue(selected ? "selected" : "not selected")
     }
@@ -336,7 +371,7 @@ final class Toolbar: NSObject {
         style(latinButton, selected: state.latin)
         let symbol = state.locked ? "lock.fill" : "lock.open"
         lockButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        let tint = Theme.current.brutal ? Theme.current.ink : Self.plum
+        let tint = Theme.current.greenTea ? Theme.current.secondaryText : Self.tint(Theme.current)
         lockButton.contentTintColor = state.locked ? tint : tint.withAlphaComponent(0.6)
         lockButton.toolTip =
             state.locked

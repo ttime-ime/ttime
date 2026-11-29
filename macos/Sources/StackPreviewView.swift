@@ -29,17 +29,20 @@ final class StackPreviewView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let t = Theme.current
-        // Cream display case for Bubblegum; clear for Brutalist.
-        if t.bubblegum {
-            let path = NSBezierPath(roundedRect: bounds, xRadius: 16, yRadius: 16)
+        // Cream display case for Bubblegum, a white card for GreenTea; clear for Brutalist.
+        let cased = !t.brutal
+        if cased {
+            let r: CGFloat = t.bubblegum ? 16 : t.cellRadius + 2
+            let path = NSBezierPath(
+                roundedRect: t.bubblegum ? bounds : bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: r, yRadius: r)
             t.surface.setFill()
             path.fill()
-            t.controlBorder.setStroke()
+            (t.bubblegum ? t.controlBorder : t.separator).setStroke()
             path.lineWidth = 1
             path.stroke()
         }
         guard !text.isEmpty, let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let area = bounds.insetBy(dx: pad + (t.bubblegum ? 4 : 0), dy: pad + (t.bubblegum ? 4 : 0))
+        let area = bounds.insetBy(dx: pad + (cased ? 4 : 0), dy: pad + (cased ? 4 : 0))
         guard area.width > 4, area.height > 4 else { return }
 
         var lo: CGFloat = 10
@@ -77,7 +80,7 @@ final class StackPreviewView: NSView {
         // Bubblegum: slight optical lift so stacks don't sit heavy in the cream case.
         // Brutalist: bias down toward the typographic weight of Tibetan stacks.
         let opticalDown: CGFloat
-        if t.bubblegum {
+        if cased {
             opticalDown = -min(8, max(3, slack * 0.08))
         } else {
             opticalDown = min(slack * 0.42, max(6, slack * 0.35))

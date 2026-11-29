@@ -305,12 +305,13 @@ static gboolean nav_key(guint keyval, GdkModifierType state) {
 static void page_hidden(void) { clear_engine_ref(); }
 
 static int letter_cell(int *height) {
-    const int width = panel_theme_brutal() ? 40 : 42;
-    if (height) *height = panel_theme_brutal() ? 36 : 38;
+    const gboolean tight = panel_theme_brutal() || panel_theme_greentea();
+    const int width = tight ? 40 : 42;
+    if (height) *height = tight ? 36 : 38;
     return width;
 }
 
-static int letter_gap(void) { return panel_theme_brutal() ? 2 : 4; }
+static int letter_gap(void) { return panel_theme_brutal() ? 2 : (panel_theme_greentea() ? 3 : 4); }
 
 /* Same idea as Symbols: the tile stays one size, the line breaks move. */
 static int letters_for_width(int width) {
@@ -344,8 +345,10 @@ static void place_banner(void) {
     }
     const gboolean brutal = panel_theme_brutal();
     /* Shares the row with the result, half and half. Height follows the picture. */
-    g.banner =
-        panel_theme_banner_flex(brutal ? "stacker-art-brutal.png" : "stacker-art.png", !brutal);
+    g.banner = panel_theme_banner_flex(panel_theme_greentea() ? "stacker-art-greentea.png"
+                                       : brutal               ? "stacker-art-brutal.png"
+                                                              : "stacker-art.png",
+                                       !brutal);
     if (!g.banner) return;
     gtk_widget_set_valign(g.banner, GTK_ALIGN_START);
     gtk_box_prepend(GTK_BOX(g.top_row), g.banner);

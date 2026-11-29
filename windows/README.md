@@ -194,7 +194,7 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `OutputPrecomposed` | 0/1 compatibility precomposed output | Yes |
 | `AccentPalette` | 0/1 long-press accents in Latin mode | Yes |
 | `SanskritSuggestions` | 0/1 IAST suggestions in Latin mode (Tab accepts) | Yes (needs `iast-lexicon.tsv` next to the DLL; read only there, and only once Latin mode is used: about 30 MB in each application) |
-| `Style` | `bubblegum` / `brutal` | Floating toolbar chrome (panels later) |
+| `Style` | `bubblegum` / `brutal` / `greentea` | Look of the toolbar and panels |
 | `ShowToolbar` | 0/1 (default on) | Floating branded toolbar (mode, lock, Symbols, Stacker, Dictionary stub) |
 | `DictionaryWebsite` | 0/1 (default off) | The Dictionary tab shows Steinert’s website instead of T-Time’s own pages; next time it opens |
 | `ToolbarX` / `ToolbarY` | pixel origin of the floating toolbar | Yes (written when you drag the bar) |
@@ -242,7 +242,7 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Escape | Cancels the preedit |
 | Return mid-syllable | Commits it, then a new line |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
-| Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, **Dictionary**; draggable; Bubblegum / Brutalist |
+| Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, **Dictionary**; draggable; Bubblegum / Brutalist / GreenTea |
 | Symbols | Navigator tab; toolbar **Symbols**, or double-tap right Shift; arrows / Enter / click; Tab cycles tabs (Shift+Tab cycles categories) |
 | Stacker | Navigator tab; toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts; Tab cycles tabs |
 | Dictionary | Navigator tab; toolbar **Dictionary**, or Ctrl+Shift+F; Steinert API + personal lexicon (WebView2). Tibetan links look themselves up; + / notes edit markdown in place. Settings › Dictionary switches to the website (no personal lexicon UI) |

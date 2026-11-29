@@ -10,7 +10,7 @@
 #include <json-glib/json-glib.h>
 
 static void cell_size(int *width, int *height) {
-    if (panel_theme_brutal()) {
+    if (panel_theme_brutal() || panel_theme_greentea()) {
         *width = 52;
         *height = 48;
     } else {
@@ -20,7 +20,7 @@ static void cell_size(int *width, int *height) {
 }
 
 /* Tiles keep one size. A wider window means more of them on a line. */
-static int cell_gap(void) { return panel_theme_brutal() ? 4 : 8; }
+static int cell_gap(void) { return panel_theme_brutal() ? 4 : (panel_theme_greentea() ? 6 : 8); }
 
 static int columns_for_width(int width) {
     int cell_w = 0, cell_h = 0;
@@ -233,7 +233,11 @@ static void place_banner(void) {
     }
     const gboolean brutal = panel_theme_brutal();
     /* Full width of the page. Height follows the picture, so it is not stretched. */
-    g.banner = panel_theme_banner_flex(brutal ? "symbols-brutal.png" : "symbols-art.png", !brutal);
+    const gboolean greentea = panel_theme_greentea();
+    g.banner = panel_theme_banner_flex(greentea ? "symbols-greentea.png"
+                                       : brutal ? "symbols-brutal.png"
+                                                : "symbols-art.png",
+                                       !brutal);
     if (!g.banner) return;
     /* Sit under the category title, above the grid. */
     if (g.title)
@@ -264,7 +268,8 @@ static gboolean watch_page_width(GtkWidget *widget, GdkFrameClock *clock, gpoint
 void symbols_panel_restyle(void) {
     if (!g.inited) return;
     place_banner();
-    gtk_grid_set_row_spacing(GTK_GRID(g.grid), panel_theme_brutal() ? 2 : 6);
+    gtk_grid_set_row_spacing(GTK_GRID(g.grid),
+                             panel_theme_brutal() ? 2 : (panel_theme_greentea() ? 3 : 6));
     gtk_grid_set_column_spacing(GTK_GRID(g.grid), cell_gap());
     g.cols = 0;
     reflow_symbols();

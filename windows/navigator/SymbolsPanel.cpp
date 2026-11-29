@@ -24,17 +24,19 @@ constexpr int kCols = 7;  // at the default width; a wider window holds more
 constexpr UINT kMsgHide = WM_USER + 60;
 
 ttime_panel::ImageBits g_banner;
-int g_bannerStyle = -1;  // 0 bubblegum, 1 brutal; reloaded when the style changes
+int g_bannerStyle = -1;  // 0 bubblegum, 1 brutal, 2 greentea; reloaded when the style changes
 
 void EnsureBanner() {
-    const int style = ttime_panel::IsBrutalStyle() ? 1 : 0;
+    const int style = ttime_panel::IsBrutalStyle() ? 1 : (ttime_panel::IsGreenTeaStyle() ? 2 : 0);
     if (g_bannerStyle == style) return;
     g_bannerStyle = style;
     g_banner = ttime_panel::ImageBits{};
     const std::wstring dir = ttime_panel::FindAssetsDir();
     if (dir.empty()) return;
     // PNG first: WIC has no WebP decoder on a stock Windows 10.
-    const wchar_t *stem = style ? L"\\symbols-brutal" : L"\\symbols-art";
+    const wchar_t *stem = style == 2   ? L"\\symbols-greentea"
+                          : style == 1 ? L"\\symbols-brutal"
+                                       : L"\\symbols-art";
     if (!ttime_panel::LoadImageFile(dir + stem + L".png", &g_banner))
         ttime_panel::LoadImageFile(dir + stem + L".webp", &g_banner);
 }
@@ -75,12 +77,13 @@ GridLayout ComputeLayout(int dpi, int entryCount, int clientW, int clientH) {
     L.inset = ttime_panel::ContentInset(dpi);
     L.headerH = ttime_panel::HeaderHeight(dpi);
     L.footerH = ttime_panel::ScalePx(40, dpi);
-    L.railH = ttime_panel::ScalePx(th.brutal ? 16 : 18, dpi);
+    const bool flat = th.brutal || th.greentea;  // GreenTea shares Brutalist's metrics
+    L.railH = ttime_panel::ScalePx(flat ? 16 : 18, dpi);
     // macOS symbolsCell: bubblegum 58×54, brutal 56×52.
-    L.cellW = ttime_panel::ScalePx(th.brutal ? 56 : 58, dpi);
-    L.cellH = ttime_panel::ScalePx(th.brutal ? 52 : 54, dpi);
-    L.gapX = ttime_panel::ScalePx(th.brutal ? 14 : 16, dpi);
-    L.gapY = ttime_panel::ScalePx(th.brutal ? 2 : 4, dpi);
+    L.cellW = ttime_panel::ScalePx(flat ? 56 : 58, dpi);
+    L.cellH = ttime_panel::ScalePx(flat ? 52 : 54, dpi);
+    L.gapX = ttime_panel::ScalePx(flat ? 14 : 16, dpi);
+    L.gapY = ttime_panel::ScalePx(th.brutal ? 2 : (th.greentea ? 3 : 4), dpi);
     if (clientW <= 0) clientW = ttime_panel::NavigatorWidth(dpi);
     const int innerW = clientW - L.inset * 2;
     L.cols = (innerW + L.gapX) / (L.cellW + L.gapX);

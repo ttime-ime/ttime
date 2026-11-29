@@ -34,6 +34,8 @@ static struct {
     GtkWidget *win;
     GtkWidget *stack;
     GtkWidget *brand;
+    GtkWidget *logo_slot; /* GreenTea: the teacup tile and wordmark, in place of the name */
+    GtkWidget *logo;
     GtkWidget *rule;
     GtkWidget *tabs[NAV_TAB_COUNT];
     GtkWidget *close;
@@ -151,10 +153,28 @@ static gboolean on_close_request(GtkWindow *w, gpointer data) {
 
 void navigator_restyle(void) {
     if (!g.inited) return;
-    /* Brutalist puts the name on the left of the tabs. Bubblegum is just the tabs. */
+    /* Brutalist puts the name on the left of the tabs, GreenTea its logo. Bubblegum is just the
+     * tabs. */
     const gboolean brutal = panel_theme_brutal();
+    const gboolean greentea = panel_theme_greentea();
     gtk_widget_set_visible(g.brand, brutal);
-    gtk_widget_set_visible(g.rule, brutal);
+    gtk_widget_set_visible(g.rule, brutal || greentea);
+    /* GreenTea: the company mark (no slogan), 70 x 22, light or dark to match. */
+    if (g.logo_slot) {
+        if (g.logo) {
+            gtk_box_remove(GTK_BOX(g.logo_slot), g.logo);
+            g.logo = NULL;
+        }
+        if (greentea) {
+            g.logo = panel_theme_banner_width(
+                panel_theme_dark() ? "toolbar-logo-greentea-dark.png" : "toolbar-logo-greentea.png",
+                70, FALSE);
+            if (!g.logo) g.logo = gtk_label_new("T-Time"); /* the picture is missing */
+            gtk_widget_set_valign(g.logo, GTK_ALIGN_CENTER);
+            gtk_box_append(GTK_BOX(g.logo_slot), g.logo);
+        }
+        gtk_widget_set_visible(g.logo_slot, greentea);
+    }
     if (g.grip) gtk_widget_queue_draw(g.grip);
 }
 
@@ -191,7 +211,9 @@ static void on_win_size(GObject *object, GParamSpec *pspec, gpointer user_data) 
 static void grip_draw(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data) {
     (void)area;
     (void)data;
-    if (panel_theme_brutal())
+    if (panel_theme_greentea())
+        cairo_set_source_rgba(cr, 0.44, 0.50, 0.47, 1); /* muted green-grey */
+    else if (panel_theme_brutal())
         cairo_set_source_rgba(cr, 0.46, 0.46, 0.46, 1); /* muted */
     else
         cairo_set_source_rgba(cr, 0.66, 0.27, 0.37, 1); /* plum */
@@ -322,6 +344,9 @@ static void ensure(void) {
     g.rule = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
     gtk_widget_add_css_class(g.rule, "ttime-rule");
     gtk_widget_set_size_request(g.rule, 1, 18);
+    g.logo_slot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_visible(g.logo_slot, FALSE);
+    gtk_box_append(GTK_BOX(header), g.logo_slot);
     gtk_box_append(GTK_BOX(header), g.brand);
     gtk_box_append(GTK_BOX(header), g.rule);
     GtkWidget *tabbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);

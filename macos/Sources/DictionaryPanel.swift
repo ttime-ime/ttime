@@ -275,39 +275,44 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
                 *{animation:none!important;transition:none!important}
                 """
         } else {
-            // Bubblegum confectionery reading surface (Nunito + cream / cherry).
-            let paper = dark ? "#302029" : "#FBE8EC"
-            let surface = dark ? "#392630" : "#FFF8F6"
-            let tile = dark ? "#49303B" : "#FFF0E2"
-            let ink = dark ? "#F8DCE4" : "#773047"
-            let secondary = dark ? "#D5A5B6" : "#A65A72"
-            let muted = dark ? "#B88A9A" : "#C07A90"
-            let border = dark ? "#79505F" : "#EDB2BE"
+            // Bubblegum confectionery reading surface (Nunito + cream / cherry), or
+            // GreenTea's enterprise reading surface (the system face, white and green).
+            let gt = t.greenTea
+            let paper = gt ? (dark ? "#17221D" : "#FFFFFF") : (dark ? "#302029" : "#FBE8EC")
+            let surface = gt ? (dark ? "#202E27" : "#FFFFFF") : (dark ? "#392630" : "#FFF8F6")
+            let tile = gt ? (dark ? "#202E27" : "#F1F6F3") : (dark ? "#49303B" : "#FFF0E2")
+            let ink = gt ? (dark ? "#EEF5F0" : "#25352E") : (dark ? "#F8DCE4" : "#773047")
+            let secondary = gt ? (dark ? "#B6C9BE" : "#52665C") : (dark ? "#D5A5B6" : "#A65A72")
+            let muted = gt ? (dark ? "#92A79B" : "#718078") : (dark ? "#B88A9A" : "#C07A90")
+            let border = gt ? (dark ? "#394E42" : "#D5E1D9") : (dark ? "#79505F" : "#EDB2BE")
             // Darker raspberry for source labels (was too bright #E98CA4).
-            let source = dark ? "#E0A0B4" : "#A34465"
-            let selection = dark ? "#AD4267" : "#A33D60"
+            let source = gt ? (dark ? "#83C6A9" : "#006341") : (dark ? "#E0A0B4" : "#A34465")
+            let selection = gt ? (dark ? "#83C6A9" : "#006341") : (dark ? "#AD4267" : "#A33D60")
+            let face = gt ? "-apple-system,BlinkMacSystemFont" : "Nunito,'Avenir Next Rounded',-apple-system"
+            let radius = gt ? "8px" : "12px"
+            let cardRadius = gt ? "10px" : "14px"
             css = """
                 [class*='_topbar_']{box-sizing:border-box!important;padding:6px 10px 8px 10px!important;background:\(paper)!important;border-bottom:1px solid \(border)!important;box-shadow:none!important;border-top:none!important;min-height:0!important;display:flex!important;align-items:center!important}
-                [class*='_textInputWrap_']{border:1px solid \(border)!important;border-radius:12px!important;background:\(tile)!important;box-shadow:none!important;min-height:34px!important;height:34px!important;max-height:34px!important;display:flex!important;align-items:center!important;padding:0 36px 0 10px!important;gap:0!important;box-sizing:border-box!important;position:relative!important;overflow:visible!important}
-                input.searchTerm{font-family:Nunito,'Avenir Next Rounded',-apple-system,sans-serif!important;font-size:14px!important;line-height:20px!important;height:20px!important;color:\(ink)!important;background:transparent!important;border:none!important;outline:none!important;padding:0 4px!important;margin:0!important;box-shadow:none!important;flex:1 1 auto!important;min-width:0!important;align-self:center!important}
-                input.searchTerm::placeholder{color:\(muted)!important;opacity:1!important;font-family:Nunito,-apple-system,sans-serif!important;font-size:13px!important;line-height:20px!important}
+                [class*='_textInputWrap_']{border:1px solid \(border)!important;border-radius:\(radius)!important;background:\(tile)!important;box-shadow:none!important;min-height:34px!important;height:34px!important;max-height:34px!important;display:flex!important;align-items:center!important;padding:0 36px 0 10px!important;gap:0!important;box-sizing:border-box!important;position:relative!important;overflow:visible!important}
+                input.searchTerm{font-family:\(face),sans-serif!important;font-size:14px!important;line-height:20px!important;height:20px!important;color:\(ink)!important;background:transparent!important;border:none!important;outline:none!important;padding:0 4px!important;margin:0!important;box-shadow:none!important;flex:1 1 auto!important;min-width:0!important;align-self:center!important}
+                input.searchTerm::placeholder{color:\(muted)!important;opacity:1!important;font-family:\(face),sans-serif!important;font-size:13px!important;line-height:20px!important}
                 input.searchTerm:focus{box-shadow:none!important;outline:none!important}
                 button.clear-input,button.clear-input *{color:\(secondary)!important;background:transparent!important;border:none!important;box-shadow:none!important;opacity:0.95!important;font-size:14px!important;line-height:28px!important;margin:0!important;padding:0!important;vertical-align:middle!important}
                 /* Pin with top/bottom + margin:auto (avoids transform/inset fights with the site). */
                 button.clear-input{position:absolute!important;left:auto!important;right:30px!important;top:0!important;bottom:0!important;transform:none!important;width:28px!important;height:28px!important;min-width:28px!important;max-height:28px!important;margin:auto 0!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important;align-self:center!important}
                 [class*='_triggerBtn_'],[class*='_triggerBtn_'] *{color:\(secondary)!important;background:transparent!important;border:none!important;box-shadow:none!important;opacity:0.85!important;margin:0!important;padding:0!important;line-height:28px!important}
                 [class*='_triggerBtn_']{position:absolute!important;left:auto!important;right:4px!important;top:0!important;bottom:0!important;transform:none!important;width:28px!important;height:28px!important;min-width:28px!important;max-height:28px!important;margin:auto 0!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important;align-self:center!important}
-                body,.page,.contentArea,.mainWrap{background:\(surface)!important;color:\(ink)!important;font-family:Nunito,-apple-system,sans-serif!important}
+                body,.page,.contentArea,.mainWrap{background:\(surface)!important;color:\(ink)!important;font-family:\(face),sans-serif!important}
                 .definitionHead,.definitionHeadtib{font-family:'Noto Serif Tibetan',serif!important;font-size:36px!important;line-height:1.32!important;color:\(ink)!important;margin:10px 0 10px 0!important;font-weight:400!important;padding:0!important}
-                .dictName{font-family:Nunito,-apple-system,sans-serif!important;font-size:12px!important;font-weight:700!important;letter-spacing:0.02em!important;text-transform:none!important;color:\(source)!important;border:none!important;text-decoration:none!important;border-bottom:none!important;margin:12px 0 4px 0!important;padding:0!important;border-top:none!important}
+                .dictName{font-family:\(face),sans-serif!important;font-size:12px!important;font-weight:700!important;letter-spacing:0.02em!important;text-transform:none!important;color:\(source)!important;border:none!important;text-decoration:none!important;border-bottom:none!important;margin:12px 0 4px 0!important;padding:0!important;border-top:none!important}
                 .dictName:first-of-type{margin-top:6px!important}
                 .dictName *{text-decoration:none!important;border-bottom:none!important;color:\(source)!important}
-                .definition,.definitions{font-family:Nunito,-apple-system,'Noto Serif Tibetan',sans-serif!important;font-size:14px!important;line-height:1.42!important;color:\(ink)!important;margin:0 0 2px 0!important;padding:0!important;text-indent:0!important;margin-left:0!important;padding-left:0!important}
+                .definition,.definitions{font-family:\(face),'Noto Serif Tibetan',sans-serif!important;font-size:14px!important;line-height:1.42!important;color:\(ink)!important;margin:0 0 2px 0!important;padding:0!important;text-indent:0!important;margin-left:0!important;padding-left:0!important}
                 .definitions{border-top:none!important;padding-left:0!important;margin-left:0!important;margin-bottom:12px!important}
-                .wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:10px 14px 18px 14px!important;background:\(surface)!important;border-radius:14px!important;box-sizing:border-box!important}
+                .wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:10px 14px 18px 14px!important;background:\(surface)!important;border-radius:\(cardRadius)!important;box-sizing:border-box!important}
                 .page,.contentArea,.mainWrap{padding-left:0!important;padding-right:0!important}
                 a.link,.link{color:\(selection)!important;text-decoration:underline!important;text-underline-offset:2px!important}
-                .sideBarInnerWrap,.title,.subtitle,.helpText,p,li{color:\(secondary)!important;font-family:Nunito,-apple-system,sans-serif!important}
+                .sideBarInnerWrap,.title,.subtitle,.helpText,p,li{color:\(secondary)!important;font-family:\(face),sans-serif!important}
                 .title{font-size:18px!important;font-weight:700!important;color:\(ink)!important;line-height:1.3!important;margin:10px 0 6px 0!important}
                 .subtitle{font-size:13px!important;font-weight:500!important;color:\(secondary)!important;line-height:1.4!important;margin:0 0 8px 0!important}
                 .sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}

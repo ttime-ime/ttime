@@ -2,6 +2,10 @@
  * IBus engine. Also supports --get / --set / --list like the Windows companion. */
 #include "prefs.h"
 
+#ifndef TTIME_VERSION
+#define TTIME_VERSION "unknown"
+#endif
+
 #include <stdio.h>
 #include <string.h>
 
@@ -16,8 +20,8 @@ static void on_start_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user
 static void on_style_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
-    /* 0 = Bubblegum, 1 = Brutalist */
-    ttime_prefs_set_brutal(gtk_drop_down_get_selected(drop) == 1);
+    /* 0 = Bubblegum, 1 = Brutalist, 2 = GreenTea */
+    ttime_prefs_set_style((int)gtk_drop_down_get_selected(drop));
 }
 
 static void on_precomposed_toggled(GtkCheckButton *btn, gpointer user_data) {
@@ -100,13 +104,13 @@ static void activate(GtkApplication *app, gpointer user_data) {
     g_signal_connect(start, "notify::selected", G_CALLBACK(on_start_changed), NULL);
     gtk_box_append(GTK_BOX(start_row), start);
     gtk_box_append(GTK_BOX(outer), start_row);
-    gtk_box_append(GTK_BOX(outer), hint("Used when a field gains focus and no mode is locked."));
 
     GtkWidget *style_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     gtk_box_append(GTK_BOX(style_row), gtk_label_new("Look of toolbar and panels:"));
-    const char *style_items[] = {"Bubblegum (pink)", "Brutalist (black and white)", NULL};
+    const char *style_items[] = {"Bubblegum (pink)", "Brutalist (black and white)",
+                                 "GreenTea (white and green)", NULL};
     GtkWidget *style = gtk_drop_down_new_from_strings(style_items);
-    gtk_drop_down_set_selected(GTK_DROP_DOWN(style), ttime_prefs_brutal() ? 1 : 0);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(style), (guint)ttime_prefs_style());
     g_signal_connect(style, "notify::selected", G_CALLBACK(on_style_changed), NULL);
     gtk_box_append(GTK_BOX(style_row), style);
     gtk_box_append(GTK_BOX(outer), style_row);
@@ -115,24 +119,16 @@ static void activate(GtkApplication *app, gpointer user_data) {
     gtk_check_button_set_active(GTK_CHECK_BUTTON(pre), ttime_prefs_precomposed());
     g_signal_connect(pre, "toggled", G_CALLBACK(on_precomposed_toggled), NULL);
     gtk_box_append(GTK_BOX(outer), pre);
-    gtk_box_append(GTK_BOX(outer),
-                   hint("Off (default) writes normalised Unicode. On uses compatibility "
-                        "precomposed characters some older fonts and tools expect."));
 
     GtkWidget *skt = gtk_check_button_new_with_label("Sanskrit suggestions");
     gtk_check_button_set_active(GTK_CHECK_BUTTON(skt), ttime_prefs_sanskrit());
     g_signal_connect(skt, "toggled", G_CALLBACK(on_sanskrit_toggled), NULL);
     gtk_box_append(GTK_BOX(outer), skt);
-    gtk_box_append(GTK_BOX(outer),
-                   hint("In Latin mode, offer IAST word completions. Tab or click accepts. "
-                        "Takes effect the next time a field gains focus."));
 
     GtkWidget *acc = gtk_check_button_new_with_label("Accents on long press");
     gtk_check_button_set_active(GTK_CHECK_BUTTON(acc), ttime_prefs_accents());
     g_signal_connect(acc, "toggled", G_CALLBACK(on_accents_toggled), NULL);
     gtk_box_append(GTK_BOX(outer), acc);
-    gtk_box_append(GTK_BOX(outer), hint("In Latin mode, hold a, i, u, r, … for IAST variants. "
-                                        "Takes effect the next time a field gains focus."));
 
     /* --- Other --- */
     gtk_box_append(GTK_BOX(outer), section("Other"));
@@ -141,9 +137,6 @@ static void activate(GtkApplication *app, gpointer user_data) {
     gtk_check_button_set_active(GTK_CHECK_BUTTON(tb), ttime_prefs_show_toolbar());
     g_signal_connect(tb, "toggled", G_CALLBACK(on_toolbar_toggled), NULL);
     gtk_box_append(GTK_BOX(outer), tb);
-    gtk_box_append(GTK_BOX(outer),
-                   hint("While T-Time is active: mode, lock, Symbols, Stacker, Dictionary. "
-                        "You can also toggle this from the input menu."));
 
     GtkWidget *dbg = gtk_check_button_new_with_label("Log keys (debug)");
     gtk_check_button_set_active(GTK_CHECK_BUTTON(dbg), ttime_prefs_debug_keys());
@@ -156,6 +149,24 @@ static void activate(GtkApplication *app, gpointer user_data) {
     g_free(path);
     gtk_box_append(GTK_BOX(outer), hint(path_note));
     g_free(path_note);
+
+    /* --- About --- */
+    gtk_box_append(GTK_BOX(outer), section("About T-Time"));
+    char *version = g_strdup_printf("Version %s", TTIME_VERSION);
+    gtk_box_append(GTK_BOX(outer), hint(version));
+    g_free(version);
+    GtkWidget *site = gtk_link_button_new_with_label("https://ttime-ime.github.io/site/",
+                                                     "Website: ttime-ime.github.io/site");
+    gtk_widget_set_halign(site, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(outer), site);
+    GtkWidget *src = gtk_link_button_new_with_label("https://github.com/ttime-ime/ttime",
+                                                    "Source code: github.com/ttime-ime/ttime");
+    gtk_widget_set_halign(src, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(outer), src);
+    gtk_box_append(GTK_BOX(outer),
+                   hint("To uninstall, remove T-Time from Settings > Keyboard > Input Sources, "
+                        "then run: sudo apt remove ibus-ttime (Debian, Ubuntu) or "
+                        "sudo pacman -R ibus-ttime (Arch). Log out and back in."));
 
     GtkWidget *close = gtk_button_new_with_label("Close");
     gtk_widget_set_halign(close, GTK_ALIGN_END);
@@ -177,7 +188,7 @@ static void print_usage(void) {
             "\n"
             "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys\n"
             "start: tibetan|latin|0|1\n"
-            "style: bubblegum|brutal\n"
+            "style: bubblegum|brutal|greentea\n"
             "Bools: 0/1, true/false, on/off\n");
 }
 

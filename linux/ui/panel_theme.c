@@ -67,6 +67,17 @@ static gboolean prefer_dark(void) {
 
 static Palette current_palette(void) {
     const gboolean dark = prefer_dark();
+    if (ttime_prefs_greentea()) {
+        /* macOS Theme.greenTeaTheme: white, soft mint, one green (#006341). */
+        if (dark) {
+            return (Palette){"#17221D", "#EEF5F0", "#B6C9BE", "#92A79B", "#41594C", "#202E27",
+                             "#006341", "#FFFFFF", "#394E42", "#202E27", "#28352E", 14,
+                             8,         11,        14,        600};
+        }
+        return (Palette){"#FFFFFF", "#25352E", "#52665C", "#718078", "#CBDAD1", "#F1F6F3",
+                         "#006341", "#FFFFFF", "#D5E1D9", "#FFFFFF", "#E9EEEB", 14,
+                         8,         11,        14,        600};
+    }
     if (ttime_prefs_brutal()) {
         if (dark) {
             return (Palette){"#0E0E0E", "#F2F2F2", "#A3A3A3", "#8A8A8A", "#3D3D3D", "#161616",
@@ -88,6 +99,8 @@ static Palette current_palette(void) {
 }
 
 gboolean panel_theme_brutal(void) { return ttime_prefs_brutal(); }
+
+gboolean panel_theme_greentea(void) { return ttime_prefs_greentea(); }
 
 gboolean panel_theme_dark(void) { return prefer_dark(); }
 
@@ -113,7 +126,8 @@ static char *find_asset(const char *filename) {
         g_free(path);
     }
     /* Source tree, so a build that has not copied the pictures yet still finds them. */
-    const char *places[] = {"macos/Resources", "windows/panel/assets", NULL};
+    const char *places[] = {"macos/Resources", "windows/panel/assets", "windows/toolbar/assets",
+                            NULL};
     for (int i = 0; places[i]; i++) {
         char *path = g_build_filename(g_get_current_dir(), places[i], filename, NULL);
         if (g_file_test(path, G_FILE_TEST_EXISTS)) return path;
@@ -512,25 +526,25 @@ void panel_theme_restyle(void) {
 }
 
 /* Preferences is a separate process; watch the ini and restyle when look/toolbar change. */
-static gboolean last_brutal = FALSE;
+static int last_style = 0;
 static gboolean last_toolbar = TRUE;
 static gboolean prefs_snapshot_inited = FALSE;
 
 static void on_prefs_file_changed(void) {
-    const gboolean brutal = ttime_prefs_brutal();
+    const int style = ttime_prefs_style();
     const gboolean toolbar = ttime_prefs_show_toolbar();
-    if (prefs_snapshot_inited && brutal == last_brutal && toolbar == last_toolbar) {
+    if (prefs_snapshot_inited && style == last_style && toolbar == last_toolbar) {
         /* Ignore writes that only move the toolbar or tweak typing prefs. */
         return;
     }
     prefs_snapshot_inited = TRUE;
-    last_brutal = brutal;
+    last_style = style;
     last_toolbar = toolbar;
     panel_theme_restyle();
 }
 
 void panel_theme_watch_prefs(void) {
-    last_brutal = ttime_prefs_brutal();
+    last_style = ttime_prefs_style();
     last_toolbar = ttime_prefs_show_toolbar();
     prefs_snapshot_inited = TRUE;
     ttime_prefs_watch(on_prefs_file_changed);

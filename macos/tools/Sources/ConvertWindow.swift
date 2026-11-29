@@ -29,22 +29,33 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
     private func build() {
         let brutal = Prefs.brutal
+        let greenTea = Prefs.greenTea
+        func pair(_ light: NSColor, _ dark: NSColor) -> NSColor {
+            NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light }
+        }
+        // GreenTea: white and the T-TIME green's text colours, following light and dark mode.
         let paper: NSColor =
-            brutal
-            ? NSColor(name: nil) {
-                $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                    ? NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1)
-                    : .white
-            }
-            : NSColor(srgbRed: 0.988, green: 0.906, blue: 0.914, alpha: 1)
+            greenTea
+            ? pair(.white, NSColor(srgbRed: 0x17 / 255.0, green: 0x22 / 255.0, blue: 0x1D / 255.0, alpha: 1))
+            : brutal
+                ? NSColor(name: nil) {
+                    $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                        ? NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1)
+                        : .white
+                }
+                : NSColor(srgbRed: 0.988, green: 0.906, blue: 0.914, alpha: 1)
         let ink: NSColor =
-            brutal
-            ? NSColor(name: nil) {
-                $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                    ? NSColor(srgbRed: 0.96, green: 0.96, blue: 0.96, alpha: 1)
-                    : NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1)
-            }
-            : NSColor(srgbRed: 0.66, green: 0.27, blue: 0.37, alpha: 1)
+            greenTea
+            ? pair(
+                NSColor(srgbRed: 0x25 / 255.0, green: 0x35 / 255.0, blue: 0x2E / 255.0, alpha: 1),
+                NSColor(srgbRed: 0xEE / 255.0, green: 0xF5 / 255.0, blue: 0xF0 / 255.0, alpha: 1))
+            : brutal
+                ? NSColor(name: nil) {
+                    $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                        ? NSColor(srgbRed: 0.96, green: 0.96, blue: 0.96, alpha: 1)
+                        : NSColor(srgbRed: 0.05, green: 0.05, blue: 0.05, alpha: 1)
+                }
+                : NSColor(srgbRed: 0.66, green: 0.27, blue: 0.37, alpha: 1)
 
         let w = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
@@ -56,7 +67,7 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         w.delegate = self
         w.isReleasedWhenClosed = false
         if !brutal { w.backgroundColor = paper }
-        w.appearance = brutal ? nil : NSAppearance(named: .aqua)
+        w.appearance = brutal || greenTea ? nil : NSAppearance(named: .aqua)
 
         let content = NSView(frame: w.contentView!.bounds)
         content.autoresizingMask = [.width, .height]
@@ -66,8 +77,13 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         title.font =
             brutal
             ? NSFont(name: "Didot", size: 28) ?? .systemFont(ofSize: 28, weight: .regular)
-            : .systemFont(ofSize: 22, weight: .bold)
-        title.textColor = ink
+            : .systemFont(ofSize: 22, weight: greenTea ? .semibold : .bold)
+        title.textColor =
+            greenTea
+            ? pair(
+                NSColor(srgbRed: 0, green: 0x63 / 255.0, blue: 0x41 / 255.0, alpha: 1),
+                NSColor(srgbRed: 0x83 / 255.0, green: 0xC6 / 255.0, blue: 0xA9 / 255.0, alpha: 1))
+            : ink
         title.translatesAutoresizingMaskIntoConstraints = false
 
         let blurb = NSTextField(

@@ -39,6 +39,9 @@ enum {
     /* Brutalist wordmark, centred on the bar. */
     kBrutalLogoW = 92,
     kBrutalLogoH = 25,
+    /* GreenTea: teacup tile and wordmark, 3.18 : 1, on the same flat bar. */
+    kGreenLogoW = 80,
+    kGreenLogoH = 25,
     kButtonHeight = 22,
     kPillPad = 2, /* cream tray around the mode pair → 26 px tall */
     kModeWidth = 32,
@@ -72,8 +75,9 @@ static struct {
     gboolean locked;
     gboolean latin_mode;
     gboolean dark;
-    gboolean brutal;
-    /* Which logo is on the bar: "bubble", "brutal", or "brutal-dark". */
+    gboolean brutal; /* the flat, outlined bar: Brutalist and GreenTea both */
+    gboolean greentea;
+    /* Which logo is on the bar: "bubble", "brutal", "brutal-dark", "green" or "green-dark". */
     char *logo_key;
     /* X11 drag: pointer and window origin (root coordinates) when it began. */
     gboolean dragging;
@@ -184,7 +188,9 @@ static void chrome_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
         gsk_rounded_rect_init_from_rect(&round, &rect, g.brutal ? 12 : kBarRadius);
         gtk_snapshot_push_rounded_clip(snapshot, &round);
         GdkRGBA color;
-        if (g.brutal)
+        if (g.greentea)
+            gdk_rgba_parse(&color, g.dark ? "#202E27" : "#FFFFFF");
+        else if (g.brutal)
             gdk_rgba_parse(&color, g.dark ? "#0E0E0E" : "#FFFFFF");
         else
             gdk_rgba_parse(&color, g.dark ? "#49303B" : "#E4BBC5");
@@ -193,7 +199,11 @@ static void chrome_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
         if (g.brutal) {
             graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
             cairo_t *cr = gtk_snapshot_append_cairo(snapshot, &bounds);
-            if (g.dark)
+            if (g.greentea && g.dark)
+                cairo_set_source_rgba(cr, 0x39 / 255.0, 0x4E / 255.0, 0x42 / 255.0, 1);
+            else if (g.greentea)
+                cairo_set_source_rgba(cr, 0xD5 / 255.0, 0xE1 / 255.0, 0xD9 / 255.0, 1);
+            else if (g.dark)
                 cairo_set_source_rgba(cr, 0x3D / 255.0, 0x3D / 255.0, 0x3D / 255.0, 1);
             else
                 cairo_set_source_rgba(cr, 0xCC / 255.0, 0xCC / 255.0, 0xCC / 255.0, 1);
@@ -303,14 +313,17 @@ static void glyph_face_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
     const double y = (height - ink.height) / 2.0 - ink.y;
 
     GdkRGBA color;
-    if (g.brutal)
+    if (g.greentea)
+        gdk_rgba_parse(&color, g.dark ? "#EEF5F0" : "#25352E");
+    else if (g.brutal)
         gdk_rgba_parse(&color, g.dark ? "#F2F2F2" : "#0E0E0E");
     else
         gdk_rgba_parse(&color, "#A8445F");
     /* Selected mode buttons are white on plum — CSS sets the button bg; ink follows. */
     if (gtk_widget_has_css_class(gtk_widget_get_parent(widget), "picked") ||
-        gtk_widget_has_css_class(gtk_widget_get_parent(widget), "filled"))
-        gdk_rgba_parse(&color, g.brutal && g.dark ? "#0E0E0E" : "#FFFFFF");
+        gtk_widget_has_css_class(gtk_widget_get_parent(widget), "filled") ||
+        gtk_widget_has_css_class(gtk_widget_get_parent(widget), "filled-green"))
+        gdk_rgba_parse(&color, g.brutal && !g.greentea && g.dark ? "#0E0E0E" : "#FFFFFF");
 
     graphene_point_t origin = GRAPHENE_POINT_INIT((float)x, (float)y);
     gtk_snapshot_save(snapshot);
@@ -370,7 +383,11 @@ static void lock_icon_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
     if (width < 2 || height < 2) return;
     graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
     cairo_t *cr = gtk_snapshot_append_cairo(snapshot, &bounds);
-    if (g.brutal && g.dark)
+    if (g.greentea && g.dark)
+        cairo_set_source_rgba(cr, 0xEE / 255.0, 0xF5 / 255.0, 0xF0 / 255.0, 1);
+    else if (g.greentea)
+        cairo_set_source_rgba(cr, 0x25 / 255.0, 0x35 / 255.0, 0x2E / 255.0, 1);
+    else if (g.brutal && g.dark)
         cairo_set_source_rgba(cr, 0xF2 / 255.0, 0xF2 / 255.0, 0xF2 / 255.0, 1);
     else if (g.brutal)
         cairo_set_source_rgba(cr, 0x0E / 255.0, 0x0E / 255.0, 0x0E / 255.0, 1);
@@ -469,19 +486,28 @@ static void use_class(GtkWidget *widget, const char *name, gboolean on) {
  * same name does not replace the pink fill, so the pink names are taken off
  * while brutalist is selected. */
 static void style_controls(void) {
-    const gboolean brutal = g.brutal;
+    const gboolean green = g.greentea;
+    const gboolean brutal = g.brutal && !green; /* the black-and-white class names */
+    const gboolean flat = g.brutal;
     const gboolean dark = brutal && g.dark;
+    const gboolean gdark = green && g.dark;
+    const gboolean glight = green && !g.dark;
     const gboolean latin = g.latin_mode;
 
-    use_class(g.pill, "ttime-pill", !brutal);
+    use_class(g.pill, "ttime-pill-green", glight);
+    use_class(g.pill, "ttime-pill-greendark", gdark);
+
+    use_class(g.pill, "ttime-pill", !flat);
     use_class(g.pill, "ttime-pill-ink", brutal && !dark);
     use_class(g.pill, "ttime-pill-dark", dark);
 
     GtkWidget *modes[2] = {g.tibetan, g.latin};
     for (int i = 0; i < 2; i++) {
         const gboolean selected = (i == 0) ? !latin : latin;
-        use_class(modes[i], "ttime-mode", !brutal);
-        use_class(modes[i], "picked", !brutal && selected);
+        use_class(modes[i], "ttime-mode", !flat);
+        use_class(modes[i], "picked", !flat && selected);
+        use_class(modes[i], "ttime-mode-green", green);
+        use_class(modes[i], "filled-green", green && selected);
         use_class(modes[i], "ttime-mode-ink", brutal && !dark);
         use_class(modes[i], "ttime-mode-dark", dark);
         use_class(modes[i], "filled", brutal && selected);
@@ -489,7 +515,9 @@ static void style_controls(void) {
 
     GtkWidget *tools[3] = {g.symbols, g.stacker, g.dictionary};
     for (int i = 0; i < 3; i++) {
-        use_class(tools[i], "ttime-tool", !brutal);
+        use_class(tools[i], "ttime-tool", !flat);
+        use_class(tools[i], "ttime-tool-green", glight);
+        use_class(tools[i], "ttime-tool-greendark", gdark);
         use_class(tools[i], "ttime-tool-ink", brutal && !dark);
         use_class(tools[i], "ttime-tool-dark", dark);
     }
@@ -864,12 +892,15 @@ static void install_logo(const char *key) {
     g_free(g.logo_key);
     g.logo_key = g_strdup(key);
 
+    const gboolean green = g_str_has_prefix(key, "green");
     const gboolean brutal = g_strcmp0(key, "bubble") != 0;
-    const char *file = g_strcmp0(key, "brutal-dark") == 0 ? "toolbar-logo-brutal-dark.png"
-                       : brutal                           ? "toolbar-logo-brutal.png"
-                                                          : "toolbar-logo.png";
-    const int width = brutal ? kBrutalLogoW : kLogoWidth;
-    const int height = brutal ? kBrutalLogoH : kLogoHeight;
+    const char *file = g_strcmp0(key, "green-dark") == 0    ? "toolbar-logo-greentea-dark.png"
+                       : green                              ? "toolbar-logo-greentea.png"
+                       : g_strcmp0(key, "brutal-dark") == 0 ? "toolbar-logo-brutal-dark.png"
+                       : brutal                             ? "toolbar-logo-brutal.png"
+                                                            : "toolbar-logo.png";
+    const int width = green ? kGreenLogoW : (brutal ? kBrutalLogoW : kLogoWidth);
+    const int height = green ? kGreenLogoH : (brutal ? kBrutalLogoH : kLogoHeight);
     GtkWidget *logo = load_logo(file, width, height);
     if (!logo) {
         logo = gtk_label_new("T-Time");
@@ -889,10 +920,14 @@ static void install_logo(const char *key) {
  * window exists: the first ensure calls it once the widgets are built. */
 static void refresh_appearance(void) {
     if (!g.chrome) return;
-    const gboolean brutal = ttime_prefs_brutal();
+    const gboolean greentea = ttime_prefs_greentea();
+    const gboolean brutal = ttime_prefs_brutal() || greentea;
     const gboolean dark = prefer_dark();
-    const char *key = brutal ? (dark ? "brutal-dark" : "brutal") : "bubble";
+    const char *key = greentea ? (dark ? "green-dark" : "green")
+                      : brutal ? (dark ? "brutal-dark" : "brutal")
+                               : "bubble";
     g.brutal = brutal;
+    g.greentea = greentea;
     g.dark = dark;
     if (g_strcmp0(g.logo_key, key) != 0) install_logo(key);
     style_controls();
@@ -980,7 +1015,28 @@ static void ensure_css(void) {
                                       "  border-radius: 5px;"
                                       "}"
                                       ".ttime-tool-ink { border: 1px solid #CCCCCC; }"
-                                      ".ttime-tool-dark { border: 1px solid #3D3D3D; }");
+                                      ".ttime-tool-dark { border: 1px solid #3D3D3D; }"
+                                      /* GreenTea: mint tiles, one green for the picked mode. */
+                                      ".ttime-pill-green, .ttime-pill-greendark {"
+                                      "  background: #F1F6F3;"
+                                      "  border-radius: 10px;"
+                                      "  padding: 2px;"
+                                      "  min-height: 26px; max-height: 26px;"
+                                      "}"
+                                      ".ttime-pill-greendark { background: #2B3D33; }"
+                                      ".ttime-mode-green {"
+                                      "  background: transparent;"
+                                      "  border-radius: 8px;"
+                                      "}"
+                                      ".ttime-mode-green.filled-green,"
+                                      " .ttime-mode-green.filled-green:hover {"
+                                      "  background: #006341;"
+                                      "}"
+                                      ".ttime-tool-green, .ttime-tool-greendark {"
+                                      "  background: #F1F6F3;"
+                                      "  border-radius: 8px;"
+                                      "}"
+                                      ".ttime-tool-greendark { background: #2B3D33; }");
     gtk_style_context_add_provider_for_display(
         gdk_display_get_default(), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_USER);
     g_object_unref(provider);

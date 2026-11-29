@@ -29,7 +29,12 @@ enum PanelTabs {
     static var defaultWidth: CGFloat {
         // Brutalist: 9×40 + 8×2 + 92 + 8 + 44 insets = 520.
         // Bubblegum: 9×42 + 8×4 + 88 + 8 + 44 insets = 550.
-        Theme.current.bubblegum ? 550 : (Theme.current.brutal ? 520 : 480)
+        // GreenTea: 9×40 + 8×3 + 88 + 8 + 44 insets = 524.
+        switch Theme.current.id {
+        case .bubblegum: return 550
+        case .brutal: return 520
+        case .greentea: return 524
+        }
     }
     /// The widest the grip may make the navigator.
     static let maximumWidth: CGFloat = 1100
@@ -181,6 +186,21 @@ enum PanelTabs {
             let rule = RuleView(vertical: true)
             rule.heightAnchor.constraint(equalToConstant: 20).isActive = true
             views = [titleWrap, rule] + views
+        } else if t.greenTea {
+            // The company's mark (tile and wordmark, no slogan) beside the tabs.
+            let logo = NSImageView()
+            logo.image = Bundle.main.image(
+                forResource: Theme.systemIsDark ? "toolbar-logo-greentea-dark" : "toolbar-logo-greentea")
+            logo.imageScaling = .scaleProportionallyUpOrDown
+            logo.setAccessibilityLabel("T-Time")
+            logo.translatesAutoresizingMaskIntoConstraints = false
+            let aspect = logo.image.map { $0.size.width / max($0.size.height, 1) } ?? 3.18
+            logo.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            logo.widthAnchor.constraint(equalToConstant: (22 * aspect).rounded()).isActive = true
+            logo.setContentHuggingPriority(.required, for: .horizontal)
+            let rule = RuleView(vertical: true)
+            rule.heightAnchor.constraint(equalToConstant: 18).isActive = true
+            views = [logo, rule] + views
         } else if t.bubblegum, Theme.bubblegumPawMotif {
             // Optional decorative paw (echoes toolbar wordmark); not interactive.
             let paw = NSTextField(labelWithString: "🐾")
@@ -223,16 +243,28 @@ enum PanelTabs {
             if t.brutal {
                 b.look = .heading
                 b.glyphSize = 16
-            } else if t.bubblegum {
+            } else if t.bubblegum || t.greenTea {
                 b.look = .heading
                 b.glyphSize = 13
             }
-            b.heightAnchor.constraint(equalToConstant: t.bubblegum ? 28 : (t.brutal ? 28 : 30)).isActive = true
-            b.widthAnchor.constraint(greaterThanOrEqualToConstant: t.brutal ? 20 : 82).isActive = true
+            b.heightAnchor.constraint(equalToConstant: t.bubblegum || t.brutal ? 28 : (t.greenTea ? 26 : 30)).isActive =
+                true
+            b.widthAnchor.constraint(greaterThanOrEqualToConstant: t.brutal ? 20 : (t.greenTea ? 76 : 82)).isActive =
+                true
             buttons.append(b)
         }
         for b in buttons { bar.addArrangedSubview(b) }
-        bar.spacing = Theme.current.bubblegum ? 6 : (Theme.current.brutal ? 14 : 5)
+        if Theme.current.greenTea {
+            // A segmented control: the tabs sit in one soft-mint track.
+            let t = Theme.current
+            bar.edgeInsets = NSEdgeInsets(top: 2, left: 2, bottom: 2, right: 2)
+            bar.wantsLayer = true
+            bar.layer?.cornerRadius = t.actionRadius + 2
+            bar.layer?.backgroundColor = bar.resolved(t.tile)
+            bar.layer?.borderWidth = 1
+            bar.layer?.borderColor = bar.resolved(t.separator)
+        }
+        bar.spacing = Theme.current.bubblegum ? 6 : (Theme.current.brutal ? 14 : (Theme.current.greenTea ? 2 : 5))
         return bar
     }
 
@@ -335,7 +367,7 @@ final class ResizeGrip: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        (Theme.current.brutal ? Theme.current.mutedText : StackerPanel.pinkStrong).setStroke()
+        (Theme.current.bubblegum ? StackerPanel.pinkStrong : Theme.current.mutedText).setStroke()
         let path = NSBezierPath()
         path.lineWidth = 1.6
         path.lineCapStyle = .round

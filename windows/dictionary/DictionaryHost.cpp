@@ -183,7 +183,51 @@ void RefreshAfterLexiconEdit() {
     PostToPage(Recompose(g.lastKey, g.lastTerm));
 }
 
+// GreenTea's reading surface for the website view (macOS DictionaryPanel, system face).
+const wchar_t *GreenTeaCss(bool dark) {
+    return dark ? L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 10px 8px 10px!"
+                  L"important;background:#17221D!important;border-bottom:1px solid #394E42!"
+                  L"important;box-shadow:none!important}"
+                  L"[class*='_textInputWrap_']{border:1px solid #394E42!important;"
+                  L"border-radius:8px!important;background:#202E27!important;"
+                  L"padding:0 36px 0 10px!important;min-height:34px!important}"
+                  L"input.searchTerm{color:#EEF5F0!important;background:transparent!important;"
+                  L"font-family:Segoe UI,sans-serif!important;font-size:14px!important;"
+                  L"padding:0 4px!important}"
+                  L"body,.page,.contentArea,.mainWrap{background:#202E27!important;color:#EEF5F0!"
+                  L"important;font-family:Segoe UI,sans-serif!important}"
+                  L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:10px 14px 18px 14px!"
+                  L"important;background:#202E27!important;border-radius:10px!important}"
+                  L"a.link,.link{color:#83C6A9!important}"
+                  L".title{font-size:18px!important;font-weight:700!important;color:#EEF5F0!"
+                  L"important;margin:10px 0 6px!important}"
+                  L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
+                  L"color:#B6C9BE!important}"
+                  L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}"
+                : L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 10px 8px 10px!"
+                  L"important;background:#FFFFFF!important;border-bottom:1px solid #D5E1D9!"
+                  L"important;box-shadow:none!important}"
+                  L"[class*='_textInputWrap_']{border:1px solid #D5E1D9!important;"
+                  L"border-radius:8px!important;background:#F1F6F3!important;"
+                  L"padding:0 36px 0 10px!important;min-height:34px!important}"
+                  L"input.searchTerm{color:#25352E!important;background:transparent!important;"
+                  L"font-family:Segoe UI,sans-serif!important;font-size:14px!important;"
+                  L"padding:0 4px!important}"
+                  L"body,.page,.contentArea,.mainWrap{background:#FFFFFF!important;color:#25352E!"
+                  L"important;font-family:Segoe UI,sans-serif!important}"
+                  L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:10px 14px 18px 14px!"
+                  L"important;background:#FFFFFF!important;border-radius:10px!important}"
+                  L"a.link,.link{color:#006341!important}"
+                  L".title{font-size:18px!important;font-weight:700!important;color:#25352E!"
+                  L"important;margin:10px 0 6px!important}"
+                  L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
+                  L"color:#52665C!important}"
+                  L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}";
+}
+
 const wchar_t *ThemeCss(bool brutal, bool dark) {
+    if (!brutal && ttime_settings::Style() == ttime_settings::kStyleGreenTea)
+        return GreenTeaCss(dark);
     // Match macOS DictionaryPanel injection (paper / ink / padding / type scale).
     if (brutal) {
         return dark
@@ -327,7 +371,8 @@ const std::wstring &NunitoFontFaceCss() {
 void InjectTheme() {
     if (!g.webview) return;
     const bool dark = SystemIsDark();
-    std::wstring css = g.brutal ? std::wstring() : NunitoFontFaceCss();
+    const bool greentea = ttime_settings::Style() == ttime_settings::kStyleGreenTea;
+    std::wstring css = (g.brutal || greentea) ? std::wstring() : NunitoFontFaceCss();
     css += ThemeCss(g.brutal, dark);
     // Escape for embedding in a JS string (css has no backslashes or quotes in our constants).
     std::wstring js =
@@ -423,7 +468,10 @@ bool NativePageInstalled() {
 
 std::wstring NativePageUrl() {
     return std::wstring(kPageOrigin) + L"dictionary.html?style=" +
-           (g.brutal ? L"brutal" : L"bubblegum") + L"&dark=" + (SystemIsDark() ? L"1" : L"0");
+           (ttime_settings::Style() == ttime_settings::kStyleGreenTea
+                ? L"greentea"
+                : (g.brutal ? L"brutal" : L"bubblegum")) +
+           L"&dark=" + (SystemIsDark() ? L"1" : L"0");
 }
 
 void PostToPage(const std::string &json) {

@@ -6,7 +6,7 @@ private final class FlippedView: NSView {
 }
 
 /// Banner illustration. Bubblegum: height follows width × aspect (full image).
-/// Brutalist: fixed banner height with aspect-fill (centred crop, no stretch).
+/// Every look scales the whole picture to the width; nothing is cropped.
 private final class BannerView: NSView {
     private let image: NSImage?
     private let aspect: CGFloat
@@ -202,7 +202,7 @@ final class SymbolsPanel: NSObject, NavigatorPage {
             measured,
             ceil(
                 PanelTabs.insets.top + PanelTabs.insets.bottom
-                    + 38 + Theme.current.symbolsBannerHeight + docH + 70 + Theme.current.rootSpacing * 4))
+                    + 38 + banner.height + docH + 70 + Theme.current.rootSpacing * 4))
     }
 
     func close() { if isOpen { Navigator.shared.close() } }
@@ -264,22 +264,28 @@ final class SymbolsPanel: NSObject, NavigatorPage {
         let fixed: CGFloat?
         let artLabel: String
         let fill: Bool
-        if t0.brutal {
-            // Landscape banner at the design height (476×120); aspect-fill, no stretch.
-            if let url = Bundle.main.url(forResource: "symbols-brutal", withExtension: "png") {
+        if t0.brutal || t0.greenTea {
+            // Landscape banner: the whole picture, scaled to the width, never cropped.
+            if let url = Bundle.main.url(
+                forResource: t0.greenTea ? "symbols-greentea" : "symbols-brutal", withExtension: "png")
+            {
                 art = NSImage(contentsOf: url)
             }
             artAspect =
                 art.flatMap { $0.size.width > 0 ? $0.size.height / $0.size.width : nil }
                 ?? (t0.symbolsBannerHeight / max(PanelTabs.innerWidth, 1))
-            fixed = t0.symbolsBannerHeight
-            fill = true
-            artLabel = "A stencil of a Tibetan vessel on weathered concrete panels"
+            fixed = nil
+            fill = false
+            artLabel =
+                t0.greenTea
+                ? "Express yourself. Smiling figures holding up hearts, speech bubbles and smileys beside a phone"
+                : "A stencil of a Tibetan vessel on weathered concrete panels"
         } else {
             if let url = Bundle.main.url(forResource: "symbols-art", withExtension: "webp") {
                 art = NSImage(contentsOf: url)
             }
-            artAspect = 1024 / 1536
+            // The picture is 3:1 like the other looks; take the shape from the file.
+            artAspect = art.flatMap { $0.size.width > 0 ? $0.size.height / $0.size.width : nil } ?? 1.0 / 3
             fixed = nil
             fill = false
             artLabel = "A cat-maid icing Tibetan symbol cookies, and a yak sniffing them"
@@ -372,7 +378,7 @@ final class SymbolsPanel: NSObject, NavigatorPage {
         root.orientation = .vertical
         root.alignment = .leading
         root.spacing = Theme.current.rootSpacing
-        if Theme.current.brutal {
+        if Theme.current.brutal || Theme.current.greenTea {
             // ~4 pt more air between the panorama and the first symbol row.
             root.setCustomSpacing(16, after: banner)
             root.setCustomSpacing(6, after: scroll)

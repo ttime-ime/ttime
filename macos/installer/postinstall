@@ -27,11 +27,12 @@ if [ -z "$USER_NAME" ] || [ "$USER_NAME" = root ] || [ -z "$USER_ID" ]; then
 fi
 
 # The menu-bar icon: the app ships the colour one as Resources/icon.tiff; the Brutalist
-# choice in the installer replaces it with the mono one. (Changing the style later in
-# Settings does not change this icon.)
-if [ "$(/bin/cat "/Library/Application Support/T-Time/default-style" 2>/dev/null)" = brutal ]; then
-  /bin/cp "$APP/Contents/Resources/icon-mono.tiff" "$APP/Contents/Resources/icon.tiff"
-fi
+# and GreenTea choices in the installer replace it with their own. (Changing the style
+# later in Settings does not change this icon.)
+case "$(/bin/cat "/Library/Application Support/T-Time/default-style" 2>/dev/null)" in
+  brutal) /bin/cp "$APP/Contents/Resources/icon-mono.tiff" "$APP/Contents/Resources/icon.tiff" ;;
+  greentea) /bin/cp "$APP/Contents/Resources/icon-greentea.tiff" "$APP/Contents/Resources/icon.tiff" ;;
+esac
 
 # Stop the old copy. The system starts the new one the next time the input source is
 # used, and the registration below starts it now. The background updater that may be
