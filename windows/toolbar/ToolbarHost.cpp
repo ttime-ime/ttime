@@ -153,8 +153,8 @@ bool LoadPngFile(const std::wstring &path, PngBits *out) {
         return false;
     }
 
-    hr = conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
-                          WICBitmapPaletteTypeCustom);
+    hr = conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr,
+                          0.0, WICBitmapPaletteTypeCustom);
     if (FAILED(hr)) {
         conv->Release();
         frame->Release();
@@ -197,8 +197,7 @@ void EnsureLogos() {
         dir + L"\\..\\..\\..\\..\\windows\\toolbar\\assets\\",
     };
     for (const auto &base : candidates) {
-        if (g.logoBubble.bgra.empty())
-            LoadPngFile(base + L"toolbar-logo.png", &g.logoBubble);
+        if (g.logoBubble.bgra.empty()) LoadPngFile(base + L"toolbar-logo.png", &g.logoBubble);
         if (g.logoBrutal.bgra.empty())
             LoadPngFile(base + L"toolbar-logo-brutal.png", &g.logoBrutal);
         if (g.logoBrutalDark.bgra.empty())
@@ -258,8 +257,8 @@ void FillRoundedOpaque(uint8_t *bits, int strideW, int dstX, int dstY, int bw, i
 }
 
 // Soft-edged rounded fill composited over existing premultiplied pixels (pills).
-void BlendRoundedOver(uint8_t *bits, int strideW, int dstX, int dstY, int bw, int bh,
-                      double radius, uint8_t b, uint8_t gch, uint8_t r) {
+void BlendRoundedOver(uint8_t *bits, int strideW, int dstX, int dstY, int bw, int bh, double radius,
+                      uint8_t b, uint8_t gch, uint8_t r) {
     for (int y = 0; y < bh; ++y) {
         for (int x = 0; x < bw; ++x) {
             const double cov = RoundedRectCoverage(x + 0.5, y + 0.5, bw, bh, radius);
@@ -278,8 +277,8 @@ void BlendRoundedOver(uint8_t *bits, int strideW, int dstX, int dstY, int bw, in
     }
 }
 
-void BlendPng(uint8_t *dst, int dstW, int dstH, const PngBits &png, int dstX, int dstY,
-              int drawW, int drawH) {
+void BlendPng(uint8_t *dst, int dstW, int dstH, const PngBits &png, int dstX, int dstY, int drawW,
+              int drawH) {
     if (png.bgra.empty() || drawW <= 0 || drawH <= 0 || png.w <= 0 || png.h <= 0) return;
     // Bilinear sample — nearest-neighbour made the logo look crunchy when downscaled.
     auto sample = [&](double u, double v, uint8_t out[4]) {
@@ -581,8 +580,8 @@ void LayoutAndPaint() {
         if (!brutal) {
             BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(8), kCreamB, kCreamG, kCreamR);
         } else {
-            BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(3), dark ? 40 : 245, dark ? 40 : 245,
-                             dark ? 40 : 245);
+            BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(3), dark ? 40 : 245,
+                             dark ? 40 : 245, dark ? 40 : 245);
         }
         HFONT f = MakeTibetanFont(S(17));
         DrawTextBlend(bits, winW, winH, g.hits[id], tibetanLabel, f, inkB, inkG, inkR);
@@ -608,8 +607,7 @@ void LayoutAndPaint() {
     SIZE size = {winW, winH};
     POINT src = {0, 0};
     BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    if (!UpdateLayeredWindow(g.hwnd, nullptr, &topLeft, &size, mem, &src, 0, &blend,
-                             ULW_ALPHA)) {
+    if (!UpdateLayeredWindow(g.hwnd, nullptr, &topLeft, &size, mem, &src, 0, &blend, ULW_ALPHA)) {
         char line[96];
         sprintf_s(line, "UpdateLayeredWindow failed err=%lu", GetLastError());
         HostLog(line);
@@ -813,9 +811,9 @@ int RunToolbarHost(HINSTANCE instance) {
     g.dpi = USER_DEFAULT_SCREEN_DPI;
     g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
 
-    g.hwnd = CreateWindowExW(
-        WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kHostClassName,
-        L"T-Time Toolbar", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+    g.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+                             kHostClassName, L"T-Time Toolbar", WS_POPUP, 0, 0, 10, 10, nullptr,
+                             nullptr, instance, nullptr);
     if (!g.hwnd) {
         CoUninitialize();
         ReleaseMutex(mutex);

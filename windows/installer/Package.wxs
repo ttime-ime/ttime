@@ -152,7 +152,7 @@
               Source="$(var.TTimePayloadDir)\TTime.exe"
               KeyPath="yes" />
       </Component>
-      <!-- WebView2 loader for TTime.exe --dictionary (Evergreen Runtime is separate). -->
+      <!-- WebView2 loader for the Dictionary host in TTime.exe (Evergreen Runtime is separate). -->
       <Component Id="WebView2Loader" Guid="7E3C9A12-4B8F-4D2E-9A61-0C5E8F2B1D44">
         <File Id="WebView2Loader.dll"
               Source="$(var.TTimePayloadDir)\WebView2Loader.dll"
@@ -163,7 +163,7 @@
               Source="$(var.TTimePayloadDir)\iast-lexicon.tsv"
               KeyPath="yes" />
       </Component>
-      <!-- Floating toolbar logos (TTime.exe --toolbar). -->
+      <!-- Floating toolbar logos (the toolbar host in TTime.exe). -->
       <Component Id="ToolbarLogo" Directory="ToolbarAssetsDir" Guid="7C3E9A12-4B8F-4D2E-9A61-E5F0C8B2D147">
         <File Id="toolbar_logo_png"
               Source="$(var.TTimePayloadDir)\assets\toolbar-logo.png"

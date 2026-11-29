@@ -74,12 +74,10 @@ Layout ComputeLayout(int dpi, int entryCount) {
     EnsureBanner();
     const int innerW = ttime_panel::NavigatorWidth(dpi) - L.inset * 2;
     if (g_banner.w > 0 && g_banner.h > 0) {
-        L.bannerH =
-            ttime_panel::BannerHeight(g_banner.w, g_banner.h, innerW, dpi, th.brutal);
+        L.bannerH = ttime_panel::BannerHeight(g_banner.w, g_banner.h, innerW, dpi, th.brutal);
     }
 
-    const int rows =
-        entryCount <= 0 ? 1 : (entryCount + L.cols - 1) / L.cols;
+    const int rows = entryCount <= 0 ? 1 : (entryCount + L.cols - 1) / L.cols;
     const int gridH = rows * L.cellH + (rows - 1) * L.gapY;
     L.gridTop = L.headerH + ttime_panel::ScalePx(8, dpi) + L.bannerH +
                 ttime_panel::ScalePx(8, dpi) + L.railH + ttime_panel::ScalePx(6, dpi);
@@ -349,8 +347,9 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             y += L.bannerH + ttime_panel::ScalePx(12, self->dpi_);
         }
 
-        HFONT rail = th.brutal ? ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true)
-                               : ttime_panel::MakeUiFont(ttime_panel::ScalePx(13, self->dpi_), true);
+        HFONT rail = th.brutal
+                         ? ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true)
+                         : ttime_panel::MakeUiFont(ttime_panel::ScalePx(13, self->dpi_), true);
         HGDIOBJ oldF = SelectObject(hdc, rail);
         SetBkMode(hdc, TRANSPARENT);
         SetTextColor(hdc, th.secondaryText.Ref());
@@ -364,15 +363,15 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
         const int radius = ttime_panel::ScalePx(th.cellRadius, self->dpi_);
         HFONT glyphFont = ttime_panel::MakeTibetanFont(ttime_panel::ScalePx(26, self->dpi_));
-        HFONT capFont = th.brutal
-                            ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(12, self->dpi_), false)
-                            : ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true);
+        HFONT capFont =
+            th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(12, self->dpi_), false)
+                      : ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true);
 
         for (size_t i = 0; i < self->entries_.size(); i++) {
             const int col = static_cast<int>(i) % L.cols;
             const int row = static_cast<int>(i) / L.cols;
-            RECT cell = {L.inset + col * (L.cellW + L.gapX),
-                         L.gridTop + row * (L.cellH + L.gapY), 0, 0};
+            RECT cell = {L.inset + col * (L.cellW + L.gapX), L.gridTop + row * (L.cellH + L.gapY),
+                         0, 0};
             cell.right = cell.left + L.cellW;
             cell.bottom = cell.top + L.cellH;
             if (cell.bottom > rc.bottom - L.footerH + ttime_panel::ScalePx(4, self->dpi_)) break;
@@ -460,7 +459,8 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         }
         break;
     case WM_CAPTURECHANGED:
-        if (self->drag_.active && reinterpret_cast<HWND>(lParam) != hwnd) self->drag_.active = false;
+        if (self->drag_.active && reinterpret_cast<HWND>(lParam) != hwnd)
+            self->drag_.active = false;
         return 0;
     case kMsgHide:
         self->Hide();

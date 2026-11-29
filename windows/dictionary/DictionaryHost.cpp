@@ -136,30 +136,36 @@ const wchar_t *ThemeCss(bool brutal, bool dark) {
     // Match macOS DictionaryPanel injection (paper / ink / padding / type scale).
     if (brutal) {
         return dark
-                   ? L"[class*='_topbar_']{box-sizing:border-box!important;padding:2px 16px 4px 16px!"
+                   ? L"[class*='_topbar_']{box-sizing:border-box!important;padding:2px 16px 4px "
+                     L"16px!"
                      L"important;background:#0E0E0E!important;border-bottom:1px solid #2A2A2A!"
                      L"important;box-shadow:none!important}"
                      L"input.searchTerm{color:#F2F2F2!important;background:transparent!important;"
                      L"font-family:Baskerville,Georgia,serif!important;font-size:17px!important;"
                      L"padding:4px 2px!important}"
-                     L"body,.page,.contentArea,.mainWrap{background:#0E0E0E!important;color:#F2F2F2!"
+                     L"body,.page,.contentArea,.mainWrap{background:#0E0E0E!important;color:#"
+                     L"F2F2F2!"
                      L"important}"
-                     L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
+                     L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px "
+                     L"18px!"
                      L"important}"
                      L".title{font-size:18px!important;font-weight:700!important;margin:10px 0 6px!"
                      L"important}"
                      L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.4!important;"
                      L"color:#A3A3A3!important}"
                      L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}"
-                   : L"[class*='_topbar_']{box-sizing:border-box!important;padding:2px 16px 4px 16px!"
+                   : L"[class*='_topbar_']{box-sizing:border-box!important;padding:2px 16px 4px "
+                     L"16px!"
                      L"important;background:#FFFFFF!important;border-bottom:1px solid #E0E0E0!"
                      L"important;box-shadow:none!important}"
                      L"input.searchTerm{color:#0E0E0E!important;background:transparent!important;"
                      L"font-family:Baskerville,Georgia,serif!important;font-size:17px!important;"
                      L"padding:4px 2px!important}"
-                     L"body,.page,.contentArea,.mainWrap{background:#FFFFFF!important;color:#0E0E0E!"
+                     L"body,.page,.contentArea,.mainWrap{background:#FFFFFF!important;color:#"
+                     L"0E0E0E!"
                      L"important}"
-                     L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
+                     L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px "
+                     L"18px!"
                      L"important}"
                      L".title{font-size:18px!important;font-weight:700!important;margin:10px 0 6px!"
                      L"important}"
@@ -167,43 +173,46 @@ const wchar_t *ThemeCss(bool brutal, bool dark) {
                      L"color:#595959!important}"
                      L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}";
     }
-    return dark
-               ? L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 16px 8px 16px!"
-                 L"important;background:#302029!important;border-bottom:1px solid #79505F!"
-                 L"important;box-shadow:none!important}"
-                 L"[class*='_textInputWrap_']{border:1px solid #79505F!important;border-radius:12px!"
-                 L"important;background:#49303B!important;padding:0 36px 0 10px!important;"
-                 L"min-height:34px!important}"
-                 L"input.searchTerm{color:#F8DCE4!important;background:transparent!important;"
-                 L"font-family:Nunito,Segoe UI,sans-serif!important;font-size:15px!important;"
-                 L"padding:0 4px!important}"
-                 L"body,.page,.contentArea,.mainWrap{background:#392630!important;color:#F8DCE4!"
-                 L"important;font-family:Nunito,Segoe UI,sans-serif!important}"
-                 L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
-                 L"important;background:#392630!important;border-radius:14px!important}"
-                 L".title{font-size:18px!important;font-weight:700!important;color:#F8DCE4!important;"
-                 L"margin:10px 0 6px!important}"
-                 L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
-                 L"color:#D5A5B6!important}"
-                 L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}"
-               : L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 16px 8px 16px!"
-                 L"important;background:#FBE8EC!important;border-bottom:1px solid #EDB2BE!"
-                 L"important;box-shadow:none!important}"
-                 L"[class*='_textInputWrap_']{border:1px solid #EDB2BE!important;border-radius:12px!"
-                 L"important;background:#FFF0E2!important;padding:0 36px 0 10px!important;"
-                 L"min-height:34px!important}"
-                 L"input.searchTerm{color:#773047!important;background:transparent!important;"
-                 L"font-family:Nunito,Segoe UI,sans-serif!important;font-size:15px!important;"
-                 L"padding:0 4px!important}"
-                 L"body,.page,.contentArea,.mainWrap{background:#FFF8F6!important;color:#773047!"
-                 L"important;font-family:Nunito,Segoe UI,sans-serif!important}"
-                 L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
-                 L"important;background:#FFF8F6!important;border-radius:14px!important}"
-                 L".title{font-size:18px!important;font-weight:700!important;color:#773047!important;"
-                 L"margin:10px 0 6px!important}"
-                 L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
-                 L"color:#A65A72!important}"
-                 L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}";
+    return dark ? L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 16px 8px 16px!"
+                  L"important;background:#302029!important;border-bottom:1px solid #79505F!"
+                  L"important;box-shadow:none!important}"
+                  L"[class*='_textInputWrap_']{border:1px solid "
+                  L"#79505F!important;border-radius:12px!"
+                  L"important;background:#49303B!important;padding:0 36px 0 10px!important;"
+                  L"min-height:34px!important}"
+                  L"input.searchTerm{color:#F8DCE4!important;background:transparent!important;"
+                  L"font-family:Nunito,Segoe UI,sans-serif!important;font-size:15px!important;"
+                  L"padding:0 4px!important}"
+                  L"body,.page,.contentArea,.mainWrap{background:#392630!important;color:#F8DCE4!"
+                  L"important;font-family:Nunito,Segoe UI,sans-serif!important}"
+                  L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
+                  L"important;background:#392630!important;border-radius:14px!important}"
+                  L".title{font-size:18px!important;font-weight:700!important;color:#F8DCE4!"
+                  L"important;"
+                  L"margin:10px 0 6px!important}"
+                  L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
+                  L"color:#D5A5B6!important}"
+                  L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}"
+                : L"[class*='_topbar_']{box-sizing:border-box!important;padding:6px 16px 8px 16px!"
+                  L"important;background:#FBE8EC!important;border-bottom:1px solid #EDB2BE!"
+                  L"important;box-shadow:none!important}"
+                  L"[class*='_textInputWrap_']{border:1px solid "
+                  L"#EDB2BE!important;border-radius:12px!"
+                  L"important;background:#FFF0E2!important;padding:0 36px 0 10px!important;"
+                  L"min-height:34px!important}"
+                  L"input.searchTerm{color:#773047!important;background:transparent!important;"
+                  L"font-family:Nunito,Segoe UI,sans-serif!important;font-size:15px!important;"
+                  L"padding:0 4px!important}"
+                  L"body,.page,.contentArea,.mainWrap{background:#FFF8F6!important;color:#773047!"
+                  L"important;font-family:Nunito,Segoe UI,sans-serif!important}"
+                  L".wrapDefinitionView,.mainWrap.wrapDefinitionView{padding:12px 18px 20px 18px!"
+                  L"important;background:#FFF8F6!important;border-radius:14px!important}"
+                  L".title{font-size:18px!important;font-weight:700!important;color:#773047!"
+                  L"important;"
+                  L"margin:10px 0 6px!important}"
+                  L".subtitle,.helpText,p,li{font-size:14px!important;line-height:1.42!important;"
+                  L"color:#A65A72!important}"
+                  L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}";
 }
 
 bool SystemIsDark() {
@@ -214,9 +223,8 @@ bool SystemIsDark() {
         return false;
     }
     DWORD value = 1, size = sizeof(value), type = 0;
-    const LONG ok =
-        RegQueryValueExW(key, L"AppsUseLightTheme", nullptr, &type, reinterpret_cast<BYTE *>(&value),
-                         &size);
+    const LONG ok = RegQueryValueExW(key, L"AppsUseLightTheme", nullptr, &type,
+                                     reinterpret_cast<BYTE *>(&value), &size);
     RegCloseKey(key);
     return ok == ERROR_SUCCESS && type == REG_DWORD && value == 0;
 }
@@ -231,17 +239,15 @@ const std::wstring &NunitoFontFaceCss() {
     built = true;
     const std::wstring dir = ttime_panel::FindAssetsDir();
     if (dir.empty()) return css;
-    static const char kB64[] =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    static const char kB64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     struct Face {
         const wchar_t *file;
         int weight;
     };
     for (const Face &f : {Face{L"Nunito-Regular.ttf", 400}, Face{L"Nunito-SemiBold.ttf", 600},
                           Face{L"Nunito-Bold.ttf", 700}}) {
-        HANDLE h = CreateFileW((dir + L"\\fonts\\" + f.file).c_str(), GENERIC_READ,
-                               FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                               nullptr);
+        HANDLE h = CreateFileW((dir + L"\\fonts\\" + f.file).c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (h == INVALID_HANDLE_VALUE) continue;
         std::string bytes;
         char buf[8192];
@@ -252,9 +258,10 @@ const std::wstring &NunitoFontFaceCss() {
         std::wstring b64;
         b64.reserve(bytes.size() * 4 / 3 + 4);
         for (size_t i = 0; i < bytes.size(); i += 3) {
-            const uint32_t n = (static_cast<uint8_t>(bytes[i]) << 16) |
-                               (i + 1 < bytes.size() ? static_cast<uint8_t>(bytes[i + 1]) << 8 : 0) |
-                               (i + 2 < bytes.size() ? static_cast<uint8_t>(bytes[i + 2]) : 0);
+            const uint32_t n =
+                (static_cast<uint8_t>(bytes[i]) << 16) |
+                (i + 1 < bytes.size() ? static_cast<uint8_t>(bytes[i + 1]) << 8 : 0) |
+                (i + 2 < bytes.size() ? static_cast<uint8_t>(bytes[i + 2]) : 0);
             b64.push_back(kB64[(n >> 18) & 63]);
             b64.push_back(kB64[(n >> 12) & 63]);
             b64.push_back(i + 1 < bytes.size() ? kB64[(n >> 6) & 63] : L'=');
@@ -274,7 +281,8 @@ void InjectTheme() {
     // Escape for embedding in a JS string (css has no backslashes or quotes in our constants).
     std::wstring js =
         L"(function(){var id='ttime-dict-theme';var el=document.getElementById(id);"
-        L"if(!el){el=document.createElement('style');el.id=id;document.documentElement.appendChild(el);}"
+        L"if(!el){el=document.createElement('style');el.id=id;document.documentElement.appendChild("
+        L"el);}"
         L"el.textContent=`" +
         css + L"`;}())";
     g.webview->ExecuteScript(js.c_str(), nullptr);
@@ -296,7 +304,8 @@ void NavigateSpaTerm(const std::wstring &term) {
     }
     std::wstring js =
         L"(function(term){try{"
-        L"var hash='#/search/tib/'+encodeURIComponent(term)+'?activeTerm='+encodeURIComponent(term);"
+        L"var "
+        L"hash='#/search/tib/'+encodeURIComponent(term)+'?activeTerm='+encodeURIComponent(term);"
         L"if(location.hash!==hash)location.hash=hash;"
         L"var input=document.querySelector('input.searchTerm');"
         L"if(input){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"
@@ -315,8 +324,9 @@ void LoadContent(const std::wstring &url, const std::wstring &term) {
     g.pendingTerm = term;
 
     if (term.empty()) {
-        SetStatus(L"Click the search box to type.\n"
-                  L"Select Tibetan text, or put the caret after a syllable, to look it up.");
+        SetStatus(
+            L"Click the search box to type.\n"
+            L"Select Tibetan text, or put the caret after a syllable, to look it up.");
     } else {
         SetStatus(L"Dictionary: Christian Steinert, dictionary.christian-steinert.de");
     }
@@ -358,8 +368,7 @@ void LayoutChildren() {
     }
     if (g.statusHwnd) {
         // Inset like macOS; keep vertical padding so the second tip line is not clipped.
-        MoveWindow(g.statusHwnd, pad, h - st + S(10), (std::max)(0, w - pad * 2), st - S(18),
-                   TRUE);
+        MoveWindow(g.statusHwnd, pad, h - st + S(10), (std::max)(0, w - pad * 2), st - S(18), TRUE);
         SendMessageW(g.statusHwnd, WM_SETFONT, reinterpret_cast<WPARAM>(StatusFont()), TRUE);
     }
     if (g.controller && w > 0 && h > cap + st) {
@@ -502,8 +511,9 @@ void EnsureWebView() {
                                         } else {
                                             g.pageReady = false;
                                             g.loadedTerm.clear();
-                                            SetStatus(L"The dictionary website could not be "
-                                                      L"reached. It needs an internet connection.");
+                                            SetStatus(
+                                                L"The dictionary website could not be "
+                                                L"reached. It needs an internet connection.");
                                         }
                                         (void)sender;
                                         return S_OK;
@@ -523,8 +533,9 @@ void EnsureWebView() {
                                         g.webStarting = false;
                                         g.webview = nullptr;
                                         g.controller = nullptr;
-                                        SetStatus(L"The page stopped; reopen the dictionary to "
-                                                  L"reload.");
+                                        SetStatus(
+                                            L"The page stopped; reopen the dictionary to "
+                                            L"reload.");
                                         return S_OK;
                                     })
                                     .Get(),
@@ -541,9 +552,9 @@ void EnsureWebView() {
                 if (FAILED(ch)) {
                     g.webStarting = false;
                     g.envFailed = true;
-                    SetStatus((L"The dictionary page could not be created (0x" + HresultHex(ch) +
-                               L").")
-                                  .c_str());
+                    SetStatus(
+                        (L"The dictionary page could not be created (0x" + HresultHex(ch) + L").")
+                            .c_str());
                 }
                 return S_OK;
             })
@@ -625,9 +636,9 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         capWc.hCursor = LoadCursor(nullptr, IDC_ARROW);
         RegisterClassW(&capWc);
 
-        g.captionHwnd = CreateWindowExW(0, L"TTimeDictionaryCaption", L"", WS_CHILD | WS_VISIBLE, 0,
-                                        0, 10, 10, hwnd, nullptr, GetModuleHandleW(nullptr),
-                                        nullptr);
+        g.captionHwnd =
+            CreateWindowExW(0, L"TTimeDictionaryCaption", L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10,
+                            hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
         g.statusHwnd = CreateWindowExW(
             0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL, 0, 0,
             10, 10, hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);

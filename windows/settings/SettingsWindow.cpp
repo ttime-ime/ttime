@@ -440,8 +440,8 @@ void ShowSettingsWindow(HINSTANCE instance) {
     SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
     SendMessageW(g.style, CB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
-    AddStatic(hwnd, inst, L"(Style applies to the floating toolbar; panels follow later.)",
-              xLabel, yNext(y), kWinW - 2 * kPad, kRow);
+    AddStatic(hwnd, inst, L"(Style applies to the floating toolbar; panels follow later.)", xLabel,
+              yNext(y), kWinW - 2 * kPad, kRow);
 
     g.sanskrit = AddButton(hwnd, inst, L"Suggest Sanskrit (IAST) words in Latin mode", xLabel,
                            yNext(y), kWinW - 2 * kPad, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);

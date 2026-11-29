@@ -18,7 +18,7 @@ namespace {
 
 constexpr wchar_t kClass[] = L"TTimeStackerPanel";
 constexpr int kCols = 8;
-constexpr int kCellW = 56;      // readable on 96-DPI (macOS 42 feels tiny here)
+constexpr int kCellW = 56;  // readable on 96-DPI (macOS 42 feels tiny here)
 constexpr int kCellH = 64;
 constexpr int kPreviewH = 140;
 constexpr int kArtColW = 220;
@@ -251,8 +251,9 @@ void StackerPanel::RebuildHits(int clientW) {
     {
         Hit insertBtn;
         insertBtn.kind = HitKind::Insert;
-        insertBtn.rc = {contentW - pad - ttime_panel::ScalePx(100, dpi_), y + ttime_panel::ScalePx(8, dpi_),
-                        contentW - pad, y + ttime_panel::ScalePx(8, dpi_) + btnH};
+        insertBtn.rc = {contentW - pad - ttime_panel::ScalePx(100, dpi_),
+                        y + ttime_panel::ScalePx(8, dpi_), contentW - pad,
+                        y + ttime_panel::ScalePx(8, dpi_) + btnH};
         hits_.push_back(insertBtn);
         Hit clearBtn;
         clearBtn.kind = HitKind::Clear;
@@ -337,10 +338,10 @@ void StackerPanel::Place() {
     const int consRows =
         consonants_.empty() ? 1 : (static_cast<int>(consonants_.size()) + kCols - 1) / kCols;
     const int pad = ContentPad(dpi_);
-    const int contentH =
-        headerH + ttime_panel::ScalePx(12, dpi_) + previewH + ttime_panel::ScalePx(12, dpi_) +
-        ttime_panel::ScalePx(kPresetH, dpi_) + pad + consRows * (cellH + gap) + pad +
-        (cellH + gap) + 4 + cellH + ttime_panel::ScalePx(kFooterH, dpi_);
+    const int contentH = headerH + ttime_panel::ScalePx(12, dpi_) + previewH +
+                         ttime_panel::ScalePx(12, dpi_) + ttime_panel::ScalePx(kPresetH, dpi_) +
+                         pad + consRows * (cellH + gap) + pad + (cellH + gap) + 4 + cellH +
+                         ttime_panel::ScalePx(kFooterH, dpi_);
     const int w = ttime_panel::NavigatorWidth(dpi_);
     const int remembered = ttime_panel::LoadHeight(ttime_panel::PanelTab::Stacker, dpi_);
     const int floor = ttime_panel::MinHeight(ttime_panel::PanelTab::Stacker, dpi_);
@@ -361,9 +362,9 @@ void StackerPanel::Show() {
     if (stacker_) {
         ttime_stacker_set_precomposed(stacker_, ttime_settings::OutputPrecomposed());
         ttime_stacker_clear(stacker_);
-        ttime_stacker_set_hint(
-            stacker_,
-            "Click letters or type EWTS · Space confirms · Enter inserts · Tab cycles · Esc closes");
+        ttime_stacker_set_hint(stacker_,
+                               "Click letters or type EWTS · Space confirms · Enter inserts · Tab "
+                               "cycles · Esc closes");
     }
     ReloadState();
     Place();
@@ -526,9 +527,9 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
         HFONT glyphFont = ttime_panel::MakeTibetanFont(ttime_panel::ScalePx(24, self->dpi_));
         HFONT smallGlyph = ttime_panel::MakeTibetanFont(ttime_panel::ScalePx(22, self->dpi_));
-        HFONT capFont = th.brutal
-                            ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(12, self->dpi_), false)
-                            : ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true);
+        HFONT capFont =
+            th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(12, self->dpi_), false)
+                      : ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true);
 
         auto paintChip = [&](const RECT &r, const wchar_t *label, bool primary) {
             ttime_panel::Color fill = primary ? th.selection : th.surface;
@@ -594,7 +595,8 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                     SetTextColor(hdc, th.glyphCaption.Ref());
                     RECT cap = h.rc;
                     cap.top = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                    DrawTextW(hdc, L"a", -1, &cap, DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+                    DrawTextW(hdc, L"a", -1, &cap,
+                              DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
                 } else if (h.index >= 0 && h.index < static_cast<int>(self->vowels_.size())) {
                     const Letter &L = self->vowels_[static_cast<size_t>(h.index)];
                     DrawTextW(hdc, L.example.c_str(), -1, &glyphRc,
@@ -662,8 +664,7 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         SelectObject(hdc, uiFont);
         SetTextColor(hdc, th.secondaryText.Ref());
         RECT layerRc = {prevLeft, composeTop + previewH - ttime_panel::ScalePx(28, self->dpi_),
-                        rc.right - ttime_panel::ScalePx(200, self->dpi_),
-                        composeTop + previewH};
+                        rc.right - ttime_panel::ScalePx(200, self->dpi_), composeTop + previewH};
         std::wstring layerText = self->layersLine_.empty() ? L"(empty)" : self->layersLine_;
         if (!self->shortest_.empty()) {
             layerText += L"  ·  ";
@@ -761,7 +762,8 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         }
         break;
     case WM_CAPTURECHANGED:
-        if (self->drag_.active && reinterpret_cast<HWND>(lParam) != hwnd) self->drag_.active = false;
+        if (self->drag_.active && reinterpret_cast<HWND>(lParam) != hwnd)
+            self->drag_.active = false;
         return 0;
     case kMsgHide:
         self->Hide();

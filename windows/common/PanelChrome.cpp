@@ -26,9 +26,7 @@ Color Hex(uint32_t rgb) {
             static_cast<uint8_t>(rgb & 0xFF)};
 }
 
-Color Pick(bool dark, uint32_t light, uint32_t darkHex) {
-    return Hex(dark ? darkHex : light);
-}
+Color Pick(bool dark, uint32_t light, uint32_t darkHex) { return Hex(dark ? darkHex : light); }
 
 const wchar_t *HeightKey(PanelTab tab) {
     switch (tab) {
@@ -115,9 +113,7 @@ bool SystemDark() {
     return appsLight == 0;
 }
 
-int ScalePx(int logical, int dpi) {
-    return static_cast<int>(std::lround(logical * (dpi / 96.0)));
-}
+int ScalePx(int logical, int dpi) { return static_cast<int>(std::lround(logical * (dpi / 96.0))); }
 
 UINT GetWindowDpiSafe(HWND hwnd) {
     using Fn = UINT(WINAPI *)(HWND);
@@ -195,7 +191,8 @@ void EnsurePanelFonts() {
 HFONT MakeUiFont(int px, bool bold) {
     EnsurePanelFonts();
     const int weight = bold ? FW_BOLD : FW_SEMIBOLD;
-    if (!IsBrutalStyle() && FaceAvailable(L"Nunito")) return MakeFace(px, weight, L"Nunito", FF_SWISS);
+    if (!IsBrutalStyle() && FaceAvailable(L"Nunito"))
+        return MakeFace(px, weight, L"Nunito", FF_SWISS);
     return MakeFace(px, weight, L"Segoe UI", FF_SWISS);
 }
 
@@ -561,7 +558,8 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
         } else {
             Color fill = on ? th.selection : th.surface;
             Color border = th.controlBorder;
-            FillRoundRectSoft(hdc, m.tabRc[i], ScalePx(13, dpi), fill, th.paper, on ? nullptr : &border);
+            FillRoundRectSoft(hdc, m.tabRc[i], ScalePx(13, dpi), fill, th.paper,
+                              on ? nullptr : &border);
             SetTextColor(hdc, on ? th.selectedInk.Ref() : th.ink.Ref());
             DrawTextW(hdc, TabTitle(TabFromIndex(i)), -1, &m.tabRc[i],
                       DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -631,9 +629,9 @@ void DragEnd(DragState *d, HWND moveHwnd) {
 std::wstring FindAssetsDir() {
     wchar_t path[MAX_PATH] = {};
     HMODULE mod = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&FindAssetsDir), &mod);
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&FindAssetsDir), &mod);
     if (!mod) mod = GetModuleHandleW(nullptr);
     if (!GetModuleFileNameW(mod, path, MAX_PATH)) return {};
     wchar_t *slash = wcsrchr(path, L'\\');
@@ -701,8 +699,8 @@ bool LoadImageFile(const std::wstring &path, ImageBits *out) {
         factory->Release();
         return false;
     }
-    hr = conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
-                          WICBitmapPaletteTypeCustom);
+    hr = conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr,
+                          0.0, WICBitmapPaletteTypeCustom);
     UINT w = 0, h = 0;
     if (SUCCEEDED(hr)) conv->GetSize(&w, &h);
     if (FAILED(hr) || w == 0 || h == 0) {
@@ -756,9 +754,9 @@ void DrawImage(HDC hdc, const ImageBits &img, int dstX, int dstY, int dstW, int 
     }
 
     IWICBitmap *src = nullptr;
-    HRESULT hr = factory->CreateBitmapFromMemory(
-        img.w, img.h, GUID_WICPixelFormat32bppBGRA, img.w * 4,
-        static_cast<UINT>(img.bgra.size()), const_cast<BYTE *>(img.bgra.data()), &src);
+    HRESULT hr = factory->CreateBitmapFromMemory(img.w, img.h, GUID_WICPixelFormat32bppBGRA,
+                                                 img.w * 4, static_cast<UINT>(img.bgra.size()),
+                                                 const_cast<BYTE *>(img.bgra.data()), &src);
     IWICBitmapScaler *scaler = nullptr;
     if (SUCCEEDED(hr) && src) hr = factory->CreateBitmapScaler(&scaler);
     if (SUCCEEDED(hr) && scaler && src) {

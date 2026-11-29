@@ -14,9 +14,7 @@ namespace {
 constexpr UINT_PTR kHideTimerId = 1;
 constexpr UINT kHideDelayMs = 250;
 
-bool FileExists(const wchar_t *path) {
-    return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
-}
+bool FileExists(const wchar_t *path) { return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES; }
 
 std::wstring ModuleDirectory(HMODULE mod) {
     wchar_t path[MAX_PATH] = {};
@@ -200,8 +198,7 @@ void ToolbarClient::Sync(bool visible, bool latin, bool locked, bool brutal) {
     PostToHost(ttime_toolbar::MsgShow(), state, cb);
 }
 
-LRESULT CALLBACK ToolbarClient::CallbackWndProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                                LPARAM lParam) {
+LRESULT CALLBACK ToolbarClient::CallbackWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     ToolbarClient *self = nullptr;
     if (msg == WM_NCCREATE) {
         auto *cs = reinterpret_cast<CREATESTRUCTW *>(lParam);

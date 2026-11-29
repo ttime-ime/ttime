@@ -8,9 +8,7 @@
 
 namespace {
 
-bool FileExists(const wchar_t *path) {
-    return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
-}
+bool FileExists(const wchar_t *path) { return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES; }
 
 std::wstring ModuleDirectory(HMODULE mod) {
     wchar_t path[MAX_PATH] = {};
@@ -116,9 +114,8 @@ bool DictionaryClient::SendCopy(ULONG_PTR kind, const std::wstring &url, const s
     cds.cbData = static_cast<DWORD>(buf.size());
     cds.lpData = buf.data();
     // SendMessage so the host applies before we return; wParam is the callback HWND.
-    const LRESULT ok =
-        SendMessageW(host, WM_COPYDATA, reinterpret_cast<WPARAM>(callback_),
-                     reinterpret_cast<LPARAM>(&cds));
+    const LRESULT ok = SendMessageW(host, WM_COPYDATA, reinterpret_cast<WPARAM>(callback_),
+                                    reinterpret_cast<LPARAM>(&cds));
     return ok != FALSE;
 }
 

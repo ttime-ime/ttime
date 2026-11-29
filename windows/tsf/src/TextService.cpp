@@ -980,7 +980,7 @@ void TextService::ToggleDictionary(ITfContext *pic) {
 }
 
 bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection,
-                                       std::wstring *before) {
+                                        std::wstring *before) {
     if (!pic || !selection || !before) return false;
     selection->clear();
     before->clear();
@@ -1033,7 +1033,7 @@ bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection
 }
 
 void TextService::DictionaryTermAndUrl(ITfContext *pic, std::wstring *termOut,
-                                      std::wstring *urlOut) {
+                                       std::wstring *urlOut) {
     if (!termOut || !urlOut) return;
     termOut->clear();
     urlOut->clear();

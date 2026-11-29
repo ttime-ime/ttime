@@ -63,7 +63,7 @@ struct Theme {
 Theme CurrentTheme();
 
 HFONT MakeUiFont(int px, bool bold);
-HFONT MakeSerifFont(int px, bool bold);   // Didot → Georgia
+HFONT MakeSerifFont(int px, bool bold);  // Didot → Georgia
 HFONT MakeTibetanFont(int px);
 void EnsurePanelFonts();  // private AddFontResourceEx for Nunito / Noto Serif Tibetan
 
