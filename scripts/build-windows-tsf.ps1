@@ -56,6 +56,7 @@ if (-not $Arch) {
     # Toolbar logos + panel art/fonts (TIP / TTime.exe look in assets\ next to the binary).
     $tbAssets = Join-Path $PSScriptRoot "..\windows\toolbar\assets"
     $panelAssets = Join-Path $PSScriptRoot "..\windows\panel\assets"
+    $settingsAssets = Join-Path $PSScriptRoot "..\windows\settings\assets"
     New-Item -ItemType Directory -Force -Path "$stage\assets" | Out-Null
     if (Test-Path $tbAssets) {
         Copy-Item -Force "$tbAssets\*" "$stage\assets\"
@@ -67,6 +68,11 @@ if (-not $Arch) {
             New-Item -ItemType Directory -Force -Path "$stage\assets\fonts" | Out-Null
             Copy-Item -Force "$panelAssets\fonts\*" "$stage\assets\fonts\"
         }
+    }
+    # Settings About column (wordmarks + illustrations), same files Linux ships.
+    if (Test-Path $settingsAssets) {
+        Get-ChildItem $settingsAssets -File | Copy-Item -Force -Destination "$stage\assets\"
+        Get-ChildItem $settingsAssets -File | Copy-Item -Force -Destination $stage
     }
     # Sanskrit word list next to the DLLs, the only place the text service reads it from.
     $lex = "data\sanskrit\iast-lexicon.tsv"

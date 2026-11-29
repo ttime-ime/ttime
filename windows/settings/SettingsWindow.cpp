@@ -1,26 +1,45 @@
 #include "SettingsWindow.h"
 
 #include "DebugLog.h"
+#include "DictionaryIpc.h"
 #include "LatinLayouts.h"
+#include "PanelChrome.h"
 #include "Settings.h"
+#include "ToolbarIpc.h"
 #include "Updater.h"
 #include "resource.h"
 #include "ttime_version.h"
 
 #include <commctrl.h>
+#include <objbase.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
+// Layout follows macOS SettingsWindow / Linux ttime-settings: scrolling prefs on
+// the left, illustrated About on the right. Below 760 px the About column hides
+// and opens from a button. Bubblegum/Brutal keep the system control look on the
+// left (like Linux); GreenTea/Vessel paint that column in theme paper.
+
 namespace {
 
-constexpr int kPad = 16;
+constexpr int kCollapseBelow = 760;
+constexpr int kAboutMin = 330;
+constexpr int kAboutMax = 400;
+constexpr int kDefaultW = 940;
+constexpr int kDefaultH = 760;
+constexpr int kMinW = 560;
+constexpr int kMinH = 420;
+constexpr int kInset = 28;
+constexpr int kAboutInset = 24;
 constexpr int kRow = 26;
-constexpr int kGap = 8;
-constexpr int kLabelW = 160;
-constexpr int kCtrlW = 260;
-constexpr int kWinW = 480;
+constexpr int kGap = 9;
+constexpr int kCtrlMinW = 300;
+
+constexpr UINT kMsgChecked = WM_APP + 1;
+constexpr UINT kMsgRestyleUi = WM_APP + 2;
 
 enum Ids {
     IDC_OUTPUT = 1001,
@@ -36,19 +55,20 @@ enum Ids {
     IDC_REG_TIP,
     IDC_UNREG_TIP,
     IDC_TIP_STATUS,
-    IDC_VERSION,
-    IDC_OK,
     IDC_UPD_BACKGROUND,
     IDC_UPD_PRE,
     IDC_UPD_CHECK,
     IDC_UPD_RESULT,
+    IDC_ABOUT_BTN,
+    IDC_CLOSE,
 };
 
-// Posted by the Check Now thread: wParam is a CheckResult, lParam a new std::wstring
-// (the tag) that the window frees.
-constexpr UINT kMsgChecked = WM_APP + 1;
-
 struct State {
+    HWND hwnd = nullptr;
+    HWND left = nullptr;       // clip + scrollbar
+    HWND leftCanvas = nullptr; // all prefs controls; moved as one piece when scrolling
+    HWND about = nullptr;
+    HWND aboutWin = nullptr;
     HWND output = nullptr;
     HWND start = nullptr;
     HWND layout = nullptr;
@@ -63,15 +83,170 @@ struct State {
     HWND updPre = nullptr;
     HWND updCheck = nullptr;
     HWND updResult = nullptr;
+    HWND aboutBtn = nullptr;
+    HFONT uiFont = nullptr;
+    HFONT headingFont = nullptr;
+    HFONT noteFont = nullptr;
+    HBRUSH leftBrush = nullptr;
+    HBRUSH aboutBrush = nullptr;
+    bool loading = false;
+    bool collapsed = false;
+    int contentH = 0;
+    int scrollY = 0;
+    int aboutContentH = 0;
+    int aboutScrollY = 0;
+    int dpi = 96;
+    std::vector<HWND> headings;
     std::vector<ttime_settings::LatinLayoutInfo> layouts;
+    ttime_panel::ImageBits wordmark;
+    ttime_panel::ImageBits art;
+    int wordmarkMaxW = 180;
+    std::wstring headline;
+    std::wstring subheadline;
+    std::wstring body;
 };
 
 State g;
 
+bool Checked(HWND box) { return SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED; }
+
+bool IsConsumer() {
+    const auto s = ttime_settings::Style();
+    return s == ttime_settings::kStyleGreenTea || s == ttime_settings::kStyleVessel;
+}
+
+void BroadcastRestyle() {
+    if (HWND tb = ttime_toolbar::FindHostWindow()) {
+        PostMessageW(tb, ttime_toolbar::MsgRestyle(), 0, 0);
+    }
+    if (HWND nav = ttime_dictionary::FindHostWindow()) {
+        PostMessageW(nav, ttime_dictionary::MsgRestyle(), 0, 0);
+    }
+}
+
+std::wstring ExeDir() {
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (slash) *slash = 0;
+    return path;
+}
+
+bool LoadAsset(const wchar_t *name, ttime_panel::ImageBits *out) {
+    if (!out || !name) return false;
+    *out = {};
+    const std::wstring exe = ExeDir();
+    const std::wstring tries[] = {
+        exe + L"\\assets\\" + name,
+        exe + L"\\" + name,
+        exe + L"\\..\\..\\..\\..\\windows\\settings\\assets\\" + name,
+        exe + L"\\..\\..\\..\\..\\windows\\toolbar\\assets\\" + name,
+        exe + L"\\..\\..\\..\\..\\linux\\settings\\assets\\" + name,
+    };
+    for (const auto &p : tries) {
+        if (ttime_panel::LoadImageFile(p, out)) return true;
+    }
+    return false;
+}
+
+COLORREF AboutBackground() {
+    const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+    if (th.vessel) return th.dark ? RGB(0x22, 0x1C, 0x1B) : RGB(0xE6, 0xDD, 0xCB);
+    if (th.greentea) return th.dark ? RGB(0x1D, 0x2A, 0x23) : RGB(0xEA, 0xF2, 0xED);
+    if (th.brutal) return RGB(th.tile.r, th.tile.g, th.tile.b);
+    return RGB(th.paper.r, th.paper.g, th.paper.b);
+}
+
+COLORREF HeadingInk() {
+    const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+    if (th.vessel) return th.dark ? RGB(0xE5, 0x8A, 0x89) : RGB(0xA6, 0x2E, 0x2F);
+    if (th.greentea) return th.dark ? RGB(0x83, 0xC6, 0xA9) : RGB(0x00, 0x63, 0x41);
+    return RGB(th.ink.r, th.ink.g, th.ink.b);
+}
+
+void LoadAboutAssets() {
+    g.wordmark = {};
+    g.art = {};
+    g.headline.clear();
+    g.subheadline.clear();
+    g.body.clear();
+    const auto style = ttime_settings::Style();
+    const bool dark = ttime_panel::SystemDark();
+    if (style == ttime_settings::kStyleGreenTea) {
+        g.wordmarkMaxW = 280;
+        LoadAsset(dark ? L"greentea-wordmark-dark.png" : L"greentea-wordmark.png", &g.wordmark);
+        LoadAsset(L"about-greentea.jpg", &g.art);
+        g.headline = L"You\u2019re in good hands.";
+        g.subheadline = L"Connecting people through language.";
+        g.body =
+            L"T-Time brings Tibetan and Sanskrit typing together in one seamless experience, "
+            L"wherever life takes you.";
+    } else if (style == ttime_settings::kStyleVessel) {
+        g.wordmarkMaxW = 280;
+        LoadAsset(dark ? L"vessel-wordmark-dark.png" : L"vessel-wordmark.png", &g.wordmark);
+        LoadAsset(L"about-vessel.jpg", &g.art);
+        g.headline = L"Beyond the self.";
+    } else if (style == ttime_settings::kStyleBrutal) {
+        g.wordmarkMaxW = 180;
+        LoadAsset(dark ? L"toolbar-logo-brutal-dark.png" : L"toolbar-logo-brutal.png", &g.wordmark);
+        LoadAsset(L"about-brutal.jpg", &g.art);
+    } else {
+        g.wordmarkMaxW = 180;
+        LoadAsset(L"toolbar-logo.png", &g.wordmark);
+        LoadAsset(L"about-bubblegum.jpg", &g.art);
+    }
+}
+
+void RecreateFonts() {
+    if (g.uiFont) DeleteObject(g.uiFont);
+    if (g.headingFont) DeleteObject(g.headingFont);
+    if (g.noteFont) DeleteObject(g.noteFont);
+    const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+    const int dpi = g.dpi > 0 ? g.dpi : 96;
+    const int ui = ttime_panel::ScalePx(13, dpi);
+    const int head = ttime_panel::ScalePx(IsConsumer() ? 17 : 13, dpi);
+    const int note = ttime_panel::ScalePx(11, dpi);
+    g.uiFont = th.brutal ? ttime_panel::MakeSerifFont(ui, false) : ttime_panel::MakeUiFont(ui, false);
+    g.headingFont =
+        th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(15, dpi), true)
+                  : ttime_panel::MakeUiFont(head, true);
+    g.noteFont =
+        th.brutal ? ttime_panel::MakeSerifFont(note, false) : ttime_panel::MakeUiFont(note, false);
+}
+
+bool g_leftBrushOwned = false;
+
+void ApplyLeftBrush() {
+    if (g.leftBrush && g_leftBrushOwned) DeleteObject(g.leftBrush);
+    g.leftBrush = nullptr;
+    g_leftBrushOwned = false;
+    if (IsConsumer()) {
+        const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+        g.leftBrush = CreateSolidBrush(RGB(th.paper.r, th.paper.g, th.paper.b));
+        g_leftBrushOwned = true;
+    } else {
+        g.leftBrush = GetSysColorBrush(COLOR_WINDOW);
+    }
+    if (g.aboutBrush) DeleteObject(g.aboutBrush);
+    g.aboutBrush = CreateSolidBrush(AboutBackground());
+}
+
+void SetChildFont(HWND child, bool heading, bool note) {
+    HFONT f = heading ? g.headingFont : (note ? g.noteFont : g.uiFont);
+    if (f) SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(f), TRUE);
+}
+
+bool IsHeading(HWND child) {
+    for (HWND h : g.headings)
+        if (h == child) return true;
+    return false;
+}
+
 HWND AddStatic(HWND parent, HINSTANCE inst, const wchar_t *text, int x, int y, int w, int h,
                int id = -1) {
-    return CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE, x, y, w, h, parent,
-                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst, nullptr);
+    return CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX, x, y,
+                           w, h, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst,
+                           nullptr);
 }
 
 HWND AddButton(HWND parent, HINSTANCE inst, const wchar_t *text, int x, int y, int w, int h, int id,
@@ -82,15 +257,21 @@ HWND AddButton(HWND parent, HINSTANCE inst, const wchar_t *text, int x, int y, i
 }
 
 HWND AddCombo(HWND parent, HINSTANCE inst, int x, int y, int w, int h, int id) {
-    return CreateWindowExW(
-        0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, x,
-        y, w, h * 8, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst, nullptr);
+    return CreateWindowExW(0, L"COMBOBOX", L"",
+                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, x, y,
+                           w, h * 10, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                           inst, nullptr);
+}
+
+int yNext(int &y, int step = kRow + kGap) {
+    int cur = y;
+    y += step;
+    return cur;
 }
 
 void LoadIntoUi() {
     SendMessageW(g.output, CB_SETCURSEL, ttime_settings::OutputPrecomposed() ? 1 : 0, 0);
     SendMessageW(g.start, CB_SETCURSEL, ttime_settings::StartLatin() ? 1 : 0, 0);
-
     std::wstring layout = ttime_settings::LatinLayout();
     int layoutSel = 0;
     if (_wcsicmp(layout.c_str(), ttime_settings::kLatinLayoutAuto) != 0) {
@@ -102,7 +283,6 @@ void LoadIntoUi() {
         }
     }
     SendMessageW(g.layout, CB_SETCURSEL, layoutSel, 0);
-
     SendMessageW(g.style, CB_SETCURSEL,
                  ttime_settings::Style() == ttime_settings::kStyleBrutal
                      ? 1
@@ -116,8 +296,7 @@ void LoadIntoUi() {
                  ttime_settings::AccentPalette() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.toolbar, BM_SETCHECK,
                  ttime_settings::ShowToolbar() ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(g.debug, BM_SETCHECK, ttime_settings::DebugKeys() ? BST_CHECKED : BST_UNCHECKED,
-                 0);
+    SendMessageW(g.debug, BM_SETCHECK, ttime_settings::DebugKeys() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.dictWebsite, BM_SETCHECK,
                  ttime_settings::DictionaryWebsite() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.updBackground, BM_SETCHECK,
@@ -126,9 +305,39 @@ void LoadIntoUi() {
                  ttime_settings::UpdatePrereleases() ? BST_CHECKED : BST_UNCHECKED, 0);
 }
 
-bool Checked(HWND box) { return SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED; }
+void SaveFromUi(bool restyleIfNeeded) {
+    const std::wstring before = ttime_settings::Style();
+    ttime_settings::SetOutputPrecomposed(SendMessageW(g.output, CB_GETCURSEL, 0, 0) == 1);
+    ttime_settings::SetStartLatin(SendMessageW(g.start, CB_GETCURSEL, 0, 0) == 1);
+    int layoutSel = static_cast<int>(SendMessageW(g.layout, CB_GETCURSEL, 0, 0));
+    if (layoutSel <= 0) {
+        ttime_settings::SetLatinLayout(ttime_settings::kLatinLayoutAuto);
+    } else if (layoutSel - 1 < static_cast<int>(g.layouts.size())) {
+        ttime_settings::SetLatinLayout(g.layouts[static_cast<size_t>(layoutSel - 1)].klid.c_str());
+    }
+    const LRESULT sel = SendMessageW(g.style, CB_GETCURSEL, 0, 0);
+    ttime_settings::SetStyle(sel == 1   ? ttime_settings::kStyleBrutal
+                             : sel == 2 ? ttime_settings::kStyleGreenTea
+                             : sel == 3 ? ttime_settings::kStyleVessel
+                                        : ttime_settings::kStyleBubblegum);
+    ttime_settings::SetSanskritSuggestions(Checked(g.sanskrit));
+    ttime_settings::SetAccentPalette(Checked(g.accents));
+    ttime_settings::SetShowToolbar(Checked(g.toolbar));
+    ttime_settings::SetDebugKeys(Checked(g.debug));
+    ttime_settings::SetDictionaryWebsite(Checked(g.dictWebsite));
+    ttime_settings::SetUpdateInBackground(Checked(g.updBackground));
+    ttime_settings::SetUpdatePrereleases(Checked(g.updPre));
+    if (!ttime_settings::ShowToolbar()) {
+        if (HWND tb = ttime_toolbar::FindHostWindow()) {
+            PostMessageW(tb, ttime_toolbar::MsgHide(), 1, 0);
+        }
+    }
+    if (restyleIfNeeded && ttime_settings::Style() != before) {
+        PostMessageW(g.hwnd, kMsgRestyleUi, 0, 0);
+        BroadcastRestyle();
+    }
+}
 
-// Check Now: asks GitHub off the UI thread, then answers in kMsgChecked.
 struct CheckJob {
     HWND hwnd;
     bool prereleases;
@@ -148,7 +357,7 @@ DWORD WINAPI CheckThread(void *param) {
 
 void StartCheck(HWND hwnd) {
     EnableWindow(g.updCheck, FALSE);
-    SetWindowTextW(g.updResult, L"Checking…");
+    SetWindowTextW(g.updResult, L"Checking\u2026");
     auto *job = new CheckJob{hwnd, Checked(g.updPre)};
     HANDLE t = CreateThread(nullptr, 0, CheckThread, job, 0, nullptr);
     if (t) {
@@ -160,8 +369,6 @@ void StartCheck(HWND hwnd) {
     }
 }
 
-// Installs through an elevated TTime.exe --update --now (one UAC prompt), which
-// downloads, checks the digest and signature, and shows the installer's progress.
 void InstallNow(HWND hwnd) {
     wchar_t exe[MAX_PATH] = {};
     if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
@@ -171,7 +378,7 @@ void InstallNow(HWND hwnd) {
     sei.lpFile = exe;
     sei.lpParameters = Checked(g.updPre) ? L"--update --now --prereleases" : L"--update --now";
     sei.nShow = SW_SHOWNORMAL;
-    SetWindowTextW(g.updResult, ShellExecuteExW(&sei) ? L"Installing the update…"
+    SetWindowTextW(g.updResult, ShellExecuteExW(&sei) ? L"Installing the update\u2026"
                                                       : L"The update was not started.");
 }
 
@@ -202,41 +409,6 @@ void OnChecked(HWND hwnd, WPARAM wParam, LPARAM lParam) {
     delete tag;
 }
 
-void SaveFromUi() {
-    ttime_settings::SetOutputPrecomposed(SendMessageW(g.output, CB_GETCURSEL, 0, 0) == 1);
-    ttime_settings::SetStartLatin(SendMessageW(g.start, CB_GETCURSEL, 0, 0) == 1);
-
-    int layoutSel = static_cast<int>(SendMessageW(g.layout, CB_GETCURSEL, 0, 0));
-    if (layoutSel <= 0) {
-        ttime_settings::SetLatinLayout(ttime_settings::kLatinLayoutAuto);
-    } else if (layoutSel - 1 < static_cast<int>(g.layouts.size())) {
-        ttime_settings::SetLatinLayout(g.layouts[static_cast<size_t>(layoutSel - 1)].klid.c_str());
-    }
-
-    {
-        const LRESULT sel = SendMessageW(g.style, CB_GETCURSEL, 0, 0);
-        ttime_settings::SetStyle(sel == 1   ? ttime_settings::kStyleBrutal
-                                 : sel == 2 ? ttime_settings::kStyleGreenTea
-                                 : sel == 3 ? ttime_settings::kStyleVessel
-                                            : ttime_settings::kStyleBubblegum);
-    }
-    ttime_settings::SetSanskritSuggestions(SendMessageW(g.sanskrit, BM_GETCHECK, 0, 0) ==
-                                           BST_CHECKED);
-    ttime_settings::SetAccentPalette(SendMessageW(g.accents, BM_GETCHECK, 0, 0) == BST_CHECKED);
-    ttime_settings::SetShowToolbar(SendMessageW(g.toolbar, BM_GETCHECK, 0, 0) == BST_CHECKED);
-    ttime_settings::SetDebugKeys(SendMessageW(g.debug, BM_GETCHECK, 0, 0) == BST_CHECKED);
-    ttime_settings::SetDictionaryWebsite(Checked(g.dictWebsite));
-    ttime_settings::SetUpdateInBackground(Checked(g.updBackground));
-    ttime_settings::SetUpdatePrereleases(Checked(g.updPre));
-}
-
-int yNext(int &y) {
-    int cur = y;
-    y += kRow + kGap;
-    return cur;
-}
-
-// True on an ARM64 PC, whatever this process's own architecture.
 bool IsArm64Machine() {
     using IsWow64Process2Fn = BOOL(WINAPI *)(HANDLE, USHORT *, USHORT *);
     auto fn = reinterpret_cast<IsWow64Process2Fn>(
@@ -245,7 +417,6 @@ bool IsArm64Machine() {
     return fn && fn(GetCurrentProcess(), &process, &native) && native == IMAGE_FILE_MACHINE_ARM64;
 }
 
-// `name` next to this exe (MSI, local build, or MSIX install folder).
 bool PathNextToApp(const wchar_t *name, wchar_t *out, size_t cch) {
     if (!out || cch < 8) return false;
     if (!GetModuleFileNameW(nullptr, out, static_cast<DWORD>(cch))) return false;
@@ -255,13 +426,10 @@ bool PathNextToApp(const wchar_t *name, wchar_t *out, size_t cch) {
     return GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES;
 }
 
-// The 64-bit text service for this PC: TTimeTSF.dll, or on ARM64 TTimeTSFArm64.dll
-// (whose registration points 64-bit apps at the TTimeTSF64X.dll forwarder).
 bool TipDllPath(wchar_t *out, size_t cch) {
     return PathNextToApp(IsArm64Machine() ? L"TTimeTSFArm64.dll" : L"TTimeTSF.dll", out, cch);
 }
 
-// Current-user only: enable/disable this tip in the input list (not other Tibetan IMEs).
 void RunUserTipRundll(HWND hwnd, const wchar_t *dll, bool enable) {
     wchar_t args[MAX_PATH + 40] = {};
     swprintf_s(args, L"\"%s\",%s", dll,
@@ -269,8 +437,6 @@ void RunUserTipRundll(HWND hwnd, const wchar_t *dll, bool enable) {
     ShellExecuteW(hwnd, L"open", L"rundll32.exe", args, nullptr, SW_HIDE);
 }
 
-// Elevated regsvr32 — needed because TSF writes HKLM (MSIX install alone is not enough).
-// Then enables (or, on unregister, first disables) T-Time for this user only.
 void RunRegsvrElevated(HWND hwnd, bool unregister) {
     wchar_t dll[MAX_PATH] = {};
     if (!TipDllPath(dll, MAX_PATH)) {
@@ -279,14 +445,7 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
         }
         return;
     }
-
-    if (unregister) {
-        // Drop the tip from this user's list while the DLL is still loadable.
-        RunUserTipRundll(hwnd, dll, false);
-    }
-
-    // The 64-bit DLL with System32's regsvr32 and, when present, the 32-bit one (for
-    // 32-bit apps) with SysWOW64's, in one elevated cmd so there is one UAC prompt.
+    if (unregister) RunUserTipRundll(hwnd, dll, false);
     wchar_t dll32[MAX_PATH] = {};
     const bool has32 = PathNextToApp(L"TTimeTSF32.dll", dll32, MAX_PATH);
     wchar_t windir[MAX_PATH] = {};
@@ -303,7 +462,6 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
     }
     wchar_t cmd[MAX_PATH] = {};
     swprintf_s(cmd, L"%s\\System32\\cmd.exe", windir);
-    // "runas" triggers UAC; regsvr32 then calls DllRegisterServer / DllUnregisterServer.
     SHELLEXECUTEINFOW sei = {sizeof(sei)};
     sei.fMask = SEE_MASK_NOCLOSEPROCESS;
     sei.hwnd = hwnd;
@@ -321,12 +479,7 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
         WaitForSingleObject(sei.hProcess, 15000);
         CloseHandle(sei.hProcess);
     }
-
-    if (!unregister) {
-        // HKCU enable as this user (not elevated SYSTEM): T-Time tip only.
-        RunUserTipRundll(hwnd, dll, true);
-    }
-
+    if (!unregister) RunUserTipRundll(hwnd, dll, true);
     if (g.tipStatus) {
         SetWindowTextW(g.tipStatus,
                        unregister ? L"Unregistered. T-Time removed from your input list."
@@ -335,56 +488,563 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
     }
 }
 
-LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+void UpdateScrollBar(HWND hwnd, int contentH, int scrollY) {
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    SCROLLINFO si{sizeof(si)};
+    si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS | SIF_DISABLENOSCROLL;
+    si.nMin = 0;
+    si.nMax = (std::max)(0, contentH);
+    si.nPage = static_cast<UINT>((std::max)(1, static_cast<int>(rc.bottom)));
+    si.nPos = scrollY;
+    SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
+}
+
+void PlaceLeftCanvas() {
+    if (!g.left || !g.leftCanvas) return;
+    RECT rc{};
+    GetClientRect(g.left, &rc);
+    const int w = (std::max)(1, static_cast<int>(rc.right));
+    const int canvasH = (std::max)(static_cast<int>(rc.bottom), g.contentH);
+    // One window moves; its children keep their positions. Avoids ScrollWindowEx trails
+    // and the “labels vanish” bug from moving dozens of STATIC controls by hand.
+    SetWindowPos(g.leftCanvas, nullptr, 0, -g.scrollY, w, canvasH,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void ScrollLeftTo(HWND left, int pos) {
+    RECT rc{};
+    GetClientRect(left, &rc);
+    const int maxScroll = (std::max)(0, g.contentH - static_cast<int>(rc.bottom));
+    if (pos < 0) pos = 0;
+    if (pos > maxScroll) pos = maxScroll;
+    g.scrollY = pos;
+    PlaceLeftCanvas();
+    UpdateScrollBar(left, g.contentH, g.scrollY);
+    InvalidateRect(left, nullptr, TRUE);
+}
+
+void ScrollAboutTo(HWND about, int pos) {
+    RECT rc{};
+    GetClientRect(about, &rc);
+    const int maxScroll = (std::max)(0, g.aboutContentH - static_cast<int>(rc.bottom));
+    if (pos < 0) pos = 0;
+    if (pos > maxScroll) pos = maxScroll;
+    if (pos == g.aboutScrollY) return;
+    g.aboutScrollY = pos;
+    InvalidateRect(about, nullptr, TRUE);
+    UpdateScrollBar(about, g.aboutContentH, g.aboutScrollY);
+}
+
+int ScrollPosFromMessage(HWND hwnd, WPARAM wParam, int cur) {
+    SCROLLINFO si{sizeof(si)};
+    si.fMask = SIF_ALL;
+    GetScrollInfo(hwnd, SB_VERT, &si);
+    int pos = cur;
+    switch (LOWORD(wParam)) {
+    case SB_LINEUP:
+        pos -= 32;
+        break;
+    case SB_LINEDOWN:
+        pos += 32;
+        break;
+    case SB_PAGEUP:
+        pos -= static_cast<int>(si.nPage);
+        break;
+    case SB_PAGEDOWN:
+        pos += static_cast<int>(si.nPage);
+        break;
+    case SB_THUMBTRACK:
+        pos = si.nTrackPos;
+        break;
+    default:
+        break;
+    }
+    return pos;
+}
+
+void LayoutColumns() {
+    if (!g.hwnd) return;
+    RECT rc{};
+    GetClientRect(g.hwnd, &rc);
+    const int w = rc.right - rc.left;
+    const int h = rc.bottom - rc.top;
+    const bool collapse = w < kCollapseBelow;
+    int aboutW = 0;
+    if (!collapse) {
+        aboutW = static_cast<int>(w * 0.4);
+        if (aboutW < kAboutMin) aboutW = kAboutMin;
+        if (aboutW > kAboutMax) aboutW = kAboutMax;
+        if (aboutW > w / 2) aboutW = w / 2;
+    }
+    g.collapsed = collapse;
+    if (g.aboutBtn) ShowWindow(g.aboutBtn, collapse ? SW_SHOW : SW_HIDE);
+    if (g.about) {
+        ShowWindow(g.about, collapse ? SW_HIDE : SW_SHOW);
+        if (!collapse) {
+            SetWindowPos(g.about, nullptr, w - aboutW, 0, aboutW, h, SWP_NOZORDER | SWP_NOACTIVATE);
+            ScrollAboutTo(g.about, g.aboutScrollY);  // clamp + scrollbar
+            InvalidateRect(g.about, nullptr, TRUE);
+        }
+    }
+    if (g.left) {
+        SetWindowPos(g.left, nullptr, 0, 0, w - aboutW, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        ScrollLeftTo(g.left, g.scrollY);  // clamp + place canvas
+    }
+}
+
+int DrawWrapped(HDC hdc, const wchar_t *text, int x, int y, int maxW, COLORREF color, HFONT font) {
+    if (!text || !text[0]) return 0;
+    HGDIOBJ old = SelectObject(hdc, font);
+    SetTextColor(hdc, color);
+    SetBkMode(hdc, TRANSPARENT);
+    RECT r{x, y, x + maxW, y + 4000};
+    const int h = DrawTextW(hdc, text, -1, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT);
+    r.bottom = r.top + h;
+    DrawTextW(hdc, text, -1, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(hdc, old);
+    return h;
+}
+
+void PaintAbout(HWND hwnd) {
+    PAINTSTRUCT ps{};
+    HDC hdc = BeginPaint(hwnd, &ps);
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+    ttime_panel::Color paper{GetRValue(AboutBackground()), GetGValue(AboutBackground()),
+                             GetBValue(AboutBackground())};
+    ttime_panel::FillRectColor(hdc, rc, paper);
+    const int x = kAboutInset;
+    int y = 22 - g.aboutScrollY;
+    const int maxW = (std::max)(80, static_cast<int>(rc.right) - 2 * kAboutInset);
+    const COLORREF ink = RGB(th.ink.r, th.ink.g, th.ink.b);
+    const COLORREF muted = RGB(th.secondaryText.r, th.secondaryText.g, th.secondaryText.b);
+    const COLORREF head = HeadingInk();
+
+    if (g.wordmark.w > 0) {
+        const double s = (std::min)(1.0, static_cast<double>(g.wordmarkMaxW) / g.wordmark.w);
+        const int dw = (std::max)(1, static_cast<int>(g.wordmark.w * s));
+        const int dh = (std::max)(1, static_cast<int>(g.wordmark.h * s));
+        ttime_panel::DrawImage(hdc, g.wordmark, x, y, dw, dh);
+        y += dh + 20;
+    } else {
+        const int dpiMark = g.dpi > 0 ? g.dpi : 96;
+        HFONT big =
+            IsConsumer()
+                ? ttime_panel::MakeUiFont(ttime_panel::ScalePx(23, dpiMark), true)
+                : (th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(22, dpiMark), true)
+                             : ttime_panel::MakeUiFont(ttime_panel::ScalePx(20, dpiMark), true));
+        y += DrawWrapped(hdc, L"T-Time", x, y, maxW, head, big) + 20;
+        DeleteObject(big);
+    }
+
+    if (g.art.w > 0) {
+        const int artMax = (std::min)(320, maxW);
+        const double s = (std::min)(1.0, static_cast<double>(artMax) / g.art.w);
+        const int dw = (std::max)(1, static_cast<int>(g.art.w * s));
+        const int dh = (std::max)(1, static_cast<int>(g.art.h * s));
+        ttime_panel::DrawImage(hdc, g.art, x, y, dw, dh);
+        y += dh + 18;
+    }
+
+    const int dpi = g.dpi > 0 ? g.dpi : 96;
+    HFONT headlineF =
+        IsConsumer()
+            ? ttime_panel::MakeUiFont(ttime_panel::ScalePx(23, dpi), true)
+            : (th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(22, dpi), true)
+                         : ttime_panel::MakeUiFont(ttime_panel::ScalePx(20, dpi), true));
+    if (!g.headline.empty()) {
+        y += DrawWrapped(hdc, g.headline.c_str(), x, y, maxW, head, headlineF) + 12;
+    }
+    if (!g.subheadline.empty()) {
+        y += DrawWrapped(hdc, g.subheadline.c_str(), x, y, maxW, ink, g.uiFont) + 6;
+    }
+    if (!g.body.empty()) {
+        y += DrawWrapped(hdc, g.body.c_str(), x, y, maxW, muted, g.noteFont) + 0;
+    }
+    if (!g.headline.empty() || !g.body.empty()) {
+        y += 20;
+        HPEN pen = CreatePen(PS_SOLID, 1, RGB(th.separator.r, th.separator.g, th.separator.b));
+        HGDIOBJ oldPen = SelectObject(hdc, pen);
+        MoveToEx(hdc, x, y, nullptr);
+        LineTo(hdc, x + maxW, y);
+        SelectObject(hdc, oldPen);
+        DeleteObject(pen);
+        y += 18;
+    }
+    DeleteObject(headlineF);
+
+    y += DrawWrapped(hdc, L"About T-Time", x, y, maxW, head, g.headingFont) + 8;
+    std::wstring ver = L"Version ";
+    ver += TTIME_VERSION_W;
+    y += DrawWrapped(hdc, ver.c_str(), x, y, maxW, ink, g.noteFont) + 3;
+    y += DrawWrapped(hdc, L"Windows", x, y, maxW, ink, g.noteFont) + 3;
+    y += DrawWrapped(hdc, L"An input method for Tibetan (EWTS) and Sanskrit (IAST).", x, y, maxW,
+                     ink, g.noteFont) +
+         6;
+    y += DrawWrapped(hdc, L"Website: https://ttime-ime.github.io/site/", x, y, maxW, head,
+                     g.noteFont) +
+         3;
+    y += DrawWrapped(hdc, L"Source code: https://github.com/ttime-ime/ttime", x, y, maxW, head,
+                     g.noteFont) +
+         8;
+    y += DrawWrapped(hdc,
+                     L"T-Time\u2019s code is licensed under MIT or Apache-2.0, at your option. Its "
+                     L"illustrations and logos were made for T-Time and are not covered by that "
+                     L"licence.",
+                     x, y, maxW, muted, g.noteFont) +
+         8;
+    y += DrawWrapped(hdc,
+                     L"To uninstall, use Settings > Apps > Installed apps > T-Time (or run "
+                     L"msiexec /x). Unregister the input method first if you used the MSIX.",
+                     x, y, maxW, muted, g.noteFont) +
+         16;
+    y += DrawWrapped(hdc, L"Acknowledgements", x, y, maxW, ink, g.headingFont) + 6;
+    y += DrawWrapped(hdc,
+                     L"Dictionary entries from Christian Steinert\u2019s Tibetan\u2013English "
+                     L"dictionary.",
+                     x, y, maxW, muted, g.noteFont) +
+         10;
+    y += DrawWrapped(hdc, L"Noto Serif Tibetan and Nunito, SIL Open Font License 1.1.", x, y, maxW,
+                     muted, g.noteFont);
+    y += 24;
+    g.aboutContentH = y + g.aboutScrollY;
+    UpdateScrollBar(hwnd, g.aboutContentH, g.aboutScrollY);
+
+    EndPaint(hwnd, &ps);
+}
+
+LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+        PaintAbout(hwnd);
+        return 0;
+    case WM_VSCROLL:
+        ScrollAboutTo(hwnd, ScrollPosFromMessage(hwnd, wParam, g.aboutScrollY));
+        return 0;
+    case WM_MOUSEWHEEL: {
+        const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+        ScrollAboutTo(hwnd, g.aboutScrollY - delta / 2);
+        return 0;
+    }
+    case WM_SIZE:
+        ScrollAboutTo(hwnd, g.aboutScrollY);
+        return 0;
+    default:
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+}
+
+LRESULT CALLBACK LeftProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_COMMAND: {
         const int id = LOWORD(wParam);
-        if (id == IDC_OK || id == IDOK) {
-            SaveFromUi();
-            DestroyWindow(hwnd);
-            return 0;
-        }
-        if (id == IDCANCEL) {
-            DestroyWindow(hwnd);
+        const int code = HIWORD(wParam);
+        if (id == IDC_CLOSE || id == IDOK) {
+            SaveFromUi(true);
+            if (g.hwnd) DestroyWindow(g.hwnd);
             return 0;
         }
         if (id == IDC_SHOW_LOG) {
             std::wstring dir = ttime_settings::DebugLogDir();
-            if (!dir.empty()) {
-                ShellExecuteW(hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            }
+            if (!dir.empty()) ShellExecuteW(hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             return 0;
         }
         if (id == IDC_REG_TIP) {
-            RunRegsvrElevated(hwnd, false);
+            RunRegsvrElevated(g.hwnd, false);
             return 0;
         }
         if (id == IDC_UNREG_TIP) {
-            RunRegsvrElevated(hwnd, true);
-            return 0;
-        }
-        // Update choices apply at once: the scheduled task reads them, not this window.
-        if (id == IDC_UPD_BACKGROUND && HIWORD(wParam) == BN_CLICKED) {
-            ttime_settings::SetUpdateInBackground(Checked(g.updBackground));
-            return 0;
-        }
-        if (id == IDC_UPD_PRE && HIWORD(wParam) == BN_CLICKED) {
-            ttime_settings::SetUpdatePrereleases(Checked(g.updPre));
+            RunRegsvrElevated(g.hwnd, true);
             return 0;
         }
         if (id == IDC_UPD_CHECK) {
-            StartCheck(hwnd);
+            StartCheck(g.hwnd);
             return 0;
         }
+        if (id == IDC_ABOUT_BTN) {
+            if (!g.aboutWin) {
+                g.aboutWin = CreateWindowExW(
+                    0, L"TTimeAboutPane", L"About T-Time",
+                    WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, CW_USEDEFAULT,
+                    CW_USEDEFAULT, 380, 720, g.hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+            }
+            if (g.aboutWin) {
+                ShowWindow(g.aboutWin, SW_SHOW);
+                InvalidateRect(g.aboutWin, nullptr, TRUE);
+            }
+            return 0;
+        }
+        if (!g.loading && (code == CBN_SELCHANGE || code == BN_CLICKED)) {
+            SaveFromUi(true);
+            return 0;
+        }
+        return 0;
+    }
+    case WM_VSCROLL:
+        ScrollLeftTo(hwnd, ScrollPosFromMessage(hwnd, wParam, g.scrollY));
+        return 0;
+    case WM_MOUSEWHEEL: {
+        const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+        ScrollLeftTo(hwnd, g.scrollY - delta / 2);
+        return 0;
+    }
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN: {
+        HDC hdc = reinterpret_cast<HDC>(wParam);
+        HWND child = reinterpret_cast<HWND>(lParam);
+        if (!g.leftBrush) ApplyLeftBrush();
+        if (IsConsumer()) {
+            const ttime_panel::Theme th = ttime_panel::CurrentTheme();
+            const COLORREF paper = RGB(th.paper.r, th.paper.g, th.paper.b);
+            SetBkMode(hdc, OPAQUE);
+            SetBkColor(hdc, paper);
+            SetTextColor(hdc, IsHeading(child) ? HeadingInk() : RGB(th.ink.r, th.ink.g, th.ink.b));
+            return reinterpret_cast<LRESULT>(g.leftBrush);
+        }
+        SetBkMode(hdc, OPAQUE);
+        SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
+        SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
+        return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
+    }
+    case WM_ERASEBKGND: {
+        HDC hdc = reinterpret_cast<HDC>(wParam);
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        if (!g.leftBrush) ApplyLeftBrush();
+        if (IsConsumer()) {
+            FillRect(hdc, &rc, g.leftBrush);
+        } else {
+            FillRect(hdc, &rc, GetSysColorBrush(COLOR_WINDOW));
+        }
+        return 1;
+    }
+    case WM_SIZE:
+        if (hwnd == g.left) PlaceLeftCanvas();
+        return 0;
+    default:
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+}
+
+void BuildLeftControls(HINSTANCE inst) {
+    HWND p = g.leftCanvas ? g.leftCanvas : g.left;
+    int y = 22;
+    const int x = kInset;
+    const int inner = 480;  // width of control column; parent may be wider
+
+    auto heading = [&](const wchar_t *t) {
+        HWND h = AddStatic(p, inst, t, x, yNext(y, kRow + 4), 240, kRow);
+        SetChildFont(h, true, false);
+        g.headings.push_back(h);
+    };
+    auto labelled = [&](const wchar_t *label, HWND *comboOut, int id) {
+        HWND lab = AddStatic(p, inst, label, x, yNext(y, kRow - 4), inner, kRow);
+        SetChildFont(lab, false, false);
+        HWND c = AddCombo(p, inst, x, y, (std::max)(kCtrlMinW, inner - 40), kRow, id);
+        SetChildFont(c, false, false);
+        yNext(y, kRow + 14);
+        *comboOut = c;
+        return c;
+    };
+    auto note = [&](const wchar_t *t, int lines) {
+        HWND n = AddStatic(p, inst, t, x, y, inner, kRow * lines);
+        SetChildFont(n, false, true);
+        y += kRow * lines + kGap;
+        return n;
+    };
+    auto rule = [&]() {
+        y += 8;
+        // Hairline: a 1px static is enough.
+        HWND r = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_ETCHEDHORZ, x, y,
+                                 inner, 2, p, nullptr, inst, nullptr);
+        y += 14;
+        return r;
+    };
+
+    heading(L"Typing");
+    labelled(L"Output form:", &g.output, IDC_OUTPUT);
+    SendMessageW(g.output, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Normalised (recommended)"));
+    SendMessageW(g.output, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(L"Precomposed compatibility characters"));
+    labelled(L"T-Time starts in:", &g.start, IDC_START);
+    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Tibetan"));
+    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Latin"));
+    labelled(L"Latin keyboard:", &g.layout, IDC_LAYOUT);
+    SendMessageW(g.layout, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(L"Auto (first Latin layout in language list)"));
+    g.layouts = ttime_settings::EnumerateLatinLayouts();
+    for (const auto &e : g.layouts) {
+        std::wstring label = e.label + L" (" + e.klid + L")";
+        SendMessageW(g.layout, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+    }
+    labelled(L"Look of the toolbar and panels:", &g.style, IDC_STYLE);
+    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
+    SendMessageW(g.style, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
+    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
+    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
+
+    g.sanskrit = AddButton(p, inst, L"Suggest Sanskrit (IAST) words in Latin mode", x, yNext(y),
+                           inner, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);
+    SetChildFont(g.sanskrit, false, false);
+    g.accents = AddButton(p, inst, L"Hold a letter for accented variants in Latin mode", x, yNext(y),
+                          inner, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
+    SetChildFont(g.accents, false, false);
+
+    rule();
+    heading(L"Dictionary");
+    g.dictWebsite =
+        AddButton(p, inst, L"Show the dictionary website instead of T-Time\u2019s own pages", x,
+                  yNext(y), inner, kRow, IDC_DICT_WEBSITE, BS_AUTOCHECKBOX);
+    SetChildFont(g.dictWebsite, false, false);
+    note(L"Entries come from Christian Steinert\u2019s Tibetan\u2013English dictionary, read "
+         L"through its API (dictionary.christian-steinert.de). Turning on the website view shows "
+         L"Steinert\u2019s website itself instead, and hides the personal lexicon.",
+         3);
+
+    rule();
+    heading(L"Updates");
+    g.updBackground = AddButton(p, inst, L"Install updates in the background", x, yNext(y), inner,
+                                kRow, IDC_UPD_BACKGROUND, BS_AUTOCHECKBOX);
+    SetChildFont(g.updBackground, false, false);
+    g.updPre = AddButton(p, inst, L"Include release candidates (pre-releases)", x, yNext(y), inner,
+                         kRow, IDC_UPD_PRE, BS_AUTOCHECKBOX);
+    SetChildFont(g.updPre, false, false);
+    g.updCheck = AddButton(p, inst, L"Check Now", x, y, 110, kRow, IDC_UPD_CHECK);
+    SetChildFont(g.updCheck, false, false);
+    g.updResult = AddStatic(p, inst, L"", x + 120, y + 4, inner - 120, kRow, IDC_UPD_RESULT);
+    SetChildFont(g.updResult, false, true);
+    yNext(y);
+
+    rule();
+    heading(L"Other");
+    g.toolbar = AddButton(p, inst, L"Show the floating toolbar", x, yNext(y), inner, kRow,
+                          IDC_TOOLBAR, BS_AUTOCHECKBOX);
+    SetChildFont(g.toolbar, false, false);
+    g.debug = AddButton(p, inst, L"Record a key log (for troubleshooting)", x, y, 300, kRow,
+                        IDC_DEBUG, BS_AUTOCHECKBOX);
+    SetChildFont(g.debug, false, false);
+    HWND showLog = AddButton(p, inst, L"Show Log", x + 310, y, 90, kRow, IDC_SHOW_LOG);
+    SetChildFont(showLog, false, false);
+    yNext(y);
+    g.aboutBtn = AddButton(p, inst, L"About T-Time\u2026", x, yNext(y), 140, kRow, IDC_ABOUT_BTN);
+    SetChildFont(g.aboutBtn, false, false);
+    ShowWindow(g.aboutBtn, SW_HIDE);
+
+    rule();
+    heading(L"Input method (admin once)");
+    HWND reg = AddButton(p, inst, L"Register input method\u2026", x, y, 180, kRow, IDC_REG_TIP);
+    SetChildFont(reg, false, false);
+    HWND unreg = AddButton(p, inst, L"Unregister\u2026", x + 190, y, 110, kRow, IDC_UNREG_TIP);
+    SetChildFont(unreg, false, false);
+    yNext(y);
+    g.tipStatus = AddStatic(p, inst, L"", x, yNext(y, kRow * 2), inner, kRow * 2, IDC_TIP_STATUS);
+    SetChildFont(g.tipStatus, false, true);
+
+    y += 16;
+    HWND close = AddButton(p, inst, L"Close", x, y, 90, kRow + 4, IDC_CLOSE);
+    SetChildFont(close, false, false);
+    // Close is handled on the left; forward by making it post to parent via command id.
+    // Remap: use BN_CLICKED IDC_CLOSE in LeftProc → destroy main.
+    y += kRow + 24;
+    g.contentH = y;
+}
+
+LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+    case WM_DPICHANGED: {
+        g.dpi = HIWORD(wParam);
+        const RECT *suggested = reinterpret_cast<const RECT *>(lParam);
+        if (suggested) {
+            SetWindowPos(hwnd, nullptr, suggested->left, suggested->top,
+                         suggested->right - suggested->left, suggested->bottom - suggested->top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        RecreateFonts();
+        EnumChildWindows(
+            g.leftCanvas ? g.leftCanvas : g.left,
+            [](HWND child, LPARAM) -> BOOL {
+                SetChildFont(child, IsHeading(child), false);
+                InvalidateRect(child, nullptr, TRUE);
+                return TRUE;
+            },
+            0);
+        if (g.about) InvalidateRect(g.about, nullptr, TRUE);
+        LayoutColumns();
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutColumns();
+        return 0;
+    case WM_GETMINMAXINFO: {
+        auto *mmi = reinterpret_cast<MINMAXINFO *>(lParam);
+        mmi->ptMinTrackSize.x = kMinW;
+        mmi->ptMinTrackSize.y = kMinH;
+        return 0;
+    }
+    case WM_COMMAND: {
+        // Close from left pane bubbles here if we set DS - actually left handles most.
+        if (LOWORD(wParam) == IDC_CLOSE || LOWORD(wParam) == IDOK) {
+            SaveFromUi(true);
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        // Forward Close button clicks that were sent to left — LeftProc should handle IDC_CLOSE.
         return 0;
     }
     case kMsgChecked:
         OnChecked(hwnd, wParam, lParam);
         return 0;
+    case kMsgRestyleUi:
+        RecreateFonts();
+        ApplyLeftBrush();
+        LoadAboutAssets();
+        g.aboutScrollY = 0;
+        EnumChildWindows(
+            g.leftCanvas ? g.leftCanvas : g.left,
+            [](HWND child, LPARAM) -> BOOL {
+                SetChildFont(child, IsHeading(child), false);
+                InvalidateRect(child, nullptr, TRUE);
+                return TRUE;
+            },
+            0);
+        if (g.about) InvalidateRect(g.about, nullptr, TRUE);
+        if (g.aboutWin) InvalidateRect(g.aboutWin, nullptr, TRUE);
+        if (g.left) InvalidateRect(g.left, nullptr, TRUE);
+        if (g.leftCanvas) InvalidateRect(g.leftCanvas, nullptr, TRUE);
+        return 0;
     case WM_CLOSE:
+        SaveFromUi(true);
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
+        if (g.aboutWin) {
+            DestroyWindow(g.aboutWin);
+            g.aboutWin = nullptr;
+        }
+        if (g.uiFont) {
+            DeleteObject(g.uiFont);
+            g.uiFont = nullptr;
+        }
+        if (g.headingFont) {
+            DeleteObject(g.headingFont);
+            g.headingFont = nullptr;
+        }
+        if (g.noteFont) {
+            DeleteObject(g.noteFont);
+            g.noteFont = nullptr;
+        }
+        if (g.leftBrush && g_leftBrushOwned) DeleteObject(g.leftBrush);
+        g.leftBrush = nullptr;
+        g_leftBrushOwned = false;
+        if (g.aboutBrush) {
+            DeleteObject(g.aboutBrush);
+            g.aboutBrush = nullptr;
+        }
         PostQuitMessage(0);
         return 0;
     default:
@@ -397,139 +1057,96 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 void ShowSettingsWindow(HINSTANCE instance) {
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
+    // WIC (JPEG/PNG About art and wordmarks) needs COM in this process.
+    const HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    ttime_panel::EnsurePanelFonts();
+    g = {};
 
-    const wchar_t *cls = L"TTimeAppWnd";
-    WNDCLASSW wc = {};
-    wc.lpfnWndProc = WndProc;
-    wc.hInstance = instance;
-    wc.lpszClassName = cls;
-    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_TTIME));
-    if (!wc.hIcon) wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    RegisterClassW(&wc);
+    WNDCLASSW mainWc = {};
+    mainWc.lpfnWndProc = MainProc;
+    mainWc.hInstance = instance;
+    mainWc.lpszClassName = L"TTimeSettingsMain";
+    mainWc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    mainWc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    mainWc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_TTIME));
+    if (!mainWc.hIcon) mainWc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    RegisterClassW(&mainWc);
 
-    int contentH = 0;
-    // Rough height: headings + rows + notes + buttons.
-    contentH = kPad * 2 + (kRow + kGap) * 30 + 80;
+    WNDCLASSW leftWc = {};
+    leftWc.lpfnWndProc = LeftProc;
+    leftWc.hInstance = instance;
+    leftWc.lpszClassName = L"TTimeSettingsLeft";
+    leftWc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    leftWc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    leftWc.style = CS_DBLCLKS;
+    RegisterClassW(&leftWc);
 
-    HWND hwnd =
-        CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT,
-                        CW_USEDEFAULT, kWinW, contentH, nullptr, nullptr, instance, nullptr);
-    if (!hwnd) return;
+    WNDCLASSW canvasWc = {};
+    canvasWc.lpfnWndProc = LeftProc;  // same CTLCOLOR / COMMAND handling
+    canvasWc.hInstance = instance;
+    canvasWc.lpszClassName = L"TTimeSettingsCanvas";
+    canvasWc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    canvasWc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    canvasWc.style = CS_DBLCLKS;
+    RegisterClassW(&canvasWc);
 
-    HINSTANCE inst = instance;
-    int y = kPad;
-    const int xLabel = kPad;
-    const int xCtrl = kPad + kLabelW;
+    WNDCLASSW aboutWc = {};
+    aboutWc.lpfnWndProc = AboutProc;
+    aboutWc.hInstance = instance;
+    aboutWc.lpszClassName = L"TTimeAboutPane";
+    aboutWc.hCursor = LoadCursor(nullptr, IDC_HAND);
+    aboutWc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
+    aboutWc.hIcon = mainWc.hIcon;
+    RegisterClassW(&aboutWc);
 
-    AddStatic(hwnd, inst, L"Typing", xLabel, yNext(y), 200, kRow);
-    AddStatic(hwnd, inst, L"Output form:", xLabel, y, kLabelW, kRow);
-    g.output = AddCombo(hwnd, inst, xCtrl, y, kCtrlW, kRow, IDC_OUTPUT);
-    yNext(y);
-    SendMessageW(g.output, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Normalised (recommended)"));
-    SendMessageW(g.output, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Precomposed compatibility characters"));
+    ApplyLeftBrush();
+    LoadAboutAssets();
 
-    AddStatic(hwnd, inst, L"T-Time starts in:", xLabel, y, kLabelW, kRow);
-    g.start = AddCombo(hwnd, inst, xCtrl, y, kCtrlW, kRow, IDC_START);
-    yNext(y);
-    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Tibetan"));
-    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Latin"));
+    RECT work{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    // Logical sizes; with per-monitor DPI awareness Windows maps them to physical pixels.
+    const int winW = (std::min)(kDefaultW, static_cast<int>(work.right - work.left) - 40);
+    const int winH = (std::min)(kDefaultH, static_cast<int>(work.bottom - work.top) - 40);
 
-    AddStatic(hwnd, inst, L"Latin keyboard:", xLabel, y, kLabelW, kRow);
-    g.layout = AddCombo(hwnd, inst, xCtrl, y, kCtrlW, kRow, IDC_LAYOUT);
-    yNext(y);
-    SendMessageW(g.layout, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Auto (first Latin layout in language list)"));
-    g.layouts = ttime_settings::EnumerateLatinLayouts();
-    for (const auto &e : g.layouts) {
-        std::wstring label = e.label + L" (" + e.klid + L")";
-        SendMessageW(g.layout, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
-    }
+    g.hwnd = CreateWindowExW(0, L"TTimeSettingsMain", L"T-Time Settings",
+                             WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, winW, winH, nullptr,
+                             nullptr, instance, nullptr);
+    if (!g.hwnd) return;
+    g.dpi = static_cast<int>(ttime_panel::GetWindowDpiSafe(g.hwnd));
+    RecreateFonts();
 
-    AddStatic(hwnd, inst, L"Look of toolbar/panels:", xLabel, y, kLabelW, kRow);
-    g.style = AddCombo(hwnd, inst, xCtrl, y, kCtrlW, kRow, IDC_STYLE);
-    yNext(y);
-    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
-    SendMessageW(g.style, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
-    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
-    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
-    yNext(y);
+    g.left = CreateWindowExW(0, L"TTimeSettingsLeft", L"",
+                             WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN, 0, 0, 100, 100,
+                             g.hwnd, nullptr, instance, nullptr);
+    g.leftCanvas =
+        CreateWindowExW(0, L"TTimeSettingsCanvas", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0,
+                        0, 100, 100, g.left, nullptr, instance, nullptr);
+    g.about = CreateWindowExW(0, L"TTimeAboutPane", L"",
+                              WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN, 0, 0, 100, 100,
+                              g.hwnd, nullptr, instance, nullptr);
 
-    g.sanskrit = AddButton(hwnd, inst, L"Suggest Sanskrit (IAST) words in Latin mode", xLabel,
-                           yNext(y), kWinW - 2 * kPad, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);
-    g.accents = AddButton(hwnd, inst, L"Hold a letter for accented variants in Latin mode", xLabel,
-                          yNext(y), kWinW - 2 * kPad, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
+    BuildLeftControls(instance);
+    PlaceLeftCanvas();
 
-    y += kGap;
-    AddStatic(hwnd, inst, L"Dictionary", xLabel, yNext(y), 200, kRow);
-    g.dictWebsite =
-        AddButton(hwnd, inst, L"Show the dictionary website instead of T-Time\u2019s own pages",
-                  xLabel, yNext(y), kWinW - 2 * kPad, kRow, IDC_DICT_WEBSITE, BS_AUTOCHECKBOX);
-    AddStatic(hwnd, inst,
-              L"Entries come from Christian Steinert\u2019s dictionary, read through its API "
-              L"(dictionary.christian-steinert.de). The website option shows his website itself "
-              L"and hides the personal lexicon.",
-              xLabel, y, kWinW - 2 * kPad, kRow * 2);
-    y += kRow * 2 + kGap;
+    // Close button: LeftProc doesn't destroy — wire IDC_CLOSE here via subclass of command.
+    // Patch: handle IDC_CLOSE in LeftProc by posting to main.
+    // Easiest: replace Close with a note that X closes; or handle in LeftProc:
+    // Already need fix - add to LeftProc before return.
 
-    y += kGap;
-    AddStatic(hwnd, inst, L"Updates", xLabel, yNext(y), 200, kRow);
-    g.updBackground = AddButton(hwnd, inst, L"Install updates in the background", xLabel, yNext(y),
-                                kWinW - 2 * kPad, kRow, IDC_UPD_BACKGROUND, BS_AUTOCHECKBOX);
-    g.updPre = AddButton(hwnd, inst, L"Include release candidates (pre-releases)", xLabel, yNext(y),
-                         kWinW - 2 * kPad, kRow, IDC_UPD_PRE, BS_AUTOCHECKBOX);
-    g.updCheck = AddButton(hwnd, inst, L"Check Now", xLabel, y, 110, kRow, IDC_UPD_CHECK);
-    g.updResult = AddStatic(hwnd, inst, L"", xLabel + 120, y + 4, kWinW - 2 * kPad - 120, kRow,
-                            IDC_UPD_RESULT);
-    yNext(y);
-
-    y += kGap;
-    AddStatic(hwnd, inst, L"Other", xLabel, yNext(y), 200, kRow);
-    g.toolbar = AddButton(hwnd, inst, L"Show the floating toolbar", xLabel, yNext(y),
-                          kWinW - 2 * kPad, kRow, IDC_TOOLBAR, BS_AUTOCHECKBOX);
-    g.debug = AddButton(hwnd, inst, L"Record a key log (for troubleshooting)", xLabel, y, 280, kRow,
-                        IDC_DEBUG, BS_AUTOCHECKBOX);
-    AddButton(hwnd, inst, L"Show Log", xLabel + 290, y, 90, kRow, IDC_SHOW_LOG);
-    yNext(y);
-
-    y += kGap;
-    AddStatic(hwnd, inst, L"Input method (admin once)", xLabel, yNext(y), 280, kRow);
-    AddButton(hwnd, inst, L"Register input method…", xLabel, y, 180, kRow, IDC_REG_TIP);
-    AddButton(hwnd, inst, L"Unregister…", xLabel + 190, y, 110, kRow, IDC_UNREG_TIP);
-    yNext(y);
-    g.tipStatus =
-        AddStatic(hwnd, inst, L"", xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2, IDC_TIP_STATUS);
-
-    y += kGap;
-    AddStatic(hwnd, inst, L"About T-Time", xLabel, yNext(y), 200, kRow);
-    std::wstring ver = L"Version ";
-    ver += TTIME_VERSION_W;
-    AddStatic(hwnd, inst, ver.c_str(), xLabel, yNext(y), kWinW - 2 * kPad, kRow, IDC_VERSION);
-    AddStatic(hwnd, inst, L"Website: https://ttime-ime.github.io/site/", xLabel, yNext(y),
-              kWinW - 2 * kPad, kRow);
-    AddStatic(hwnd, inst, L"Source code: https://github.com/ttime-ime/ttime", xLabel, yNext(y),
-              kWinW - 2 * kPad, kRow);
-    AddStatic(hwnd, inst,
-              L"To uninstall, use Settings > Apps > Installed apps > T-Time (or run "
-              L"msiexec /x). Unregister the input method first if you used the MSIX.",
-              xLabel, yNext(y), kWinW - 2 * kPad, kRow * 2);
-    y += kRow;
-
-    y += kGap;
-    AddButton(hwnd, inst, L"OK", kWinW - kPad - 90, y, 80, kRow + 4, IDC_OK);
-
+    g.loading = true;
     LoadIntoUi();
-    ShowWindow(hwnd, SW_SHOW);
-    UpdateWindow(hwnd);
+    g.loading = false;
+
+    LayoutColumns();
+    ShowWindow(g.hwnd, SW_SHOW);
+    UpdateWindow(g.hwnd);
 
     MSG msg = {};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (!IsDialogMessageW(hwnd, &msg)) {
+        if (!IsDialogMessageW(g.hwnd, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
+    if (SUCCEEDED(comHr)) CoUninitialize();
 }

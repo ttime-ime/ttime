@@ -74,8 +74,9 @@ bool FaceAvailable(const wchar_t *face) {
 
 HFONT MakeFace(int px, int weight, const wchar_t *face, int family) {
     // Positive height (cell height), as before: the panel layouts are tuned to it.
+    // ClearType keeps body text sharp on LCD panels (ANTIALIASED looks soft by comparison).
     return CreateFontW(px, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                        DEFAULT_PITCH | family, face);
 }
 

@@ -123,6 +123,14 @@ int RunCli(int argc, wchar_t **argv) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    // Before any window: sharp pixels on 125%/150%/200% displays (no bitmap upscale blur).
+    using SetDpiAwarenessFn = BOOL(WINAPI *)(HANDLE);
+    if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
+        auto fn = reinterpret_cast<SetDpiAwarenessFn>(
+            GetProcAddress(user32, "SetProcessDpiAwarenessContext"));
+        if (fn) fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)));  // PER_MONITOR_AWARE_V2
+    }
+
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     int cli = -1;

@@ -24,6 +24,8 @@ constexpr wchar_t kMsgHeartbeatName[] = L"TTime.Dictionary.Heartbeat";
 // Host → TIP: the user chose another tab (its header, or Tab). wParam = PanelTab index.
 // The TIP answers with a Show for that tab, with the document's context.
 constexpr wchar_t kMsgOpenTabName[] = L"TTime.Dictionary.OpenTab";
+// Settings → host: re-read Style from HKCU and redraw the open tab.
+constexpr wchar_t kMsgRestyleName[] = L"TTime.Dictionary.Restyle";
 
 constexpr uint32_t kPayloadVersion = 3;
 constexpr uint32_t kFlagBrutal = 1u;
@@ -82,6 +84,10 @@ inline UINT MsgOpenTab() {
     static const UINT m = RegisterWindowMessageW(kMsgOpenTabName);
     return m;
 }
+inline UINT MsgRestyle() {
+    static const UINT m = RegisterWindowMessageW(kMsgRestyleName);
+    return m;
+}
 
 inline BOOL CALLBACK FindHostEnumProc(HWND hwnd, LPARAM lp) {
     wchar_t cls[64] = {};
@@ -104,6 +110,7 @@ inline void AllowCustomMessages(HWND hwnd) {
     ChangeWindowMessageFilterEx(hwnd, MsgClosed(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, MsgHeartbeat(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, MsgOpenTab(), MSGFLT_ALLOW, nullptr);
+    ChangeWindowMessageFilterEx(hwnd, MsgRestyle(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
 }
 

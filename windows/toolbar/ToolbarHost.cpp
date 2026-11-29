@@ -802,6 +802,14 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             g.ownerCallback = reinterpret_cast<HWND>(lParam);
         return 0;
     }
+    if (msg == MsgRestyle()) {
+        // Settings wrote a new Style; keep latin/lock, refresh look from HKCU.
+        g.vessel = (ttime_settings::Style() == ttime_settings::kStyleVessel);
+        g.greentea = g.vessel || (ttime_settings::Style() == ttime_settings::kStyleGreenTea);
+        g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal) && !g.greentea;
+        if (IsWindowVisible(g.hwnd)) LayoutAndPaint();
+        return 0;
+    }
 
     switch (msg) {
     case WM_CREATE:

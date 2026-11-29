@@ -18,6 +18,8 @@ constexpr wchar_t kMsgHideName[] = L"TTime.Toolbar.Hide";
 constexpr wchar_t kMsgStateName[] = L"TTime.Toolbar.State";
 constexpr wchar_t kMsgActionName[] = L"TTime.Toolbar.Action";
 constexpr wchar_t kMsgHeartbeatName[] = L"TTime.Toolbar.Heartbeat";
+// Settings → host: re-read Style from HKCU and redraw (latin/lock bits stay as they are).
+constexpr wchar_t kMsgRestyleName[] = L"TTime.Toolbar.Restyle";
 
 // WPARAM bits for MsgState / MsgShow.
 constexpr WPARAM kStateLatin = 1u;
@@ -51,6 +53,10 @@ inline UINT MsgAction() {
 }
 inline UINT MsgHeartbeat() {
     static const UINT m = RegisterWindowMessageW(kMsgHeartbeatName);
+    return m;
+}
+inline UINT MsgRestyle() {
+    static const UINT m = RegisterWindowMessageW(kMsgRestyleName);
     return m;
 }
 
@@ -92,6 +98,7 @@ inline void AllowCustomMessages(HWND hwnd) {
     ChangeWindowMessageFilterEx(hwnd, MsgState(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, MsgAction(), MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwnd, MsgHeartbeat(), MSGFLT_ALLOW, nullptr);
+    ChangeWindowMessageFilterEx(hwnd, MsgRestyle(), MSGFLT_ALLOW, nullptr);
 }
 
 }  // namespace ttime_toolbar

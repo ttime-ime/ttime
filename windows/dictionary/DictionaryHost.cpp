@@ -1020,6 +1020,16 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             g.ownerCallback = reinterpret_cast<HWND>(lParam);
         return 0;
     }
+    if (msg == MsgRestyle()) {
+        // Settings wrote a new Style: redraw the open tab with the new palette/art.
+        g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
+        if (g_symbols && g_symbols->IsVisible()) g_symbols->Show();
+        if (g_stacker && g_stacker->IsVisible()) g_stacker->Show();
+        InjectTheme();
+        if (g.hwnd) InvalidateRect(g.hwnd, nullptr, TRUE);
+        if (g.captionHwnd) InvalidateRect(g.captionHwnd, nullptr, TRUE);
+        return 0;
+    }
 
     switch (msg) {
     case WM_CREATE: {
