@@ -124,11 +124,19 @@ panel — an engine menu item that launches `ttime-settings`), or run
 |---|---|
 | T-Time starts in | Tibetan or Latin when a field gains focus and no mode is locked |
 | Look of toolbar and panels | Bubblegum (pink), Brutalist (black and white), GreenTea (white and green) or Vessel (cream and red), same as macOS |
-| Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
+| Output form | Normalised (default) or precomposed compatibility code points |
 | Sanskrit suggestions | IAST completions from the bundled lexicon |
 | Accents on long press | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
 | Show floating toolbar | Mode, lock, Symbols, Stacker, Dictionary while T-Time is focused |
 | Log keys (debug) | Extra key logging |
+
+The window is laid out like macOS Settings: the settings on the left and, on the
+right, an **About** column in the current look (wordmark, illustration, and for
+GreenTea and Vessel their words; then version, platform, links, licences, uninstall
+directions and acknowledgements). Below 760 px wide the column moves into an
+“About T-Time…” window. The pictures are in `linux/settings/assets/` (JPEG copies of
+the macOS `about-*.webp` and PNG renders of the GreenTea and Vessel wordmark PDFs; the
+build and install scripts copy them next to the other artwork).
 
 Changes are saved to `~/.config/t-time/ibus.ini`. Style and Show Toolbar apply as
 soon as you change them (the engine watches the file). Typing options take effect

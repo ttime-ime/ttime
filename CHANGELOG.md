@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Linux Preferences now match macOS Settings: two columns with the settings on the left
+  (Output form, start mode, look, Sanskrit, accents, Dictionary note, toolbar, key log)
+  and an About column on the right in the current look: wordmark, illustration, the
+  GreenTea and Vessel headlines, version and platform, links, licence, uninstall
+  directions and acknowledgements. GreenTea and Vessel also colour the settings column;
+  narrower than 760 px the About column opens from an “About T-Time…” button. The
+  pictures are in `linux/settings/assets/`. The panel colours moved to
+  `linux/ui/panel_palette.c`, shared by the panels and Preferences. Built and checked on
+  Ubuntu 26.04 (GNOME, Wayland, arm64).
 - A fourth style, **Vessel** (cream and red, "Beyond the self."), on macOS, Windows and
   Linux: cream paper, near-black ink, one red (#A62E2F), the system face, and a dark
   palette. It shares GreenTea's flat layout and has its own logo (the vessel tile and

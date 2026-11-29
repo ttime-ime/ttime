@@ -75,6 +75,7 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ui/dictionary_panel.c \
   linux/ui/navigator.c \
   linux/ui/panel_theme.c \
+  linux/ui/panel_palette.c \
   -I "$INC" -I linux/ibus/src -I linux/common -I linux/ui \
   $IBUS_CFLAGS $GTK_CFLAGS $JSON_CFLAGS $SOUP_CFLAGS $WEBKIT_CFLAGS $X11_CFLAGS \
   "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $SOUP_LIBS $WEBKIT_LIBS $X11_LIBS
@@ -84,7 +85,8 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
 cc -std=c11 -Wall -Wextra -O2 -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
   linux/settings/main.c \
   linux/common/prefs.c \
-  -I linux/common \
+  linux/ui/panel_palette.c \
+  -I linux/common -I linux/ui \
   $GTK_CFLAGS \
   $GTK_LIBS
 
@@ -125,6 +127,10 @@ for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.pn
   elif [ -f "windows/toolbar/assets/$logo" ]; then
     cp -f "windows/toolbar/assets/$logo" "build/linux/$logo"
   fi
+done
+# Preferences About column: illustrations and the GreenTea / Vessel wordmarks.
+for f in linux/settings/assets/*; do
+  [ -f "$f" ] && cp -f "$f" "build/linux/$(basename "$f")"
 done
 # Panel illustrations. Bubblegum art is a PNG in the Windows tree; brutalist is in macOS.
 for art in symbols-art.png:windows/panel/assets stacker-art.png:windows/panel/assets \

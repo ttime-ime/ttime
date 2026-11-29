@@ -49,6 +49,11 @@ for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.pn
   fi
 done
 
+# Preferences About column: illustrations and wordmarks.
+for f in linux/settings/assets/*; do
+  [ -f "$f" ] && install -m 644 "$f" "$SHARE/$(basename "$f")"
+done
+
 # Shared Dictionary UI for WebKitGTK.
 DICT_SRC=""
 if [ -f build/linux/dictionary/dictionary.html ]; then
