@@ -69,7 +69,7 @@ private:
     int dpi_ = USER_DEFAULT_SCREEN_DPI;
     // Alphabet scroll. 0 shows the first letter row. Compose chrome stays fixed.
     int scroll_ = 0;
-    int alphabetTop_ = 0;     // client y where letter rows begin
+    int alphabetTop_ = 0;    // client y where letter rows begin
     int lettersBottom_ = 0;  // document y just under the last letter row
     HHOOK mouseHook_ = nullptr;
     ttime_panel::DragState drag_{};

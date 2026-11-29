@@ -480,8 +480,8 @@ const StackerPanel::Hit *StackerPanel::HitAt(int x, int y) const {
     POINT p{x, y};
     if (inLetters) p.y += scroll_;
     for (const auto &h : hits_) {
-        const bool letter = h.kind == HitKind::Consonant || h.kind == HitKind::Vowel ||
-                            h.kind == HitKind::Mark;
+        const bool letter =
+            h.kind == HitKind::Consonant || h.kind == HitKind::Vowel || h.kind == HitKind::Mark;
         if (letter != inLetters) continue;
         if (PtInRect(&h.rc, p)) return &h;
     }
@@ -635,11 +635,11 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             if (env.below <= 0) env.below = glyphPx * 55 / 100;
             return env;
         };
-        static const wchar_t *kCons[] = {
-            L"\u0F40", L"\u0F41", L"\u0F42", L"\u0F44", L"\u0F45", L"\u0F4F", L"\u0F54", L"\u0F58",
-            L"\u0F61", L"\u0F62", L"\u0F63", L"\u0F64", L"\u0F66", L"\u0F67"};
+        static const wchar_t *kCons[] = {L"\u0F40", L"\u0F41", L"\u0F42", L"\u0F44", L"\u0F45",
+                                         L"\u0F4F", L"\u0F54", L"\u0F58", L"\u0F61", L"\u0F62",
+                                         L"\u0F63", L"\u0F64", L"\u0F66", L"\u0F67"};
         static const wchar_t *kTiles[] = {L"\u0F40\u0F72", L"\u0F40\u0F74", L"\u0F40\u0F7A",
-                                          L"\u0F40\u0F7C", L"\u0F72",     L"\u0F74",
+                                          L"\u0F40\u0F7C", L"\u0F72",       L"\u0F74",
                                           L"\u0F7A",       L"\u0F7C"};
         const ttime_panel::GlyphEnvelope consEnv =
             envelopeFor(kCons, static_cast<int>(sizeof(kCons) / sizeof(kCons[0])));
@@ -665,8 +665,8 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
         const int viewBottom = self->AlphabetBottom(rc.bottom - rc.top);
         for (const auto &h : self->hits_) {
-            const bool letter = h.kind == HitKind::Consonant || h.kind == HitKind::Vowel ||
-                                h.kind == HitKind::Mark;
+            const bool letter =
+                h.kind == HitKind::Consonant || h.kind == HitKind::Vowel || h.kind == HitKind::Mark;
             RECT draw = h.rc;
             if (letter) {
                 OffsetRect(&draw, 0, -self->scroll_);
