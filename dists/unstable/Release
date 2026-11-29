@@ -5,10 +5,10 @@ Codename: unstable
 Architectures: amd64 arm64
 Components: main
 Description: T-Time IBus packages (unstable / pre-release stream)
-Date: Sun, 29 Nov 2026 00:03:17 +0000
+Date: Sun, 29 Nov 2026 18:24:26 +0000
 Acquire-By-Hash: no
 SHA256:
- 56d4e826639b6c91ead425f22e27cf52926243409555b56fc4e7aebf0b647547     1948 main/binary-amd64/Packages
- 528746ddc6eb8d91397aef058fa4537250dee8ab9a5e819828f8e0fe3d708f0f      797 main/binary-amd64/Packages.gz
- b122bb2e577949fabb298b54d17118d63ab78fae448d607f4d23f639cabad709     1948 main/binary-arm64/Packages
- 6d7b2e9e0dce6f0d68810b8dfb8cab14bc4269b59366a32769d511f109ed4faa      799 main/binary-arm64/Packages.gz
+ 8d162270316772a5df5c9ed184fa643a4df9fd71fa53baaeb9364b3458bade50     2969 main/binary-amd64/Packages
+ 22d17a79e2a2b1a97bc24a6f7cc2bc536a78089882faacc8692c5883968f2f1f      957 main/binary-amd64/Packages.gz
+ 3487c0c2aabe5ad300d991ba1d663b1405090bc6d045b72e649b5029b23ff84f     2969 main/binary-arm64/Packages
+ b64c03dd2ccca9d88d573b38a89652c5800f97e4ae8f11ab72e5d10ce743e072      959 main/binary-arm64/Packages.gz
