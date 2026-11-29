@@ -63,8 +63,9 @@ TextService::TextService() {
     symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
     stacker_.SetOnInsert(&TextService::OnStackerInsert, this);
     stacker_.SetOnClose(&TextService::OnStackerClosed, this);
-    toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarSettings,
-                          &TextService::OnToolbarSymbols, &TextService::OnToolbarStacker, this);
+    toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarLock,
+                          &TextService::OnToolbarSymbols, &TextService::OnToolbarStacker,
+                          &TextService::OnToolbarDictionary, this);
 }
 
 TextService::~TextService() {
@@ -729,7 +730,8 @@ void TextService::SyncToolbar() {
         toolbar_.Hide();
         return;
     }
-    toolbar_.Sync(ttime_settings::ShowToolbar(), host_.IsLatin());
+    const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
+    toolbar_.Sync(ttime_settings::ShowToolbar(), host_.IsLatin(), host_.IsLocked(), brutal);
 }
 
 void TextService::OnToolbarMode(bool latin, void *user) {
@@ -741,13 +743,16 @@ void TextService::OnToolbarMode(bool latin, void *user) {
     self->SyncToolbar();
 }
 
-void TextService::OnToolbarSettings(void *user) {
+void TextService::OnToolbarLock(void *user) {
     auto *self = static_cast<TextService *>(user);
     if (!self) return;
-    LaunchTTimeSettings();
-    // Prefs may change in the Settings window; reload when the user returns to typing.
-    self->host_.ReloadPrefs();
+    self->host_.ToggleLock();
     self->SyncToolbar();
+}
+
+void TextService::OnToolbarDictionary(void *user) {
+    // Dead link until the Windows Dictionary panel ships (macOS already has it).
+    (void)user;
 }
 
 void TextService::OnToolbarSymbols(void *user) {

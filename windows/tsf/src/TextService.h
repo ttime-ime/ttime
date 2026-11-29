@@ -7,9 +7,9 @@
 
 #include "AccentPanel.h"
 #include "ComposerHost.h"
-#include "ModeToolbar.h"
 #include "StackerPanel.h"
 #include "SymbolsPanel.h"
+#include "ToolbarClient.h"
 
 class TextService : public ITfTextInputProcessorEx,
                     public ITfKeyEventSink,
@@ -131,9 +131,10 @@ private:
     void RememberHostFocus();
     void RestoreHostFocus();
     static void OnToolbarMode(bool latin, void *user);
-    static void OnToolbarSettings(void *user);
+    static void OnToolbarLock(void *user);
     static void OnToolbarSymbols(void *user);
     static void OnToolbarStacker(void *user);
+    static void OnToolbarDictionary(void *user);
     static void OnSymbolInsert(const wchar_t *utf16, void *user);
     static void OnSymbolsClosed(void *user);
     static void OnStackerInsert(const wchar_t *utf16, void *user);
@@ -153,7 +154,7 @@ private:
     WPARAM accentTimerVk_ = 0;
     char accentTimerUtf8_[16] = {};
     ITfContext *accentTimerCtx_ = nullptr;
-    ModeToolbar toolbar_;
+    ToolbarClient toolbar_;
     SymbolsPanel symbols_;
     StackerPanel stacker_;
 };

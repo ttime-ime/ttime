@@ -2,20 +2,22 @@
 
 Composer-only T-Time input method for Windows 10/11. It links `ttime-ffi` and
 supports EWTS composition (underlined provisional text, commit on Space/Return,
-Backspace/Escape, Tibetan/Latin via left-Shift tap), a small floating toolbar,
-a Symbols panel (toolbar or right-Shift double tap), and a Stacker panel (toolbar or
-Alt+Shift+`). There is no Dictionary UI yet.
+Backspace/Escape, Tibetan/Latin via left-Shift tap), a branded floating toolbar
+(out of process), a Symbols panel (toolbar or right-Shift double tap), and a
+Stacker panel (toolbar or Alt+Shift+`). Dictionary on the toolbar is a
+“Coming soon” stub (no panel yet).
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
-Start menu. It edits shared preferences and is the executable you can later
-package for Microsoft Store sideload testing (the TIP DLL stays a separate
-component).
+Start menu. It edits shared preferences, hosts the floating toolbar
+(`TTime.exe --toolbar`), and is the executable you can later package for
+Microsoft Store sideload testing (the TIP DLL stays a separate component).
 
 | Path | Role |
 |---|---|
 | `windows/tsf/` | C++ TSF DLL, one per architecture (`TTimeTSF32.dll`, `TTimeTSF.dll`, `TTimeTSFArm64.dll`) |
-| `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI and `--get` / `--set` CLI |
-| `windows/common/` | Shared HKCU settings, Latin-layout helpers, debug log |
+| `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` host, and `--get` / `--set` CLI |
+| `windows/toolbar/` | Out-of-process floating toolbar (linked into `TTime.exe`) |
+| `windows/common/` | Shared HKCU settings, Latin-layout helpers, toolbar IPC, debug log |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
 | `windows/register.ps1` | `regsvr32` register / unregister (elevated; for local builds) |
@@ -188,8 +190,9 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `OutputPrecomposed` | 0/1 compatibility precomposed output | Yes |
 | `AccentPalette` | 0/1 long-press accents in Latin mode | Yes |
 | `SanskritSuggestions` | 0/1 IAST suggestions in Latin mode (Tab accepts) | Yes (needs `iast-lexicon.tsv` next to the DLL; read only there, and only once Latin mode is used: about 30 MB in each application) |
-| `Style` | `bubblegum` / `brutal` | Stored for later UI |
-| `ShowToolbar` | 0/1 (default on) | Floating Tibetan / Latin / Settings strip |
+| `Style` | `bubblegum` / `brutal` | Floating toolbar chrome (panels later) |
+| `ShowToolbar` | 0/1 (default on) | Floating branded toolbar (mode, lock, Symbols, Stacker, Dictionary stub) |
+| `ToolbarX` / `ToolbarY` | pixel origin of the floating toolbar | Yes (written when you drag the bar) |
 | `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` (events and timing, never the characters typed) | Yes (next focus) |
 | `UpdateInBackground` | 0/1 (default on) the update task installs new versions | Yes (next run of the task) |
 | `UpdatePrereleases` | 0/1 (default off) include release candidates (a release candidate build always follows them) | Yes |
@@ -231,7 +234,7 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Escape | Cancels the preedit |
 | Return mid-syllable | Commits it, then a new line |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
-| Mode toolbar | Bottom-right strip: Tibetan / Latin / **Symbols** / **Stacker** / Settings |
+| Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, Dictionary (stub); draggable; Bubblegum / Brutalist |
 | Symbols | Toolbar **Symbols**, or double-tap right Shift; arrows / Tab / Enter / click |
 | Stacker | Toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts |
 | Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
@@ -242,8 +245,8 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Ctrl+S, Alt+F, … | Reach the application; Ctrl or Alt alone commits nothing |
 | Click another window mid-syllable | The syllable is committed where it was typed |
 
-Word should behave the same for basic composition. Dictionary is still out of
-scope on Windows.
+Word should behave the same for basic composition. The Dictionary toolbar control
+is present but not yet wired to a panel.
 
 ## FFI smoke (no IME)
 

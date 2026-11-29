@@ -1,5 +1,6 @@
 #include "Settings.h"
 #include "SettingsWindow.h"
+#include "ToolbarHost.h"
 #include "Updater.h"
 
 #include <shellapi.h>
@@ -33,6 +34,7 @@ void PrintUsage() {
              L"T-Time — preferences (HKCU\\Software\\T-Time)\n"
              L"\n"
              L"  TTime.exe              open the settings window\n"
+             L"  TTime.exe --toolbar    floating IME toolbar host (started by the TIP)\n"
              L"  TTime.exe --get NAME   print a setting\n"
              L"  TTime.exe --set NAME=VALUE\n"
              L"  TTime.exe --list       list setting names\n"
@@ -48,6 +50,11 @@ void PrintUsage() {
 
 int RunCli(int argc, wchar_t **argv) {
     if (argc < 2) return -1;  // open GUI
+
+    // Warm floating toolbar host (out of process). Instant show/hide via PostMessage.
+    if (_wcsicmp(argv[1], L"--toolbar") == 0) {
+        return ttime_toolbar::RunToolbarHost(GetModuleHandleW(nullptr));
+    }
 
     // The updater (Updater.h): run by the scheduled task, Settings and the MSI. Silent:
     // it logs instead of printing.

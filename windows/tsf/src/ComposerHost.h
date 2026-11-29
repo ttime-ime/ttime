@@ -28,6 +28,9 @@ public:
     bool HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime_outcome *out);
 
     bool IsLatin() const;
+    // Shared mode lock (Shift double-tap / toolbar lock button).
+    bool IsLocked() const;
+    void ToggleLock();
 
     // Toolbar / UI: switch mode, update the shared last-mode prefs, fill `out`.
     void SetLatin(bool latin, ttime_outcome *out);

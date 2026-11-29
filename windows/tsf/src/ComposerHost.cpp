@@ -219,6 +219,16 @@ char *ComposerHost::CommitAll() { return ttime_composer_commit_all(composer_); }
 
 bool ComposerHost::IsLatin() const { return ttime_composer_is_latin(composer_); }
 
+bool ComposerHost::IsLocked() const {
+    // Tri-state: -1 none, 0 Tibetan, 1 Latin. Locked when not none.
+    return ttime_mode_lock_get(modeLock_) >= 0;
+}
+
+void ComposerHost::ToggleLock() {
+    ttime_mode_lock_toggle_lock(modeLock_, ttime_composer_is_latin(composer_));
+    SaveMode();
+}
+
 // Prefer scan code: TSF often reports VK_SHIFT for both sides. 0x36 = right Shift.
 bool IsLeftShiftKey(WPARAM wParam, LPARAM lParam) {
     if (wParam == VK_LSHIFT) return true;

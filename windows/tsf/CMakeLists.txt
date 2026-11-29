@@ -15,7 +15,7 @@ add_library(TTimeTSF SHARED
   src/SanskritLexicon.cpp
   src/SuggestionPanel.cpp
   src/AccentPanel.cpp
-  src/ModeToolbar.cpp
+  src/ToolbarClient.cpp
   src/SymbolsPanel.cpp
   src/StackerPanel.cpp
   TTimeTSF.def
@@ -24,6 +24,7 @@ add_library(TTimeTSF SHARED
 target_include_directories(TTimeTSF PRIVATE
   ${TTIME_FFI_INCLUDE}
   ${CMAKE_CURRENT_SOURCE_DIR}/src
+  ${CMAKE_CURRENT_SOURCE_DIR}/../common
 )
 
 target_compile_definitions(TTimeTSF PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)

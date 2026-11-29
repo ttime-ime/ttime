@@ -5,10 +5,13 @@ add_executable(TTime WIN32
   SettingsWindow.cpp
   Updater.cpp
   TTime.rc
+  ../toolbar/ToolbarHost.cpp
 )
 
 target_include_directories(TTime PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}
+  ${CMAKE_CURRENT_SOURCE_DIR}/../toolbar
+  ${CMAKE_CURRENT_SOURCE_DIR}/../common
   ${CMAKE_BINARY_DIR}/generated
 )
 
