@@ -28,3 +28,5 @@ HRESULT DisableTTimeForCurrentUser();
 
 // UTF-8 from the engine to the UTF-16 TSF wants; "" for NULL or invalid input.
 std::wstring Utf8ToWide(const char *utf8);
+// UTF-16 to UTF-8 for the engine; "" for empty input.
+std::string WideToUtf8(const std::wstring &wide);

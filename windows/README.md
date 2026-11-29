@@ -1,23 +1,27 @@
 # Windows Text Service (TSF)
 
-Composer-only T-Time input method for Windows 10/11. It links `ttime-ffi` and
-supports EWTS composition (underlined provisional text, commit on Space/Return,
-Backspace/Escape, Tibetan/Latin via left-Shift tap), a branded floating toolbar
-(out of process), a Symbols panel (toolbar or right-Shift double tap), and a
-Stacker panel (toolbar or Alt+Shift+`). Dictionary on the toolbar is a
-“Coming soon” stub (no panel yet).
+T-Time input method for Windows 10/11. It links `ttime-ffi` and supports EWTS
+composition (underlined provisional text, commit on Space/Return, Backspace/Escape,
+Tibetan/Latin via left-Shift tap), a branded floating toolbar (out of process), a
+Symbols panel (toolbar or right-Shift double tap), a Stacker panel (toolbar or
+Alt+Shift+`), and a Dictionary panel (toolbar or Ctrl+Shift+F) that embeds Christian
+Steinert’s site in WebView2 (out of process).
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
 Start menu. It edits shared preferences, hosts the floating toolbar
-(`TTime.exe --toolbar`), and is the executable you can later package for
-Microsoft Store sideload testing (the TIP DLL stays a separate component).
+(`TTime.exe --toolbar`) and dictionary (`TTime.exe --dictionary`), and is the
+executable you can later package for Microsoft Store sideload testing (the TIP DLL
+stays a separate component). Dictionary needs the [WebView2 Evergreen
+Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already on most
+Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
 
 | Path | Role |
 |---|---|
 | `windows/tsf/` | C++ TSF DLL, one per architecture (`TTimeTSF32.dll`, `TTimeTSF.dll`, `TTimeTSFArm64.dll`) |
-| `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` host, and `--get` / `--set` CLI |
+| `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` / `--dictionary` hosts, and `--get` / `--set` CLI |
 | `windows/toolbar/` | Out-of-process floating toolbar (linked into `TTime.exe`) |
-| `windows/common/` | Shared HKCU settings, Latin-layout helpers, toolbar IPC, debug log |
+| `windows/dictionary/` | Out-of-process Dictionary panel / WebView2 host (linked into `TTime.exe`) |
+| `windows/common/` | Shared HKCU settings, Latin-layout helpers, toolbar/dictionary IPC, debug log |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
 | `windows/register.ps1` | `regsvr32` register / unregister (elevated; for local builds) |
@@ -38,12 +42,11 @@ Stable identifiers (do not change once published):
   underline style); the MSI component GUIDs in `windows/installer/Package.wxs` are
   stable too
 
-These replaced hand-made placeholders before the first release. On a machine that ran
-a build from before the change, remove the old registration first, with that old build:
-`powershell -File windows\register.ps1 -Unregister`, or uninstall its MSI. Then register
-or install the new one. Otherwise the old T-Time entry stays in the input list,
-pointing at a text service that no longer answers. Settings in `HKCU\Software\T-Time`
-carry over.
+These replaced hand-made placeholders before the first release. `windows\register.ps1`
+now removes the known legacy CLSID/profile pair on every run (register or unregister),
+so an old second "T-Time" in the input menu should disappear after you register again.
+If a stray entry remains, sign out once (or restart the host app) so the list refreshes.
+Settings in `HKCU\Software\T-Time` carry over.
 
 ## Prerequisites
 
@@ -234,9 +237,10 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Escape | Cancels the preedit |
 | Return mid-syllable | Commits it, then a new line |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
-| Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, Dictionary (stub); draggable; Bubblegum / Brutalist |
+| Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, **Dictionary**; draggable; Bubblegum / Brutalist |
 | Symbols | Toolbar **Symbols**, or double-tap right Shift; arrows / Tab / Enter / click |
 | Stacker | Toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts |
+| Dictionary | Toolbar **Dictionary**, or Ctrl+Shift+F; looks up selection or last syllable on Steinert’s site (WebView2; needs network) |
 | Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |
@@ -245,8 +249,8 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Ctrl+S, Alt+F, … | Reach the application; Ctrl or Alt alone commits nothing |
 | Click another window mid-syllable | The syllable is committed where it was typed |
 
-Word should behave the same for basic composition. The Dictionary toolbar control
-is present but not yet wired to a panel.
+Word should behave the same for basic composition. Dictionary opens an out-of-process
+panel; if WebView2 is missing, the panel shows an install hint instead of the page.
 
 ## FFI smoke (no IME)
 

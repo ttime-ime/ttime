@@ -63,6 +63,7 @@ TextService::TextService() {
     symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
     stacker_.SetOnInsert(&TextService::OnStackerInsert, this);
     stacker_.SetOnClose(&TextService::OnStackerClosed, this);
+    dictionary_.SetOnClosed(&TextService::OnDictionaryClosed, this);
     toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarLock,
                           &TextService::OnToolbarSymbols, &TextService::OnToolbarStacker,
                           &TextService::OnToolbarDictionary, this);
@@ -75,6 +76,7 @@ TextService::~TextService() {
         accentTimerHwnd_ = nullptr;
     }
     toolbar_.Hide();
+    dictionary_.Hide();
     symbols_.Hide();
     stacker_.Hide();
     if (suggestCtx_) {
@@ -158,6 +160,7 @@ STDMETHODIMP TextService::Deactivate() {
     StopAccentHoldTimer();
     symbols_.Hide();
     stacker_.Hide();
+    dictionary_.Hide();
     // The popups belong to this thread; its text service is going away.
     SuggestionPanel::DestroyForCurrentThread();
     AccentPanel::DestroyForCurrentThread();
@@ -256,13 +259,13 @@ void TextService::InitDisplayAttributeAtom() {
 // --- Keys ---------------------------------------------------------------------
 
 STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
-    // Clicks on Symbols/Stacker can briefly clear the key-sink "foreground" bit.
-    // Keep the toolbar then; otherwise hide it when T-Time is no longer foreground.
+    // The key-sink "foreground" bit flickers during activate and while typing in
+    // some hosts. Do not hide the OOP toolbar here — Hide races with PostMessage
+    // Show and leaves the shared host stuck invisible. Hide only on Deactivate
+    // (leaving T-Time) and on document-focus loss below.
     if (fForeground) {
         host_.ReloadPrefs();
         SyncToolbar();
-    } else if (!symbols_.IsVisible() && !stacker_.IsVisible()) {
-        toolbar_.Hide();
     }
     return S_OK;
 }
@@ -308,6 +311,23 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
     if (isDown && wParam == VK_OEM_3 && (GetKeyState(VK_MENU) & 0x8000) &&
         (GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000)) {
         ToggleStacker(pic);
+        *pfEaten = TRUE;
+        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
+        return S_OK;
+    }
+
+    // Ctrl+Shift+F toggles the Dictionary — same shortcut as macOS.
+    if (isDown && (wParam == 'F' || wParam == 'f') && (GetKeyState(VK_CONTROL) & 0x8000) &&
+        (GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) {
+        ToggleDictionary(pic);
+        *pfEaten = TRUE;
+        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
+        return S_OK;
+    }
+
+    // Esc closes Dictionary while the document still has focus.
+    if (isDown && wParam == VK_ESCAPE && dictionary_.IsVisible()) {
+        dictionary_.Hide();
         *pfEaten = TRUE;
         if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
         return S_OK;
@@ -751,8 +771,18 @@ void TextService::OnToolbarLock(void *user) {
 }
 
 void TextService::OnToolbarDictionary(void *user) {
-    // Dead link until the Windows Dictionary panel ships (macOS already has it).
-    (void)user;
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    ITfContext *pic = nullptr;
+    if (self->threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(self->threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    }
+    self->ToggleDictionary(pic);
+    if (pic) pic->Release();
 }
 
 void TextService::OnToolbarSymbols(void *user) {
@@ -826,8 +856,8 @@ void TextService::OnSymbolsClosed(void *user) {
         self->symbolsCtx_->Release();
         self->symbolsCtx_ = nullptr;
     }
-    // Only restore focus if Stacker did not take over (mutual exclusion).
-    if (!self->stacker_.IsVisible()) self->RestoreHostFocus();
+    // Only restore focus if another panel did not take over.
+    if (!self->stacker_.IsVisible() && !self->dictionary_.IsVisible()) self->RestoreHostFocus();
 }
 
 void TextService::OnStackerClosed(void *user) {
@@ -837,7 +867,13 @@ void TextService::OnStackerClosed(void *user) {
         self->stackerCtx_->Release();
         self->stackerCtx_ = nullptr;
     }
-    if (!self->symbols_.IsVisible()) self->RestoreHostFocus();
+    if (!self->symbols_.IsVisible() && !self->dictionary_.IsVisible()) self->RestoreHostFocus();
+}
+
+void TextService::OnDictionaryClosed(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    if (!self->symbols_.IsVisible() && !self->stacker_.IsVisible()) self->RestoreHostFocus();
 }
 
 POINT TextService::PanelAnchorPoint(ITfContext *pic) {
@@ -853,6 +889,7 @@ void TextService::ToggleSymbols(ITfContext *pic) {
         return;
     }
     if (stacker_.IsVisible()) stacker_.Hide();
+    if (dictionary_.IsVisible()) dictionary_.Hide();
     CommitPendingInto(pic);
     SuggestionPanel::Instance().Hide();
     AccentPanel::Instance().Hide();
@@ -873,6 +910,7 @@ void TextService::ToggleStacker(ITfContext *pic) {
         return;
     }
     if (symbols_.IsVisible()) symbols_.Hide();
+    if (dictionary_.IsVisible()) dictionary_.Hide();
     CommitPendingInto(pic);
     SuggestionPanel::Instance().Hide();
     AccentPanel::Instance().Hide();
@@ -885,6 +923,106 @@ void TextService::ToggleStacker(ITfContext *pic) {
     if (stackerCtx_) stackerCtx_->AddRef();
     RememberHostFocus();
     stacker_.ShowNear(PanelAnchorPoint(pic));
+}
+
+void TextService::ToggleDictionary(ITfContext *pic) {
+    if (dictionary_.IsVisible()) {
+        dictionary_.Hide();
+        return;
+    }
+    if (symbols_.IsVisible()) symbols_.Hide();
+    if (stacker_.IsVisible()) stacker_.Hide();
+    CommitPendingInto(pic);
+    SuggestionPanel::Instance().Hide();
+    AccentPanel::Instance().Hide();
+    accentHeldVk_ = 0;
+
+    std::wstring term, url;
+    DictionaryTermAndUrl(pic, &term, &url);
+    const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
+    RememberHostFocus();
+    dictionary_.Show(url, term, brutal, PanelAnchorPoint(pic));
+}
+
+bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection,
+                                       std::wstring *before) {
+    if (!pic || !selection || !before) return false;
+    selection->clear();
+    before->clear();
+
+    // Sync read so we have the term before launching the panel.
+    class Reader : public EditSessionBase {
+    public:
+        Reader(TextService *service, ITfContext *context, std::wstring *sel, std::wstring *bef)
+            : EditSessionBase(service, context), sel_(sel), bef_(bef) {}
+        STDMETHODIMP DoEditSession(TfEditCookie ec) override {
+            TF_SELECTION sel = {};
+            ULONG fetched = 0;
+            if (SUCCEEDED(context_->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) &&
+                fetched == 1 && sel.range) {
+                wchar_t selBuf[256] = {};
+                ULONG got = 0;
+                if (SUCCEEDED(sel.range->GetText(ec, 0, selBuf, 255, &got)) && got > 0) {
+                    sel_->assign(selBuf, got);
+                }
+
+                ITfRange *beforeRange = nullptr;
+                if (SUCCEEDED(sel.range->Clone(&beforeRange)) && beforeRange) {
+                    beforeRange->Collapse(ec, TF_ANCHOR_START);
+                    LONG moved = 0;
+                    beforeRange->ShiftStart(ec, -64, &moved, nullptr);
+                    wchar_t beforeBuf[80] = {};
+                    ULONG beforeGot = 0;
+                    if (SUCCEEDED(beforeRange->GetText(ec, 0, beforeBuf, 64, &beforeGot)) &&
+                        beforeGot > 0) {
+                        bef_->assign(beforeBuf, beforeGot);
+                    }
+                    beforeRange->Release();
+                }
+                sel.range->Release();
+            }
+            return S_OK;
+        }
+
+    private:
+        std::wstring *sel_;
+        std::wstring *bef_;
+    };
+
+    auto *session = new (std::nothrow) Reader(this, pic, selection, before);
+    if (!session) return false;
+    HRESULT hrSession = S_OK;
+    HRESULT hr = pic->RequestEditSession(clientId_, session, TF_ES_SYNC | TF_ES_READ, &hrSession);
+    session->Release();
+    return SUCCEEDED(hr) && SUCCEEDED(hrSession);
+}
+
+void TextService::DictionaryTermAndUrl(ITfContext *pic, std::wstring *termOut,
+                                      std::wstring *urlOut) {
+    if (!termOut || !urlOut) return;
+    termOut->clear();
+    urlOut->clear();
+
+    std::wstring selection, before;
+    if (pic) ReadDictionaryContext(pic, &selection, &before);
+
+    const std::string selUtf8 = WideToUtf8(selection);
+    const std::string beforeUtf8 = WideToUtf8(before);
+    char *termUtf8 = ttime_dictionary_term(selUtf8.empty() ? nullptr : selUtf8.c_str(),
+                                           beforeUtf8.empty() ? nullptr : beforeUtf8.c_str());
+    std::wstring term = Utf8ToWide(termUtf8);
+    if (termUtf8) ttime_string_free(termUtf8);
+    *termOut = term;
+
+    char *urlUtf8 = nullptr;
+    if (!term.empty()) {
+        const std::string t = WideToUtf8(term);
+        urlUtf8 = ttime_dictionary_url(t.c_str());
+    } else {
+        urlUtf8 = ttime_dictionary_site();
+    }
+    *urlOut = Utf8ToWide(urlUtf8);
+    if (urlUtf8) ttime_string_free(urlUtf8);
 }
 
 void TextService::InsertSymbol(const wchar_t *utf16) {
@@ -1162,7 +1300,7 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *
         }
         SyncToolbar();
     } else {
-        toolbar_.Hide();
+        toolbar_.ScheduleHide();
     }
     return S_OK;
 }

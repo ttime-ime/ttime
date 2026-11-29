@@ -1,5 +1,6 @@
 #include "ToolbarClient.h"
 
+#include "DebugLog.h"
 #include "Globals.h"
 #include "ToolbarIpc.h"
 
@@ -9,6 +10,9 @@
 #include <vector>
 
 namespace {
+
+constexpr UINT_PTR kHideTimerId = 1;
+constexpr UINT kHideDelayMs = 250;
 
 bool FileExists(const wchar_t *path) {
     return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
@@ -40,27 +44,51 @@ std::wstring FindTTimeExe() {
 
 bool LaunchToolbarHost() {
     const std::wstring exe = FindTTimeExe();
-    if (exe.empty()) return false;
+    if (exe.empty()) {
+        ttime_settings::DebugLogA("toolbar: TTime.exe not found next to TIP");
+        return false;
+    }
+    const size_t slash = exe.find_last_of(L'\\');
+    const std::wstring dir = (slash == std::wstring::npos) ? L"." : exe.substr(0, slash);
 
-    // Quote path; argument starts the warm host mode.
+    // ShellExecuteEx is more reliable than CreateProcess when the TIP is loaded
+    // into a host that runs inside a job object (Electron / Cursor, etc.).
+    SHELLEXECUTEINFOW sei = {sizeof(sei)};
+    sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS;
+    sei.lpVerb = L"open";
+    sei.lpFile = exe.c_str();
+    sei.lpParameters = L"--toolbar";
+    sei.lpDirectory = dir.c_str();
+    sei.nShow = SW_HIDE;
+    if (ShellExecuteExW(&sei)) {
+        if (sei.hProcess) CloseHandle(sei.hProcess);
+        ttime_settings::DebugLogA("toolbar: launched host via ShellExecuteEx");
+        return true;
+    }
+
     std::wstring cmd = L"\"" + exe + L"\" --toolbar";
     STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi = {};
-    // DETACHED so the host outlives the brief CreateProcess caller thread.
     std::vector<wchar_t> buf(cmd.begin(), cmd.end());
     buf.push_back(0);
-    if (!CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE,
-                        DETACHED_PROCESS | CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+    DWORD flags = CREATE_BREAKAWAY_FROM_JOB | DETACHED_PROCESS;
+    if (!CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, flags, nullptr,
+                        dir.c_str(), &si, &pi)) {
+        char line[160];
+        sprintf_s(line, "toolbar: CreateProcess failed err=%lu", GetLastError());
+        ttime_settings::DebugLogA(line);
         return false;
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
+    ttime_settings::DebugLogA("toolbar: launched host via CreateProcess");
     return true;
 }
 
 }  // namespace
 
 ToolbarClient::~ToolbarClient() {
+    CancelHideTimer();
     Hide();
     if (callback_) {
         DestroyWindow(callback_);
@@ -76,6 +104,13 @@ void ToolbarClient::SetCallbacks(ModeFn onMode, LockFn onLock, SymbolsFn onSymbo
     onStacker_ = onStacker;
     onDictionary_ = onDictionary;
     user_ = user;
+}
+
+void ToolbarClient::CancelHideTimer() {
+    if (hideTimer_ && callback_) {
+        KillTimer(callback_, hideTimer_);
+        hideTimer_ = 0;
+    }
 }
 
 void ToolbarClient::EnsureCallback() {
@@ -96,25 +131,57 @@ HWND ToolbarClient::EnsureHost() {
     HWND host = ttime_toolbar::FindHostWindow();
     if (host) return host;
     if (!LaunchToolbarHost()) return nullptr;
-    // First show only: wait briefly for the host class to appear.
-    for (int i = 0; i < 200; ++i) {
+    for (int i = 0; i < 300; ++i) {  // up to ~3s on a cold start
         host = ttime_toolbar::FindHostWindow();
         if (host) return host;
         Sleep(10);
     }
+    ttime_settings::DebugLogA("toolbar: host window not found after launch");
     return nullptr;
 }
 
 void ToolbarClient::PostToHost(UINT msg, WPARAM wParam, LPARAM lParam) {
     HWND host = EnsureHost();
     if (!host) return;
-    PostMessageW(host, msg, wParam, lParam);
+    // Show must be processed before a racing Hide; SendMessageTimeout makes Show
+    // synchronous enough that the bar actually appears.
+    if (msg == ttime_toolbar::MsgShow()) {
+        DWORD_PTR result = 0;
+        if (!SendMessageTimeoutW(host, msg, wParam, lParam, SMTO_ABORTIFHUNG | SMTO_NORMAL, 2000,
+                                 &result)) {
+            char line[140];
+            sprintf_s(line, "toolbar: SendMessageTimeout Show failed err=%lu", GetLastError());
+            ttime_settings::DebugLogA(line);
+            // Fall back to posted show.
+            PostMessageW(host, msg, wParam, lParam);
+        }
+        return;
+    }
+    if (!PostMessageW(host, msg, wParam, lParam)) {
+        char line[120];
+        sprintf_s(line, "toolbar: PostMessage failed err=%lu", GetLastError());
+        ttime_settings::DebugLogA(line);
+    }
 }
 
 void ToolbarClient::Hide() {
+    CancelHideTimer();
+    EnsureCallback();
     HWND host = ttime_toolbar::FindHostWindow();
     if (!host) return;
-    PostMessageW(host, ttime_toolbar::MsgHide(), 0, 0);
+    // wParam=1 force: Deactivate must hide even during show-grace / owner races.
+    PostMessageW(host, ttime_toolbar::MsgHide(), 1, reinterpret_cast<LPARAM>(callback_));
+}
+
+void ToolbarClient::ScheduleHide() {
+    EnsureCallback();
+    CancelHideTimer();
+    if (!callback_) {
+        Hide();
+        return;
+    }
+    hideTimer_ = SetTimer(callback_, kHideTimerId, kHideDelayMs, nullptr);
+    if (!hideTimer_) Hide();
 }
 
 void ToolbarClient::Sync(bool visible, bool latin, bool locked, bool brutal) {
@@ -126,9 +193,10 @@ void ToolbarClient::Sync(bool visible, bool latin, bool locked, bool brutal) {
         Hide();
         return;
     }
+    CancelHideTimer();
     const WPARAM state = ttime_toolbar::PackState(latin, locked, brutal);
     const LPARAM cb = reinterpret_cast<LPARAM>(callback_);
-    // SHOW carries state + owner callback so one PostMessage lights the bar.
+    ttime_settings::DebugLogA("toolbar: Sync show");
     PostToHost(ttime_toolbar::MsgShow(), state, cb);
 }
 
@@ -143,6 +211,17 @@ LRESULT CALLBACK ToolbarClient::CallbackWndProc(HWND hwnd, UINT msg, WPARAM wPar
         self = reinterpret_cast<ToolbarClient *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     }
     if (!self) return DefWindowProcW(hwnd, msg, wParam, lParam);
+
+    if (msg == WM_TIMER && wParam == kHideTimerId) {
+        self->CancelHideTimer();
+        // Soft hide (not force): respects owner + brief grace after Show.
+        HWND host = ttime_toolbar::FindHostWindow();
+        if (host) {
+            PostMessageW(host, ttime_toolbar::MsgHide(), 0,
+                         reinterpret_cast<LPARAM>(self->callback_));
+        }
+        return 0;
+    }
 
     if (msg == ttime_toolbar::MsgAction()) {
         switch (static_cast<ttime_toolbar::Action>(wParam)) {

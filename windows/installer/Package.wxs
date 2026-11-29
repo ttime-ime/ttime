@@ -114,7 +114,9 @@
 
   <Fragment>
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="T-Time" />
+      <Directory Id="INSTALLFOLDER" Name="T-Time">
+        <Directory Id="ToolbarAssetsDir" Name="assets" />
+      </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="ProgramMenuDir" Name="T-Time" />
@@ -148,9 +150,31 @@
               Source="$(var.TTimePayloadDir)\TTime.exe"
               KeyPath="yes" />
       </Component>
+      <!-- WebView2 loader for TTime.exe --dictionary (Evergreen Runtime is separate). -->
+      <Component Id="WebView2Loader" Guid="7E3C9A12-4B8F-4D2E-9A61-0C5E8F2B1D44">
+        <File Id="WebView2Loader.dll"
+              Source="$(var.TTimePayloadDir)\WebView2Loader.dll"
+              KeyPath="yes" />
+      </Component>
       <Component Id="IastLexicon" Guid="5902ABFA-62C3-4B0C-8797-0AB664C72F1D">
         <File Id="iast_lexicon_tsv"
               Source="$(var.TTimePayloadDir)\iast-lexicon.tsv"
+              KeyPath="yes" />
+      </Component>
+      <!-- Floating toolbar logos (TTime.exe --toolbar). -->
+      <Component Id="ToolbarLogo" Directory="ToolbarAssetsDir" Guid="7C3E9A12-4B8F-4D2E-9A61-E5F0C8B2D147">
+        <File Id="toolbar_logo_png"
+              Source="$(var.TTimePayloadDir)\assets\toolbar-logo.png"
+              KeyPath="yes" />
+      </Component>
+      <Component Id="ToolbarLogoBrutal" Directory="ToolbarAssetsDir" Guid="8D4F0B23-5C9A-4E3F-AB72-F601D9C3E258">
+        <File Id="toolbar_logo_brutal_png"
+              Source="$(var.TTimePayloadDir)\assets\toolbar-logo-brutal.png"
+              KeyPath="yes" />
+      </Component>
+      <Component Id="ToolbarLogoBrutalDark" Directory="ToolbarAssetsDir" Guid="9E5A1C34-6D0B-4F40-BC83-0712EAD4F369">
+        <File Id="toolbar_logo_brutal_dark_png"
+              Source="$(var.TTimePayloadDir)\assets\toolbar-logo-brutal-dark.png"
               KeyPath="yes" />
       </Component>
     </ComponentGroup>

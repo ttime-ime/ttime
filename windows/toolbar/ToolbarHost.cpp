@@ -3,23 +3,27 @@
 #include "Settings.h"
 #include "ToolbarIpc.h"
 
+#include <wincodec.h>
 #include <windowsx.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
+
+#pragma comment(lib, "windowscodecs.lib")
 
 namespace ttime_toolbar {
 namespace {
 
 constexpr UINT_PTR kIdleTimerId = 1;
-constexpr UINT kIdleMs = 3 * 60 * 1000;  // exit only after quiet idle; never on hide
+constexpr UINT kIdleMs = 3 * 60 * 1000;
 constexpr int kMarginLogical = 16;
 
-// Brand colours (macOS Toolbar / Theme).
+// Brand colours (macOS Toolbar / Theme) — fully opaque on the bar.
 constexpr uint8_t kBarR = 0xE4, kBarG = 0xBB, kBarB = 0xC5;
 constexpr uint8_t kPlumR = 0xA8, kPlumG = 0x44, kPlumB = 0x5F;
 constexpr uint8_t kCreamR = 0xFE, kCreamG = 0xE8, kCreamB = 0xD4;
@@ -33,6 +37,12 @@ enum HitId {
     kHitStacker = 4,
     kHitDictionary = 5,
     kHitCount = 6,
+};
+
+struct PngBits {
+    std::vector<uint8_t> bgra;  // straight (non-premultiplied) BGRA
+    int w = 0;
+    int h = 0;
 };
 
 struct Host {
@@ -49,7 +59,27 @@ struct Host {
     RECT hits[kHitCount] = {};
     int winW = 0;
     int winH = 0;
+    PngBits logoBubble;
+    PngBits logoBrutal;
+    PngBits logoBrutalDark;
+    bool logosTried = false;
+    ULONGLONG showGraceUntil = 0;  // ignore Hide until this tick (GetTickCount64)
 };
+
+void HostLog(const char *line) {
+    wchar_t dir[MAX_PATH] = {};
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH)) return;
+    std::wstring path = std::wstring(dir) + L"\\T-Time";
+    CreateDirectoryW(path.c_str(), nullptr);
+    path += L"\\toolbar-host.log";
+    FILE *f = nullptr;
+    if (_wfopen_s(&f, path.c_str(), L"a") != 0 || !f) return;
+    SYSTEMTIME st = {};
+    GetLocalTime(&st);
+    fprintf(f, "%04u-%02u-%02u %02u:%02u:%02u %s\n", st.wYear, st.wMonth, st.wDay, st.wHour,
+            st.wMinute, st.wSecond, line);
+    fclose(f);
+}
 
 Host g;
 
@@ -69,91 +99,243 @@ UINT GetWindowDpi(HWND hwnd) {
 double Scale() { return g.dpi / 96.0; }
 int S(double logical) { return static_cast<int>(std::lround(logical * Scale())); }
 
-void Premul(uint8_t *p, uint8_t b, uint8_t gch, uint8_t r, double coverage) {
-    const uint8_t a = static_cast<uint8_t>(std::lround(255.0 * coverage));
+bool SystemDark() {
+    DWORD appsLight = 1;
+    DWORD sz = sizeof(appsLight);
+    RegGetValueW(HKEY_CURRENT_USER,
+                 L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &appsLight, &sz);
+    return appsLight == 0;
+}
+
+std::wstring ExeDirectory() {
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleFileNameW(nullptr, path, MAX_PATH)) return {};
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (slash) *slash = 0;
+    return path;
+}
+
+bool LoadPngFile(const std::wstring &path, PngBits *out) {
+    if (!out) return false;
+    out->bgra.clear();
+    out->w = out->h = 0;
+
+    IWICImagingFactory *factory = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&factory)))) {
+        return false;
+    }
+
+    IWICBitmapDecoder *decoder = nullptr;
+    HRESULT hr = factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
+                                                    WICDecodeMetadataCacheOnLoad, &decoder);
+    if (FAILED(hr)) {
+        factory->Release();
+        return false;
+    }
+
+    IWICBitmapFrameDecode *frame = nullptr;
+    hr = decoder->GetFrame(0, &frame);
+    if (FAILED(hr)) {
+        decoder->Release();
+        factory->Release();
+        return false;
+    }
+
+    IWICFormatConverter *conv = nullptr;
+    hr = factory->CreateFormatConverter(&conv);
+    if (FAILED(hr)) {
+        frame->Release();
+        decoder->Release();
+        factory->Release();
+        return false;
+    }
+
+    hr = conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
+                          WICBitmapPaletteTypeCustom);
+    if (FAILED(hr)) {
+        conv->Release();
+        frame->Release();
+        decoder->Release();
+        factory->Release();
+        return false;
+    }
+
+    UINT w = 0, h = 0;
+    conv->GetSize(&w, &h);
+    if (w == 0 || h == 0) {
+        conv->Release();
+        frame->Release();
+        decoder->Release();
+        factory->Release();
+        return false;
+    }
+
+    out->w = static_cast<int>(w);
+    out->h = static_cast<int>(h);
+    out->bgra.resize(static_cast<size_t>(w) * h * 4);
+    hr = conv->CopyPixels(nullptr, w * 4, static_cast<UINT>(out->bgra.size()), out->bgra.data());
+
+    conv->Release();
+    frame->Release();
+    decoder->Release();
+    factory->Release();
+    return SUCCEEDED(hr);
+}
+
+void EnsureLogos() {
+    if (g.logosTried) return;
+    g.logosTried = true;
+    const std::wstring dir = ExeDirectory();
+    const std::wstring assets = dir + L"\\assets\\";
+    // Also try next to the exe without assets\ (staged flat) and the source tree path.
+    const std::wstring candidates[] = {
+        assets,
+        dir + L"\\",
+        dir + L"\\..\\..\\..\\..\\windows\\toolbar\\assets\\",
+    };
+    for (const auto &base : candidates) {
+        if (g.logoBubble.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo.png", &g.logoBubble);
+        if (g.logoBrutal.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-brutal.png", &g.logoBrutal);
+        if (g.logoBrutalDark.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-brutal-dark.png", &g.logoBrutalDark);
+        if (!g.logoBubble.bgra.empty() && !g.logoBrutal.bgra.empty()) break;
+    }
+}
+
+const PngBits *CurrentLogo() {
+    EnsureLogos();
+    if (g.brutal) {
+        if (SystemDark() && !g.logoBrutalDark.bgra.empty()) return &g.logoBrutalDark;
+        if (!g.logoBrutal.bgra.empty()) return &g.logoBrutal;
+    }
+    if (!g.logoBubble.bgra.empty()) return &g.logoBubble;
+    return nullptr;
+}
+
+void PremulPixel(uint8_t *p, uint8_t b, uint8_t gch, uint8_t r, double coverage) {
+    coverage = std::clamp(coverage, 0.0, 1.0);
     p[0] = static_cast<uint8_t>(std::lround(b * coverage));
     p[1] = static_cast<uint8_t>(std::lround(gch * coverage));
     p[2] = static_cast<uint8_t>(std::lround(r * coverage));
-    p[3] = a;
+    p[3] = static_cast<uint8_t>(std::lround(255.0 * coverage));
 }
 
-double RoundedRectCoverage(double px, double py, double w, double h, double r) {
-    if (r < 0.5) {
-        return (px >= 0 && py >= 0 && px < w && py < h) ? 1.0 : 0.0;
-    }
-    const double cx = std::clamp(px, r, w - r);
-    const double cy = std::clamp(py, r, h - r);
-    const bool corner = (px < r || px > w - r) && (py < r || py > h - r);
+double RoundedRectCoverage(double px, double py, double w, double h, double rad) {
+    if (rad < 0.5) return (px >= 0 && py >= 0 && px < w && py < h) ? 1.0 : 0.0;
+    const double cx = std::clamp(px, rad, w - rad);
+    const double cy = std::clamp(py, rad, h - rad);
+    const bool corner = (px < rad || px > w - rad) && (py < rad || py > h - rad);
     double signedDist;
     if (corner) {
         const double dx = px - cx;
         const double dy = py - cy;
-        signedDist = r - std::sqrt(dx * dx + dy * dy);
+        signedDist = rad - std::sqrt(dx * dx + dy * dy);
     } else {
         signedDist = std::min({px, py, w - px, h - py});
     }
     return std::clamp(signedDist + 0.5, 0.0, 1.0);
 }
 
-void FillRounded(uint8_t *bits, int strideW, int dstX, int dstY, int bw, int bh, double radius,
-                 uint8_t b, uint8_t gch, uint8_t r, double opacity = 1.0) {
+// Soft-edged rounded fill that *replaces* destination (for the outer bar on clear).
+void FillRoundedOpaque(uint8_t *bits, int strideW, int dstX, int dstY, int bw, int bh,
+                       double radius, uint8_t b, uint8_t gch, uint8_t r) {
     for (int y = 0; y < bh; ++y) {
         for (int x = 0; x < bw; ++x) {
-            const double cov = RoundedRectCoverage(x + 0.5, y + 0.5, bw, bh, radius) * opacity;
+            const double cov = RoundedRectCoverage(x + 0.5, y + 0.5, bw, bh, radius);
             if (cov <= 0) continue;
             const int dx = dstX + x;
             const int dy = dstY + y;
             if (dx < 0 || dy < 0 || dx >= strideW) continue;
-            uint8_t *p = bits + (dy * strideW + dx) * 4;
-            // Over opaque or empty: replace with premultiplied fill.
-            Premul(p, b, gch, r, cov);
+            PremulPixel(bits + (dy * strideW + dx) * 4, b, gch, r, cov);
         }
     }
 }
 
-void BlendRect(uint8_t *bits, int strideW, int dstX, int dstY, int bw, int bh, uint8_t b,
-               uint8_t gch, uint8_t r, double opacity) {
+// Soft-edged rounded fill composited over existing premultiplied pixels (pills).
+void BlendRoundedOver(uint8_t *bits, int strideW, int dstX, int dstY, int bw, int bh,
+                      double radius, uint8_t b, uint8_t gch, uint8_t r) {
     for (int y = 0; y < bh; ++y) {
         for (int x = 0; x < bw; ++x) {
+            const double cov = RoundedRectCoverage(x + 0.5, y + 0.5, bw, bh, radius);
+            if (cov <= 0) continue;
             const int dx = dstX + x;
             const int dy = dstY + y;
             if (dx < 0 || dy < 0 || dx >= strideW) continue;
-            uint8_t *p = bits + (dy * strideW + dx) * 4;
-            const double sa = 255.0 * opacity;
-            const double inv = (255.0 - sa) / 255.0;
-            p[0] = static_cast<uint8_t>(std::clamp(b * opacity + p[0] * inv, 0.0, 255.0));
-            p[1] = static_cast<uint8_t>(std::clamp(gch * opacity + p[1] * inv, 0.0, 255.0));
-            p[2] = static_cast<uint8_t>(std::clamp(r * opacity + p[2] * inv, 0.0, 255.0));
-            p[3] = static_cast<uint8_t>(std::clamp(sa + p[3] * inv, 0.0, 255.0));
+            uint8_t *d = bits + (dy * strideW + dx) * 4;
+            const double sa = cov;
+            const double inv = 1.0 - sa;
+            d[0] = static_cast<uint8_t>(std::clamp(b * sa + d[0] * inv, 0.0, 255.0));
+            d[1] = static_cast<uint8_t>(std::clamp(gch * sa + d[1] * inv, 0.0, 255.0));
+            d[2] = static_cast<uint8_t>(std::clamp(r * sa + d[2] * inv, 0.0, 255.0));
+            d[3] = static_cast<uint8_t>(std::clamp(255.0 * sa + d[3] * inv, 0.0, 255.0));
         }
     }
 }
 
-HFONT MakeFont(int px, bool bold) {
+void BlendPng(uint8_t *dst, int dstW, int dstH, const PngBits &png, int dstX, int dstY,
+              int drawW, int drawH) {
+    if (png.bgra.empty() || drawW <= 0 || drawH <= 0) return;
+    for (int y = 0; y < drawH; ++y) {
+        const int sy = y * png.h / drawH;
+        for (int x = 0; x < drawW; ++x) {
+            const int sx = x * png.w / drawW;
+            const uint8_t *s = png.bgra.data() + (sy * png.w + sx) * 4;
+            const int dx = dstX + x;
+            const int dy = dstY + y;
+            if (dx < 0 || dy < 0 || dx >= dstW || dy >= dstH) continue;
+            uint8_t *d = dst + (dy * dstW + dx) * 4;
+            const double sa = s[3] / 255.0;
+            if (sa <= 0) continue;
+            // s is straight BGRA; d is premultiplied.
+            const double inv = 1.0 - sa;
+            d[0] = static_cast<uint8_t>(std::clamp(s[0] * sa + d[0] * inv, 0.0, 255.0));
+            d[1] = static_cast<uint8_t>(std::clamp(s[1] * sa + d[1] * inv, 0.0, 255.0));
+            d[2] = static_cast<uint8_t>(std::clamp(s[2] * sa + d[2] * inv, 0.0, 255.0));
+            d[3] = static_cast<uint8_t>(std::clamp(s[3] + d[3] * inv, 0.0, 255.0));
+        }
+    }
+}
+
+HFONT MakeUiFont(int px, bool bold) {
+    // Grayscale AA only — ClearType fringes become rainbow junk on layered windows.
     return CreateFontW(px, 0, 0, 0, bold ? FW_SEMIBOLD : FW_NORMAL, FALSE, FALSE, FALSE,
-                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                       DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
 }
 
 HFONT MakeTibetanFont(int px) {
-    return CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                       DEFAULT_PITCH | FF_DONTCARE, L"Noto Serif Tibetan");
+    static const wchar_t *kFaces[] = {L"Microsoft Himalaya", L"Noto Serif Tibetan",
+                                      L"Noto Sans Tibetan", L"Tibetan Machine Uni"};
+    for (const wchar_t *face : kFaces) {
+        HFONT f = CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                              DEFAULT_PITCH | FF_DONTCARE, face);
+        if (!f) continue;
+        return f;
+    }
+    return MakeUiFont(px, false);
 }
 
 HFONT MakeIconFont(int px) {
     return CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                       OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
                        DEFAULT_PITCH | FF_DONTCARE, L"Segoe MDL2 Assets");
 }
 
-void DrawTextOnto(uint8_t *bits, int winW, int winH, const RECT &rc, const wchar_t *text,
-                  HFONT font, COLORREF color, double opacity = 1.0) {
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+// Draw text without touching the layered DIB with GDI: rasterize black-on-white in a
+// temp bitmap (grayscale AA), then blend ink onto the premultiplied destination.
+void DrawTextBlend(uint8_t *dst, int dstW, int dstH, const RECT &rc, const wchar_t *text,
+                   HFONT font, uint8_t inkB, uint8_t inkG, uint8_t inkR) {
     const int tw = rc.right - rc.left;
     const int th = rc.bottom - rc.top;
-    if (tw <= 0 || th <= 0) return;
+    if (tw <= 0 || th <= 0 || !text) return;
+
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = tw;
     bi.bmiHeader.biHeight = -th;
     bi.bmiHeader.biPlanes = 1;
@@ -162,40 +344,44 @@ void DrawTextOnto(uint8_t *bits, int winW, int winH, const RECT &rc, const wchar
     void *tb = nullptr;
     HBITMAP dib = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &tb, nullptr, 0);
     if (!dib || !tb) return;
+
+    // White background; black glyphs → coverage from darkness.
+    auto *src = static_cast<uint8_t *>(tb);
+    for (int i = 0; i < tw * th; ++i) {
+        src[i * 4 + 0] = 255;
+        src[i * 4 + 1] = 255;
+        src[i * 4 + 2] = 255;
+        src[i * 4 + 3] = 255;
+    }
+
     HDC mem = CreateCompatibleDC(nullptr);
     HGDIOBJ oldBmp = SelectObject(mem, dib);
     HGDIOBJ oldFont = SelectObject(mem, font);
-    // Clear to transparent black.
-    std::memset(tb, 0, static_cast<size_t>(tw * th * 4));
     SetBkMode(mem, TRANSPARENT);
-    // Always draw white on black so coverage is luminance; tint when blending.
-    SetTextColor(mem, RGB(255, 255, 255));
+    SetTextColor(mem, RGB(0, 0, 0));
     RECT local = {0, 0, tw, th};
     DrawTextW(mem, text, -1, &local, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SelectObject(mem, oldFont);
     SelectObject(mem, oldBmp);
     DeleteDC(mem);
 
-    auto *src = static_cast<uint8_t *>(tb);
-    const uint8_t rb = GetBValue(color);
-    const uint8_t rg = GetGValue(color);
-    const uint8_t rr = GetRValue(color);
     for (int y = 0; y < th; ++y) {
         for (int x = 0; x < tw; ++x) {
-            uint8_t *s = src + (y * tw + x) * 4;
-            const int ink = std::max({s[0], s[1], s[2]});
-            if (ink < 8) continue;
-            const double cov = std::clamp(ink / 255.0, 0.0, 1.0) * opacity;
+            const uint8_t *s = src + (y * tw + x) * 4;
+            // Coverage from darkness (grayscale AA). Ignore near-white pixels.
+            const double cov = 1.0 - (s[0] + s[1] + s[2]) / (3.0 * 255.0);
+            if (cov < 0.02) continue;
             const int dx = rc.left + x;
             const int dy = rc.top + y;
-            if (dx < 0 || dy < 0 || dx >= winW || dy >= winH) continue;
-            uint8_t *d = bits + (dy * winW + dx) * 4;
-            const double sa = 255.0 * cov;
-            const double inv = (255.0 - sa) / 255.0;
-            d[0] = static_cast<uint8_t>(std::clamp(rb * cov + d[0] * inv, 0.0, 255.0));
-            d[1] = static_cast<uint8_t>(std::clamp(rg * cov + d[1] * inv, 0.0, 255.0));
-            d[2] = static_cast<uint8_t>(std::clamp(rr * cov + d[2] * inv, 0.0, 255.0));
-            d[3] = static_cast<uint8_t>(std::clamp(sa + d[3] * inv, 0.0, 255.0));
+            if (dx < 0 || dy < 0 || dx >= dstW || dy >= dstH) continue;
+            uint8_t *d = dst + (dy * dstW + dx) * 4;
+            if (d[3] == 0) continue;  // don't paint glyphs into transparent chrome
+            const double inv = 1.0 - cov;
+            // Blend ink over existing premultiplied RGB; keep destination alpha
+            // (glyphs must not punch holes or fringes into the layered buffer).
+            d[0] = static_cast<uint8_t>(std::clamp(inkB * cov + d[0] * inv, 0.0, 255.0));
+            d[1] = static_cast<uint8_t>(std::clamp(inkG * cov + d[1] * inv, 0.0, 255.0));
+            d[2] = static_cast<uint8_t>(std::clamp(inkR * cov + d[2] * inv, 0.0, 255.0));
         }
     }
     DeleteObject(dib);
@@ -212,7 +398,6 @@ void SaveOrigin() {
 
 void LoadOriginOrDefault(int w, int h) {
     bool haveX = false, haveY = false;
-    // Missing keys → default bottom-right.
     DWORD x = 0, y = 0, size = sizeof(DWORD);
     if (RegGetValueW(HKEY_CURRENT_USER, ttime_settings::kRoot, L"ToolbarX", RRF_RT_REG_DWORD,
                      nullptr, &x, &size) == ERROR_SUCCESS) {
@@ -238,7 +423,6 @@ void LoadOriginOrDefault(int w, int h) {
             g.originY = 40;
         }
     }
-    // Clamp onto a visible work area if the saved screen is gone.
     RECT frame = {g.originX, g.originY, g.originX + w, g.originY + h};
     HMONITOR mon = MonitorFromRect(&frame, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi = {sizeof(mi)};
@@ -258,21 +442,38 @@ void SendAction(Action action) {
 
 void LayoutAndPaint() {
     if (!g.hwnd) return;
+    EnsureLogos();
 
     const bool brutal = g.brutal;
-    const int pad = S(brutal ? 10 : 8);
+    const bool dark = SystemDark();
+    const PngBits *logo = CurrentLogo();
+
+    // Logical sizes mirror macOS Toolbar.swift (controls at ~0.7 scale).
+    const int pad = S(brutal ? 10 : 6);
     const int gap = S(brutal ? 10 : 7);
-    const int barH = S(brutal ? 34 : 36);
-    const int logoW = S(brutal ? 92 : 110);
-    // Bubblegum: paw hangs below the bar a little.
-    const int pawExtra = brutal ? 0 : S(8);
-    const int btnH = S(28);
-    const int modeW = S(40);
-    const int toolW = S(38);
-    const int lockW = S(28);
-    const int controlsW = modeW * 2 + 4 + lockW + toolW * 3 + gap * 4;
-    const int winW = pad + logoW + gap + controlsW + pad;
-    const int winH = barH + pawExtra;
+    const int barH = S(brutal ? 34 : 34);
+    const int btnH = S(26);
+    const int modeW = S(42);
+    const int toolW = S(40);
+    const int lockW = S(26);
+
+    int logoDrawW = S(brutal ? 92 : 120);
+    int logoDrawH = S(brutal ? 25 : 39);
+    if (logo && logo->w > 0 && logo->h > 0) {
+        // Keep aspect; fit height to bar (+ paw for bubblegum).
+        const double aspect = static_cast<double>(logo->w) / logo->h;
+        if (brutal) {
+            logoDrawH = S(25);
+            logoDrawW = static_cast<int>(std::lround(logoDrawH * aspect));
+        } else {
+            logoDrawH = S(39);  // includes hanging paw
+            logoDrawW = static_cast<int>(std::lround(logoDrawH * aspect));
+        }
+    }
+
+    const int controlsW = modeW * 2 + S(4) + lockW + toolW * 3 + gap * 4;
+    const int winW = pad + logoDrawW + gap + controlsW + pad;
+    const int winH = brutal ? barH : std::max(barH, logoDrawH);
 
     g.winW = winW;
     g.winH = winH;
@@ -290,136 +491,121 @@ void LayoutAndPaint() {
     auto *bits = static_cast<uint8_t *>(bitsPtr);
     std::memset(bits, 0, static_cast<size_t>(winW * winH * 4));
 
-    const double radius = brutal ? S(2) : S(11);
+    const double radius = brutal ? S(3) : S(12);
     if (brutal) {
-        // White/black follows system light/dark for brutalist paper.
-        bool dark = false;
-        DWORD appsLight = 1;
-        DWORD sz = sizeof(appsLight);
-        RegGetValueW(HKEY_CURRENT_USER,
-                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &appsLight, &sz);
-        dark = (appsLight == 0);
-        const uint8_t paper = dark ? 20 : 255;
-        const uint8_t ink = dark ? 240 : 16;
-        FillRounded(bits, winW, 0, 0, winW, barH, radius, paper, paper, paper);
-        // Hairline border.
+        const uint8_t paper = dark ? 28 : 255;
+        FillRoundedOpaque(bits, winW, 0, 0, winW, barH, radius, paper, paper, paper);
+        // 1px border in ink.
+        const uint8_t ink = dark ? 230 : 20;
         for (int y = 0; y < barH; ++y) {
             for (int x = 0; x < winW; ++x) {
                 const double cov = RoundedRectCoverage(x + 0.5, y + 0.5, winW, barH, radius);
                 if (cov <= 0) continue;
-                const double edge = RoundedRectCoverage(x + 0.5, y + 0.5, winW, barH, radius);
                 const bool onEdge = (x < 1 || y < 1 || x >= winW - 1 || y >= barH - 1);
                 if (!onEdge) continue;
-                uint8_t *p = bits + (y * winW + x) * 4;
-                Premul(p, ink, ink, ink, edge);
+                PremulPixel(bits + (y * winW + x) * 4, ink, ink, ink, cov);
             }
         }
-        (void)ink;
     } else {
-        FillRounded(bits, winW, 0, 0, winW, barH, radius, kBarB, kBarG, kBarR);
+        // Fully opaque bubblegum pink — no see-through chrome.
+        FillRoundedOpaque(bits, winW, 0, 0, winW, barH, radius, kBarB, kBarG, kBarR);
     }
 
-    // Hit targets and control drawing.
-    const int cy = barH / 2;
-    int x = pad + logoW + gap;
+    // Logo (PNG with its own alpha; paw may hang below the bar).
+    const int logoX = pad;
+    const int logoY = brutal ? (barH - logoDrawH) / 2 : 0;
+    if (logo) {
+        BlendPng(bits, winW, winH, *logo, logoX, logoY, logoDrawW, logoDrawH);
+    }
 
     auto setHit = [&](int id, int bx, int by, int bw, int bh) {
         g.hits[id] = {bx, by, bx + bw, by + bh};
     };
 
-    // Logo text (PNG optional later).
-    {
-        RECT logoRc = {pad, 0, pad + logoW, barH};
-        HFONT logoFont = MakeFont(S(brutal ? 14 : 18), true);
-        COLORREF col =
-            brutal ? RGB(16, 16, 16) : RGB(kPlumR, kPlumG, kPlumB);
-        // Prefer system dark ink for brutal when AppsUseLightTheme=0 — approximate.
-        DrawTextOnto(bits, winW, winH, logoRc, L"T-Time", logoFont, col);
-        DeleteObject(logoFont);
-        if (!brutal) {
-            // Tiny paw blob under the logo end.
-            const int pawX = pad + logoW - S(18);
-            const int pawY = barH - S(2);
-            FillRounded(bits, winW, pawX, pawY, S(14), S(10), S(5), kBarB, kBarG, kBarR, 1.0);
-        }
-    }
+    int x = pad + logoDrawW + gap;
+    const int btnY = (barH - btnH) / 2;
+    const uint8_t inkB = brutal ? (dark ? 235 : 20) : kPlumB;
+    const uint8_t inkG = brutal ? (dark ? 235 : 20) : kPlumG;
+    const uint8_t inkR = brutal ? (dark ? 235 : 20) : kPlumR;
 
-    const int btnY = cy - btnH / 2;
-
-    // Mode pill background.
-    const int pillX = x;
-    const int pillW = modeW * 2 + 4;
-    const int pillH = btnH;
-    if (brutal) {
-        // outlined pill
-    } else {
-        BlendRect(bits, winW, pillX, btnY, pillW, pillH, kCreamB, kCreamG, kCreamR, 0.55);
-        FillRounded(bits, winW, pillX, btnY, pillW, pillH, S(10), kCreamB, kCreamG, kCreamR, 0.55);
+    // Mode pill tray + selected fill, composited over the bar (no GDI on the DIB).
+    const int pillW = modeW * 2 + S(4);
+    if (!brutal) {
+        BlendRoundedOver(bits, winW, x, btnY, pillW, btnH, S(10), kCreamB, kCreamG, kCreamR);
     }
     setHit(kHitTibetan, x, btnY, modeW, btnH);
-    setHit(kHitLatin, x + modeW + 2, btnY, modeW, btnH);
+    setHit(kHitLatin, x + modeW + S(2), btnY, modeW, btnH);
 
     auto paintMode = [&](int id, const wchar_t *label, bool selected, bool tibetan) {
         const RECT &rc = g.hits[id];
         if (selected) {
             if (brutal) {
-                FillRounded(bits, winW, rc.left, rc.top, modeW, btnH, S(2), 16, 16, 16);
+                BlendRoundedOver(bits, winW, rc.left, rc.top, modeW, btnH, S(3), dark ? 230 : 20,
+                                 dark ? 230 : 20, dark ? 230 : 20);
             } else {
-                FillRounded(bits, winW, rc.left, rc.top, modeW, btnH, S(8), kPlumB, kPlumG, kPlumR);
+                BlendRoundedOver(bits, winW, rc.left, rc.top, modeW, btnH, S(8), kPlumB, kPlumG,
+                                 kPlumR);
             }
         }
-        COLORREF fg =
-            selected ? (brutal ? RGB(255, 255, 255) : RGB(255, 255, 255))
-                     : (brutal ? RGB(16, 16, 16) : RGB(kPlumR, kPlumG, kPlumB));
-        HFONT f = tibetan ? MakeTibetanFont(S(15)) : MakeFont(S(14), true);
-        // Fallback if Noto missing.
-        DrawTextOnto(bits, winW, winH, rc, label, f, fg);
+        const uint8_t tb = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkB;
+        const uint8_t tg = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkG;
+        const uint8_t tr = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkR;
+        HFONT f = tibetan ? MakeTibetanFont(S(16)) : MakeUiFont(S(14), true);
+        DrawTextBlend(bits, winW, winH, rc, label, f, tb, tg, tr);
         DeleteObject(f);
     };
     paintMode(kHitTibetan, L"\x0F56\x0F7C\x0F51", !g.latin, true);
     paintMode(kHitLatin, L"A", g.latin, false);
     x += pillW + gap;
 
-    // Lock
     setHit(kHitLock, x, btnY, lockW, btnH);
     {
-        HFONT f = MakeIconFont(S(14));
-        // E72E lock, E785 unlock (Segoe MDL2)
+        HFONT f = MakeIconFont(S(15));
         const wchar_t *glyph = g.locked ? L"\xE72E" : L"\xE785";
-        COLORREF col = brutal ? RGB(16, 16, 16) : RGB(kPlumR, kPlumG, kPlumB);
-        DrawTextOnto(bits, winW, winH, g.hits[kHitLock], glyph, f, col, g.locked ? 1.0 : 0.65);
+        DrawTextBlend(bits, winW, winH, g.hits[kHitLock], glyph, f, inkB, inkG, inkR);
         DeleteObject(f);
     }
     x += lockW + gap;
 
-    auto paintTool = [&](int id, const wchar_t *label, bool tibetan, bool enabled) {
+    auto paintTool = [&](int id, const wchar_t *tibetanLabel) {
         setHit(id, x, btnY, toolW, btnH);
         if (!brutal) {
-            FillRounded(bits, winW, x, btnY, toolW, btnH, S(8), kCreamB, kCreamG, kCreamR, 0.75);
+            BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(8), kCreamB, kCreamG, kCreamR);
         } else {
-            // border only — already have bar; subtle fill skip
+            BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(3), dark ? 40 : 245, dark ? 40 : 245,
+                             dark ? 40 : 245);
         }
-        COLORREF col = brutal ? RGB(16, 16, 16) : RGB(kPlumR, kPlumG, kPlumB);
-        HFONT f = tibetan ? MakeTibetanFont(S(16)) : MakeFont(S(14), false);
-        DrawTextOnto(bits, winW, winH, g.hits[id], label, f, col, enabled ? 1.0 : 0.4);
+        HFONT f = MakeTibetanFont(S(17));
+        DrawTextBlend(bits, winW, winH, g.hits[id], tibetanLabel, f, inkB, inkG, inkR);
         DeleteObject(f);
         x += toolW + gap;
     };
-    paintTool(kHitSymbols, L"\x0F04", true, true);
-    paintTool(kHitStacker, L"\x0F40\x0FB5", true, true);
-    paintTool(kHitDictionary, L"\x0F5A\x0F72\x0F42", true, false);  // dead link
+    paintTool(kHitSymbols, L"\x0F04");
+    paintTool(kHitStacker, L"\x0F40\x0FB5");
+    paintTool(kHitDictionary, L"\x0F5A\x0F72\x0F42");
+
+    if (!logo) {
+        HFONT f = MakeUiFont(S(brutal ? 14 : 18), true);
+        RECT logoRc = {logoX, logoY, logoX + logoDrawW, logoY + (brutal ? logoDrawH : barH)};
+        DrawTextBlend(bits, winW, winH, logoRc, L"T-Time", f, inkB, inkG, inkR);
+        DeleteObject(f);
+    }
 
     if (!g.placed) LoadOriginOrDefault(winW, winH);
 
+    HDC mem = CreateCompatibleDC(nullptr);
+    HGDIOBJ oldBmp = SelectObject(mem, dib);
     POINT topLeft = {g.originX, g.originY};
     SIZE size = {winW, winH};
     POINT src = {0, 0};
     BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    HDC mem = CreateCompatibleDC(nullptr);
-    HGDIOBJ old = SelectObject(mem, dib);
-    UpdateLayeredWindow(g.hwnd, nullptr, &topLeft, &size, mem, &src, 0, &blend, ULW_ALPHA);
-    SelectObject(mem, old);
+    if (!UpdateLayeredWindow(g.hwnd, nullptr, &topLeft, &size, mem, &src, 0, &blend,
+                             ULW_ALPHA)) {
+        char line[96];
+        sprintf_s(line, "UpdateLayeredWindow failed err=%lu", GetLastError());
+        HostLog(line);
+    }
+    SelectObject(mem, oldBmp);
     DeleteDC(mem);
     DeleteObject(dib);
 }
@@ -434,18 +620,20 @@ int HitTest(int clientX, int clientY) {
 
 void ShowBar() {
     TouchIdle();
-    if (!IsWindowVisible(g.hwnd)) {
-        LayoutAndPaint();
-        SetWindowPos(g.hwnd, HWND_TOPMOST, g.originX, g.originY, g.winW, g.winH,
-                     SWP_SHOWWINDOW | SWP_NOACTIVATE);
-    } else {
-        LayoutAndPaint();
-    }
+    LayoutAndPaint();
+    // Always re-assert visibility + Z-order; a prior non-owner hide or a failed
+    // first paint must not leave the bar stuck invisible.
+    SetWindowPos(g.hwnd, HWND_TOPMOST, g.originX, g.originY, g.winW, g.winH,
+                 SWP_SHOWWINDOW | SWP_NOACTIVATE);
+    ShowWindow(g.hwnd, SW_SHOWNOACTIVATE);
+    g.showGraceUntil = GetTickCount64() + 200;  // brief race guard only
+    HostLog(IsWindowVisible(g.hwnd) ? "ShowBar visible=1" : "ShowBar visible=0");
 }
 
 void HideBar() {
     TouchIdle();
     ShowWindow(g.hwnd, SW_HIDE);
+    HostLog("HideBar");
 }
 
 void ApplyState(WPARAM w, HWND callback) {
@@ -453,16 +641,15 @@ void ApplyState(WPARAM w, HWND callback) {
     if (callback && IsWindow(callback)) g.ownerCallback = callback;
     bool latin = false, locked = false, brutal = false;
     UnpackState(w, &latin, &locked, &brutal);
-    const bool styleChanged = (brutal != g.brutal);
     g.latin = latin;
     g.locked = locked;
     g.brutal = brutal;
-    if (styleChanged) g.placed = g.placed;  // keep position
     if (IsWindowVisible(g.hwnd)) LayoutAndPaint();
 }
 
 LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == MsgShow()) {
+        HostLog("MsgShow");
         if (lParam && IsWindow(reinterpret_cast<HWND>(lParam)))
             g.ownerCallback = reinterpret_cast<HWND>(lParam);
         ApplyState(wParam, g.ownerCallback);
@@ -470,6 +657,21 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     }
     if (msg == MsgHide()) {
+        // wParam=1 force (Deactivate). Otherwise: ignore non-owner and short grace.
+        const bool force = (wParam == 1);
+        const HWND who = reinterpret_cast<HWND>(lParam);
+        if (!force) {
+            if (who && g.ownerCallback && who != g.ownerCallback && IsWindow(g.ownerCallback)) {
+                HostLog("MsgHide ignored (non-owner)");
+                return 0;
+            }
+            if (GetTickCount64() < g.showGraceUntil) {
+                HostLog("MsgHide ignored (show grace)");
+                return 0;
+            }
+        }
+        if (who && who == g.ownerCallback) g.ownerCallback = nullptr;
+        HostLog(force ? "MsgHide force" : "MsgHide");
         HideBar();
         return 0;
     }
@@ -492,10 +694,9 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_TIMER:
         if (wParam == kIdleTimerId) {
             if (!IsWindowVisible(hwnd)) {
-                // Quiet and hidden: exit so we do not linger forever.
                 PostQuitMessage(0);
             } else {
-                TouchIdle();  // still visible — keep alive
+                TouchIdle();
             }
         }
         return 0;
@@ -505,10 +706,9 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (HitTest(pt.x, pt.y) >= 0) return HTCLIENT;
         return HTCAPTION;
     }
-    case WM_LBUTTONDOWN: {
+    case WM_LBUTTONDOWN:
         g.pressed = HitTest(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         return 0;
-    }
     case WM_LBUTTONUP: {
         const int hit = HitTest(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         const int pressed = g.pressed;
@@ -531,7 +731,7 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             SendAction(kActionStacker);
             break;
         case kHitDictionary:
-            SendAction(kActionDictionary);  // TIP treats as stub
+            SendAction(kActionDictionary);
             break;
         default:
             break;
@@ -578,10 +778,20 @@ int RunToolbarHost(HINSTANCE instance) {
     HANDLE mutex = CreateMutexW(nullptr, TRUE, kHostMutexName);
     if (!mutex) return 1;
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        // Another host is already warm; exit quietly.
         CloseHandle(mutex);
         return 0;
     }
+
+    // Sharp pixels on 125%/150% displays (avoid bitmap upscaling blur).
+    using SetDpiAwarenessFn = BOOL(WINAPI *)(HANDLE);
+    if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
+        auto fn = reinterpret_cast<SetDpiAwarenessFn>(
+            GetProcAddress(user32, "SetProcessDpiAwarenessContext"));
+        if (fn) fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)));  // PER_MONITOR_AWARE_V2
+    }
+
+    // WIC needs COM.
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     WNDCLASSW wc = {};
     wc.lpfnWndProc = HostWndProc;
@@ -598,13 +808,13 @@ int RunToolbarHost(HINSTANCE instance) {
         WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kHostClassName,
         L"T-Time Toolbar", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
     if (!g.hwnd) {
+        CoUninitialize();
         ReleaseMutex(mutex);
         CloseHandle(mutex);
         return 1;
     }
 
     g.dpi = static_cast<int>(GetWindowDpi(g.hwnd));
-
     ShowWindow(g.hwnd, SW_HIDE);
 
     MSG msg;
@@ -614,6 +824,7 @@ int RunToolbarHost(HINSTANCE instance) {
     }
 
     if (g.hwnd) DestroyWindow(g.hwnd);
+    CoUninitialize();
     ReleaseMutex(mutex);
     CloseHandle(mutex);
     return static_cast<int>(msg.wParam);

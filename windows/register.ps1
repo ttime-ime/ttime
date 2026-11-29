@@ -1,4 +1,4 @@
-# Register or unregister the T-Time Text Service (requires Administrator).
+﻿# Register or unregister the T-Time Text Service (requires Administrator).
 # Also enables T-Time only for the current user (no other Tibetan IMEs), and
 # installs a Start Menu shortcut to the companion app (TTime.exe).
 #
@@ -38,13 +38,96 @@ $regsvr = Join-Path $env:SystemRoot "System32\regsvr32.exe"
 $regsvr32bit = Join-Path $env:SystemRoot "SysWOW64\regsvr32.exe"
 $rundll = Join-Path $env:SystemRoot "System32\rundll32.exe"
 
+# Pre-release placeholder GUIDs (replaced by the stable pair in Guids.cpp). Left behind
+# they show up as a second "T-Time" in the input menu.
+$legacyTips = @(
+    @{
+        Clsid   = "{B7E4C2A1-9F3D-4E8B-A1C6-2D5E8F0A1B3C}"
+        Profile = "{C8F5D3B2-0A4E-5F9C-B2D7-3E6F9A1B2C4D}"
+    }
+)
+
+function Remove-RegistryTree {
+    param([string]$Path)
+    if (Test-Path $Path) {
+        Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "Removed $Path"
+    }
+}
+
+function Uninstall-LayoutOrTip {
+    param([string]$Clsid, [string]$Profile)
+    # Same tip string Register.cpp builds: "0x0451:{clsid}{profile}"
+    $tip = "0x0451:$Clsid$Profile"
+    $inputDll = Join-Path $env:SystemRoot "System32\input.dll"
+    if (-not (Test-Path $inputDll)) { return }
+    try {
+        Add-Type -Namespace TTimeReg -Name InputDll -MemberDefinition @"
+[System.Runtime.InteropServices.DllImport("input.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern bool InstallLayoutOrTip(string psz, uint dwFlags);
+"@ -ErrorAction SilentlyContinue
+    } catch {}
+    try {
+        # 0x1 = ILOT_UNINSTALL
+        [void][TTimeReg.InputDll]::InstallLayoutOrTip($tip, 1)
+        Write-Host "Uninstalled layout tip $tip"
+    } catch {
+        Write-Host "Could not call InstallLayoutOrTip for $tip ($_)"
+    }
+}
+
+function Remove-LegacyTTimeTips {
+    foreach ($tip in $legacyTips) {
+        $clsid = $tip.Clsid
+        $profile = $tip.Profile
+        Write-Host "Cleaning legacy T-Time $clsid ..."
+        Uninstall-LayoutOrTip -Clsid $clsid -Profile $profile
+
+        # Machine COM + TSF tip tables (64-bit and WOW64).
+        Remove-RegistryTree "HKLM:\SOFTWARE\Classes\CLSID\$clsid"
+        Remove-RegistryTree "HKLM:\SOFTWARE\Classes\WOW6432Node\CLSID\$clsid"
+        Remove-RegistryTree "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid"
+        Remove-RegistryTree "HKLM:\SOFTWARE\WOW6432Node\Microsoft\CTF\TIP\$clsid"
+
+        # Per-user assembly / sort-order entries that still name the old CLSID.
+        $asmRoot = "HKCU:\Software\Microsoft\CTF\Assemblies\0x00000451"
+        if (Test-Path $asmRoot) {
+            Get-ChildItem $asmRoot -ErrorAction SilentlyContinue | ForEach-Object {
+                $def = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).Default
+                if ($def -eq $clsid) {
+                    Remove-RegistryTree $_.PSPath
+                }
+            }
+        }
+        $sortRoot = "HKCU:\Software\Microsoft\CTF\SortOrder\AssemblyItem\0x00000451"
+        if (Test-Path $sortRoot) {
+            Get-ChildItem $sortRoot -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+                $c = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).CLSID
+                if ($c -eq $clsid) {
+                    # Remove the numbered slot (…\00000000); if that empties the parent, drop it.
+                    $parent = Split-Path $_.PSPath -Parent
+                    Remove-RegistryTree $_.PSPath
+                    if ((Test-Path $parent) -and -not (Get-ChildItem $parent -ErrorAction SilentlyContinue)) {
+                        Remove-RegistryTree $parent
+                    }
+                }
+            }
+        }
+        Remove-RegistryTree "HKCU:\Software\Microsoft\CTF\TIP\$clsid"
+    }
+}
+
+# Always scrub legacy placeholders so the input menu never lists two T-Times.
+Remove-LegacyTTimeTips
+
 if (-not $Unregister) {
     # Register a private copy, so the build folder stays free to be rebuilt.
     $stamp = Get-Date -Format "yyyyMMddHHmmss"
     $regRoot = Join-Path $root "build\windows\registered"
     $copy = Join-Path $regRoot $stamp
     New-Item -ItemType Directory -Force -Path $copy | Out-Null
-    Copy-Item -Force (Join-Path $Dir "*") $copy
+    # Recurse so toolbar assets\ next to TTime.exe is included.
+    Copy-Item -Force -Recurse (Join-Path $Dir "*") $copy
     # Older copies that no application still has open.
     Get-ChildItem -Path $regRoot -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -ne $copy } |
@@ -143,12 +226,12 @@ if ($Unregister) {
     Write-Host "Registered $Dll$(if (Test-Path $Dll32) { " and $Dll32" })"
     if ($app) {
         Write-Host "App: $app"
-        Write-Host "  Start Menu → T-Time  (or the floating toolbar Settings button)"
+        Write-Host "  Start Menu -> T-Time"
     } else {
         Write-Host "Warning: TTime.exe not found; Start Menu shortcut was skipped."
     }
     Write-Host ""
-    Write-Host "T-Time is enabled for your account (this tip only — not other Tibetan IMEs)."
+    Write-Host "T-Time is enabled for your account (this tip only - not other Tibetan IMEs)."
     Write-Host "Pick T-Time from the taskbar input menu (Win+Space) and type in Notepad."
     Write-Host "If it is missing, sign out once or restart the host app so the list refreshes."
 }

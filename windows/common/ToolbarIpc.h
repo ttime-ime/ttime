@@ -30,7 +30,7 @@ enum Action : WPARAM {
     kActionToggleLock = 3,
     kActionSymbols = 4,
     kActionStacker = 5,
-    kActionDictionary = 6,  // dead link until Dictionary ships
+    kActionDictionary = 6,
 };
 
 inline UINT MsgShow() {

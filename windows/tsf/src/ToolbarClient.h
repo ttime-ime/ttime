@@ -21,9 +21,13 @@ public:
     void SetCallbacks(ModeFn onMode, LockFn onLock, SymbolsFn onSymbols, StackerFn onStacker,
                       DictionaryFn onDictionary, void *user);
 
-    // Show or refresh when visible; hide otherwise. Instant on the hot path.
+    // Show or refresh when visible; hide otherwise.
     void Sync(bool visible, bool latin, bool locked, bool brutal);
+    // Immediate hide (deactivate / destructor).
     void Hide();
+    // Brief delay then hide — cancels if Sync(show) arrives first. Use on key-sink
+    // focus loss, which flickers during IME activate and would otherwise blank the bar.
+    void ScheduleHide();
 
 private:
     HWND callback_ = nullptr;
@@ -36,7 +40,9 @@ private:
     bool latin_ = false;
     bool locked_ = false;
     bool brutal_ = false;
+    UINT_PTR hideTimer_ = 0;
 
+    void CancelHideTimer();
     void EnsureCallback();
     HWND EnsureHost();
     void PostToHost(UINT msg, WPARAM wParam, LPARAM lParam);

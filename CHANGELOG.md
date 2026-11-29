@@ -2,11 +2,18 @@
 
 ## Unreleased
 
+- Windows Dictionary panel: out-of-process WebView2 host (`TTime.exe --dictionary`)
+  embeds Christian Steinert’s site; toolbar button and Ctrl+Shift+F look up the
+  selection or last syllable (same term rules as macOS via `ttime-ffi`). Needs the
+  WebView2 Evergreen Runtime; ships `WebView2Loader.dll` with the MSI.
 - Windows floating toolbar matches macOS more closely: out-of-process branded bar
   (Bubblegum / Brutalist), logo, Tibetan/Latin with mode highlight, lock button,
-  Symbols, Stacker, and a Dictionary stub. Draggable with remembered position.
+  Symbols, Stacker, and Dictionary. Draggable with remembered position.
   Settings stays off the bar. `TTime.exe --toolbar` hosts it so show/hide on IME
   switch is a PostMessage to a warm process.
+- `windows/register.ps1` removes the pre-release placeholder T-Time CLSID from the
+  machine and the input menu, so an old second "T-Time" entry no longer appears
+  beside the current one.
 - Windows updates itself, as macOS does. The MSI registers a scheduled task (T-Time\Update,
   as SYSTEM, ten minutes after startup and every 6 hours) that installs a newer release
   silently when "Install updates in the background" is on (the default). It installs only

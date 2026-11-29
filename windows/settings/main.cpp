@@ -1,3 +1,4 @@
+#include "DictionaryHost.h"
 #include "Settings.h"
 #include "SettingsWindow.h"
 #include "ToolbarHost.h"
@@ -35,6 +36,7 @@ void PrintUsage() {
              L"\n"
              L"  TTime.exe              open the settings window\n"
              L"  TTime.exe --toolbar    floating IME toolbar host (started by the TIP)\n"
+             L"  TTime.exe --dictionary dictionary panel host (WebView2; started by the TIP)\n"
              L"  TTime.exe --get NAME   print a setting\n"
              L"  TTime.exe --set NAME=VALUE\n"
              L"  TTime.exe --list       list setting names\n"
@@ -54,6 +56,10 @@ int RunCli(int argc, wchar_t **argv) {
     // Warm floating toolbar host (out of process). Instant show/hide via PostMessage.
     if (_wcsicmp(argv[1], L"--toolbar") == 0) {
         return ttime_toolbar::RunToolbarHost(GetModuleHandleW(nullptr));
+    }
+    // Dictionary panel host (out of process WebView2).
+    if (_wcsicmp(argv[1], L"--dictionary") == 0) {
+        return ttime_dictionary::RunDictionaryHost(GetModuleHandleW(nullptr));
     }
 
     // The updater (Updater.h): run by the scheduled task, Settings and the MSI. Silent:

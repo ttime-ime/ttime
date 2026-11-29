@@ -49,15 +49,26 @@ if (-not $Arch) {
     }
     # The app, for this PC's architecture.
     Copy-Item -Force "build\windows\$hostArch\TTime.exe" $stage
+    $wv2 = "build\windows\$hostArch\WebView2Loader.dll"
+    if (Test-Path $wv2) { Copy-Item -Force $wv2 $stage }
     $ico = "windows\settings\assets\ttime.ico"
     if (Test-Path $ico) { Copy-Item -Force $ico $stage }
+    # Floating-toolbar logos (TTime.exe --toolbar looks in assets\ next to the exe, then the exe dir).
+    $tbAssets = Join-Path $PSScriptRoot "..\windows\toolbar\assets"
+    if (Test-Path $tbAssets) {
+        New-Item -ItemType Directory -Force -Path "$stage\assets" | Out-Null
+        Copy-Item -Force "$tbAssets\*" "$stage\assets\"
+        # Also copy to stage root so older hosts that look beside the exe still find them.
+        Copy-Item -Force "$tbAssets\*" $stage
+    }
     # Sanskrit word list next to the DLLs, the only place the text service reads it from.
     $lex = "data\sanskrit\iast-lexicon.tsv"
     if (Test-Path $lex) { Copy-Item -Force $lex $stage }
 
     # As before: this PC's 64-bit DLL and the app directly under build\windows.
-    foreach ($f in @("TTime.exe", "ttime_ffi.lib")) {
-        Copy-Item -Force "build\windows\$hostArch\$f" "build\windows\$f"
+    foreach ($f in @("TTime.exe", "ttime_ffi.lib", "WebView2Loader.dll")) {
+        $src = "build\windows\$hostArch\$f"
+        if (Test-Path $src) { Copy-Item -Force $src "build\windows\$f" }
     }
     try {
         Copy-Item -Force "build\windows\x64\TTimeTSF.dll" "build\windows\TTimeTSF.dll"
@@ -167,6 +178,19 @@ if (-not $app) {
     Write-Error "TTime.exe was not produced"
 }
 Copy-Item -Force $app.FullName "$outDir\TTime.exe"
+# WebView2 loader beside the exe (TTime.exe --dictionary).
+$wv2Dll = Join-Path $app.DirectoryName "WebView2Loader.dll"
+if (Test-Path $wv2Dll) {
+    Copy-Item -Force $wv2Dll "$outDir\WebView2Loader.dll"
+} else {
+    Write-Warning "WebView2Loader.dll was not next to TTime.exe; Dictionary host needs it"
+}
+# Toolbar logos beside the exe (TTime.exe --toolbar looks in assets\).
+$tbAssets = Join-Path $PSScriptRoot "..\windows\toolbar\assets"
+if (Test-Path $tbAssets) {
+    New-Item -ItemType Directory -Force -Path "$outDir\assets" | Out-Null
+    Copy-Item -Force "$tbAssets\*" "$outDir\assets\"
+}
 
 # Old stamped tip-* folders pile up (one per configure); remove those no host has loaded.
 Get-ChildItem -Path $buildDir -Directory -Filter 'tip-*' -ErrorAction SilentlyContinue |
