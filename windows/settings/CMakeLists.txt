@@ -8,12 +8,15 @@ add_executable(TTime WIN32
   ../toolbar/ToolbarHost.cpp
   ../dictionary/DictionaryHost.cpp
   ../dictionary/DictionaryLookup.cpp
+  ../navigator/SymbolsPanel.cpp
+  ../navigator/StackerPanel.cpp
 )
 
 target_include_directories(TTime PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}/../toolbar
   ${CMAKE_CURRENT_SOURCE_DIR}/../dictionary
+  ${CMAKE_CURRENT_SOURCE_DIR}/../navigator
   ${CMAKE_CURRENT_SOURCE_DIR}/../common
   ${CMAKE_BINARY_DIR}/generated
   "${TTIME_WEBVIEW2_ROOT}/build/native/include"

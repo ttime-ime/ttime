@@ -20,7 +20,8 @@ Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
 | `windows/tsf/` | C++ TSF DLL, one per architecture (`TTimeTSF32.dll`, `TTimeTSF.dll`, `TTimeTSFArm64.dll`) |
 | `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` / `--dictionary` hosts, and `--get` / `--set` CLI |
 | `windows/toolbar/` | Out-of-process floating toolbar (linked into `TTime.exe`) |
-| `windows/dictionary/` | Out-of-process Dictionary panel / WebView2 host (linked into `TTime.exe`). `DictionaryLookup.cpp` sends the two HTTPS requests (WinHTTP, on a worker thread) and keeps answers in memory; the entry is drawn by `windows/panel/assets/dictionary.html`, served from the installed `assets\` folder as `https://ttime.assets/` |
+| `windows/navigator/` | The Symbols and Stacker tabs: child windows of the navigator window in `TTime.exe --dictionary` |
+| `windows/dictionary/` | The navigator window (Symbols, Stacker and Dictionary as tabs of one window, out of process) and the Dictionary's WebView2 page (linked into `TTime.exe`). `DictionaryLookup.cpp` sends the two HTTPS requests (WinHTTP, on a worker thread) and keeps answers in memory; the entry is drawn by `windows/panel/assets/dictionary.html`, served from the installed `assets\` folder as `https://ttime.assets/` |
 | `windows/common/` | Shared HKCU settings, Latin-layout helpers, panel chrome, toolbar/dictionary IPC, debug log |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
@@ -198,7 +199,7 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `DictionaryWebsite` | 0/1 (default off) | The Dictionary tab shows Steinert’s website instead of T-Time’s own pages; next time it opens |
 | `ToolbarX` / `ToolbarY` | pixel origin of the floating toolbar | Yes (written when you drag the bar) |
 | `NavigatorX` / `NavigatorY` | pixel origin of the Symbols/Stacker/Dictionary navigator | Yes (written when you move a panel) |
-| `NavigatorHeight.0` / `.1` / `.2` | remembered height per tab (Symbols / Stacker / Dictionary) | Yes |
+| `NavigatorHeight.1` | the navigator's height, the same for every tab | Yes |
 | `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` (events and timing, never the characters typed) | Yes (next focus) |
 | `UpdateInBackground` | 0/1 (default on) the update task installs new versions | Yes (next run of the task) |
 | `UpdatePrereleases` | 0/1 (default off) include release candidates (a release candidate build always follows them) | Yes |

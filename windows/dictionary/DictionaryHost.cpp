@@ -5,6 +5,8 @@
 #include "Json.h"
 #include "PanelChrome.h"
 #include "Settings.h"
+#include "StackerPanel.h"
+#include "SymbolsPanel.h"
 
 #include <objbase.h>
 #include <shellapi.h>
@@ -67,12 +69,25 @@ struct Host {
     std::string pendingMessage;  // for the page, until it has loaded
     WPARAM generation = 0;       // of the latest lookup; older answers are dropped
     bool showedSomething = false;
+
+    // The tab on show. Symbols and Stacker are child windows that fill the navigator;
+    // the Dictionary is the header strip, the WebView and the status line.
+    ttime_panel::PanelTab tab = ttime_panel::PanelTab::Dictionary;
     int originX = 0;
     int originY = 0;
     int dpi = USER_DEFAULT_SCREEN_DPI;
 };
 
 Host g;
+
+// The two pages that are child windows (made on first use, after the window).
+SymbolsPanel *g_symbols = nullptr;
+StackerPanel *g_stacker = nullptr;
+
+// Every tab has the same height: the one remembered for the Stacker, the tallest.
+constexpr ttime_panel::PanelTab kSharedHeight = ttime_panel::PanelTab::Stacker;
+
+bool DictionaryOnShow() { return g.tab == ttime_panel::PanelTab::Dictionary; }
 
 UINT GetWindowDpi(HWND hwnd) {
     using Fn = UINT(WINAPI *)(HWND);
@@ -455,6 +470,16 @@ void PageMessage(const std::wstring &json) {
 
 void LayoutChildren() {
     if (!g.hwnd) return;
+    // Symbols or Stacker: their page fills the window, header included.
+    if (!DictionaryOnShow()) {
+        if (g.captionHwnd) ShowWindow(g.captionHwnd, SW_HIDE);
+        if (g.statusHwnd) ShowWindow(g.statusHwnd, SW_HIDE);
+        if (g.controller) g.controller->put_IsVisible(FALSE);
+        if (g.tab == ttime_panel::PanelTab::Symbols && g_symbols) g_symbols->Layout();
+        if (g.tab == ttime_panel::PanelTab::Stacker && g_stacker) g_stacker->Layout();
+        return;
+    }
+    if (g.captionHwnd) ShowWindow(g.captionHwnd, SW_SHOWNA);
     RECT rc = {};
     GetClientRect(g.hwnd, &rc);
     const int w = rc.right - rc.left;
@@ -486,7 +511,7 @@ void LayoutChildren() {
 
 void PlaceNavigator() {
     const int w = ttime_panel::NavigatorWidth(g.dpi);
-    const int h = ttime_panel::LoadHeight(ttime_panel::PanelTab::Dictionary, g.dpi);
+    const int h = ttime_panel::LoadHeight(kSharedHeight, g.dpi);
     ttime_panel::PlaceWindow(g.hwnd, w, h);
     RECT wr = {};
     if (GetWindowRect(g.hwnd, &wr)) {
@@ -504,56 +529,141 @@ void HidePanel() {
     ttime_panel::SaveWindowOrigin(g.hwnd);
     RECT wr = {};
     if (GetWindowRect(g.hwnd, &wr)) {
-        ttime_panel::SaveHeight(ttime_panel::PanelTab::Dictionary, wr.bottom - wr.top);
+        ttime_panel::SaveHeight(kSharedHeight, wr.bottom - wr.top);
     }
     ShowWindow(g.hwnd, SW_HIDE);
     NotifyClosed();
 }
 
+void ShowTab(ttime_panel::PanelTab tab, const Request &r);
+
+// A tab chosen in the window (its header, or Tab). The text service answers with a Show
+// for it, with the document's context (the Dictionary looks up the word at the caret);
+// with no text service to ask, switch here.
 void RequestOpenTab(ttime_panel::PanelTab tab) {
-    if (tab == ttime_panel::PanelTab::Dictionary) return;
-    // Hide without MsgClosed so TIP can open the other tab without focus restore races.
-    if (g.visible) {
-        ttime_panel::SaveWindowOrigin(g.hwnd);
-        RECT wr = {};
-        if (GetWindowRect(g.hwnd, &wr)) {
-            ttime_panel::SaveHeight(ttime_panel::PanelTab::Dictionary, wr.bottom - wr.top);
-        }
-        g.visible = false;
-        ShowWindow(g.hwnd, SW_HIDE);
-    }
+    if (tab == g.tab && g.visible) return;
     if (g.ownerCallback && IsWindow(g.ownerCallback)) {
         PostMessageW(g.ownerCallback, MsgOpenTab(), static_cast<WPARAM>(tab), 0);
+    } else {
+        ShowTab(tab, Request{});
     }
+}
+
+void OnPageInsert(const wchar_t *utf16, uint32_t kind) {
+    if (!utf16 || !utf16[0] || !g.ownerCallback || !IsWindow(g.ownerCallback)) return;
+    std::vector<uint8_t> buf = PackInsert(kind, utf16);
+    COPYDATASTRUCT cds = {};
+    cds.dwData = kCopyInsert;
+    cds.cbData = static_cast<DWORD>(buf.size());
+    cds.lpData = buf.data();
+    DWORD_PTR ignored = 0;
+    SendMessageTimeoutW(g.ownerCallback, WM_COPYDATA, reinterpret_cast<WPARAM>(g.hwnd),
+                        reinterpret_cast<LPARAM>(&cds), SMTO_ABORTIFHUNG, 500, &ignored);
+}
+
+void OnSymbolInsert(const wchar_t *utf16, void *) { OnPageInsert(utf16, kInsertSymbol); }
+void OnStackInsert(const wchar_t *utf16, void *) { OnPageInsert(utf16, kInsertStack); }
+void OnPageClose(void *) { HidePanel(); }
+void OnPageSelectTab(ttime_panel::PanelTab tab, void *) { RequestOpenTab(tab); }
+
+void EnsurePages() {
+    if (!g_symbols) {
+        g_symbols = new SymbolsPanel();
+        g_symbols->Attach(g.hwnd);
+        g_symbols->SetOnInsert(&OnSymbolInsert, nullptr);
+        g_symbols->SetOnClose(&OnPageClose, nullptr);
+        g_symbols->SetOnSelectTab(&OnPageSelectTab, nullptr);
+    }
+    if (!g_stacker) {
+        g_stacker = new StackerPanel();
+        g_stacker->Attach(g.hwnd);
+        g_stacker->SetOnInsert(&OnStackInsert, nullptr);
+        g_stacker->SetOnClose(&OnPageClose, nullptr);
+        g_stacker->SetOnSelectTab(&OnPageSelectTab, nullptr);
+    }
+}
+
+// Symbols and Stacker never take the keyboard: their keys come from the document.
+void ForbidHostActivation() {
+    if (!g.hwnd) return;
+    const LONG_PTR ex = GetWindowLongPtrW(g.hwnd, GWL_EXSTYLE);
+    if (!(ex & WS_EX_NOACTIVATE)) SetWindowLongPtrW(g.hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE);
+}
+
+// A key from the document while the window is open (the text service asks): Tab moves
+// to the next tab, Esc closes, the rest go to the tab on show. True if it was used.
+bool HandleKey(const KeyPayload &k) {
+    if (!g.visible || k.version != kPayloadVersion) return false;
+    const bool shift = (k.flags & kKeyShift) != 0;
+    switch (g.tab) {
+    case ttime_panel::PanelTab::Symbols:
+        return g_symbols && g_symbols->HandleNavKey(k.vk, shift);
+    case ttime_panel::PanelTab::Stacker:
+        return g_stacker && g_stacker->HandleKey(k.vk, k.typed);
+    case ttime_panel::PanelTab::Dictionary:
+        if (k.vk == VK_ESCAPE) {
+            HidePanel();
+            return true;
+        }
+        if (k.vk == VK_TAB) {
+            RequestOpenTab(ttime_panel::NextTab(g.tab));
+            return true;
+        }
+        return false;
+    }
+    return false;
 }
 
 void EnsureWebView();
 
-void ShowPanel(const PayloadHeader &hdr, const Request &r) {
+// Shows `tab` in the window: opens it where it was, or changes what is inside.
+void ShowTab(ttime_panel::PanelTab tab, const Request &r) {
     TouchIdle();
-    g.brutal = (hdr.flags & kFlagBrutal) != 0;
-    const bool native = !ttime_settings::DictionaryWebsite() && NativePageInstalled();
-    if (native != g.native) {
-        // Switching views: whatever page is loaded belongs to the other one.
-        g.native = native;
-        g.pageReady = false;
-        g.pageUrl.clear();
-        g.lastUrl.clear();
-        g.loadedTerm.clear();
-        g.showedSomething = false;
-    }
+    const bool wasVisible = g.visible;
+    g.tab = tab;
     g.dpi = static_cast<int>(ttime_panel::GetWindowDpiSafe(g.hwnd));
-    PlaceNavigator();
+    if (!wasVisible) PlaceNavigator();
     g.visible = true;
+    EnsurePages();
+    if (tab != ttime_panel::PanelTab::Symbols) g_symbols->Hide();
+    if (tab != ttime_panel::PanelTab::Stacker) g_stacker->Hide();
     // Show first, then create WebView2: a controller made while the parent is hidden
     // often stays blank.
-    ShowWindow(g.hwnd, SW_SHOWNOACTIVATE);
+    if (!wasVisible) ShowWindow(g.hwnd, SW_SHOWNOACTIVATE);
     LayoutChildren();
-    if (!g.webReady && !g.envFailed) {
-        SetStatus(L"Loading dictionary…");
+    switch (tab) {
+    case ttime_panel::PanelTab::Symbols:
+        ForbidHostActivation();
+        g_symbols->Show();
+        break;
+    case ttime_panel::PanelTab::Stacker:
+        ForbidHostActivation();
+        g_stacker->Show();
+        break;
+    case ttime_panel::PanelTab::Dictionary: {
+        const bool native = !ttime_settings::DictionaryWebsite() && NativePageInstalled();
+        if (native != g.native) {
+            // Switching views: whatever page is loaded belongs to the other one.
+            g.native = native;
+            g.pageReady = false;
+            g.pageUrl.clear();
+            g.lastUrl.clear();
+            g.loadedTerm.clear();
+            g.showedSomething = false;
+        }
+        LayoutChildren();
+        if (!g.webReady && !g.envFailed) SetStatus(L"Loading dictionary…");
+        EnsureWebView();
+        LoadContent(r);
+        break;
     }
-    EnsureWebView();
-    LoadContent(r);
+    }
+    InvalidateRect(g.hwnd, nullptr, TRUE);
+}
+
+void ShowPanel(const PayloadHeader &hdr, const Request &r) {
+    g.brutal = (hdr.flags & kFlagBrutal) != 0;
+    ShowTab(ttime_panel::TabFromIndex(hdr.tab), r);
 }
 
 std::wstring HresultHex(HRESULT hr) {
@@ -826,7 +936,7 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             if (GetWindowRect(hwnd, &wr)) {
                 g.originX = wr.left;
                 g.originY = wr.top;
-                ttime_panel::SaveHeight(ttime_panel::PanelTab::Dictionary, wr.bottom - wr.top);
+                ttime_panel::SaveHeight(kSharedHeight, wr.bottom - wr.top);
             }
         }
         return 0;
@@ -854,6 +964,13 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (!cds || !cds->lpData) return FALSE;
         if (wParam && IsWindow(reinterpret_cast<HWND>(wParam)))
             g.ownerCallback = reinterpret_cast<HWND>(wParam);
+        if (cds->dwData == kCopyKey) {
+            if (cds->cbData < sizeof(KeyPayload)) return FALSE;
+            KeyPayload k{};
+            std::memcpy(&k, cds->lpData, sizeof(k));
+            k.typed[sizeof(k.typed) - 1] = 0;
+            return HandleKey(k) ? TRUE : FALSE;
+        }
 
         PayloadHeader hdr{};
         Request request;
@@ -876,6 +993,8 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return FALSE;
     }
     case WM_MOUSEACTIVATE:
+        // Only the Dictionary's page takes the keyboard (its search field).
+        if (!DictionaryOnShow()) return MA_NOACTIVATE;
         // Clicking the dictionary must activate so the search box can receive keys
         // (macOS KeyablePanel). Other navigator tabs stay non-activating.
         AllowHostActivation();
@@ -968,11 +1087,10 @@ int RunDictionaryHost(HINSTANCE instance) {
     g.dpi = USER_DEFAULT_SCREEN_DPI;
     g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
 
-    g.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kHostClassName,
-                             L"T-Time Dictionary", WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, 0, 0,
-                             ttime_panel::NavigatorWidth(g.dpi),
-                             ttime_panel::DefaultHeight(ttime_panel::PanelTab::Dictionary, g.dpi),
-                             nullptr, nullptr, instance, nullptr);
+    g.hwnd = CreateWindowExW(
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kHostClassName, L"T-Time Dictionary",
+        WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, 0, 0, ttime_panel::NavigatorWidth(g.dpi),
+        ttime_panel::LoadHeight(kSharedHeight, g.dpi), nullptr, nullptr, instance, nullptr);
     if (!g.hwnd) {
         CoUninitialize();
         ReleaseMutex(mutex);

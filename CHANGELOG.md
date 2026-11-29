@@ -3,9 +3,12 @@
 ## Unreleased
 
 - Symbols, Stacker and Dictionary are tabs of one window instead of separate windows, on
-  macOS and Linux. Switching tabs changes only what is inside; the window keeps its place
+  macOS, Windows and Linux. Switching tabs changes only what is inside; the window keeps its place
   and one size for every tab, and the content scrolls when it is taller than the window.
   - macOS: resize it with the grip; the Stacker's last height carries over.
+  - Windows: Symbols and Stacker moved out of the text service into `TTime.exe`, as
+    child windows of the Dictionary's window, so the three are one window; the text
+    service sends it the keys typed while it is open and inserts what comes back.
   - Linux: the window has one header (the tabs and ×); Tab moves to the next tab, as on
     macOS, so Symbols' categories are now on Page Down.
 - The Dictionary draws entries itself from Christian Steinert's dictionary API instead of

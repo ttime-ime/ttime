@@ -7,9 +7,7 @@
 
 #include "AccentPanel.h"
 #include "ComposerHost.h"
-#include "DictionaryClient.h"
-#include "StackerPanel.h"
-#include "SymbolsPanel.h"
+#include "NavigatorClient.h"
 #include "ToolbarClient.h"
 
 class TextService : public ITfTextInputProcessorEx,
@@ -136,24 +134,24 @@ private:
     bool ReadDictionaryContext(ITfContext *pic, std::wstring *selection, std::wstring *before,
                                std::wstring *after);
     ttime_dictionary::Request DictionaryRequest(ITfContext *pic);
+    // Symbols or Stacker on show (their keys and clicks come from the document).
+    bool PaletteOpen() const;
     void RememberHostFocus();
-    void RestoreHostFocus();
+    // Gives the keyboard back to the document the navigator was opened from; `keep`
+    // remembers it still (the navigator stays open on another tab).
+    void RestoreHostFocus(bool keep = false);
     static void OnToolbarMode(bool latin, void *user);
     static void OnToolbarLock(void *user);
     static void OnToolbarSymbols(void *user);
     static void OnToolbarStacker(void *user);
     static void OnToolbarDictionary(void *user);
-    static void OnSymbolInsert(const wchar_t *utf16, void *user);
-    static void OnSymbolsClosed(void *user);
-    static void OnStackerInsert(const wchar_t *utf16, void *user);
-    static void OnStackerClosed(void *user);
-    static void OnDictionaryClosed(void *user);
+    static void OnNavigatorInsert(uint32_t kind, const wchar_t *utf16, void *user);
+    static void OnNavigatorClosed(void *user);
     static void OnNavigatorSelectTab(ttime_panel::PanelTab tab, void *user);
 
     ITfContext *suggestCtx_ = nullptr;  // held while the suggestion panel is shown
     ITfContext *accentCtx_ = nullptr;   // document that was focused when accents opened
-    ITfContext *symbolsCtx_ = nullptr;  // document that was focused when Symbols opened
-    ITfContext *stackerCtx_ = nullptr;  // document that was focused when Stacker opened
+    ITfContext *panelCtx_ = nullptr;    // document that was focused when the navigator opened
     HWND panelHostHwnd_ = nullptr;      // restore foreground here after a panel closes
     HWND panelHostFocus_ = nullptr;     // child focus (important for Electron / Cursor)
     // VK of the letter being held while the accent strip is open (for key-up pick).
@@ -165,11 +163,8 @@ private:
     char accentTimerUtf8_[16] = {};
     ITfContext *accentTimerCtx_ = nullptr;
     ToolbarClient toolbar_;
-    DictionaryClient dictionary_;
-    SymbolsPanel symbols_;
-    StackerPanel stacker_;
-    // True while ShowNavigatorTab is closing siblings so On*Closed skips RestoreHostFocus.
-    bool switchingNavigator_ = false;
+    // The navigator window (Symbols, Stacker, Dictionary), in TTime.exe.
+    NavigatorClient navigator_;
 };
 
 HRESULT CreateTextService(IUnknown **ppunk);

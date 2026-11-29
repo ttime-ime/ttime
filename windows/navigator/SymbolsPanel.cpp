@@ -1,6 +1,5 @@
 #include "SymbolsPanel.h"
 
-#include "Globals.h"
 #include "Json.h"
 #include "PanelChrome.h"
 
@@ -12,7 +11,15 @@
 
 namespace {
 
-constexpr wchar_t kClass[] = L"TTimeSymbolsPanel";
+std::wstring Utf8ToWide(const char *s) {
+    if (!s || !*s) return std::wstring();
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
+    std::wstring out(static_cast<size_t>(n > 0 ? n - 1 : 0), L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, s, -1, out.data(), n);
+    return out;
+}
+
+constexpr wchar_t kClass[] = L"TTimeSymbolsPage";
 constexpr int kCols = 7;
 constexpr UINT kMsgHide = WM_USER + 60;
 
@@ -40,7 +47,7 @@ std::wstring CategoryUpper(const std::wstring &s) {
     return out;
 }
 
-struct Layout {
+struct GridLayout {
     int dpi = 96;
     int inset = 22;
     int headerH = 34;
@@ -56,8 +63,8 @@ struct Layout {
     int contentH = 0;
 };
 
-Layout ComputeLayout(int dpi, int entryCount) {
-    Layout L;
+GridLayout ComputeLayout(int dpi, int entryCount) {
+    GridLayout L;
     L.dpi = dpi;
     const ttime_panel::Theme th = ttime_panel::CurrentTheme();
     L.inset = ttime_panel::ContentInset(dpi);
@@ -87,12 +94,9 @@ Layout ComputeLayout(int dpi, int entryCount) {
 
 }  // namespace
 
-SymbolsPanel *SymbolsPanel::hookOwner_ = nullptr;
-
 SymbolsPanel::SymbolsPanel() : model_(ttime_symbols_model_new()) {}
 
 SymbolsPanel::~SymbolsPanel() {
-    RemoveKeyHook();
     if (hwnd_) DestroyWindow(hwnd_);
     ttime_symbols_model_free(model_);
     model_ = nullptr;
@@ -115,56 +119,27 @@ void SymbolsPanel::SetOnSelectTab(SelectTabFn fn, void *user) {
 
 bool SymbolsPanel::IsVisible() const { return hwnd_ && IsWindowVisible(hwnd_); }
 
-void SymbolsPanel::InstallKeyHook() {
-    if (keyHook_) return;
-    hookOwner_ = this;
-    keyHook_ = SetWindowsHookExW(WH_KEYBOARD, KeyHookProc, nullptr, GetCurrentThreadId());
-}
-
-void SymbolsPanel::RemoveKeyHook() {
-    if (keyHook_) {
-        UnhookWindowsHookEx(keyHook_);
-        keyHook_ = nullptr;
-    }
-    if (hookOwner_ == this) hookOwner_ = nullptr;
-}
-
-LRESULT CALLBACK SymbolsPanel::KeyHookProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && hookOwner_ && hookOwner_->IsVisible()) {
-        const bool keyUp = (lParam & (1 << 31)) != 0;
-        if (!keyUp && hookOwner_->HandleNavKey(wParam)) return 1;
-    }
-    return CallNextHookEx(hookOwner_ ? hookOwner_->keyHook_ : nullptr, code, wParam, lParam);
-}
+void SymbolsPanel::Attach(HWND parent) { parent_ = parent; }
 
 void SymbolsPanel::Hide() {
-    RemoveKeyHook();
-    if (hwnd_) {
-        ttime_panel::SaveWindowOrigin(hwnd_);
-        ShowWindow(hwnd_, SW_HIDE);
-    }
-    if (onClose_) onClose_(onCloseUser_);
+    if (hwnd_) ShowWindow(hwnd_, SW_HIDE);
 }
 
-void SymbolsPanel::Toggle() {
-    if (IsVisible())
-        Hide();
-    else
-        Show();
+void SymbolsPanel::RequestClose() {
+    if (onClose_) onClose_(onCloseUser_);
 }
 
 void SymbolsPanel::EnsureWindow() {
     if (hwnd_) return;
     WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = g_hInst;
+    wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpszClassName = kClass;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = nullptr;
     RegisterClassW(&wc);
-    hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"Symbols",
-                            WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, g_hInst, this);
-    ttime_panel::ApplyRoundedCorners(hwnd_);
+    hwnd_ = CreateWindowExW(0, kClass, L"Symbols", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 100, 100,
+                            parent_, nullptr, wc.hInstance, this);
 }
 
 void SymbolsPanel::ReloadState() {
@@ -212,26 +187,13 @@ void SymbolsPanel::ReloadState() {
     }
 }
 
-void SymbolsPanel::Place() {
-    if (!hwnd_) return;
+// Fills the navigator window (whose size is the navigator's, the same for every tab).
+void SymbolsPanel::Layout() {
+    if (!hwnd_ || !parent_) return;
+    RECT rc = {};
+    GetClientRect(parent_, &rc);
+    MoveWindow(hwnd_, 0, 0, rc.right - rc.left, rc.bottom - rc.top, TRUE);
     dpi_ = static_cast<int>(ttime_panel::GetWindowDpiSafe(hwnd_));
-    EnsureBanner();
-    const Layout L = ComputeLayout(dpi_, static_cast<int>(entries_.size()));
-    const int w = ttime_panel::NavigatorWidth(dpi_);
-    // Prefer content-tight height; honour a taller remembered size.
-    const int floor = ttime_panel::MinHeight(ttime_panel::PanelTab::Symbols, dpi_);
-    int workH = L.contentH;
-    HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{sizeof(mi)};
-    if (GetMonitorInfoW(mon, &mi)) {
-        const int margin = ttime_panel::ScalePx(8, dpi_);
-        workH = (mi.rcWork.bottom - mi.rcWork.top) - margin * 2;
-    }
-    int h = L.contentH;
-    if (h > workH) h = workH;
-    if (h < floor && floor <= workH) h = floor;
-    ttime_panel::SaveHeight(ttime_panel::PanelTab::Symbols, h);
-    ttime_panel::PlaceWindow(hwnd_, w, h);
     InvalidateRect(hwnd_, nullptr, TRUE);
 }
 
@@ -249,8 +211,8 @@ void SymbolsPanel::Show() {
             model_, "Click or Enter inserts · Arrows move · Tab cycles panels · Esc closes");
     }
     ReloadState();
-    Place();
-    InstallKeyHook();
+    Layout();
+    ShowWindow(hwnd_, SW_SHOWNA);
 }
 
 void SymbolsPanel::InsertSelected() {
@@ -260,7 +222,7 @@ void SymbolsPanel::InsertSelected() {
 }
 
 int SymbolsPanel::HitTest(int x, int y) const {
-    const Layout L = ComputeLayout(dpi_, static_cast<int>(entries_.size()));
+    const GridLayout L = ComputeLayout(dpi_, static_cast<int>(entries_.size()));
     if (y < L.gridTop) return -1;
     const int col = (x - L.inset) / (L.cellW + L.gapX);
     const int row = (y - L.gridTop) / (L.cellH + L.gapY);
@@ -273,7 +235,7 @@ int SymbolsPanel::HitTest(int x, int y) const {
     return index;
 }
 
-bool SymbolsPanel::HandleNavKey(WPARAM vk) {
+bool SymbolsPanel::HandleNavKey(WPARAM vk, bool shift) {
     if (!IsVisible() || !model_) return false;
     switch (vk) {
     case VK_ESCAPE:
@@ -300,10 +262,10 @@ bool SymbolsPanel::HandleNavKey(WPARAM vk) {
         InvalidateRect(hwnd_, nullptr, TRUE);
         return true;
     case VK_TAB:
-        if (GetKeyState(VK_SHIFT) & 0x8000) {
+        if (shift) {
             ttime_symbols_model_next_category(model_);
             ReloadState();
-            Place();
+            InvalidateRect(hwnd_, nullptr, TRUE);
             return true;
         }
         if (onSelectTab_)
@@ -331,7 +293,7 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     switch (msg) {
     case WM_DPICHANGED:
         self->dpi_ = HIWORD(wParam);
-        self->Place();
+        self->Layout();
         return 0;
     case WM_ERASEBKGND:
         return 1;
@@ -343,7 +305,7 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         self->dpi_ = static_cast<int>(ttime_panel::GetWindowDpiSafe(hwnd));
         EnsureBanner();
         const ttime_panel::Theme th = ttime_panel::CurrentTheme();
-        const Layout L = ComputeLayout(self->dpi_, static_cast<int>(self->entries_.size()));
+        const GridLayout L = ComputeLayout(self->dpi_, static_cast<int>(self->entries_.size()));
         ttime_panel::FillRectColor(hdc, rc, th.paper);
         ttime_panel::PaintHeader(hdc, rc.right, self->dpi_, ttime_panel::PanelTab::Symbols);
 
@@ -433,7 +395,7 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         const int hit =
             ttime_panel::HitHeader(x, y, rc.right, self->dpi_, ttime_panel::PanelTab::Symbols);
         if (hit == ttime_panel::kHitClose) {
-            self->Hide();
+            self->RequestClose();
             return 0;
         }
         if (hit >= 0 && hit < ttime_panel::kTabCount) {
@@ -442,7 +404,7 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             return 0;
         }
         if (hit == ttime_panel::kHitDrag) {
-            ttime_panel::DragBegin(&self->drag_, hwnd);
+            ttime_panel::DragBegin(&self->drag_, self->parent_, hwnd);
             return 0;
         }
         const int index = self->HitTest(x, y);
@@ -454,18 +416,18 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             self->InsertSelected();
             return 0;
         }
-        ttime_panel::DragBegin(&self->drag_, hwnd);
+        ttime_panel::DragBegin(&self->drag_, self->parent_, hwnd);
         return 0;
     }
     case WM_MOUSEMOVE:
         if (self->drag_.active) {
-            ttime_panel::DragUpdate(&self->drag_, hwnd);
+            ttime_panel::DragUpdate(&self->drag_, self->parent_);
             return 0;
         }
         break;
     case WM_LBUTTONUP:
         if (self->drag_.active) {
-            ttime_panel::DragEnd(&self->drag_, hwnd);
+            ttime_panel::DragEnd(&self->drag_, self->parent_);
             return 0;
         }
         break;
@@ -474,12 +436,11 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             self->drag_.active = false;
         return 0;
     case kMsgHide:
-        self->Hide();
+        self->RequestClose();
         return 0;
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
     case WM_DESTROY:
-        self->RemoveKeyHook();
         self->hwnd_ = nullptr;
         return 0;
     default:

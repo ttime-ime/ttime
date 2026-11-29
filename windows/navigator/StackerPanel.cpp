@@ -1,8 +1,6 @@
 #include "StackerPanel.h"
 
-#include "Globals.h"
 #include "Json.h"
-#include "LatinLayouts.h"
 #include "PanelChrome.h"
 #include "Settings.h"
 
@@ -16,7 +14,15 @@
 
 namespace {
 
-constexpr wchar_t kClass[] = L"TTimeStackerPanel";
+std::wstring Utf8ToWide(const char *s) {
+    if (!s || !*s) return std::wstring();
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
+    std::wstring out(static_cast<size_t>(n > 0 ? n - 1 : 0), L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, s, -1, out.data(), n);
+    return out;
+}
+
+constexpr wchar_t kClass[] = L"TTimeStackerPage";
 constexpr int kCols = 9;  // 42px cells fit nine across the 550px navigator (marks do too)
 constexpr int kPreviewH = 100;
 constexpr int kArtColW = 220;
@@ -72,8 +78,6 @@ void AppendLetters(const ttime_json::Value &alphabet, const char *name,
     }
 }
 
-bool Down(int vk) { return (GetKeyState(vk) & 0x8000) != 0; }
-
 // macOS wraps vowels at 8 and marks at 9. Clamp if a row would pass the window edge.
 int FitCols(int contentW, int pad, int cellW, int gap, int want) {
     const int inner = contentW - pad * 2;
@@ -108,12 +112,9 @@ void DrawFramed(HDC hdc, const RECT &rc, bool fillHighlight) {
 
 // --- StackerPanel ------------------------------------------------------------
 
-StackerPanel *StackerPanel::hookOwner_ = nullptr;
-
 StackerPanel::StackerPanel() : stacker_(ttime_stacker_new(ttime_settings::OutputPrecomposed())) {}
 
 StackerPanel::~StackerPanel() {
-    RemoveKeyHook();
     if (hwnd_) DestroyWindow(hwnd_);
     ttime_stacker_free(stacker_);
     stacker_ = nullptr;
@@ -136,83 +137,27 @@ void StackerPanel::SetOnSelectTab(SelectTabFn fn, void *user) {
 
 bool StackerPanel::IsVisible() const { return hwnd_ && IsWindowVisible(hwnd_); }
 
-void StackerPanel::InstallKeyHook() {
-    hookOwner_ = this;
-    if (!keyHook_)
-        keyHook_ = SetWindowsHookExW(WH_KEYBOARD, KeyHookProc, nullptr, GetCurrentThreadId());
-    // Wheel is delivered to the focused editor. This thread hook sees it while
-    // the cursor is over the (non-activating) panel.
-    if (!mouseHook_)
-        mouseHook_ = SetWindowsHookExW(WH_MOUSE, MouseHookProc, nullptr, GetCurrentThreadId());
-}
-
-void StackerPanel::RemoveKeyHook() {
-    if (keyHook_) {
-        UnhookWindowsHookEx(keyHook_);
-        keyHook_ = nullptr;
-    }
-    if (mouseHook_) {
-        UnhookWindowsHookEx(mouseHook_);
-        mouseHook_ = nullptr;
-    }
-    if (hookOwner_ == this) hookOwner_ = nullptr;
-}
-
-LRESULT CALLBACK StackerPanel::KeyHookProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && hookOwner_ && hookOwner_->IsVisible()) {
-        const bool keyUp = (lParam & (1 << 31)) != 0;
-        if (!keyUp && hookOwner_->HandleKey(wParam, lParam)) {
-            return 1;
-        }
-    }
-    return CallNextHookEx(hookOwner_ ? hookOwner_->keyHook_ : nullptr, code, wParam, lParam);
-}
-
-LRESULT CALLBACK StackerPanel::MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && wParam == WM_MOUSEWHEEL && hookOwner_ && hookOwner_->IsVisible() &&
-        hookOwner_->hwnd_) {
-        auto *ms = reinterpret_cast<MOUSEHOOKSTRUCTEX *>(lParam);
-        RECT wr{};
-        if (GetWindowRect(hookOwner_->hwnd_, &wr) && PtInRect(&wr, ms->pt)) {
-            const int delta = GET_WHEEL_DELTA_WPARAM(ms->mouseData);
-            int notches = delta / WHEEL_DELTA;
-            if (notches == 0) notches = delta > 0 ? 1 : -1;
-            const int step = CellH(hookOwner_->dpi_) + GapY(hookOwner_->dpi_);
-            hookOwner_->ScrollBy(-notches * step);
-            return 1;
-        }
-    }
-    return CallNextHookEx(hookOwner_ ? hookOwner_->mouseHook_ : nullptr, code, wParam, lParam);
-}
+void StackerPanel::Attach(HWND parent) { parent_ = parent; }
 
 void StackerPanel::Hide() {
-    RemoveKeyHook();
-    if (hwnd_) {
-        ttime_panel::SaveWindowOrigin(hwnd_);
-        ShowWindow(hwnd_, SW_HIDE);
-    }
-    if (onClose_) onClose_(onCloseUser_);
+    if (hwnd_) ShowWindow(hwnd_, SW_HIDE);
 }
 
-void StackerPanel::Toggle() {
-    if (IsVisible())
-        Hide();
-    else
-        Show();
+void StackerPanel::RequestClose() {
+    if (onClose_) onClose_(onCloseUser_);
 }
 
 void StackerPanel::EnsureWindow() {
     if (hwnd_) return;
     WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = g_hInst;
+    wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpszClassName = kClass;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = nullptr;
     RegisterClassW(&wc);
-    hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"Stacker",
-                            WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, g_hInst, this);
-    ttime_panel::ApplyRoundedCorners(hwnd_);
+    hwnd_ = CreateWindowExW(0, kClass, L"Stacker", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 100, 100,
+                            parent_, nullptr, wc.hInstance, this);
 }
 
 void StackerPanel::LoadAlphabet() {
@@ -404,32 +349,19 @@ void StackerPanel::ScrollBy(int dy) {
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void StackerPanel::Place() {
-    if (!hwnd_) return;
+// Fills the navigator window (whose size is the navigator's, the same for every tab);
+// the letters scroll when they are taller than the room left.
+void StackerPanel::Layout() {
+    if (!hwnd_ || !parent_) return;
+    RECT rc = {};
+    GetClientRect(parent_, &rc);
+    MoveWindow(hwnd_, 0, 0, rc.right - rc.left, rc.bottom - rc.top, TRUE);
     dpi_ = static_cast<int>(ttime_panel::GetWindowDpiSafe(hwnd_));
     EnsureStackerArt();
-    const int w = ttime_panel::NavigatorWidth(dpi_);
-    RebuildHits(w);
-    const int footerH = ttime_panel::ScalePx(kFooterH, dpi_);
-    const int contentH = lettersBottom_ + ttime_panel::ScalePx(8, dpi_) + footerH;
-    const int floor = ttime_panel::MinHeight(ttime_panel::PanelTab::Stacker, dpi_);
-    int workH = contentH;
-    HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{sizeof(mi)};
-    if (GetMonitorInfoW(mon, &mi)) {
-        const int margin = ttime_panel::ScalePx(8, dpi_);
-        workH = (mi.rcWork.bottom - mi.rcWork.top) - margin * 2;
-        const int headerH = ttime_panel::HeaderHeight(dpi_);
-        if (workH < footerH + headerH) workH = footerH + headerH;
-    }
-    int h = contentH;
-    if (h > workH) h = workH;
-    if (h < floor && floor <= workH) h = floor;
-    const int maxScroll = ScrollMax(h);
+    RebuildHits(rc.right - rc.left);
+    const int maxScroll = ScrollMax(rc.bottom - rc.top);
     if (scroll_ > maxScroll) scroll_ = maxScroll;
     if (scroll_ < 0) scroll_ = 0;
-    ttime_panel::SaveHeight(ttime_panel::PanelTab::Stacker, h);
-    ttime_panel::PlaceWindow(hwnd_, w, h);
     InvalidateRect(hwnd_, nullptr, TRUE);
 }
 
@@ -439,7 +371,6 @@ void StackerPanel::Show() {
     g_stackerArt = {};
     EnsureStackerArt();
     LoadAlphabet();
-    latinHkl_ = ttime_settings::ResolveLatinHkl();
     if (stacker_) {
         ttime_stacker_set_precomposed(stacker_, ttime_settings::OutputPrecomposed());
         ttime_stacker_clear(stacker_);
@@ -449,8 +380,8 @@ void StackerPanel::Show() {
     }
     ReloadState();
     scroll_ = 0;
-    Place();
-    InstallKeyHook();
+    Layout();
+    ShowWindow(hwnd_, SW_SHOWNA);
 }
 
 void StackerPanel::DoInsert() {
@@ -488,35 +419,10 @@ const StackerPanel::Hit *StackerPanel::HitAt(int x, int y) const {
     return nullptr;
 }
 
-bool StackerPanel::VkToUtf8(WPARAM vk, LPARAM lParam, char *utf8, int cap) {
-    if (!utf8 || cap < 2) return false;
-    // Shortcuts belong to the app; AltGr (Ctrl+Alt) can still type.
-    const bool ctrl = Down(VK_CONTROL), alt = Down(VK_MENU);
-    if ((ctrl || alt) && !(ctrl && alt)) return false;
-    if (Down(VK_LWIN) || Down(VK_RWIN)) return false;
-
-    BYTE state[256];
-    if (!GetKeyboardState(state)) return false;
-    const HKL hkl = latinHkl_ ? latinHkl_ : GetKeyboardLayout(0);
-    UINT sc = (static_cast<UINT>(lParam) >> 16) & 0xFFu;
-    if (lParam & (1 << 24)) sc |= 0xE000;
-    UINT mapped = MapVirtualKeyExW(sc, MAPVK_VSC_TO_VK_EX, hkl);
-    if (!mapped) mapped = static_cast<UINT>(vk);
-    WCHAR chars[8] = {};
-    int n = ToUnicodeEx(mapped, sc & 0xFFu, state, chars, 8, 0x4, hkl);
-    if (n <= 0) return false;
-    for (int i = 0; i < n; i++) {
-        if (chars[i] < 0x20 || chars[i] == 0x7F) return false;
-    }
-    int bytes = WideCharToMultiByte(CP_UTF8, 0, chars, n, nullptr, 0, nullptr, nullptr);
-    if (bytes <= 0 || bytes >= cap) return false;
-    WideCharToMultiByte(CP_UTF8, 0, chars, n, utf8, cap, nullptr, nullptr);
-    utf8[bytes] = 0;
-    return true;
-}
-
-bool StackerPanel::HandleKey(WPARAM vk, LPARAM lParam) {
+bool StackerPanel::HandleKey(WPARAM vk, const char *typed) {
     if (!IsVisible() || !stacker_) return false;
+    char utf8[16] = {};
+    if (typed && typed[0]) strncpy_s(utf8, typed, _TRUNCATE);
 
     switch (vk) {
     case VK_ESCAPE:
@@ -544,8 +450,7 @@ bool StackerPanel::HandleKey(WPARAM vk, LPARAM lParam) {
         return true;
     case VK_SPACE: {
         // Space confirms typed EWTS (macOS); bare Space does nothing useful.
-        char utf8[16] = {};
-        if (!VkToUtf8(vk, lParam, utf8, sizeof(utf8))) {
+        if (!utf8[0]) {
             // Still treat Space as confirm when something is typed.
             if (!typed_.empty()) {
                 ttime_stacker_confirm_typed(stacker_);
@@ -566,8 +471,7 @@ bool StackerPanel::HandleKey(WPARAM vk, LPARAM lParam) {
         return true;
     }
     default: {
-        char utf8[16] = {};
-        if (!VkToUtf8(vk, lParam, utf8, sizeof(utf8))) return false;
+        if (!utf8[0]) return false;
         if (utf8[0] == ' ' || utf8[0] == '+') {
             if (typed_.empty()) return utf8[0] == '+';
             ttime_stacker_confirm_typed(stacker_);
@@ -595,7 +499,7 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     switch (msg) {
     case WM_DPICHANGED:
         self->dpi_ = HIWORD(wParam);
-        self->Place();
+        self->Layout();
         return 0;
     case WM_ERASEBKGND:
         return 1;
@@ -798,7 +702,7 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         const int headerHit =
             ttime_panel::HitHeader(x, y, crc.right, self->dpi_, ttime_panel::PanelTab::Stacker);
         if (headerHit == ttime_panel::kHitClose) {
-            self->Hide();
+            self->RequestClose();
             return 0;
         }
         if (headerHit >= 0 && headerHit < ttime_panel::kTabCount) {
@@ -807,12 +711,12 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             return 0;
         }
         if (headerHit == ttime_panel::kHitDrag) {
-            ttime_panel::DragBegin(&self->drag_, hwnd);
+            ttime_panel::DragBegin(&self->drag_, self->parent_, hwnd);
             return 0;
         }
         const Hit *hit = self->HitAt(x, y);
         if (!hit || !self->stacker_) {
-            ttime_panel::DragBegin(&self->drag_, hwnd);
+            ttime_panel::DragBegin(&self->drag_, self->parent_, hwnd);
             return 0;
         }
         switch (hit->kind) {
@@ -849,13 +753,13 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     }
     case WM_MOUSEMOVE:
         if (self->drag_.active) {
-            ttime_panel::DragUpdate(&self->drag_, hwnd);
+            ttime_panel::DragUpdate(&self->drag_, self->parent_);
             return 0;
         }
         break;
     case WM_LBUTTONUP:
         if (self->drag_.active) {
-            ttime_panel::DragEnd(&self->drag_, hwnd);
+            ttime_panel::DragEnd(&self->drag_, self->parent_);
             return 0;
         }
         break;
@@ -872,12 +776,11 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             self->drag_.active = false;
         return 0;
     case kMsgHide:
-        self->Hide();
+        self->RequestClose();
         return 0;
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
     case WM_DESTROY:
-        self->RemoveKeyHook();
         self->hwnd_ = nullptr;
         return 0;
     default:

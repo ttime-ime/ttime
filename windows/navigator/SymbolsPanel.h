@@ -8,11 +8,13 @@
 #include "PanelChrome.h"
 #include "ttime.h"
 
-// Non-activating floating grid of Tibetan symbols (catalogue lives in ttime-core).
-// One tab of the shared navigator (Symbols / Stacker / Dictionary).
+// The Symbols tab of the navigator window (TTime.exe): a grid of Tibetan symbols
+// (catalogue in ttime-core). A child window that fills the navigator, header
+// included; the navigator owns the window, its place and its size.
 class SymbolsPanel {
 public:
     using InsertFn = void (*)(const wchar_t *utf16, void *user);
+    // The close button or Escape: the navigator should close.
     using CloseFn = void (*)(void *user);
     using SelectTabFn = void (*)(ttime_panel::PanelTab tab, void *user);
 
@@ -25,13 +27,17 @@ public:
     void SetOnInsert(InsertFn fn, void *user);
     void SetOnClose(CloseFn fn, void *user);
     void SetOnSelectTab(SelectTabFn fn, void *user);
+    // The navigator window this page lives in (call once, before Show).
+    void Attach(HWND parent);
+    // Fresh state, filling the navigator.
     void Show();
     void Hide();
-    void Toggle();
+    // The navigator was resized.
+    void Layout();
     bool IsVisible() const;
 
-    // Keyboard while open: returns true if the key was handled (caller should eat it).
-    bool HandleNavKey(WPARAM vk);
+    // A key from the document while this tab is on show: true if it was used.
+    bool HandleNavKey(WPARAM vk, bool shift);
 
 private:
     struct Entry {
@@ -42,7 +48,7 @@ private:
     };
 
     HWND hwnd_ = nullptr;
-    HHOOK keyHook_ = nullptr;
+    HWND parent_ = nullptr;
     ttime_symbols_model *model_ = nullptr;
     std::vector<Entry> entries_;
     int selected_ = 0;
@@ -59,12 +65,8 @@ private:
 
     void EnsureWindow();
     void ReloadState();
-    void Place();
     void InsertSelected();
-    void InstallKeyHook();
-    void RemoveKeyHook();
+    void RequestClose();
     int HitTest(int x, int y) const;
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
-    static LRESULT CALLBACK KeyHookProc(int code, WPARAM wParam, LPARAM lParam);
-    static SymbolsPanel *hookOwner_;
 };

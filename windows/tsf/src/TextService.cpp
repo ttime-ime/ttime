@@ -59,14 +59,8 @@ TextService::TextService() {
     // The per-thread suggestion and accent popups are wired when shown, not here: TSF
     // also creates unactivated instances (to ask for display attributes), which must
     // not take them over.
-    symbols_.SetOnInsert(&TextService::OnSymbolInsert, this);
-    symbols_.SetOnClose(&TextService::OnSymbolsClosed, this);
-    symbols_.SetOnSelectTab(&TextService::OnNavigatorSelectTab, this);
-    stacker_.SetOnInsert(&TextService::OnStackerInsert, this);
-    stacker_.SetOnClose(&TextService::OnStackerClosed, this);
-    stacker_.SetOnSelectTab(&TextService::OnNavigatorSelectTab, this);
-    dictionary_.SetOnClosed(&TextService::OnDictionaryClosed, this);
-    dictionary_.SetOnOpenTab(&TextService::OnNavigatorSelectTab, this);
+    navigator_.SetCallbacks(&TextService::OnNavigatorClosed, &TextService::OnNavigatorSelectTab,
+                            &TextService::OnNavigatorInsert, this);
     toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarLock,
                           &TextService::OnToolbarSymbols, &TextService::OnToolbarStacker,
                           &TextService::OnToolbarDictionary, this);
@@ -79,9 +73,7 @@ TextService::~TextService() {
         accentTimerHwnd_ = nullptr;
     }
     toolbar_.Hide();
-    dictionary_.Hide();
-    symbols_.Hide();
-    stacker_.Hide();
+    navigator_.Hide();
     if (suggestCtx_) {
         suggestCtx_->Release();
         suggestCtx_ = nullptr;
@@ -90,13 +82,9 @@ TextService::~TextService() {
         accentCtx_->Release();
         accentCtx_ = nullptr;
     }
-    if (symbolsCtx_) {
-        symbolsCtx_->Release();
-        symbolsCtx_ = nullptr;
-    }
-    if (stackerCtx_) {
-        stackerCtx_->Release();
-        stackerCtx_ = nullptr;
+    if (panelCtx_) {
+        panelCtx_->Release();
+        panelCtx_ = nullptr;
     }
     if (composition_) composition_->Release();
     DllRelease();
@@ -157,13 +145,11 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClie
 }
 
 STDMETHODIMP TextService::Deactivate() {
-    // Clear first so symbols/stacker OnClose → RestoreHostFocus does not SyncToolbar.
+    // Clear first so the navigator's close → RestoreHostFocus does not SyncToolbar.
     activated_ = false;
     accentHeldVk_ = 0;
     StopAccentHoldTimer();
-    symbols_.Hide();
-    stacker_.Hide();
-    dictionary_.Hide();
+    navigator_.Hide();
     // The popups belong to this thread; its text service is going away.
     SuggestionPanel::DestroyForCurrentThread();
     AccentPanel::DestroyForCurrentThread();
@@ -176,13 +162,9 @@ STDMETHODIMP TextService::Deactivate() {
         accentCtx_->Release();
         accentCtx_ = nullptr;
     }
-    if (symbolsCtx_) {
-        symbolsCtx_->Release();
-        symbolsCtx_ = nullptr;
-    }
-    if (stackerCtx_) {
-        stackerCtx_->Release();
-        stackerCtx_ = nullptr;
+    if (panelCtx_) {
+        panelCtx_->Release();
+        panelCtx_ = nullptr;
     }
     if (threadMgr_) {
         ITfDocumentMgr *doc = nullptr;
@@ -328,21 +310,9 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
         return S_OK;
     }
 
-    // Esc closes Dictionary while the document still has focus.
-    if (isDown && wParam == VK_ESCAPE && dictionary_.IsVisible()) {
-        dictionary_.Hide();
-        *pfEaten = TRUE;
-        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
-        return S_OK;
-    }
-
-    // Stacker / Symbols take keys while open (before the composer).
-    if (isDown && stacker_.IsVisible() && stacker_.HandleKey(wParam, lParam)) {
-        *pfEaten = TRUE;
-        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
-        return S_OK;
-    }
-    if (isDown && symbols_.IsVisible() && symbols_.HandleNavKey(wParam)) {
+    // The navigator takes keys while open (before the composer): the tab on show says
+    // which (Tab moves to the next tab, Esc closes; the Dictionary takes only those).
+    if (isDown && navigator_.IsVisible() && navigator_.HandleKey(wParam, lParam)) {
         *pfEaten = TRUE;
         if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
         return S_OK;
@@ -397,7 +367,7 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
         if (wParam == accentTimerVk_) StopAccentHoldTimer();
     }
 
-    if (!symbols_.IsVisible() && !stacker_.IsVisible()) {
+    if (!PaletteOpen()) {
         RefreshSuggestions(pic);
         RefreshAccents(pic);
     }
@@ -718,7 +688,7 @@ void TextService::OnAccentHoldTimer() {
         if (pic) pic->Release();
         return;
     }
-    if (symbols_.IsVisible() || stacker_.IsVisible()) {
+    if (PaletteOpen()) {
         if (pic) pic->Release();
         return;
     }
@@ -818,12 +788,14 @@ void TextService::OnToolbarStacker(void *user) {
     if (pic) pic->Release();
 }
 
-void TextService::OnSymbolInsert(const wchar_t *utf16, void *user) {
-    if (user) static_cast<TextService *>(user)->InsertSymbol(utf16);
-}
-
-void TextService::OnStackerInsert(const wchar_t *utf16, void *user) {
-    if (user) static_cast<TextService *>(user)->InsertStackerText(utf16);
+void TextService::OnNavigatorInsert(uint32_t kind, const wchar_t *utf16, void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    if (kind == ttime_dictionary::kInsertStack) {
+        self->InsertStackerText(utf16);
+    } else {
+        self->InsertSymbol(utf16);
+    }
 }
 
 void TextService::RememberHostFocus() {
@@ -831,15 +803,17 @@ void TextService::RememberHostFocus() {
     panelHostFocus_ = GetFocus();
 }
 
-void TextService::RestoreHostFocus() {
+void TextService::RestoreHostFocus(bool keep) {
     if (activated_) {
         host_.ReloadPrefs();
         SyncToolbar();
     }
     HWND focus = panelHostFocus_;
     HWND top = panelHostHwnd_;
-    panelHostFocus_ = nullptr;
-    panelHostHwnd_ = nullptr;
+    if (!keep) {
+        panelHostFocus_ = nullptr;
+        panelHostHwnd_ = nullptr;
+    }
     if (top && IsWindow(top)) {
         SetForegroundWindow(top);
         if (focus && IsWindow(focus)) {
@@ -852,49 +826,24 @@ void TextService::RestoreHostFocus() {
     }
 }
 
-void TextService::OnSymbolsClosed(void *user) {
+void TextService::OnNavigatorClosed(void *user) {
     auto *self = static_cast<TextService *>(user);
     if (!self) return;
-    if (self->symbolsCtx_) {
-        self->symbolsCtx_->Release();
-        self->symbolsCtx_ = nullptr;
+    if (self->panelCtx_) {
+        self->panelCtx_->Release();
+        self->panelCtx_ = nullptr;
     }
-    if (self->switchingNavigator_) return;
-    // Only restore focus if another panel did not take over.
-    if (!self->stacker_.IsVisible() && !self->dictionary_.IsVisible()) self->RestoreHostFocus();
-}
-
-void TextService::OnStackerClosed(void *user) {
-    auto *self = static_cast<TextService *>(user);
-    if (!self) return;
-    if (self->stackerCtx_) {
-        self->stackerCtx_->Release();
-        self->stackerCtx_ = nullptr;
-    }
-    if (self->switchingNavigator_) return;
-    if (!self->symbols_.IsVisible() && !self->dictionary_.IsVisible()) self->RestoreHostFocus();
-}
-
-void TextService::OnDictionaryClosed(void *user) {
-    auto *self = static_cast<TextService *>(user);
-    if (!self) return;
-    if (self->switchingNavigator_) return;
-    if (!self->symbols_.IsVisible() && !self->stacker_.IsVisible()) self->RestoreHostFocus();
+    self->RestoreHostFocus();
 }
 
 void TextService::OnNavigatorSelectTab(ttime_panel::PanelTab tab, void *user) {
     auto *self = static_cast<TextService *>(user);
     if (!self) return;
     ITfContext *pic = self->FocusedDocumentContext();
-    // Prefer the context that opened the current panel when focus briefly left the doc.
-    if (!pic) {
-        if (tab != ttime_panel::PanelTab::Symbols && self->symbolsCtx_) {
-            pic = self->symbolsCtx_;
-            pic->AddRef();
-        } else if (tab != ttime_panel::PanelTab::Stacker && self->stackerCtx_) {
-            pic = self->stackerCtx_;
-            pic->AddRef();
-        }
+    // The document the navigator was opened from, when focus is in the navigator.
+    if (!pic && self->panelCtx_) {
+        pic = self->panelCtx_;
+        pic->AddRef();
     }
     self->ShowNavigatorTab(tab, pic);
     if (pic) pic->Release();
@@ -911,68 +860,67 @@ ITfContext *TextService::FocusedDocumentContext() {
     return pic;
 }
 
-void TextService::ShowNavigatorTab(ttime_panel::PanelTab tab, ITfContext *pic) {
-    switchingNavigator_ = true;
-    // Close siblings; On*Closed skips RestoreHostFocus while this flag is set.
-    if (tab != ttime_panel::PanelTab::Symbols && symbols_.IsVisible()) symbols_.Hide();
-    if (tab != ttime_panel::PanelTab::Stacker && stacker_.IsVisible()) stacker_.Hide();
-    if (tab != ttime_panel::PanelTab::Dictionary && dictionary_.IsVisible()) dictionary_.Hide();
+namespace {
 
+// Whether the navigator window (another process) has the foreground: the Dictionary's
+// page was clicked into.
+bool NavigatorIsForeground() {
+    wchar_t cls[64] = {};
+    HWND fg = GetForegroundWindow();
+    return fg && GetClassNameW(fg, cls, 64) && wcscmp(cls, ttime_dictionary::kHostClassName) == 0;
+}
+
+}  // namespace
+
+bool TextService::PaletteOpen() const {
+    return navigator_.IsShowing(ttime_panel::PanelTab::Symbols) ||
+           navigator_.IsShowing(ttime_panel::PanelTab::Stacker);
+}
+
+void TextService::ShowNavigatorTab(ttime_panel::PanelTab tab, ITfContext *pic) {
     CommitPendingInto(pic);
     SuggestionPanel::Instance().Hide();
     AccentPanel::Instance().Hide();
     accentHeldVk_ = 0;
-    RememberHostFocus();
+    // Remember the document to return to, unless the navigator itself has the foreground
+    // (a tab clicked while reading the Dictionary): the document is remembered already.
+    const bool fromNavigator = NavigatorIsForeground();
+    if (!fromNavigator) RememberHostFocus();
+    if (pic && pic != panelCtx_) {
+        if (panelCtx_) panelCtx_->Release();
+        panelCtx_ = pic;
+        panelCtx_->AddRef();
+    }
 
-    switch (tab) {
-    case ttime_panel::PanelTab::Symbols:
-        if (symbolsCtx_) {
-            symbolsCtx_->Release();
-            symbolsCtx_ = nullptr;
-        }
-        symbolsCtx_ = pic;
-        if (symbolsCtx_) symbolsCtx_->AddRef();
-        symbols_.Show();
-        break;
-    case ttime_panel::PanelTab::Stacker:
-        if (stackerCtx_) {
-            stackerCtx_->Release();
-            stackerCtx_ = nullptr;
-        }
-        stackerCtx_ = pic;
-        if (stackerCtx_) stackerCtx_->AddRef();
-        stacker_.Show();
-        break;
-    case ttime_panel::PanelTab::Dictionary: {
-        const ttime_dictionary::Request request = DictionaryRequest(pic);
-        const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
-        POINT unused = {};
-        dictionary_.Show(request, brutal, unused);
-        break;
-    }
-    }
-    switchingNavigator_ = false;
+    // Only the Dictionary needs the text around the caret.
+    const ttime_dictionary::Request request = tab == ttime_panel::PanelTab::Dictionary
+                                                  ? DictionaryRequest(pic)
+                                                  : ttime_dictionary::Request{};
+    const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
+    navigator_.Show(tab, request, brutal);
+    // Symbols and Stacker take their keys from the document: give it the keyboard back.
+    if (fromNavigator && tab != ttime_panel::PanelTab::Dictionary) RestoreHostFocus(true);
 }
 
 void TextService::ToggleSymbols(ITfContext *pic) {
-    if (symbols_.IsVisible()) {
-        symbols_.Hide();
+    if (navigator_.IsShowing(ttime_panel::PanelTab::Symbols)) {
+        navigator_.Hide();
         return;
     }
     ShowNavigatorTab(ttime_panel::PanelTab::Symbols, pic);
 }
 
 void TextService::ToggleStacker(ITfContext *pic) {
-    if (stacker_.IsVisible()) {
-        stacker_.Hide();
+    if (navigator_.IsShowing(ttime_panel::PanelTab::Stacker)) {
+        navigator_.Hide();
         return;
     }
     ShowNavigatorTab(ttime_panel::PanelTab::Stacker, pic);
 }
 
 void TextService::ToggleDictionary(ITfContext *pic) {
-    if (dictionary_.IsVisible()) {
-        dictionary_.Hide();
+    if (navigator_.IsShowing(ttime_panel::PanelTab::Dictionary)) {
+        navigator_.Hide();
         return;
     }
     ShowNavigatorTab(ttime_panel::PanelTab::Dictionary, pic);
@@ -1068,7 +1016,7 @@ ttime_dictionary::Request TextService::DictionaryRequest(ITfContext *pic) {
 
 void TextService::InsertSymbol(const wchar_t *utf16) {
     if (!utf16 || !utf16[0]) return;
-    ITfContext *pic = symbolsCtx_;
+    ITfContext *pic = panelCtx_;
     if (!pic && threadMgr_) {
         ITfDocumentMgr *doc = nullptr;
         if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
@@ -1086,7 +1034,7 @@ void TextService::InsertSymbol(const wchar_t *utf16) {
 
 void TextService::InsertStackerText(const wchar_t *utf16) {
     if (!utf16 || !utf16[0]) return;
-    ITfContext *pic = stackerCtx_;
+    ITfContext *pic = panelCtx_;
     if (!pic && threadMgr_) {
         ITfDocumentMgr *doc = nullptr;
         if (SUCCEEDED(threadMgr_->GetFocus(&doc)) && doc) {
@@ -1318,8 +1266,8 @@ STDMETHODIMP TextService::OnSetFocus(ITfDocumentMgr *pdimFocus, ITfDocumentMgr *
     if (pdimFocus == pdimPrevFocus) return S_OK;
     // Clicks on Symbols/Stacker/accents can clear document focus briefly; ignore
     // so we do not reset the composer / hide the toolbar mid-palette.
-    if (!pdimFocus && (symbols_.IsVisible() || stacker_.IsVisible() ||
-                       AccentPanel::Instance().IsVisible() || host_.AccentOpen())) {
+    if (!pdimFocus &&
+        (PaletteOpen() || AccentPanel::Instance().IsVisible() || host_.AccentOpen())) {
         return S_OK;
     }
 
