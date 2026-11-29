@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Unicode → EWTS (`ttime-cli --reverse`) spells syllables as dictionaries do: `gnas`,
+  `'das`, `ba'i`, `bya'o`, `la'ang`, `g.yang` instead of `gans`, `'ads`, `b'i`, `by.'o`,
+  `la'ng`, `g.ya.ng`. Sanskrit too: `bud+dha`, `shAkya`, `ban+de`, `karma` instead of
+  `bud+d+ha`, `shA.ky`, `bn+de`, `krma`. The old spellings converted back correctly but
+  matched no dictionary; about 4% of syllables in classical text change.
 - Windows panels and toolbar look like macOS again (fixes after the style harmonisation):
   - The MSI now installs the panel art, the Nunito and Noto Serif Tibetan fonts and their
     licences; before, only the toolbar logos shipped, so the panels fell back to default

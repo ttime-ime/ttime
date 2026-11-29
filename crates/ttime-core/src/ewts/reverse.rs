@@ -244,8 +244,27 @@ fn parse_stack(chars: &[Ch], i: usize) -> Option<(Stack, usize)> {
 
     // Subjoined f and v: a subjoined letter followed by U+0F39 in the tail is
     // not representable (the tail would be taken as a mark); keep it simple.
-    for s in subs {
-        letters.push(sub_key(s)?);
+    // A subjoined aspirate is one letter: ད + ྡྷ is d+dh (bud+dha), not d+d+h.
+    let mut s = 0;
+    while s < subs.len() {
+        let aspirate = match (subs[s], subs.get(s + 1)) {
+            ('\u{0F92}', Some('\u{0FB7}')) => Some("gh"),
+            ('\u{0FA1}', Some('\u{0FB7}')) => Some("dh"),
+            ('\u{0F9C}', Some('\u{0FB7}')) => Some("Dh"),
+            ('\u{0FA6}', Some('\u{0FB7}')) => Some("bh"),
+            ('\u{0FAB}', Some('\u{0FB7}')) => Some("dzh"),
+            _ => None,
+        };
+        match aspirate {
+            Some(key) => {
+                letters.push(key);
+                s += 2;
+            }
+            None => {
+                letters.push(sub_key(subs[s])?);
+                s += 1;
+            }
+        }
     }
 
     let mut tokens = Vec::new();
@@ -277,11 +296,45 @@ fn parse_stack(chars: &[Ch], i: usize) -> Option<(Stack, usize)> {
 const PREFIXES: &[&str] = &["g", "d", "b", "m", "'"];
 const SUFFIXES: &[&str] = &["g", "ng", "d", "n", "b", "m", "'", "r", "l", "s"];
 
+/// A second suffix may follow a first: s after g, ng, b, m; d (da drag) after n, r, l.
+fn suffix_pair(first: &str, second: &str) -> bool {
+    match second {
+        "s" => matches!(first, "g" | "ng" | "b" | "m"),
+        "d" => matches!(first, "n" | "r" | "l"),
+        _ => false,
+    }
+}
+
+/// A plain a-chung (U+0F60) with nothing subjoined.
+fn is_a_chung(s: &Stack) -> bool {
+    !s.a_chen && s.letters == ["'"]
+}
+
 /// Which stack is the root, and whether that was a guess.
 fn pick_root(stacks: &[Stack]) -> (usize, bool) {
     if let Some(i) = stacks.iter().position(|s| s.has_vowel_sign()) {
+        // A vowel on an a-chung after the root is a particle (ba'i, dga'o): the
+        // root comes before it.
+        if i > 0 && is_a_chung(&stacks[i]) && !stacks[..i].iter().any(|s| s.a_chen) {
+            let (root, guessed) = root_without_vowel(&stacks[..=i]);
+            return (root, guessed && i > 1);
+        }
         return (i, false);
     }
+    root_without_vowel(stacks)
+}
+
+/// The root of a syllable with no vowel sign. An a-chung after the first stack
+/// is a suffix, never a root (ba'am, la'ang).
+fn root_without_vowel(stacks: &[Stack]) -> (usize, bool) {
+    let (root, guessed) = root_by_position(stacks);
+    if root > 0 && is_a_chung(&stacks[root]) {
+        return (root - 1, guessed);
+    }
+    (root, guessed)
+}
+
+fn root_by_position(stacks: &[Stack]) -> (usize, bool) {
     // A multi-letter stack that is a standard Tibetan stack is the root; a
     // Sanskrit-style stack (one that needs `+`) is a syllable of its own.
     if let Some(i) = stacks
@@ -297,9 +350,10 @@ fn pick_root(stacks: &[Stack]) -> (usize, bool) {
         // suffix and the first can be a prefix (g.ya, d.ra).
         2 if PREFIXES.contains(&single(0)) && !SUFFIXES.contains(&single(1)) => (1, true),
         2 => (0, true),
+        // Three: prefix + root + suffix (gnas, 'das), unless the last two can only
+        // be read as two suffixes (dags, mangs).
         3 => {
-            let suffix_pair = SUFFIXES.contains(&single(1)) && matches!(single(2), "s" | "d");
-            if PREFIXES.contains(&single(0)) && !suffix_pair {
+            if PREFIXES.contains(&single(0)) && !suffix_pair(single(1), single(2)) {
                 (1, true)
             } else {
                 (0, true)
@@ -319,15 +373,45 @@ fn pick_root(stacks: &[Stack]) -> (usize, bool) {
 #[derive(Clone, Copy, PartialEq)]
 enum Style {
     Implicit,
+    /// `+` in every stack of two or more letters, so a standard stack after a
+    /// vowel is not read as suffix + letter (dhar+mA, not dharmA).
+    PlusStacks,
+    /// A dot after the prefix only, as dictionaries write it (g.yang).
+    PrefixDot,
+    /// A dot between every pair of stacks.
     Dotted,
     Explicit,
+}
+
+/// Letters that only Sanskrit uses; a root with one of them takes no Tibetan prefix.
+const SANSKRIT_LETTERS: &[&str] = &[
+    "T", "Th", "D", "Dh", "N", "Sh", "gh", "dh", "bh", "dzh", "f", "v", "W", "Y", "R",
+];
+
+/// Can stack `i` be a Tibetan prefix of the root right after it? A prefix is a
+/// single letter before a Tibetan root: before a Sanskrit stack (ban+de, sap+ti)
+/// it is a syllable of its own.
+fn is_prefix(stacks: &[Stack], i: usize, root: usize) -> bool {
+    let (s, r) = (&stacks[i], &stacks[root]);
+    i + 1 == root
+        && !s.a_chen
+        && s.letters.len() == 1
+        && PREFIXES.contains(&s.letters[0])
+        && !r.a_chen
+        && legal_stack(&r.letters)
+        && !r.letters.iter().any(|l| SANSKRIT_LETTERS.contains(l))
 }
 
 fn spell_syllable(stacks: &[Stack], root: usize, style: Style) -> String {
     let plus = style == Style::Explicit;
     let mut out = String::new();
     for (i, s) in stacks.iter().enumerate() {
-        if i > 0 && style != Style::Implicit {
+        let dot = match style {
+            Style::Implicit | Style::PlusStacks => false,
+            Style::PrefixDot => i == root && i > 0,
+            Style::Dotted | Style::Explicit => i > 0,
+        };
+        if dot {
             out.push('.');
         }
         if s.a_chen {
@@ -335,14 +419,25 @@ fn spell_syllable(stacks: &[Stack], root: usize, style: Style) -> String {
                 out.push('a');
             }
         } else {
-            if s.letters.len() > 1 && !plus && !legal_stack(&s.letters) {
+            let joined =
+                s.letters.len() > 1 && (style == Style::PlusStacks || !legal_stack(&s.letters));
+            if joined && !plus {
                 out.push_str(&s.letters.join("+"));
             } else {
                 out.push_str(&s.text(plus));
             }
-            if !s.starts_with_vowel()
-                && (i == root || (s.letters.len() > 1 && !legal_stack(&s.letters)))
-            {
+            // An inherent a for: the root; a stack of two or more letters, which
+            // is never a prefix or suffix (shAkya, bud+dha); a letter before the
+            // root that can't be its prefix (ban+de); and the a-chung of the
+            // particles 'am and 'ang (then m or ng last; dpa's keeps its plain
+            // a-chung).
+            let particle = i > root
+                && i + 2 == stacks.len()
+                && is_a_chung(s)
+                && matches!(stacks[i + 1].letters[..], ["m"] | ["ng"]);
+            let syllable_of_its_own =
+                s.letters.len() > 1 || (i < root && !is_prefix(stacks, i, root));
+            if !s.starts_with_vowel() && (i == root || particle || syllable_of_its_own) {
                 out.push('a');
             }
         }
@@ -458,7 +553,13 @@ pub fn unicode_to_ewts(input: &str) -> Reverse {
             let (root, guessed) = pick_root(&stacks);
             let expected: String = chars[first..j].iter().map(|c| c.c).collect();
             let mut chosen = String::new();
-            for style in [Style::Implicit, Style::Dotted, Style::Explicit] {
+            for style in [
+                Style::Implicit,
+                Style::PlusStacks,
+                Style::PrefixDot,
+                Style::Dotted,
+                Style::Explicit,
+            ] {
                 chosen = spell_syllable(&stacks, root, style);
                 if convert(&chosen, Options::default()).text == expected {
                     break;

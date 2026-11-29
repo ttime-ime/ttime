@@ -196,6 +196,79 @@ fn canonically_equivalent_input_gives_canonical_fidelity() {
 }
 
 #[test]
+fn syllables_are_spelled_as_dictionaries_write_them() {
+    // Each of these also converts back to itself; before, many came out in a
+    // spelling that round-trips but no dictionary uses (gans, b'i, g.ya.ng).
+    for (unicode, ewts) in [
+        // n+s and d+s are not suffix pairs, so the first letter is a prefix.
+        ("གནས", "gnas"),
+        ("འདས", "'das"),
+        ("དབད", "dbad"),
+        ("བསད", "bsad"),
+        // A real suffix pair keeps the first letter as the root.
+        ("དགས", "dags"),
+        ("མངས", "mangs"),
+        // A vowel on an a-chung after the root is a particle.
+        ("བའི", "ba'i"),
+        ("པའོ", "pa'o"),
+        ("དགའི", "dga'i"),
+        ("བྱའོ", "bya'o"),
+        ("བརྒྱའི", "brgya'i"),
+        ("འདྲའི", "'dra'i"),
+        ("པའིའོ", "pa'i'o"),
+        ("ཨའི", "a'i"),
+        // The particles 'am and 'ang; the ergative 's stays as it is.
+        ("བའམ", "ba'am"),
+        ("ལའང", "la'ang"),
+        ("འདིའམ", "'di'am"),
+        ("དཔའས", "dpa's"),
+        // A dot only after the prefix.
+        ("གཡང", "g.yang"),
+        ("གཡེངས", "g.yengs"),
+        ("གཡོའི", "g.yo'i"),
+        ("བཅོམ་ལྡན་འདས", "bcom ldan 'das"),
+    ] {
+        let r = unicode_to_ewts(unicode);
+        assert_eq!(r.text, ewts, "{unicode}");
+        assert_eq!(r.fidelity, Fidelity::Exact, "{unicode}");
+    }
+}
+
+#[test]
+fn sanskrit_is_spelled_syllable_by_syllable() {
+    for (unicode, ewts) in [
+        // A subjoined aspirate is one letter.
+        ("བུདྡྷ", "bud+dha"),
+        ("གརྦྷེ", "gar+bhe"),
+        ("སྟམྦྷ", "stam+bha"),
+        // A stack after the root is a syllable with its own a.
+        ("ཤཱཀྱ", "shAkya"),
+        ("ཤཱཀྱའི", "shAkya'i"),
+        ("སམྱཀྶཾ", "samyak+saM"),
+        // A letter before a Sanskrit stack is not a Tibetan prefix.
+        ("བནྡེ", "ban+de"),
+        ("སཔྟི", "sap+ti"),
+        ("པཎྜི", "paN+Di"),
+        ("པྲཛྙཱ", "pradz+nyA"),
+        ("ཧསྟ", "hasta"),
+        ("ཀརྨ", "karma"),
+        ("དྷརྨཱ", "dharmA"),
+        ("སཏྭ", "satwa"),
+        ("ཙཀྲ", "tsakra"),
+        // Unchanged: these were already right.
+        ("པདྨ", "pad+ma"),
+        ("རཏྣ", "rat+na"),
+        ("ཀྵ", "k+Sha"),
+        ("ཙནྡྲ", "tsan+d+ra"),
+        ("ཀྲྀཥྞ", "kr-iSh+Na"),
+    ] {
+        let r = unicode_to_ewts(unicode);
+        assert_eq!(r.text, ewts, "{unicode}");
+        assert_eq!(r.fidelity, Fidelity::Exact, "{unicode}");
+    }
+}
+
+#[test]
 fn guessed_roots_are_reported() {
     // No vowel sign says which of d and g is the root.
     let r = unicode_to_ewts("དག");
@@ -209,7 +282,8 @@ fn guessed_roots_are_reported() {
     assert_eq!(r.fidelity, Fidelity::Exact);
 
     // With a vowel sign or a standard stack there is nothing to guess.
-    for unicode in ["བོད", "སྐད", "བརྒྱད", "གསུམ"] {
+    for unicode in ["བོད", "སྐད", "བརྒྱད", "གསུམ", "བའི", "པའོ"]
+    {
         assert!(
             unicode_to_ewts(unicode)
                 .diagnostics
