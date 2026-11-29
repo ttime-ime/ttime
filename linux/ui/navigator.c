@@ -382,6 +382,10 @@ void navigator_add_page(NavTab tab, GtkWidget *page, NavKeyFn keyfn, NavHiddenFn
     gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(scroll), FALSE);
     gtk_widget_add_css_class(scroll, "ttime-page");
     gtk_widget_add_css_class(page, "ttime-sheet");
+    /* The page is as wide as the window (inside the margins), so pictures and
+     * letter rows can follow that width when the corner grip moves. */
+    gtk_widget_set_hexpand(page, TRUE);
+    gtk_widget_set_halign(page, GTK_ALIGN_FILL);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), page);
     gtk_stack_add_named(GTK_STACK(g.stack), scroll, kTitles[tab]);
     g.pages[tab] = scroll;

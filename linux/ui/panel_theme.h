@@ -32,4 +32,13 @@ GtkWidget *panel_theme_banner(const char *filename, int max_width, int max_heigh
  * Use this when the banner should match the width of a table or column. */
 GtkWidget *panel_theme_banner_width(const char *filename, int width, gboolean round_corners);
 
+/* A banner that fills the width it is given and keeps the picture's shape.
+ * Drag the window wider and it grows; narrower and it shrinks. Never stretches. */
+GtkWidget *panel_theme_banner_flex(const char *filename, gboolean round_corners);
+
+/* How wide the page can actually draw. The page sits inside a scrolling area,
+ * so this is that area's width: a narrower window wraps the tiles instead of
+ * growing a sideways scrollbar. Falls back to the page's own width. */
+int panel_theme_content_width(GtkWidget *page);
+
 #endif

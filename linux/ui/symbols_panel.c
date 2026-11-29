@@ -9,9 +9,6 @@
 #include <gtk/gtk.h>
 #include <json-glib/json-glib.h>
 
-/* Bubblegum is a 7-wide confectionery grid; brutalist fills eight columns. */
-static int column_count(void) { return panel_theme_brutal() ? 8 : 7; }
-
 static void cell_size(int *width, int *height) {
     if (panel_theme_brutal()) {
         *width = 52;
@@ -20,6 +17,19 @@ static void cell_size(int *width, int *height) {
         *width = 56;
         *height = 50;
     }
+}
+
+/* Tiles keep one size. A wider window means more of them on a line. */
+static int cell_gap(void) { return panel_theme_brutal() ? 4 : 8; }
+
+static int columns_for_width(int width) {
+    int cell_w = 0, cell_h = 0;
+    cell_size(&cell_w, &cell_h);
+    const int gap = cell_gap();
+    if (width < cell_w || cell_w < 1) return 1;
+    int cols = (width + gap) / (cell_w + gap);
+    if (cols < 1) cols = 1;
+    return cols;
 }
 
 typedef struct {
@@ -39,12 +49,15 @@ static struct {
     SymEntry *entries;
     int n_entries;
     int selected;
+    int cols; /* how many tiles fit on the current line */
     IBusEngine *engine; /* strong ref while open */
     int caret_x;
     int caret_y;
     char *queued_insert;       /* handed to the engine on next focus_in */
     IBusEngine *queued_engine; /* the field the queued text belongs to */
 } g;
+
+static int column_count(void) { return g.cols > 0 ? g.cols : columns_for_width(480); }
 
 static void free_entries(void) {
     for (int i = 0; i < g.n_entries; i++) {
@@ -212,15 +225,6 @@ static void rebuild_grid(void) {
     }
 }
 
-/* Same width as the symbol grid, so the art spans the table like macOS. */
-static int table_width(void) {
-    int cell_w = 0, cell_h = 0;
-    cell_size(&cell_w, &cell_h);
-    const int cols = column_count();
-    const int gap = panel_theme_brutal() ? 4 : 8;
-    return cols * cell_w + (cols - 1) * gap;
-}
-
 static void place_banner(void) {
     if (!g.page) return;
     if (g.banner) {
@@ -228,9 +232,8 @@ static void place_banner(void) {
         g.banner = NULL;
     }
     const gboolean brutal = panel_theme_brutal();
-    /* Full table width, left-aligned, never cropped (height follows aspect). */
-    g.banner = panel_theme_banner_width(brutal ? "symbols-brutal.png" : "symbols-art.png",
-                                        table_width(), !brutal);
+    /* Full width of the page. Height follows the picture, so it is not stretched. */
+    g.banner = panel_theme_banner_flex(brutal ? "symbols-brutal.png" : "symbols-art.png", !brutal);
     if (!g.banner) return;
     /* Sit under the category title, above the grid. */
     if (g.title)
@@ -239,12 +242,32 @@ static void place_banner(void) {
         gtk_box_prepend(GTK_BOX(g.page), g.banner);
 }
 
+static void reflow_symbols(void) {
+    const int width = panel_theme_content_width(g.page);
+    const int cols = width > 2 ? columns_for_width(width) : columns_for_width(480);
+    if (cols == g.cols && g.grid && gtk_widget_get_first_child(g.grid)) return;
+    g.cols = cols;
+    rebuild_grid();
+}
+
+/* GTK does not tell us when a widget's width changes, so look once per frame
+ * while the palette is on screen. Counting columns is cheap; the grid is only
+ * rebuilt when the number of columns actually changes. */
+static gboolean watch_page_width(GtkWidget *widget, GdkFrameClock *clock, gpointer user_data) {
+    (void)widget;
+    (void)clock;
+    (void)user_data;
+    if (panel_theme_content_width(g.page) > 2) reflow_symbols();
+    return G_SOURCE_CONTINUE;
+}
+
 void symbols_panel_restyle(void) {
     if (!g.inited) return;
     place_banner();
     gtk_grid_set_row_spacing(GTK_GRID(g.grid), panel_theme_brutal() ? 2 : 6);
-    gtk_grid_set_column_spacing(GTK_GRID(g.grid), panel_theme_brutal() ? 4 : 8);
-    rebuild_grid();
+    gtk_grid_set_column_spacing(GTK_GRID(g.grid), cell_gap());
+    g.cols = 0;
+    reflow_symbols();
 }
 
 static void page_hidden(void) { clear_engine_ref(); }
@@ -266,11 +289,16 @@ void symbols_panel_ensure(void) {
     gtk_box_append(GTK_BOX(g.page), g.title);
 
     g.grid = gtk_grid_new();
+    gtk_widget_set_halign(g.grid, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(g.page), g.grid);
+    gtk_widget_set_hexpand(g.page, TRUE);
+    gtk_widget_set_halign(g.page, GTK_ALIGN_FILL);
+    gtk_widget_add_tick_callback(g.page, watch_page_width, NULL, NULL);
 
     g.hint = gtk_label_new(SYMBOLS_HINT);
     gtk_widget_add_css_class(g.hint, "ttime-hint");
     gtk_widget_set_halign(g.hint, GTK_ALIGN_START);
+    gtk_widget_set_hexpand(g.hint, TRUE);
     gtk_label_set_wrap(GTK_LABEL(g.hint), TRUE);
     gtk_box_append(GTK_BOX(g.page), g.hint);
 

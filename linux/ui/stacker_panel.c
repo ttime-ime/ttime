@@ -37,12 +37,17 @@ static struct {
     int n_vowels;
     AlphaKey *marks;
     int n_marks;
+    int letter_cols; /* consonants, vowels and marks: how many fit on a line */
+    int preview_px;
     IBusEngine *engine;
     char *queued_insert;
     IBusEngine *queued_engine; /* the field the queued text belongs to */
     char *built_text;          /* last result.text when kind==built */
     char *typed;
 } g;
+
+static int letter_cell(int *height);
+static int letters_for_width(int width);
 
 static void clear_engine_ref(void) {
     if (g.engine) {
@@ -177,9 +182,9 @@ static void reload_ui(void) {
 
     /* Rebuild consonant grid with enabled state */
     clear_box_children(g.cons_grid);
-    const int cols = 10;
-    const int cell_w = panel_theme_brutal() ? 40 : 42;
-    const int cell_h = panel_theme_brutal() ? 36 : 38;
+    const int cols = g.letter_cols > 0 ? g.letter_cols : letters_for_width(480);
+    int cell_h = 0;
+    const int cell_w = letter_cell(&cell_h);
     for (int i = 0; i < g.n_consonants; i++) {
         const AlphaKey *ak = &g.consonants[i];
         GtkWidget *btn = gtk_button_new_with_label(ak->example);
@@ -208,7 +213,7 @@ static void reload_ui(void) {
         gtk_widget_set_focus_on_click(btn, FALSE);
         gtk_widget_set_sensitive(btn, layers > 0 && !typing);
         g_signal_connect(btn, "clicked", G_CALLBACK(on_vowel_clicked), GINT_TO_POINTER(i));
-        gtk_box_append(GTK_BOX(g.vowel_box), btn);
+        gtk_grid_attach(GTK_GRID(g.vowel_box), btn, i % cols, i / cols, 1, 1);
     }
 
     clear_box_children(g.mark_box);
@@ -222,7 +227,7 @@ static void reload_ui(void) {
         gtk_widget_set_focus_on_click(btn, FALSE);
         gtk_widget_set_sensitive(btn, layers > 0 && !typing);
         g_signal_connect(btn, "clicked", G_CALLBACK(on_mark_clicked), GINT_TO_POINTER(i));
-        gtk_box_append(GTK_BOX(g.mark_box), btn);
+        gtk_grid_attach(GTK_GRID(g.mark_box), btn, i % cols, i / cols, 1, 1);
     }
 
     g_object_unref(parser);
@@ -299,6 +304,38 @@ static gboolean nav_key(guint keyval, GdkModifierType state) {
 
 static void page_hidden(void) { clear_engine_ref(); }
 
+static int letter_cell(int *height) {
+    const int width = panel_theme_brutal() ? 40 : 42;
+    if (height) *height = panel_theme_brutal() ? 36 : 38;
+    return width;
+}
+
+static int letter_gap(void) { return panel_theme_brutal() ? 2 : 4; }
+
+/* Same idea as Symbols: the tile stays one size, the line breaks move. */
+static int letters_for_width(int width) {
+    const int cell = letter_cell(NULL);
+    const int gap = letter_gap();
+    if (width < cell || cell < 1) return 1;
+    int cols = (width + gap) / (cell + gap);
+    if (cols < 1) cols = 1;
+    return cols;
+}
+
+static void scale_preview(int column_width) {
+    if (!g.preview || column_width < 2) return;
+    int px = column_width / 6;
+    if (px < 22) px = 22;
+    if (px > 64) px = 64;
+    if (px == g.preview_px) return;
+    g.preview_px = px;
+    PangoAttrList *attrs = pango_attr_list_new();
+    pango_attr_list_insert(attrs, pango_attr_size_new(px * PANGO_SCALE));
+    pango_attr_list_insert(attrs, pango_attr_family_new("Noto Serif Tibetan"));
+    gtk_label_set_attributes(GTK_LABEL(g.preview), attrs);
+    pango_attr_list_unref(attrs);
+}
+
 static void place_banner(void) {
     if (!g.top_row) return;
     if (g.banner) {
@@ -306,11 +343,8 @@ static void place_banner(void) {
         g.banner = NULL;
     }
     const gboolean brutal = panel_theme_brutal();
-    /* macOS 50:50 composition: art left of the stack result (not above it). */
-    const int art_w = brutal ? 232 : 247;
-    const int art_h = brutal ? 174 : 224;
-    g.banner = panel_theme_banner(brutal ? "stacker-art-brutal.png" : "stacker-art.png", art_w,
-                                  art_h, !brutal);
+    /* Shares the row with the result, half and half. Height follows the picture. */
+    g.banner = panel_theme_banner_flex(brutal ? "stacker-art-brutal.png" : "stacker-art.png", !brutal);
     if (!g.banner) return;
     gtk_widget_set_valign(g.banner, GTK_ALIGN_START);
     gtk_box_prepend(GTK_BOX(g.top_row), g.banner);
@@ -332,16 +366,39 @@ static void retitle_sections(void) {
     if (g.mark_label) gtk_label_set_text(GTK_LABEL(g.mark_label), brutal ? "MARKS" : "Marks");
 }
 
+static void reflow_stacker(void) {
+    const int width = panel_theme_content_width(g.page);
+    const int cols = width > 2 ? letters_for_width(width) : letters_for_width(480);
+    const int half = width > 2 ? (width - 12) / 2 : 220;
+    scale_preview(half);
+    if (cols == g.letter_cols) return;
+    g.letter_cols = cols;
+    reload_ui();
+}
+
+/* See symbols_panel.c: width changes are not announced, so check each frame. */
+static gboolean watch_page_width(GtkWidget *widget, GdkFrameClock *clock, gpointer user_data) {
+    (void)widget;
+    (void)clock;
+    (void)user_data;
+    if (panel_theme_content_width(g.page) > 2) reflow_stacker();
+    return G_SOURCE_CONTINUE;
+}
+
 void stacker_panel_restyle(void) {
     if (!g.inited) return;
     place_banner();
     retitle_sections();
-    const int gap = panel_theme_brutal() ? 2 : 4;
+    const int gap = letter_gap();
     gtk_grid_set_row_spacing(GTK_GRID(g.cons_grid), gap);
     gtk_grid_set_column_spacing(GTK_GRID(g.cons_grid), gap);
-    gtk_box_set_spacing(GTK_BOX(g.vowel_box), gap);
-    gtk_box_set_spacing(GTK_BOX(g.mark_box), gap);
-    reload_ui();
+    gtk_grid_set_row_spacing(GTK_GRID(g.vowel_box), gap);
+    gtk_grid_set_column_spacing(GTK_GRID(g.vowel_box), gap);
+    gtk_grid_set_row_spacing(GTK_GRID(g.mark_box), gap);
+    gtk_grid_set_column_spacing(GTK_GRID(g.mark_box), gap);
+    g.letter_cols = 0;
+    g.preview_px = 0;
+    reflow_stacker();
 }
 
 void stacker_panel_ensure(void) {
@@ -354,21 +411,27 @@ void stacker_panel_ensure(void) {
     gtk_widget_add_css_class(outer, "ttime-sheet");
     g.page = outer;
 
-    /* Top: illustration | stack result (macOS compact / compose layout). */
+    /* Top: illustration and result share the width, half and half, and grow together. */
     g.top_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_box_set_homogeneous(GTK_BOX(g.top_row), TRUE);
+    gtk_widget_set_hexpand(g.top_row, TRUE);
     gtk_widget_set_halign(g.top_row, GTK_ALIGN_FILL);
     gtk_box_append(GTK_BOX(outer), g.top_row);
 
     g.compose = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_set_hexpand(g.compose, TRUE);
     gtk_widget_set_halign(g.compose, GTK_ALIGN_FILL);
-    gtk_widget_set_valign(g.compose, GTK_ALIGN_START);
+    gtk_widget_set_valign(g.compose, GTK_ALIGN_FILL);
     gtk_box_append(GTK_BOX(g.top_row), g.compose);
 
     g.preview = gtk_label_new("—");
     gtk_widget_add_css_class(g.preview, "ttime-preview");
     gtk_widget_set_halign(g.preview, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(g.preview, GTK_ALIGN_CENTER);
     gtk_widget_set_hexpand(g.preview, TRUE);
+    gtk_widget_set_vexpand(g.preview, TRUE);
+    gtk_label_set_wrap(GTK_LABEL(g.preview), TRUE);
+    gtk_label_set_wrap_mode(GTK_LABEL(g.preview), PANGO_WRAP_WORD_CHAR);
     gtk_box_append(GTK_BOX(g.compose), g.preview);
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -396,17 +459,23 @@ void stacker_panel_ensure(void) {
     g.cons_label = section_label("Consonants");
     gtk_box_append(GTK_BOX(outer), g.cons_label);
     g.cons_grid = gtk_grid_new();
+    gtk_widget_set_halign(g.cons_grid, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(outer), g.cons_grid);
 
     g.vowel_label = section_label("Vowels");
     gtk_box_append(GTK_BOX(outer), g.vowel_label);
-    g.vowel_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    g.vowel_box = gtk_grid_new();
+    gtk_widget_set_halign(g.vowel_box, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(outer), g.vowel_box);
 
     g.mark_label = section_label("Marks");
     gtk_box_append(GTK_BOX(outer), g.mark_label);
-    g.mark_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    g.mark_box = gtk_grid_new();
+    gtk_widget_set_halign(g.mark_box, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(outer), g.mark_box);
+    gtk_widget_set_hexpand(outer, TRUE);
+    gtk_widget_set_halign(outer, GTK_ALIGN_FILL);
+    gtk_widget_add_tick_callback(outer, watch_page_width, NULL, NULL);
 
     /* Fill the letters now: the window takes its width from its widest tab. */
     stacker_panel_restyle();

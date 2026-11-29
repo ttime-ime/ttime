@@ -184,6 +184,145 @@ GtkWidget *panel_theme_banner(const char *filename, int max_width, int max_heigh
     return picture;
 }
 
+/* Draws one picture at the width the layout gives it. Height is width × the
+ * picture's own proportions, so a resize never squishes it. */
+typedef struct {
+    GtkWidget parent;
+    GdkTexture *texture;
+    double aspect; /* height / width */
+    int known_width;
+} TTimeBanner;
+
+typedef struct {
+    GtkWidgetClass parent_class;
+} TTimeBannerClass;
+
+G_DEFINE_TYPE(TTimeBanner, ttime_banner, GTK_TYPE_WIDGET)
+
+static void ttime_banner_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    TTimeBanner *self = (TTimeBanner *)widget;
+    if (!self->texture) return;
+    const int width = gtk_widget_get_width(widget);
+    const int height = gtk_widget_get_height(widget);
+    if (width < 1 || height < 1) return;
+    graphene_rect_t bounds;
+    graphene_rect_init(&bounds, 0, 0, width, height);
+    gtk_snapshot_append_texture(snapshot, self->texture, &bounds);
+}
+
+static void ttime_banner_measure(GtkWidget *widget, GtkOrientation orientation, int for_size,
+                                 int *minimum, int *natural, int *minimum_baseline,
+                                 int *natural_baseline) {
+    TTimeBanner *self = (TTimeBanner *)widget;
+    if (minimum_baseline) *minimum_baseline = -1;
+    if (natural_baseline) *natural_baseline = -1;
+    /* Width comes from the parent (the page, or half of it). Do not ask for
+     * the PNG's pixel width, or the window could not shrink. */
+    if (orientation == GTK_ORIENTATION_HORIZONTAL) {
+        *minimum = 1;
+        *natural = 1;
+        return;
+    }
+    /* GTK's box asks for a height before it knows the width. Once we have been
+     * given a width, use that so the picture keeps its shape. */
+    int width = for_size > 0 ? for_size : self->known_width;
+    int height = 120;
+    if (width > 0 && self->aspect > 0) height = (int)(width * self->aspect + 0.5);
+    if (height < 1) height = 1;
+    *minimum = height;
+    *natural = height;
+}
+
+static void ttime_banner_dispose(GObject *object) {
+    TTimeBanner *self = (TTimeBanner *)object;
+    g_clear_object(&self->texture);
+    G_OBJECT_CLASS(ttime_banner_parent_class)->dispose(object);
+}
+
+static GtkSizeRequestMode ttime_banner_request_mode(GtkWidget *widget) {
+    (void)widget;
+    /* Height depends on the width the page actually gives us. */
+    return GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH;
+}
+
+static void ttime_banner_size_allocate(GtkWidget *widget, int width, int height, int baseline) {
+    TTimeBanner *self = (TTimeBanner *)widget;
+    GTK_WIDGET_CLASS(ttime_banner_parent_class)->size_allocate(widget, width, height, baseline);
+    /* Some parents only measure us with for_size = -1. Remember the width we
+     * were given and ask to be measured again so the height can follow it. */
+    if (width > 1 && width != self->known_width) {
+        self->known_width = width;
+        gtk_widget_queue_resize(widget);
+    }
+}
+
+static void ttime_banner_class_init(TTimeBannerClass *klass) {
+    GtkWidgetClass *widget = GTK_WIDGET_CLASS(klass);
+    widget->snapshot = ttime_banner_snapshot;
+    widget->measure = ttime_banner_measure;
+    widget->get_request_mode = ttime_banner_request_mode;
+    widget->size_allocate = ttime_banner_size_allocate;
+    G_OBJECT_CLASS(klass)->dispose = ttime_banner_dispose;
+}
+
+static void ttime_banner_init(TTimeBanner *self) {
+    self->aspect = 0.5;
+    gtk_widget_set_hexpand(GTK_WIDGET(self), TRUE);
+    gtk_widget_set_halign(GTK_WIDGET(self), GTK_ALIGN_FILL);
+    gtk_widget_set_valign(GTK_WIDGET(self), GTK_ALIGN_START);
+    gtk_widget_set_overflow(GTK_WIDGET(self), GTK_OVERFLOW_HIDDEN);
+}
+
+GtkWidget *panel_theme_banner_flex(const char *filename, gboolean round_corners) {
+    char *path = find_asset(filename);
+    GdkPixbuf *src = path ? gdk_pixbuf_new_from_file(path, NULL) : NULL;
+    g_free(path);
+    if (!src) return NULL;
+    const int src_w = gdk_pixbuf_get_width(src);
+    const int src_h = gdk_pixbuf_get_height(src);
+    if (src_w < 1 || src_h < 1) {
+        g_object_unref(src);
+        return NULL;
+    }
+    /* One sharp copy, at the widest the window is allowed to be. GTK scales
+     * it down from there as the window shrinks. */
+    const int max_w = 900;
+    GdkPixbuf *used = src;
+    if (src_w > max_w) {
+        const int scaled_h = (int)((double)src_h * ((double)max_w / (double)src_w) + 0.5);
+        used = gdk_pixbuf_scale_simple(src, max_w, scaled_h > 0 ? scaled_h : 1, GDK_INTERP_BILINEAR);
+        g_object_unref(src);
+        if (!used) return NULL;
+    }
+    GtkWidget *picture = picture_from_pixbuf(used);
+    g_object_unref(used);
+    if (!picture) return NULL;
+    GdkPaintable *paintable = gtk_picture_get_paintable(GTK_PICTURE(picture));
+    TTimeBanner *banner = g_object_new(ttime_banner_get_type(), NULL);
+    if (GDK_IS_TEXTURE(paintable)) banner->texture = g_object_ref(GDK_TEXTURE(paintable));
+    banner->aspect = (double)src_h / (double)src_w;
+    gtk_widget_add_css_class(GTK_WIDGET(banner), "ttime-banner");
+    if (round_corners) gtk_widget_add_css_class(GTK_WIDGET(banner), "ttime-banner-round");
+    g_object_ref_sink(picture);
+    g_object_unref(picture);
+    if (!banner->texture) {
+        g_object_ref_sink(banner);
+        g_object_unref(banner);
+        return NULL;
+    }
+    return GTK_WIDGET(banner);
+}
+
+int panel_theme_content_width(GtkWidget *page) {
+    if (!page) return 0;
+    GtkWidget *parent = gtk_widget_get_parent(page);
+    if (parent && GTK_IS_VIEWPORT(parent)) {
+        const int viewport = gtk_widget_get_width(parent);
+        if (viewport > 2) return viewport;
+    }
+    return gtk_widget_get_width(page);
+}
+
 GtkWidget *panel_theme_banner_width(const char *filename, int width, gboolean round_corners) {
     if (width < 2) return NULL;
     char *path = find_asset(filename);
