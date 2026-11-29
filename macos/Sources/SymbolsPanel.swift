@@ -59,6 +59,13 @@ private final class BannerView: NSView {
         needsDisplay = true
     }
 
+    /// As wide as `width`, unless the picture (which keeps its shape) would then be
+    /// taller than `maxHeight`: a wide window must not give the picture the table's room.
+    func setWidth(_ width: CGFloat, maxHeight: CGFloat) {
+        guard fixedHeight == nil, aspect > 0 else { return setWidth(width) }
+        setWidth(min(width, (maxHeight / aspect).rounded(.down)))
+    }
+
     var height: CGFloat { sizeConstraints.1.constant }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -160,13 +167,18 @@ final class SymbolsPanel: NSObject, NavigatorPage {
 
     func pageView() -> NSView { ensurePage() }
 
-    func pageWillShow(height: CGFloat) {
-        adaptHeight(height)
-        refresh()
-    }
+    func pageWillShow(size: NSSize) { fit(size) }
 
-    func pageDidResize(height: CGFloat) {
-        adaptHeight(height)
+    func pageDidResize(size: NSSize) { fit(size) }
+
+    /// Lays the table out for the window: as many columns as its width holds, the banner
+    /// across that width, and the rest of the height for the table (which scrolls).
+    private func fit(_ size: NSSize) {
+        _ = ensurePage()
+        loadSize()
+        applyLayout()
+        banner.setWidth(PanelTabs.innerWidth, maxHeight: size.height * 0.4)
+        adaptHeight(size.height)
         refresh()
     }
 
@@ -334,12 +346,8 @@ final class SymbolsPanel: NSObject, NavigatorPage {
 
     /// The table is as many columns as fit the navigator's width.
     private func loadSize() {
-        // Bubblegum keeps a fixed 7-column confectionery box; Brutalist fills the width.
-        if Theme.current.bubblegum {
-            columns = 7
-        } else {
-            columns = max(5, Int((PanelTabs.innerWidth + Self.gapX) / Self.step))
-        }
+        // As many columns as the width holds (seven at the default width in Bubblegum).
+        columns = max(3, Int((PanelTabs.innerWidth + Self.gapX) / Self.step))
         tableHeight = compactTableHeight
     }
     private let compactTableHeight: CGFloat = 330

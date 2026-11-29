@@ -27,7 +27,13 @@ bool SystemDark();
 
 int ScalePx(int logical, int dpi);
 int HeaderHeight(int dpi);
-int NavigatorWidth(int dpi);
+int NavigatorWidth(int dpi);  // the default width
+// The navigator's width as the user last left it (its edges resize it), else the default;
+// never under MinNavigatorWidth. The tabs lay out to it.
+int LoadNavigatorWidth(int dpi);
+void SaveNavigatorWidth(int widthPx);
+int MinNavigatorWidth(int dpi);
+int MaxNavigatorWidth(int dpi);
 int DefaultHeight(PanelTab tab, int dpi);
 int MinHeight(PanelTab tab, int dpi);
 int LoadHeight(PanelTab tab, int dpi);

@@ -528,6 +528,8 @@ final class StackerPanel: NSObject, NavigatorPage {
     private let lettersColumn = NSStackView()
     private let lettersScroll = NSScrollView()
     private var lettersScrollHeight: NSLayoutConstraint?
+    private var lettersScrollWidth: NSLayoutConstraint?
+    private var layersScrollWidth: NSLayoutConstraint?
     private var brutalButtonsWidth: NSLayoutConstraint?
     private var previewHeight: NSLayoutConstraint?
     private var typeRowHeight: NSLayoutConstraint?
@@ -551,14 +553,41 @@ final class StackerPanel: NSObject, NavigatorPage {
 
     func pageView() -> NSView { ensurePage() }
 
-    func pageWillShow(height: CGFloat) {
+    func pageWillShow(size: NSSize) {
         model.precomposed = Prefs.precomposed
-        adaptLettersHeight(panelHeight: height)
+        _ = ensurePage()
+        if laidOutWidth != PanelTabs.width { relayoutForWidth() }
+        adaptLettersHeight(panelHeight: size.height)
         refresh()
         scrollAlphabetToStart()
     }
 
-    func pageDidResize(height: CGFloat) { adaptLettersHeight(panelHeight: height) }
+    /// Lays out again for a new width before the window takes it: the composition's
+    /// widths are constants, and left at the old width they would hold the window wide.
+    func pageDidResize(size: NSSize) {
+        if laidOutWidth != PanelTabs.width { relayoutForWidth() }
+        adaptLettersHeight(panelHeight: size.height)
+    }
+
+    func pageDidFinishResize(size: NSSize) {
+        guard laidOutWidth != PanelTabs.width else { return }
+        relayoutForWidth()
+        adaptLettersHeight(panelHeight: size.height)
+        refresh()
+    }
+
+    /// The width the page was last laid out for.
+    private var laidOutWidth: CGFloat = 0
+
+    /// Lays the page out for the window's width: the picture and the composition share
+    /// it half and half; the letter rows keep their shape (they are phonetic) and the
+    /// window is never narrower than the widest.
+    private func relayoutForWidth() {
+        laidOutWidth = PanelTabs.width
+        applyLayout()
+        syncLettersDocument()
+        container.layoutSubtreeIfNeeded()
+    }
 
     var pageMinimumHeight: CGFloat { minimumHeight }
 
@@ -854,6 +883,7 @@ final class StackerPanel: NSObject, NavigatorPage {
             trailing, bottom,
         ])
         applyLayout()
+        laidOutWidth = PanelTabs.width
         container.layoutSubtreeIfNeeded()
         refresh()
         return container
@@ -1056,9 +1086,10 @@ final class StackerPanel: NSObject, NavigatorPage {
         typedRowWidth.constant = contentWidth
 
         if brutalCompose {
-            // 50:50 composition filling the content rectangle (Bubblegum 247|12|247; Brutalist 232|12|232).
-            let col = t.composeColumnWidth
-            let artH = t.stackerArtHeight
+            // 50:50 composition filling the content width (at the default width, Bubblegum
+            // 247|12|247 and Brutalist 232|12|232); the picture keeps its proportions.
+            let col = PanelTabs.composeColumnWidth
+            let artH = (t.stackerArtHeight * col / t.composeColumnWidth).rounded()
             // Explicit non-overlapping regions (siblings in cardStack — never nested):
             //   [chips?] + gap + [preview] + gap + [transliteration] + gap + [actions] = artH
             let regionGap: CGFloat = t.bubblegum ? 10 : 4
@@ -1106,7 +1137,11 @@ final class StackerPanel: NSObject, NavigatorPage {
             previewHeight?.isActive = true
             layersRow.orientation = .horizontal
             layersRow.spacing = 4
-            layersScroll.widthAnchor.constraint(equalToConstant: col).isActive = true
+            if layersScrollWidth == nil {
+                layersScrollWidth = layersScroll.widthAnchor.constraint(equalToConstant: col)
+                layersScrollWidth?.isActive = true
+            }
+            layersScrollWidth?.constant = col
             buttonsRow.orientation = .horizontal
             buttonsRow.distribution = .fillEqually
             buttonsRow.spacing = t.bubblegum ? 6 : 5
@@ -1219,10 +1254,12 @@ final class StackerPanel: NSObject, NavigatorPage {
                     lettersScrollHeight = h
                     h.isActive = true
                 }
-                // Width is pinned once; avoid stacking duplicate constraints on re-layout.
-                if lettersScroll.constraints.first(where: { $0.firstAttribute == .width }) == nil {
-                    lettersScroll.widthAnchor.constraint(equalToConstant: PanelTabs.innerWidth).isActive = true
+                // One width constraint, following the window's width.
+                if lettersScrollWidth == nil {
+                    lettersScrollWidth = lettersScroll.widthAnchor.constraint(equalToConstant: PanelTabs.innerWidth)
+                    lettersScrollWidth?.isActive = true
                 }
+                lettersScrollWidth?.constant = PanelTabs.innerWidth
                 var body: [NSView] = [header, topRow, typedRow, hintLabel, presetsCompact]
                 if let rule = gridRule { body.append(rule) }
                 body.append(lettersScroll)
@@ -1458,7 +1495,7 @@ final class StackerPanel: NSObject, NavigatorPage {
         layersScroll.isHidden = compose && model.layers.isEmpty
         if compose {
             layersRow.frame = NSRect(
-                x: 0, y: 0, width: max(layersRow.fittingSize.width, Theme.current.composeColumnWidth), height: 22)
+                x: 0, y: 0, width: max(layersRow.fittingSize.width, PanelTabs.composeColumnWidth), height: 22)
             layersScroll.documentView = layersRow
         }
         typedRowHidden = model.typed.isEmpty

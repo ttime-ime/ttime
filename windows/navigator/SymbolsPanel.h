@@ -55,6 +55,8 @@ private:
     std::wstring hint_;
     std::wstring categoryLabel_;
     int dpi_ = USER_DEFAULT_SCREEN_DPI;
+    // How far the table is scrolled (0 shows the first row). The rest stays put.
+    int scroll_ = 0;
     ttime_panel::DragState drag_{};
     InsertFn onInsert_ = nullptr;
     void *onInsertUser_ = nullptr;
@@ -68,5 +70,8 @@ private:
     void InsertSelected();
     void RequestClose();
     int HitTest(int x, int y) const;
+    int Columns() const;
+    void ScrollBy(int dy);
+    void RevealSelected();
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 };

@@ -23,7 +23,6 @@ std::wstring Utf8ToWide(const char *s) {
 }
 
 constexpr wchar_t kClass[] = L"TTimeStackerPage";
-constexpr int kCols = 9;  // 42px cells fit nine across the 550px navigator (marks do too)
 constexpr int kPreviewH = 100;
 constexpr int kArtColW = 220;
 constexpr int kPresetH = 28;
@@ -267,9 +266,11 @@ void StackerPanel::RebuildHits(int clientW) {
     // Letter rows scroll. Everything above this y (tabs, picture, actions, presets) stays put.
     alphabetTop_ = y;
 
+    // Rows hold as many tiles as the window's width does (nine at the default width).
+    const int consCols = FitCols(contentW, pad, cellW, gap, 64);
     for (size_t i = 0; i < consonants_.size(); i++) {
-        const int col = static_cast<int>(i) % kCols;
-        const int row = static_cast<int>(i) / kCols;
+        const int col = static_cast<int>(i) % consCols;
+        const int row = static_cast<int>(i) / consCols;
         Hit h;
         h.kind = HitKind::Consonant;
         h.index = static_cast<int>(i);
@@ -280,10 +281,10 @@ void StackerPanel::RebuildHits(int clientW) {
         hits_.push_back(h);
     }
     const int consRows =
-        consonants_.empty() ? 0 : (static_cast<int>(consonants_.size()) + kCols - 1) / kCols;
+        consonants_.empty() ? 0 : (static_cast<int>(consonants_.size()) + consCols - 1) / consCols;
     y += consRows * (cellH + gapY) + pad;
 
-    const int vowelCols = FitCols(contentW, pad, cellW, gap, 8);
+    const int vowelCols = FitCols(contentW, pad, cellW, gap, 64);
     const int vowelCount = 1 + static_cast<int>(vowels_.size());
     for (int i = 0; i < vowelCount; i++) {
         const int col = i % vowelCols;
@@ -305,7 +306,7 @@ void StackerPanel::RebuildHits(int clientW) {
     const int vowelRows = (vowelCount + vowelCols - 1) / vowelCols;
     y += vowelRows * (cellH + gapY) + gapY;
 
-    const int markCols = FitCols(contentW, pad, cellW, gap, 9);
+    const int markCols = FitCols(contentW, pad, cellW, gap, 64);
     const int markCount = static_cast<int>(marks_.size());
     for (int i = 0; i < markCount; i++) {
         const int col = i % markCols;

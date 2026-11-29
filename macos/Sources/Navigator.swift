@@ -5,12 +5,19 @@ import Cocoa
 protocol NavigatorPage: AnyObject {
     /// The tab's content: its header and body, without a window, background or grip.
     func pageView() -> NSView
-    /// The page is in the window, which is `height` tall; about to be seen.
-    func pageWillShow(height: CGFloat)
-    /// The window is now `height` tall (the grip was dragged).
-    func pageDidResize(height: CGFloat)
+    /// The page is in the window, which is `size`; about to be seen. The width may
+    /// have changed while another tab was on show.
+    func pageWillShow(size: NSSize)
+    /// The window is now `size` (the grip is being dragged).
+    func pageDidResize(size: NSSize)
+    /// The grip was let go at `size` (a page that lays out slowly does it now).
+    func pageDidFinishResize(size: NSSize)
     /// The shortest window at which the page is still usable.
     var pageMinimumHeight: CGFloat { get }
+}
+
+extension NavigatorPage {
+    func pageDidFinishResize(size: NSSize) {}
 }
 
 /// A window that takes the keyboard only for the Dictionary tab (its search field
@@ -111,9 +118,10 @@ final class Navigator: NSObject {
         }
         if !wasVisible { engaged = false }
         install(tab)
-        let h = PanelTabs.height()
-        PanelTabs.setSize(window, NSSize(width: PanelTabs.width, height: h))
-        page(tab).pageWillShow(height: h)
+        let size = NSSize(width: PanelTabs.width, height: PanelTabs.height())
+        PanelTabs.setSize(window, size)
+        PanelTabs.widthChanged()
+        page(tab).pageWillShow(size: size)
         if !wasVisible { PanelTabs.place(window, key: PanelTabs.originKey, topLeft: topLeft) }
         window.orderFrontRegardless()
         window.invalidateShadow()
@@ -210,8 +218,13 @@ final class Navigator: NSObject {
         grip = ResizeGrip()
         grip.constrain = { [weak self] wanted in
             let size = PanelTabs.proposed(wanted)
-            if let self = self { self.page(self.current).pageDidResize(height: size.height) }
+            PanelTabs.widthChanged()
+            if let self = self { self.page(self.current).pageDidResize(size: size) }
             return size
+        }
+        grip.ended = { [weak self] in
+            guard let self = self, let window = self.window else { return }
+            self.page(self.current).pageDidFinishResize(size: window.frame.size)
         }
         frameView.addSubview(grip)
         NSLayoutConstraint.activate([

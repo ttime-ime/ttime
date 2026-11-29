@@ -200,6 +200,7 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `ToolbarX` / `ToolbarY` | pixel origin of the floating toolbar | Yes (written when you drag the bar) |
 | `NavigatorX` / `NavigatorY` | pixel origin of the Symbols/Stacker/Dictionary navigator | Yes (written when you move a panel) |
 | `NavigatorHeight.1` | the navigator's height, the same for every tab | Yes |
+| `NavigatorWidth` | the navigator's width, the same for every tab (drag an edge; Symbols and the Stacker re-flow to it) | Yes |
 | `DebugKeys` | 0/1 key log under `%LOCALAPPDATA%\T-Time\keys.log` (events and timing, never the characters typed) | Yes (next focus) |
 | `UpdateInBackground` | 0/1 (default on) the update task installs new versions | Yes (next run of the task) |
 | `UpdatePrereleases` | 0/1 (default off) include release candidates (a release candidate build always follows them) | Yes |

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The navigator's width follows the window on macOS and Windows too, as on Linux: drag
+  the grip (macOS) or an edge (Windows) and Symbols adds or drops columns, its banner
+  scales (never more than 40% of the height), and the Stacker re-flows. The width is
+  remembered, like the height.
+  - macOS: the Stacker's picture and composition share the width half and half; its
+    letter rows are phonetic (Velar, Palatal, …), so they keep their shape, and the
+    window is never narrower than they are (the default width).
+  - Windows: the Stacker's letters wrap to the width; Symbols scrolls (mouse wheel, and
+    the arrow keys keep the selection in view) instead of cutting off the rows that do
+    not fit; the window has a minimum and maximum size.
+- macOS Dictionary: opening the tab no longer crashes. The page's URL was built from the
+  bundle's relative resource URL, lost its `file://` scheme with the style query, and
+  WKWebView raised an exception.
 - Linux navigator: dragging the corner grip now follows the pointer. The drag was
   measured in the grip's own coordinates, and the grip moves with the corner, so the
   window grew only about half as far as the pointer and stuttered. Symbols, Stacker and

@@ -365,6 +365,22 @@ int NavigatorWidth(int dpi) {
     return ScalePx(550, dpi);
 }
 
+// Three columns of symbols and the Stacker's tiles still fit; its presets wrap.
+int MinNavigatorWidth(int dpi) { return ScalePx(400, dpi); }
+int MaxNavigatorWidth(int dpi) { return ScalePx(1200, dpi); }
+
+int LoadNavigatorWidth(int dpi) {
+    const DWORD remembered = ttime_settings::GetDword(L"NavigatorWidth", 0);
+    int w = remembered > 0 ? static_cast<int>(remembered) : NavigatorWidth(dpi);
+    if (w < MinNavigatorWidth(dpi)) w = MinNavigatorWidth(dpi);
+    if (w > MaxNavigatorWidth(dpi)) w = MaxNavigatorWidth(dpi);
+    return w;
+}
+
+void SaveNavigatorWidth(int widthPx) {
+    if (widthPx > 0) ttime_settings::SetDword(L"NavigatorWidth", static_cast<DWORD>(widthPx));
+}
+
 int DefaultHeight(PanelTab tab, int dpi) {
     switch (tab) {
     case PanelTab::Symbols:

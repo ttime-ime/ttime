@@ -20,7 +20,7 @@ std::wstring Utf8ToWide(const char *s) {
 }
 
 constexpr wchar_t kClass[] = L"TTimeSymbolsPage";
-constexpr int kCols = 7;
+constexpr int kCols = 7;  // at the default width; a wider window holds more
 constexpr UINT kMsgHide = WM_USER + 60;
 
 ttime_panel::ImageBits g_banner;
@@ -60,10 +60,15 @@ struct GridLayout {
     int gapY = 4;
     int cols = kCols;
     int gridTop = 0;
+    int gridBottom = 0;  // the table is drawn, and scrolls, between gridTop and here
+    int gridH = 0;       // the whole table, all rows
     int contentH = 0;
 };
 
-GridLayout ComputeLayout(int dpi, int entryCount) {
+// The table for a window of clientW × clientH: as many columns as the width holds (seven at
+// the default width), the banner across the width but never more than 40% of the height,
+// and the rows that do not fit scroll.
+GridLayout ComputeLayout(int dpi, int entryCount, int clientW, int clientH) {
     GridLayout L;
     L.dpi = dpi;
     const ttime_panel::Theme th = ttime_panel::CurrentTheme();
@@ -71,24 +76,29 @@ GridLayout ComputeLayout(int dpi, int entryCount) {
     L.headerH = ttime_panel::HeaderHeight(dpi);
     L.footerH = ttime_panel::ScalePx(40, dpi);
     L.railH = ttime_panel::ScalePx(th.brutal ? 16 : 18, dpi);
-    // macOS symbolsCell: bubblegum 58×54, brutal 56×52. Gap so seven columns span the inset.
+    // macOS symbolsCell: bubblegum 58×54, brutal 56×52.
     L.cellW = ttime_panel::ScalePx(th.brutal ? 56 : 58, dpi);
     L.cellH = ttime_panel::ScalePx(th.brutal ? 52 : 54, dpi);
     L.gapX = ttime_panel::ScalePx(th.brutal ? 14 : 16, dpi);
     L.gapY = ttime_panel::ScalePx(th.brutal ? 2 : 4, dpi);
-    L.cols = kCols;
+    if (clientW <= 0) clientW = ttime_panel::NavigatorWidth(dpi);
+    const int innerW = clientW - L.inset * 2;
+    L.cols = (innerW + L.gapX) / (L.cellW + L.gapX);
+    if (L.cols < 3) L.cols = 3;
 
     EnsureBanner();
-    const int innerW = ttime_panel::NavigatorWidth(dpi) - L.inset * 2;
     if (g_banner.w > 0 && g_banner.h > 0) {
         L.bannerH = ttime_panel::BannerHeight(g_banner.w, g_banner.h, innerW, dpi, th.brutal);
+        if (clientH > 0 && L.bannerH > clientH * 2 / 5) L.bannerH = clientH * 2 / 5;
     }
 
     const int rows = entryCount <= 0 ? 1 : (entryCount + L.cols - 1) / L.cols;
-    const int gridH = rows * L.cellH + (rows - 1) * L.gapY;
+    L.gridH = rows * L.cellH + (rows - 1) * L.gapY;
     L.gridTop = L.headerH + ttime_panel::ScalePx(8, dpi) + L.bannerH +
                 ttime_panel::ScalePx(8, dpi) + L.railH + ttime_panel::ScalePx(6, dpi);
-    L.contentH = L.gridTop + gridH + L.footerH;
+    L.contentH = L.gridTop + L.gridH + L.footerH;
+    L.gridBottom = clientH > 0 ? clientH - L.footerH : L.gridTop + L.gridH;
+    if (L.gridBottom < L.gridTop) L.gridBottom = L.gridTop;
     return L;
 }
 
@@ -187,14 +197,53 @@ void SymbolsPanel::ReloadState() {
     }
 }
 
-// Fills the navigator window (whose size is the navigator's, the same for every tab).
+namespace {
+
+GridLayout LayoutFor(HWND hwnd, int dpi, int entryCount) {
+    RECT rc = {};
+    if (hwnd) GetClientRect(hwnd, &rc);
+    return ComputeLayout(dpi, entryCount, rc.right - rc.left, rc.bottom - rc.top);
+}
+
+}  // namespace
+
+// Fills the navigator window (whose size is the navigator's, the same for every tab); the
+// table re-flows to its width.
 void SymbolsPanel::Layout() {
     if (!hwnd_ || !parent_) return;
     RECT rc = {};
     GetClientRect(parent_, &rc);
     MoveWindow(hwnd_, 0, 0, rc.right - rc.left, rc.bottom - rc.top, TRUE);
     dpi_ = static_cast<int>(ttime_panel::GetWindowDpiSafe(hwnd_));
+    ScrollBy(0);  // keep the scroll inside the (resized) table
     InvalidateRect(hwnd_, nullptr, TRUE);
+}
+
+int SymbolsPanel::Columns() const {
+    return LayoutFor(hwnd_, dpi_, static_cast<int>(entries_.size())).cols;
+}
+
+void SymbolsPanel::ScrollBy(int dy) {
+    const GridLayout L = LayoutFor(hwnd_, dpi_, static_cast<int>(entries_.size()));
+    const int maxScroll = (std::max)(0, L.gridH - (L.gridBottom - L.gridTop));
+    const int next = (std::min)(maxScroll, (std::max)(0, scroll_ + dy));
+    if (next == scroll_) return;
+    scroll_ = next;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+// Scrolls just enough for the selected symbol to be seen (arrow keys).
+void SymbolsPanel::RevealSelected() {
+    const GridLayout L = LayoutFor(hwnd_, dpi_, static_cast<int>(entries_.size()));
+    if (selected_ < 0 || L.cols <= 0) return;
+    const int top = (selected_ / L.cols) * (L.cellH + L.gapY);
+    const int bottom = top + L.cellH;
+    const int view = L.gridBottom - L.gridTop;
+    if (top < scroll_) {
+        ScrollBy(top - scroll_);
+    } else if (bottom > scroll_ + view) {
+        ScrollBy(bottom - scroll_ - view);
+    }
 }
 
 void SymbolsPanel::Show() {
@@ -211,6 +260,7 @@ void SymbolsPanel::Show() {
             model_, "Click or Enter inserts · Arrows move · Tab cycles panels · Esc closes");
     }
     ReloadState();
+    scroll_ = 0;
     Layout();
     ShowWindow(hwnd_, SW_SHOWNA);
 }
@@ -222,8 +272,9 @@ void SymbolsPanel::InsertSelected() {
 }
 
 int SymbolsPanel::HitTest(int x, int y) const {
-    const GridLayout L = ComputeLayout(dpi_, static_cast<int>(entries_.size()));
-    if (y < L.gridTop) return -1;
+    const GridLayout L = LayoutFor(hwnd_, dpi_, static_cast<int>(entries_.size()));
+    if (y < L.gridTop || y >= L.gridBottom) return -1;
+    y += scroll_;  // table coordinates
     const int col = (x - L.inset) / (L.cellW + L.gapX);
     const int row = (y - L.gridTop) / (L.cellH + L.gapY);
     if (col < 0 || col >= L.cols || row < 0) return -1;
@@ -242,25 +293,18 @@ bool SymbolsPanel::HandleNavKey(WPARAM vk, bool shift) {
         if (hwnd_) PostMessageW(hwnd_, kMsgHide, 0, 0);
         return true;
     case VK_LEFT:
-        ttime_symbols_model_move(model_, -1);
-        ReloadState();
-        InvalidateRect(hwnd_, nullptr, TRUE);
-        return true;
     case VK_RIGHT:
-        ttime_symbols_model_move(model_, 1);
-        ReloadState();
-        InvalidateRect(hwnd_, nullptr, TRUE);
-        return true;
     case VK_UP:
-        ttime_symbols_model_move(model_, -kCols);
+    case VK_DOWN: {
+        // Up and down move a whole row, however many columns the width holds.
+        const int cols = Columns();
+        const int by = vk == VK_LEFT ? -1 : vk == VK_RIGHT ? 1 : vk == VK_UP ? -cols : cols;
+        ttime_symbols_model_move(model_, by);
         ReloadState();
+        RevealSelected();
         InvalidateRect(hwnd_, nullptr, TRUE);
         return true;
-    case VK_DOWN:
-        ttime_symbols_model_move(model_, kCols);
-        ReloadState();
-        InvalidateRect(hwnd_, nullptr, TRUE);
-        return true;
+    }
     case VK_TAB:
         if (shift) {
             ttime_symbols_model_next_category(model_);
@@ -305,7 +349,8 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         self->dpi_ = static_cast<int>(ttime_panel::GetWindowDpiSafe(hwnd));
         EnsureBanner();
         const ttime_panel::Theme th = ttime_panel::CurrentTheme();
-        const GridLayout L = ComputeLayout(self->dpi_, static_cast<int>(self->entries_.size()));
+        const GridLayout L = ComputeLayout(self->dpi_, static_cast<int>(self->entries_.size()),
+                                           rc.right - rc.left, rc.bottom - rc.top);
         ttime_panel::FillRectColor(hdc, rc, th.paper);
         ttime_panel::PaintHeader(hdc, rc.right, self->dpi_, ttime_panel::PanelTab::Symbols);
 
@@ -349,14 +394,18 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         if (env.above <= 0) env.above = glyphPx * 115 / 100;
         if (env.below <= 0) env.below = glyphPx * 55 / 100;
 
+        // The table scrolls inside its own strip; the rest of the page stays put.
+        const int saved = SaveDC(hdc);
+        IntersectClipRect(hdc, 0, L.gridTop, rc.right, L.gridBottom);
         for (size_t i = 0; i < self->entries_.size(); i++) {
             const int col = static_cast<int>(i) % L.cols;
             const int row = static_cast<int>(i) / L.cols;
-            RECT cell = {L.inset + col * (L.cellW + L.gapX), L.gridTop + row * (L.cellH + L.gapY),
-                         0, 0};
+            RECT cell = {L.inset + col * (L.cellW + L.gapX),
+                         L.gridTop + row * (L.cellH + L.gapY) - self->scroll_, 0, 0};
             cell.right = cell.left + L.cellW;
             cell.bottom = cell.top + L.cellH;
-            if (cell.bottom > rc.bottom - L.footerH + ttime_panel::ScalePx(4, self->dpi_)) break;
+            if (cell.bottom <= L.gridTop) continue;
+            if (cell.top >= L.gridBottom) break;
 
             const bool on = static_cast<int>(i) == self->selected_;
             if (on) {
@@ -371,6 +420,7 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                                           self->entries_[i].ewts.c_str(),
                                           on ? th.selectedInk.Ref() : th.ink.Ref(), capColor, env);
         }
+        RestoreDC(hdc, saved);
 
         RECT footer = {L.inset, rc.bottom - L.footerH + ttime_panel::ScalePx(10, self->dpi_),
                        rc.right - L.inset, rc.bottom - ttime_panel::ScalePx(14, self->dpi_)};
@@ -417,6 +467,14 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             return 0;
         }
         ttime_panel::DragBegin(&self->drag_, self->parent_, hwnd);
+        return 0;
+    }
+    case WM_MOUSEWHEEL: {
+        const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+        int notches = delta / WHEEL_DELTA;
+        if (notches == 0) notches = delta > 0 ? 1 : -1;
+        const GridLayout L = LayoutFor(hwnd, self->dpi_, static_cast<int>(self->entries_.size()));
+        self->ScrollBy(-notches * (L.cellH + L.gapY));
         return 0;
     }
     case WM_MOUSEMOVE:

@@ -54,7 +54,7 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
 
     func pageView() -> NSView { ensurePage() }
 
-    func pageWillShow(height: CGFloat) {
+    func pageWillShow(size: NSSize) {
         // Show the window first; look up on the next turn so switching tabs stays snappy.
         let context = currentContext?() ?? .empty
         DispatchQueue.main.async { [weak self] in
@@ -62,7 +62,8 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
         }
     }
 
-    func pageDidResize(height: CGFloat) {}
+    // The entry view and the website both reflow to any width by themselves.
+    func pageDidResize(size: NSSize) {}
 
     var pageMinimumHeight: CGFloat { 360 }
 

@@ -283,8 +283,11 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
         let dark = Theme.systemIsDark ? "1" : "0"
         guard let base = Bundle.main.resourceURL?.appendingPathComponent("dictionary", isDirectory: true)
         else { return }
-        let file = base.appendingPathComponent("dictionary.html")
-        var comps = URLComponents(url: file, resolvingAgainstBaseURL: false)
+        // resourceURL is relative to the bundle (`Contents/Resources/` against its URL):
+        // resolve it, or the query-carrying URL loses its file:// scheme and
+        // loadFileURL raises an exception.
+        let file = base.appendingPathComponent("dictionary.html").absoluteURL
+        var comps = URLComponents(url: file, resolvingAgainstBaseURL: true)
         comps?.queryItems = [
             URLQueryItem(name: "style", value: style),
             URLQueryItem(name: "dark", value: dark),

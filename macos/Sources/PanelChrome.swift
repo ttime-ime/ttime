@@ -24,12 +24,53 @@ enum PanelTabs {
         set { _ = newValue }
     }
 
-    /// The navigator's width and the margins inside it. Fits the widest letter row
+    /// The navigator's width when the user has not set one: fits the widest letter row
     /// (nine Marks cells + category rail) for the active theme.
-    static var width: CGFloat {
+    static var defaultWidth: CGFloat {
         // Brutalist: 9×40 + 8×2 + 92 + 8 + 44 insets = 520.
         // Bubblegum: 9×42 + 8×4 + 88 + 8 + 44 insets = 550.
         Theme.current.bubblegum ? 550 : (Theme.current.brutal ? 520 : 480)
+    }
+    /// The widest the grip may make the navigator.
+    static let maximumWidth: CGFloat = 1100
+
+    /// The navigator's width, the same for every tab: the user's when they have dragged
+    /// the grip, else the default. Tabs lay out to it (Symbols adds columns, the Stacker's
+    /// picture and composition grow).
+    static var width: CGFloat {
+        let remembered = draggingWidth ?? CGFloat(UserDefaults.standard.double(forKey: widthKey))
+        let w = remembered > 0 ? remembered : defaultWidth
+        return min(max(w, minimumWidth()), maximumWidth)
+    }
+
+    /// The narrowest the navigator may be: the Stacker's widest letter row (its rows are
+    /// phonetic, so they do not wrap), and never under 440.
+    static func minimumWidth() -> CGFloat {
+        if let m = cachedMinimumWidth { return m }
+        // Building the Stacker to measure it reads `width`, which asks here again.
+        if measuringWidth { return defaultWidth }
+        measuringWidth = true
+        defer { measuringWidth = false }
+        let rows = StackerPanel.shared.naturalContentWidth + insets.left + insets.right
+        let m = min(defaultWidth, max(440, ceil(rows)))
+        cachedMinimumWidth = m
+        return m
+    }
+    private static var cachedMinimumWidth: CGFloat?
+    private static var measuringWidth = false
+    private static let widthKey = "NavigatorWidth.shared"
+
+    /// Headers stretch across the content; their width follows the window's.
+    private static let headerWidths = NSHashTable<NSLayoutConstraint>.weakObjects()
+
+    /// The window's width changed: headers follow (the tabs lay out their own content).
+    static func widthChanged() {
+        for c in headerWidths.allObjects { c.constant = innerWidth }
+    }
+
+    /// The Stacker's picture and composition share the content width, half each.
+    static var composeColumnWidth: CGFloat {
+        floor((innerWidth - Theme.current.composeGutter) / 2)
     }
     /// Horizontal content margins are shared; compose themes use a tighter top inset.
     static var insets: NSEdgeInsets {
@@ -65,7 +106,10 @@ enum PanelTabs {
     }
     private static var cachedMinimum: CGFloat?
     /// The tabs were rebuilt (a style change): measure again.
-    static func forgetMeasurements() { cachedMinimum = nil }
+    static func forgetMeasurements() {
+        cachedMinimum = nil
+        cachedMinimumWidth = nil
+    }
 
     /// The window's height, the same for every tab: the user's size when there is
     /// one, else the Stacker's natural height (the tallest tab), clamped to the screen.
@@ -80,23 +124,28 @@ enum PanelTabs {
         return min(max(ideal, floor), max(floor, screen - 16))
     }
 
-    /// The height being dragged to; written to the defaults once, when the mouse is released.
+    /// The size being dragged to; written to the defaults once, when the mouse is released.
     private static var dragging: CGFloat?
+    private static var draggingWidth: CGFloat?
 
-    /// Called when a resize drag ends: remembers the height.
+    /// Called when a resize drag ends: remembers the size.
     static func commitDrag() {
-        guard let d = dragging else { return }
-        UserDefaults.standard.set(Double(d), forKey: heightKey)
+        if let d = dragging { UserDefaults.standard.set(Double(d), forKey: heightKey) }
+        if let w = draggingWidth { UserDefaults.standard.set(Double(w), forKey: widthKey) }
         dragging = nil
+        draggingWidth = nil
     }
 
-    /// The size the window takes for a drag to `wanted`: the width is fixed.
+    /// The size the window takes for a drag to `wanted`, within the limits.
     static func proposed(_ wanted: NSSize) -> NSSize {
         let floor = minimumHeight()
         let screen = availableHeight()
         let h = min(max(wanted.height, floor), min(1400, max(floor, screen - 16)))
+        let visibleWidth = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.width ?? maximumWidth
+        let w = min(max(wanted.width, minimumWidth()), min(maximumWidth, visibleWidth - 16))
         dragging = h
-        return NSSize(width: width, height: h)
+        draggingWidth = w
+        return NSSize(width: w, height: h)
     }
 
     /// The same title, tabs and close button on every panel.
@@ -144,7 +193,9 @@ enum PanelTabs {
         let header = NSStackView(views: views)
         header.alignment = .centerY
         header.spacing = t.usesComposeLayout ? 12 : 10
-        header.widthAnchor.constraint(equalToConstant: innerWidth).isActive = true
+        let headerWidth = header.widthAnchor.constraint(equalToConstant: innerWidth)
+        headerWidth.isActive = true
+        headerWidths.add(headerWidth)
         if t.usesComposeLayout {
             header.heightAnchor.constraint(equalToConstant: t.bubblegum ? 32 : 34).isActive = true
         }
@@ -262,6 +313,8 @@ extension NSStackView {
 final class ResizeGrip: NSView {
     /// Turns the size the mouse asks for into the size the window takes.
     var constrain: ((NSSize) -> NSSize)?
+    /// The mouse was released (after the size is remembered).
+    var ended: (() -> Void)?
     private var start: (mouse: NSPoint, frame: NSRect)?
 
     init() {
@@ -318,5 +371,6 @@ final class ResizeGrip: NSView {
     override func mouseUp(with event: NSEvent) {
         start = nil
         PanelTabs.commitDrag()
+        ended?()
     }
 }

@@ -548,7 +548,7 @@ void LayoutChildren() {
 }
 
 void PlaceNavigator() {
-    const int w = ttime_panel::NavigatorWidth(g.dpi);
+    const int w = ttime_panel::LoadNavigatorWidth(g.dpi);
     const int h = ttime_panel::LoadHeight(kSharedHeight, g.dpi);
     ttime_panel::PlaceWindow(g.hwnd, w, h);
     RECT wr = {};
@@ -568,6 +568,7 @@ void HidePanel() {
     RECT wr = {};
     if (GetWindowRect(g.hwnd, &wr)) {
         ttime_panel::SaveHeight(kSharedHeight, wr.bottom - wr.top);
+        ttime_panel::SaveNavigatorWidth(wr.right - wr.left);
     }
     ShowWindow(g.hwnd, SW_HIDE);
     NotifyClosed();
@@ -975,9 +976,20 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 g.originX = wr.left;
                 g.originY = wr.top;
                 ttime_panel::SaveHeight(kSharedHeight, wr.bottom - wr.top);
+                ttime_panel::SaveNavigatorWidth(wr.right - wr.left);
             }
         }
         return 0;
+    case WM_GETMINMAXINFO: {
+        // The edges resize the window, for every tab: never so narrow or short that a tab
+        // stops being usable (Symbols and Stacker re-flow, and their tiles scroll).
+        auto *mmi = reinterpret_cast<MINMAXINFO *>(lParam);
+        const int dpi = g.dpi > 0 ? g.dpi : USER_DEFAULT_SCREEN_DPI;
+        mmi->ptMinTrackSize.x = ttime_panel::MinNavigatorWidth(dpi);
+        mmi->ptMinTrackSize.y = ttime_panel::ScalePx(400, dpi);
+        mmi->ptMaxTrackSize.x = ttime_panel::MaxNavigatorWidth(dpi);
+        return 0;
+    }
     case WM_SIZE:
         LayoutChildren();
         ttime_panel::ApplyRoundedCorners(hwnd);
