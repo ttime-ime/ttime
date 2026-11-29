@@ -3,16 +3,17 @@ import Cocoa
 /// The visual styles. A style is a palette, a typeface and a few shapes; the
 /// layouts are shared. Pink is the original; brutalist is black and white, set in
 /// Didot with tracked capitals and hairlines; GreenTea is a polished corporate
-/// product in white and one institutional green, set in the system face. All three
-/// follow light and dark mode.
+/// product in white and one institutional green, set in the system face; Vessel is
+/// the brand cream with near-black ink and one red. All follow light and dark mode.
 enum StyleID: String, CaseIterable {
-    case bubblegum, brutal, greentea
+    case bubblegum, brutal, greentea, vessel
 
     var title: String {
         switch self {
         case .bubblegum: return "Bubblegum (pink)"
         case .brutal: return "Brutalist (black and white)"
         case .greentea: return "GreenTea (white and green)"
+        case .vessel: return "Vessel (cream and red)"
         }
     }
 }
@@ -36,6 +37,11 @@ struct Theme {
     var brutal: Bool { id == .brutal }
     var bubblegum: Bool { id == .bubblegum }
     var greenTea: Bool { id == .greentea }
+    var vessel: Bool { id == .vessel }
+    /// GreenTea and Vessel share one layout family: flat, outlined, in the system face.
+    var consumer: Bool { greenTea || vessel }
+    /// The name its artwork files carry: `toolbar-logo-<stem>`, `symbols-<stem>`, …
+    var assetStem: String { vessel ? "vessel" : "greentea" }
     /// 50:50 Stacker composition + alphabet scroll (both refined themes).
     var usesComposeLayout: Bool { composeColumnWidth > 0 }
     /// Core Text shared-baseline glyph+caption cells.
@@ -146,6 +152,7 @@ struct Theme {
         case .bubblegum: return bubblegumTheme
         case .brutal: return brutalTheme
         case .greentea: return greenTeaTheme
+        case .vessel: return vesselTheme
         }
     }
 
@@ -265,11 +272,53 @@ struct Theme {
         glyphCaption: dynamic(light: srgb(0x52665C), dark: srgb(0xB6C9BE)),
         appearance: nil)
 
+    /// Vessel: the brand cream, near-black ink and one red (#A62E2F, from the logo) for
+    /// selection; a separate warm-dark palette, not an inversion.
+    private static let vesselTheme = Theme(
+        id: .vessel,
+        paper: dynamic(light: srgb(0xEFE8DA), dark: srgb(0x1A1615)),
+        ink: dynamic(light: srgb(0x151515), dark: srgb(0xEFE8DA)),
+        secondaryText: dynamic(light: srgb(0x5A5148), dark: srgb(0xBDB3A3)),
+        mutedText: dynamic(light: srgb(0x786D61), dark: srgb(0x978D7F)),
+        controlBorder: dynamic(light: srgb(0xCDC1AB), dark: srgb(0x4A403A)),
+        separator: dynamic(light: srgb(0xD9CEBA), dark: srgb(0x3A322E)),
+        tile: dynamic(light: srgb(0xE6DDCB), dark: srgb(0x251F1D)),
+        card: dynamic(light: srgb(0xF7F2E8), dark: srgb(0x251F1D)),
+        surface: dynamic(light: srgb(0xF7F2E8), dark: srgb(0x251F1D)),
+        accent: dynamic(light: srgb(0xA62E2F), dark: srgb(0xE58A89)),
+        selection: dynamic(light: srgb(0xA62E2F), dark: srgb(0xA62E2F)),
+        selectedInk: dynamic(light: srgb(0xFFFFFF), dark: srgb(0xFFFFFF)),
+        selectedCaption: dynamic(light: srgb(0xF3D9D5), dark: srgb(0xF3D9D5)),
+        bar: dynamic(light: srgb(0xF7F2E8), dark: srgb(0x251F1D)),
+        panelBorderColor: dynamic(light: srgb(0xD9CEBA), dark: srgb(0x3A322E)),
+        panelRadius: 10, panelBorder: 1,
+        cellRadius: 6, tileRadius: 6, actionRadius: 6, presetRadius: 6, artRadius: 6, toolbarRadius: 10,
+        stackerCell: NSSize(width: 40, height: 50),
+        symbolsCell: NSSize(width: 56, height: 52),
+        stackerGlyphSize: 15, symbolsGlyphSize: 18, glyphCaptionSize: 10,
+        // Symbols: (480 − 7×56) / 6 ≈ 14.67, a hair less so seven columns always fit.
+        stackerGapX: 3, stackerGapY: 3, symbolsGapX: 14.6, symbolsGapY: 3,
+        rootSpacing: 6, sectionSpacing: 4, presetHeight: 24, railTracking: 0, railSize: 11,
+        // 50:50 at the default width: (480 − 12) / 2 = 234; the picture is portrait.
+        stackerArtHeight: 176, composeColumnWidth: 234, composeGutter: 12, railWidth: 88,
+        symbolsBannerHeight: 120, previewNominalSize: 54, actionButtonHeight: 26,
+        dimmedFill: dynamic(light: srgb(0xE0D7C6), dark: srgb(0x1F1A19)),
+        unavailableFill: dynamic(light: srgb(0xE7DFCF), dark: srgb(0x2D2623)),
+        hoverFill: dynamic(light: srgb(0xE9E1D1), dark: srgb(0x30282A)),
+        glyphCaption: dynamic(light: srgb(0x5A5148), dark: srgb(0xBDB3A3)),
+        appearance: nil)
+
     /// GreenTea's brand green, for the few places that use it outside `selection`.
     static let greenTeaBrand = NSColor(srgbRed: 0, green: 0x63 / 255.0, blue: 0x41 / 255.0, alpha: 1)
     /// Green text and glyphs on GreenTea's surfaces: the brand green in light mode, a
     /// lighter green that keeps its contrast on the dark surfaces.
     static let greenTeaInk = dynamic(light: srgb(0x006341), dark: srgb(0x83C6A9))
+    /// Vessel's red (#A62E2F) as text and glyphs: lifted on the dark surfaces.
+    static let vesselBrand = NSColor(srgbRed: 0xA6 / 255.0, green: 0x2E / 255.0, blue: 0x2F / 255.0, alpha: 1)
+    static let vesselInk = dynamic(light: srgb(0xA62E2F), dark: srgb(0xE58A89))
+    /// The current look's brand colour as a fill, and as text on its surfaces.
+    static var brandFill: NSColor { Theme.current.vessel ? vesselBrand : greenTeaBrand }
+    static var brandInk: NSColor { Theme.current.vessel ? vesselInk : greenTeaInk }
 
     /// Shared disabled treatment for primary and secondary actions.
     var disabledActionFill: NSColor { brutal ? hoverFill : unavailableFill }
@@ -308,7 +357,7 @@ struct Theme {
         switch id {
         case .bubblegum: return BubblegumFonts.ui(size, weight: .bold)
         case .brutal: return serif(size)
-        case .greentea: return NSFont.systemFont(ofSize: size, weight: .medium)
+        case .greentea, .vessel: return NSFont.systemFont(ofSize: size, weight: .medium)
         }
     }
 
@@ -327,7 +376,7 @@ struct Theme {
         } else {
             l = NSTextField(labelWithString: s)
             l.font =
-                greenTea
+                consumer
                 ? NSFont.systemFont(ofSize: railSize, weight: .semibold) : BubblegumFonts.ui(railSize, weight: .bold)
             l.textColor = secondaryText
         }
@@ -351,7 +400,7 @@ struct Theme {
         if brutal {
             l.font = serif(size + 3)
             l.textColor = ink
-        } else if greenTea {
+        } else if consumer {
             l.font = NSFont.systemFont(ofSize: size, weight: .medium)
             l.textColor = secondaryText
         } else {

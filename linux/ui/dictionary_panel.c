@@ -625,10 +625,11 @@ static void load_styled_page(void) {
     if (!g.web || !g.html_path) return;
     char *uri = g_filename_to_uri(g.html_path, NULL, NULL);
     if (!uri) return;
-    char *styled = g_strdup_printf(
-        "%s?style=%s&dark=%d", uri,
-        panel_theme_greentea() ? "greentea" : (panel_theme_brutal() ? "brutal" : "bubblegum"),
-        panel_theme_dark() ? 1 : 0);
+    char *styled =
+        g_strdup_printf("%s?style=%s&dark=%d", uri,
+                        panel_theme_greentea() ? panel_theme_stem()
+                                               : (panel_theme_brutal() ? "brutal" : "bubblegum"),
+                        panel_theme_dark() ? 1 : 0);
     g_free(uri);
     GdkRGBA paper;
     if (gdk_rgba_parse(&paper, panel_theme_paper()))

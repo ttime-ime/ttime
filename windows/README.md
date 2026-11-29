@@ -194,7 +194,7 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `OutputPrecomposed` | 0/1 compatibility precomposed output | Yes |
 | `AccentPalette` | 0/1 long-press accents in Latin mode | Yes |
 | `SanskritSuggestions` | 0/1 IAST suggestions in Latin mode (Tab accepts) | Yes (needs `iast-lexicon.tsv` next to the DLL; read only there, and only once Latin mode is used: about 30 MB in each application) |
-| `Style` | `bubblegum` / `brutal` / `greentea` | Look of the toolbar and panels |
+| `Style` | `bubblegum` / `brutal` / `greentea` / `vessel` | Look of the toolbar and panels |
 | `ShowToolbar` | 0/1 (default on) | Floating branded toolbar (mode, lock, Symbols, Stacker, Dictionary stub) |
 | `DictionaryWebsite` | 0/1 (default off) | The Dictionary tab shows Steinert’s website instead of T-Time’s own pages; next time it opens |
 | `ToolbarX` / `ToolbarY` | pixel origin of the floating toolbar | Yes (written when you drag the bar) |

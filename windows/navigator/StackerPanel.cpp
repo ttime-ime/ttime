@@ -41,17 +41,21 @@ int ContentPad(int dpi) { return ttime_panel::ContentInset(dpi); }
 constexpr UINT kMsgHide = WM_USER + 70;
 
 ttime_panel::ImageBits g_stackerArt;
-int g_stackerArtStyle = -1;  // 0 bubblegum, 1 brutal, 2 greentea
+int g_stackerArtStyle = -1;  // 0 bubblegum, 1 brutal, 2 greentea, 3 vessel
 
 void EnsureStackerArt() {
-    const int style = ttime_panel::IsBrutalStyle() ? 1 : (ttime_panel::IsGreenTeaStyle() ? 2 : 0);
+    const int style = ttime_panel::IsBrutalStyle()     ? 1
+                      : ttime_panel::IsVesselStyle()   ? 3
+                      : ttime_panel::IsGreenTeaStyle() ? 2
+                                                       : 0;
     if (g_stackerArtStyle == style) return;
     g_stackerArtStyle = style;
     g_stackerArt = ttime_panel::ImageBits{};
     const std::wstring dir = ttime_panel::FindAssetsDir();
     if (dir.empty()) return;
     // PNG first: WIC has no WebP decoder on a stock Windows 10.
-    const wchar_t *stem = style == 2   ? L"\\stacker-art-greentea"
+    const wchar_t *stem = style == 3   ? L"\\stacker-art-vessel"
+                          : style == 2 ? L"\\stacker-art-greentea"
                           : style == 1 ? L"\\stacker-art-brutal"
                                        : L"\\stacker-art";
     if (!ttime_panel::LoadImageFile(dir + stem + L".png", &g_stackerArt))

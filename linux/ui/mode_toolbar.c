@@ -75,8 +75,9 @@ static struct {
     gboolean locked;
     gboolean latin_mode;
     gboolean dark;
-    gboolean brutal; /* the flat, outlined bar: Brutalist and GreenTea both */
-    gboolean greentea;
+    gboolean brutal;   /* the flat, outlined bar: Brutalist and GreenTea both */
+    gboolean greentea; /* GreenTea or Vessel: the flat consumer layout */
+    gboolean vessel;
     /* Which logo is on the bar: "bubble", "brutal", "brutal-dark", "green" or "green-dark". */
     char *logo_key;
     /* X11 drag: pointer and window origin (root coordinates) when it began. */
@@ -188,7 +189,9 @@ static void chrome_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
         gsk_rounded_rect_init_from_rect(&round, &rect, g.brutal ? 12 : kBarRadius);
         gtk_snapshot_push_rounded_clip(snapshot, &round);
         GdkRGBA color;
-        if (g.greentea)
+        if (g.vessel)
+            gdk_rgba_parse(&color, g.dark ? "#251F1D" : "#F7F2E8");
+        else if (g.greentea)
             gdk_rgba_parse(&color, g.dark ? "#202E27" : "#FFFFFF");
         else if (g.brutal)
             gdk_rgba_parse(&color, g.dark ? "#0E0E0E" : "#FFFFFF");
@@ -199,7 +202,11 @@ static void chrome_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
         if (g.brutal) {
             graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
             cairo_t *cr = gtk_snapshot_append_cairo(snapshot, &bounds);
-            if (g.greentea && g.dark)
+            if (g.vessel && g.dark)
+                cairo_set_source_rgba(cr, 0x4A / 255.0, 0x40 / 255.0, 0x3A / 255.0, 1);
+            else if (g.vessel)
+                cairo_set_source_rgba(cr, 0xCD / 255.0, 0xC1 / 255.0, 0xAB / 255.0, 1);
+            else if (g.greentea && g.dark)
                 cairo_set_source_rgba(cr, 0x39 / 255.0, 0x4E / 255.0, 0x42 / 255.0, 1);
             else if (g.greentea)
                 cairo_set_source_rgba(cr, 0xD5 / 255.0, 0xE1 / 255.0, 0xD9 / 255.0, 1);
@@ -313,7 +320,9 @@ static void glyph_face_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
     const double y = (height - ink.height) / 2.0 - ink.y;
 
     GdkRGBA color;
-    if (g.greentea)
+    if (g.vessel)
+        gdk_rgba_parse(&color, g.dark ? "#EFE8DA" : "#151515");
+    else if (g.greentea)
         gdk_rgba_parse(&color, g.dark ? "#EEF5F0" : "#25352E");
     else if (g.brutal)
         gdk_rgba_parse(&color, g.dark ? "#F2F2F2" : "#0E0E0E");
@@ -383,7 +392,11 @@ static void lock_icon_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
     if (width < 2 || height < 2) return;
     graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
     cairo_t *cr = gtk_snapshot_append_cairo(snapshot, &bounds);
-    if (g.greentea && g.dark)
+    if (g.vessel && g.dark)
+        cairo_set_source_rgba(cr, 0xEF / 255.0, 0xE8 / 255.0, 0xDA / 255.0, 1);
+    else if (g.vessel)
+        cairo_set_source_rgba(cr, 0x15 / 255.0, 0x15 / 255.0, 0x15 / 255.0, 1);
+    else if (g.greentea && g.dark)
         cairo_set_source_rgba(cr, 0xEE / 255.0, 0xF5 / 255.0, 0xF0 / 255.0, 1);
     else if (g.greentea)
         cairo_set_source_rgba(cr, 0x25 / 255.0, 0x35 / 255.0, 0x2E / 255.0, 1);
@@ -486,16 +499,22 @@ static void use_class(GtkWidget *widget, const char *name, gboolean on) {
  * same name does not replace the pink fill, so the pink names are taken off
  * while brutalist is selected. */
 static void style_controls(void) {
-    const gboolean green = g.greentea;
+    const gboolean vsl = g.vessel;
+    const gboolean green = g.greentea && !vsl;
     const gboolean brutal = g.brutal && !green; /* the black-and-white class names */
     const gboolean flat = g.brutal;
     const gboolean dark = brutal && g.dark;
     const gboolean gdark = green && g.dark;
     const gboolean glight = green && !g.dark;
+    const gboolean vdark = vsl && g.dark;
+    const gboolean vlight = vsl && !g.dark;
     const gboolean latin = g.latin_mode;
 
     use_class(g.pill, "ttime-pill-green", glight);
     use_class(g.pill, "ttime-pill-greendark", gdark);
+
+    use_class(g.pill, "ttime-pill-vessel", vlight);
+    use_class(g.pill, "ttime-pill-vesseldark", vdark);
 
     use_class(g.pill, "ttime-pill", !flat);
     use_class(g.pill, "ttime-pill-ink", brutal && !dark);
@@ -507,7 +526,8 @@ static void style_controls(void) {
         use_class(modes[i], "ttime-mode", !flat);
         use_class(modes[i], "picked", !flat && selected);
         use_class(modes[i], "ttime-mode-green", green);
-        use_class(modes[i], "filled-green", green && selected);
+        use_class(modes[i], "filled-green", (green || vsl) && selected);
+        use_class(modes[i], "ttime-mode-vessel", vsl);
         use_class(modes[i], "ttime-mode-ink", brutal && !dark);
         use_class(modes[i], "ttime-mode-dark", dark);
         use_class(modes[i], "filled", brutal && selected);
@@ -518,6 +538,8 @@ static void style_controls(void) {
         use_class(tools[i], "ttime-tool", !flat);
         use_class(tools[i], "ttime-tool-green", glight);
         use_class(tools[i], "ttime-tool-greendark", gdark);
+        use_class(tools[i], "ttime-tool-vessel", vlight);
+        use_class(tools[i], "ttime-tool-vesseldark", vdark);
         use_class(tools[i], "ttime-tool-ink", brutal && !dark);
         use_class(tools[i], "ttime-tool-dark", dark);
     }
@@ -892,9 +914,12 @@ static void install_logo(const char *key) {
     g_free(g.logo_key);
     g.logo_key = g_strdup(key);
 
-    const gboolean green = g_str_has_prefix(key, "green");
+    const gboolean vessel = g_str_has_prefix(key, "vessel");
+    const gboolean green = vessel || g_str_has_prefix(key, "green");
     const gboolean brutal = g_strcmp0(key, "bubble") != 0;
-    const char *file = g_strcmp0(key, "green-dark") == 0    ? "toolbar-logo-greentea-dark.png"
+    const char *file = g_strcmp0(key, "vessel-dark") == 0   ? "toolbar-logo-vessel-dark.png"
+                       : vessel                             ? "toolbar-logo-vessel.png"
+                       : g_strcmp0(key, "green-dark") == 0  ? "toolbar-logo-greentea-dark.png"
                        : green                              ? "toolbar-logo-greentea.png"
                        : g_strcmp0(key, "brutal-dark") == 0 ? "toolbar-logo-brutal-dark.png"
                        : brutal                             ? "toolbar-logo-brutal.png"
@@ -920,14 +945,17 @@ static void install_logo(const char *key) {
  * window exists: the first ensure calls it once the widgets are built. */
 static void refresh_appearance(void) {
     if (!g.chrome) return;
-    const gboolean greentea = ttime_prefs_greentea();
+    const gboolean vessel = ttime_prefs_vessel();
+    const gboolean greentea = ttime_prefs_consumer();
     const gboolean brutal = ttime_prefs_brutal() || greentea;
     const gboolean dark = prefer_dark();
-    const char *key = greentea ? (dark ? "green-dark" : "green")
-                      : brutal ? (dark ? "brutal-dark" : "brutal")
-                               : "bubble";
+    const char *key = vessel     ? (dark ? "vessel-dark" : "vessel")
+                      : greentea ? (dark ? "green-dark" : "green")
+                      : brutal   ? (dark ? "brutal-dark" : "brutal")
+                                 : "bubble";
     g.brutal = brutal;
     g.greentea = greentea;
+    g.vessel = vessel;
     g.dark = dark;
     if (g_strcmp0(g.logo_key, key) != 0) install_logo(key);
     style_controls();
@@ -1036,7 +1064,28 @@ static void ensure_css(void) {
                                       "  background: #F1F6F3;"
                                       "  border-radius: 8px;"
                                       "}"
-                                      ".ttime-tool-greendark { background: #2B3D33; }");
+                                      ".ttime-tool-greendark { background: #2B3D33; }"
+                                      /* Vessel: cream tiles, one red for the picked mode. */
+                                      ".ttime-pill-vessel, .ttime-pill-vesseldark {"
+                                      "  background: #E6DDCB;"
+                                      "  border-radius: 10px;"
+                                      "  padding: 2px;"
+                                      "  min-height: 26px; max-height: 26px;"
+                                      "}"
+                                      ".ttime-pill-vesseldark { background: #342B29; }"
+                                      ".ttime-mode-vessel {"
+                                      "  background: transparent;"
+                                      "  border-radius: 6px;"
+                                      "}"
+                                      ".ttime-mode-vessel.filled-green,"
+                                      " .ttime-mode-vessel.filled-green:hover {"
+                                      "  background: #A62E2F;"
+                                      "}"
+                                      ".ttime-tool-vessel, .ttime-tool-vesseldark {"
+                                      "  background: #E6DDCB;"
+                                      "  border-radius: 6px;"
+                                      "}"
+                                      ".ttime-tool-vesseldark { background: #342B29; }");
     gtk_style_context_add_provider_for_display(
         gdk_display_get_default(), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_USER);
     g_object_unref(provider);

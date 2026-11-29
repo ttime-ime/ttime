@@ -87,6 +87,9 @@ cp macos/Resources/icon-colour.tiff macos/Resources/icon-mono.tiff macos/Resourc
    macos/Resources/toolbar-logo-greentea.pdf macos/Resources/toolbar-logo-greentea-dark.pdf macos/Resources/greentea-wordmark.pdf macos/Resources/greentea-wordmark-dark.pdf \
    macos/Resources/greentea-tile.pdf macos/Resources/about-greentea.webp macos/Resources/about-brutal.webp macos/Resources/about-bubblegum.webp macos/Resources/stacker-art-greentea.png \
    macos/Resources/symbols-greentea.png macos/Resources/icon-greentea.tiff \
+   macos/Resources/toolbar-logo-vessel.pdf macos/Resources/toolbar-logo-vessel-dark.pdf macos/Resources/vessel-wordmark.pdf macos/Resources/vessel-wordmark-dark.pdf \
+   macos/Resources/vessel-tile.pdf macos/Resources/about-vessel.webp macos/Resources/stacker-art-vessel.png \
+   macos/Resources/symbols-vessel.png macos/Resources/icon-vessel.tiff \
    macos/Resources/NotoSerifTibetan.ttf macos/Resources/OFL-NotoSerifTibetan.txt "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/Fonts"
 cp macos/Resources/Fonts/Nunito-*.ttf macos/Resources/Fonts/OFL-Nunito.txt "$APP/Contents/Resources/Fonts/"

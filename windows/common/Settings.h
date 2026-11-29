@@ -30,6 +30,7 @@ constexpr wchar_t kDictionaryWebsite[] = L"DictionaryWebsite";
 constexpr wchar_t kStyleBubblegum[] = L"bubblegum";
 constexpr wchar_t kStyleBrutal[] = L"brutal";
 constexpr wchar_t kStyleGreenTea[] = L"greentea";
+constexpr wchar_t kStyleVessel[] = L"vessel";
 constexpr wchar_t kLatinLayoutAuto[] = L"auto";
 
 // DWORD helpers. Missing values return `defaultValue`.
@@ -60,7 +61,7 @@ bool UpdateAutoCheck();      // default true
 bool UpdatePrereleases();    // default false
 // The Dictionary tab shows the website instead of drawing entries from its API.
 bool DictionaryWebsite();  // default false
-std::wstring Style();      // "bubblegum", "brutal" or "greentea"
+std::wstring Style();      // "bubblegum", "brutal", "greentea" or "vessel"
 // Empty or "auto" means pick from the language list; otherwise an 8-digit KLID.
 std::wstring LatinLayout();
 

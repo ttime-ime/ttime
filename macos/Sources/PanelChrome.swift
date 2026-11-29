@@ -33,7 +33,7 @@ enum PanelTabs {
         switch Theme.current.id {
         case .bubblegum: return 550
         case .brutal: return 520
-        case .greentea: return 524
+        case .greentea, .vessel: return 524
         }
     }
     /// The widest the grip may make the navigator.
@@ -186,11 +186,12 @@ enum PanelTabs {
             let rule = RuleView(vertical: true)
             rule.heightAnchor.constraint(equalToConstant: 20).isActive = true
             views = [titleWrap, rule] + views
-        } else if t.greenTea {
+        } else if t.consumer {
             // The company's mark (tile and wordmark, no slogan) beside the tabs.
             let logo = NSImageView()
             logo.image = Bundle.main.image(
-                forResource: Theme.systemIsDark ? "toolbar-logo-greentea-dark" : "toolbar-logo-greentea")
+                forResource: Theme.systemIsDark
+                    ? "toolbar-logo-\(t.assetStem)-dark" : "toolbar-logo-\(t.assetStem)")
             logo.imageScaling = .scaleProportionallyUpOrDown
             logo.setAccessibilityLabel("T-Time")
             logo.translatesAutoresizingMaskIntoConstraints = false
@@ -243,18 +244,18 @@ enum PanelTabs {
             if t.brutal {
                 b.look = .heading
                 b.glyphSize = 16
-            } else if t.bubblegum || t.greenTea {
+            } else if t.bubblegum || t.consumer {
                 b.look = .heading
                 b.glyphSize = 13
             }
-            b.heightAnchor.constraint(equalToConstant: t.bubblegum || t.brutal ? 28 : (t.greenTea ? 26 : 30)).isActive =
+            b.heightAnchor.constraint(equalToConstant: t.bubblegum || t.brutal ? 28 : (t.consumer ? 26 : 30)).isActive =
                 true
-            b.widthAnchor.constraint(greaterThanOrEqualToConstant: t.brutal ? 20 : (t.greenTea ? 76 : 82)).isActive =
+            b.widthAnchor.constraint(greaterThanOrEqualToConstant: t.brutal ? 20 : (t.consumer ? 76 : 82)).isActive =
                 true
             buttons.append(b)
         }
         for b in buttons { bar.addArrangedSubview(b) }
-        if Theme.current.greenTea {
+        if Theme.current.consumer {
             // A segmented control: the tabs sit in one soft-mint track.
             let t = Theme.current
             bar.edgeInsets = NSEdgeInsets(top: 2, left: 2, bottom: 2, right: 2)
@@ -264,7 +265,7 @@ enum PanelTabs {
             bar.layer?.borderWidth = 1
             bar.layer?.borderColor = bar.resolved(t.separator)
         }
-        bar.spacing = Theme.current.bubblegum ? 6 : (Theme.current.brutal ? 14 : (Theme.current.greenTea ? 2 : 5))
+        bar.spacing = Theme.current.bubblegum ? 6 : (Theme.current.brutal ? 14 : (Theme.current.consumer ? 2 : 5))
         return bar
     }
 

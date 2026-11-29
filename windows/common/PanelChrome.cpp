@@ -103,7 +103,11 @@ PanelTab TabFromIndex(int index) {
 }
 
 bool IsBrutalStyle() { return ttime_settings::Style() == ttime_settings::kStyleBrutal; }
-bool IsGreenTeaStyle() { return ttime_settings::Style() == ttime_settings::kStyleGreenTea; }
+bool IsVesselStyle() { return ttime_settings::Style() == ttime_settings::kStyleVessel; }
+bool IsGreenTeaStyle() {
+    const std::wstring s = ttime_settings::Style();
+    return s == ttime_settings::kStyleGreenTea || s == ttime_settings::kStyleVessel;
+}
 
 bool SystemDark() {
     DWORD appsLight = 1;
@@ -134,7 +138,28 @@ Theme CurrentTheme() {
     t.brutal = IsBrutalStyle();
     t.dark = SystemDark();
     t.greentea = IsGreenTeaStyle();
-    if (t.greentea) {
+    t.vessel = IsVesselStyle();
+    if (t.vessel) {
+        // macOS Theme.vesselTheme: cream paper, near-black ink, one red (#A62E2F).
+        t.paper = Pick(t.dark, 0xEFE8DA, 0x1A1615);
+        t.ink = Pick(t.dark, 0x151515, 0xEFE8DA);
+        t.secondaryText = Pick(t.dark, 0x5A5148, 0xBDB3A3);
+        t.mutedText = Pick(t.dark, 0x786D61, 0x978D7F);
+        t.controlBorder = Pick(t.dark, 0xCDC1AB, 0x4A403A);
+        t.separator = Pick(t.dark, 0xCDC1AB, 0x4A403A);
+        t.tile = Pick(t.dark, 0xE6DDCB, 0x251F1D);
+        t.surface = Pick(t.dark, 0xF7F2E8, 0x251F1D);
+        t.accent = Pick(t.dark, 0xA62E2F, 0xE58A89);
+        t.selection = Hex(0xA62E2F);
+        t.selectedInk = Hex(0xFFFFFF);
+        t.selectedCaption = Pick(t.dark, 0xF3D6D5, 0xF3D6D5);
+        t.panelBorder = Pick(t.dark, 0xCDC1AB, 0x4A403A);
+        t.dimmedFill = Pick(t.dark, 0xE9E1D1, 0x1F1A19);
+        t.unavailableFill = Pick(t.dark, 0xE6DDCB, 0x211B1A);
+        t.glyphCaption = Pick(t.dark, 0x5A5148, 0xBDB3A3);
+        t.panelRadius = 10;
+        t.cellRadius = 6;
+    } else if (t.greentea) {
         // macOS Theme.greenTeaTheme: white surfaces, soft-mint tiles, one green (#006341).
         t.paper = Pick(t.dark, 0xFFFFFF, 0x17221D);
         t.ink = Pick(t.dark, 0x25352E, 0xEEF5F0);
@@ -592,8 +617,10 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
                 tried[v] = true;
                 const std::wstring dir = FindAssetsDir();
                 if (!dir.empty())
-                    LoadImageFile(dir + (v ? L"\\toolbar-logo-greentea-dark.png"
-                                           : L"\\toolbar-logo-greentea.png"),
+                    LoadImageFile(dir + (th.vessel ? (v ? L"\\toolbar-logo-vessel-dark.png"
+                                                        : L"\\toolbar-logo-vessel.png")
+                                                   : (v ? L"\\toolbar-logo-greentea-dark.png"
+                                                        : L"\\toolbar-logo-greentea.png")),
                                   &logo[v]);
             }
             if (logo[v].w > 0 && logo[v].h > 0) {

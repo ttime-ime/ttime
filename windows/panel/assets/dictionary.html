@@ -2,7 +2,7 @@
 <!--
   Shared Dictionary tab page (Windows WebView2, macOS WKWebView, Linux WebKitGTK).
   The host serves this folder (with fonts/) and opens
-  dictionary.html?style=bubblegum|brutal|greentea&dark=0|1, then sends each lookup as:
+  dictionary.html?style=bubblegum|brutal|greentea|vessel&dark=0|1, then sends each lookup as:
 
     {"type":"loading"} | {"type":"empty"} | {"type":"failed"}
     {"type":"notFound","term","key","site","canAddUserEntry":true}
@@ -75,6 +75,24 @@
 }
 .greentea #page { border: 1px solid var(--border); }
 .greentea #q:focus { border-color: var(--link); box-shadow: 0 0 0 3px rgba(0, 99, 65, 0.12); outline: none; }
+
+/* Vessel: the brand cream, near-black ink and one red. */
+.vessel {
+  --paper: #EFE8DA; --surface: #F7F2E8; --tile: #E6DDCB; --ink: #151515;
+  --secondary: #5A5148; --muted: #786D61; --border: #CDC1AB; --link: #A62E2F;
+  --heading: #A62E2F; --bubble: #E6DDCB; --bubble-border: #CDC1AB;
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --body-size: 14px; --radius: 6px; --field-radius: 6px;
+  --heading-size: 12px; --heading-weight: 700; --heading-case: none; --heading-track: 0;
+}
+.vessel.dark {
+  --paper: #1A1615; --surface: #251F1D; --tile: #251F1D; --ink: #EFE8DA;
+  --secondary: #BDB3A3; --muted: #978D7F; --border: #4A403A; --link: #E58A89;
+  --heading: #E58A89; --bubble: #30282A; --bubble-border: #4A403A;
+}
+.vessel #page { border: 1px solid var(--border); }
+.vessel #q:focus { border-color: var(--link); box-shadow: 0 0 0 3px rgba(166, 46, 47, 0.15); outline: none; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -170,7 +188,7 @@ a.tib { font-size: 0.95em; }
 "use strict";
 (function () {
   const params = new URLSearchParams(location.search);
-  { const st = params.get("style"); if (st === "brutal" || st === "greentea") document.body.classList.add(st); }
+  { const st = params.get("style"); if (st === "brutal" || st === "greentea" || st === "vessel") document.body.classList.add(st); }
   if (params.get("dark") === "1") document.body.classList.add("dark");
 
   const page = document.getElementById("page");

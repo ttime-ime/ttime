@@ -16,7 +16,11 @@ void panel_theme_restyle(void);
 void panel_theme_watch_prefs(void);
 
 gboolean panel_theme_brutal(void);
+/* True for GreenTea and Vessel alike (they share one layout). */
 gboolean panel_theme_greentea(void);
+gboolean panel_theme_vessel(void);
+/* "vessel" or "greentea", for artwork names such as symbols-<stem>.png. */
+const char *panel_theme_stem(void);
 gboolean panel_theme_dark(void);
 
 /* Paper colour as #RRGGBB, for the dictionary page background. */

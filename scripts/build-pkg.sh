@@ -50,7 +50,7 @@ pkgbuild --root "$W/tools-root" --component-plist "$W/tools-components.plist" --
 
 # One tiny package per look; the installer lets the user pick one. Each leaves its
 # name where the app finds it, as the default until the user changes it in Settings.
-for style in bubblegum brutal greentea; do
+for style in bubblegum brutal greentea vessel; do
   mkdir -p "$W/style-$style/Library/Application Support/T-Time"
   printf '%s\n' "$style" > "$W/style-$style/Library/Application Support/T-Time/default-style"
   pkgbuild --root "$W/style-$style" --identifier "io.github.ttime-ime.inputmethod.TTime.style-$style" \

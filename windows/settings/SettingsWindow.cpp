@@ -106,7 +106,9 @@ void LoadIntoUi() {
     SendMessageW(g.style, CB_SETCURSEL,
                  ttime_settings::Style() == ttime_settings::kStyleBrutal
                      ? 1
-                     : (ttime_settings::Style() == ttime_settings::kStyleGreenTea ? 2 : 0),
+                     : (ttime_settings::Style() == ttime_settings::kStyleGreenTea
+                            ? 2
+                            : (ttime_settings::Style() == ttime_settings::kStyleVessel ? 3 : 0)),
                  0);
     SendMessageW(g.sanskrit, BM_SETCHECK,
                  ttime_settings::SanskritSuggestions() ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -215,6 +217,7 @@ void SaveFromUi() {
         const LRESULT sel = SendMessageW(g.style, CB_GETCURSEL, 0, 0);
         ttime_settings::SetStyle(sel == 1   ? ttime_settings::kStyleBrutal
                                  : sel == 2 ? ttime_settings::kStyleGreenTea
+                                 : sel == 3 ? ttime_settings::kStyleVessel
                                             : ttime_settings::kStyleBubblegum);
     }
     ttime_settings::SetSanskritSuggestions(SendMessageW(g.sanskrit, BM_GETCHECK, 0, 0) ==
@@ -452,6 +455,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
     SendMessageW(g.style, CB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
     SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
+    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
     yNext(y);
 
     g.sanskrit = AddButton(hwnd, inst, L"Suggest Sanskrit (IAST) words in Latin mode", xLabel,

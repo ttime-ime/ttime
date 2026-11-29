@@ -115,9 +115,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func heading(_ t: String) -> NSTextField {
         let h = NSTextField(labelWithString: t)
         let theme = Theme.current
-        if theme.greenTea {
+        if theme.consumer {
             h.font = .systemFont(ofSize: 17, weight: .semibold)
-            h.textColor = Theme.greenTeaInk
+            h.textColor = Theme.brandInk
         } else {
             h.font = .boldSystemFont(ofSize: 13)
         }
@@ -127,7 +127,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func note(_ t: String) -> NSTextField {
         let n = NSTextField(wrappingLabelWithString: t)
         n.font = .systemFont(ofSize: 11)
-        n.textColor = Theme.current.greenTea ? Theme.current.secondaryText : .secondaryLabelColor
+        n.textColor = Theme.current.consumer ? Theme.current.secondaryText : .secondaryLabelColor
         n.preferredMaxLayoutWidth = 390
         wrapping.append(n)
         return n
@@ -136,7 +136,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func labelled(_ t: String, _ v: NSView) -> NSStackView {
         let l = NSTextField(labelWithString: t)
         l.font = .systemFont(ofSize: 13)
-        if Theme.current.greenTea { l.textColor = Theme.current.ink }
+        if Theme.current.consumer { l.textColor = Theme.current.ink }
         let r = NSStackView(views: [l, v])
         r.orientation = .vertical
         r.alignment = .leading
@@ -209,8 +209,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func fillContent(_ w: NSWindow) {
         let t = Theme.current
         wrapping = []
-        status.textColor = t.greenTea ? t.secondaryText : .secondaryLabelColor
-        result.textColor = t.greenTea ? t.secondaryText : .secondaryLabelColor
+        status.textColor = t.consumer ? t.secondaryText : .secondaryLabelColor
+        result.textColor = t.consumer ? t.secondaryText : .secondaryLabelColor
         wrapping.append(status)
 
         let check = NSStackView(views: [checkNow, result])
@@ -240,7 +240,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 9
-        let inset: CGFloat = t.greenTea ? 28 : 24
+        let inset: CGFloat = t.consumer ? 28 : 24
         stack.edgeInsets = NSEdgeInsets(top: 22, left: inset, bottom: 24, right: inset)
         stack.translatesAutoresizingMaskIntoConstraints = false
         let sections = [typing, dictionary, updates, other]
@@ -284,7 +284,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         settings.autohidesScrollers = true
         settings.borderType = .noBorder
         settings.documentView = doc
-        settings.drawsBackground = t.greenTea
+        settings.drawsBackground = t.consumer
         settings.backgroundColor = t.paper
         settings.setAccessibilityLabel("Settings")
         let clip = settings.contentView
@@ -310,12 +310,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         // The company green on the checkboxes where macOS honours a tint.
         // (The tint would colour the title too; the title keeps the text colour.)
         for b in [sanskrit, accents, dictionaryWebsite, background, auto, pre, toolbarBox, debug] {
-            b.contentTintColor = t.greenTea ? Theme.greenTeaBrand : nil
+            b.contentTintColor = t.consumer ? Theme.brandFill : nil
             b.attributedTitle = NSAttributedString(
                 string: b.title,
                 attributes: [
                     .font: NSFont.systemFont(ofSize: 13),
-                    .foregroundColor: t.greenTea ? t.ink : NSColor.labelColor,
+                    .foregroundColor: t.consumer ? t.ink : NSColor.labelColor,
                 ])
         }
         w.contentView = columns

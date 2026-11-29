@@ -52,7 +52,8 @@ struct Host {
     bool latin = false;
     bool locked = false;
     bool brutal = false;
-    bool greentea = false;  // read from settings; flat like brutal, in white and green
+    bool greentea = false;  // read from settings; flat like brutal: GreenTea or Vessel
+    bool vessel = false;    // Vessel (cream and red); greentea is also set
     bool placed = false;
     int originX = 0;
     int originY = 0;
@@ -66,6 +67,8 @@ struct Host {
     PngBits logoBrutalDark;
     PngBits logoGreenTea;
     PngBits logoGreenTeaDark;
+    PngBits logoVessel;
+    PngBits logoVesselDark;
     bool logosTried = false;
     ULONGLONG showGraceUntil = 0;  // ignore Hide until this tick (GetTickCount64)
 };
@@ -209,14 +212,22 @@ void EnsureLogos() {
             LoadPngFile(base + L"toolbar-logo-greentea.png", &g.logoGreenTea);
         if (g.logoGreenTeaDark.bgra.empty())
             LoadPngFile(base + L"toolbar-logo-greentea-dark.png", &g.logoGreenTeaDark);
+        if (g.logoVessel.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-vessel.png", &g.logoVessel);
+        if (g.logoVesselDark.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-vessel-dark.png", &g.logoVesselDark);
         if (!g.logoBubble.bgra.empty() && !g.logoBrutal.bgra.empty() &&
-            !g.logoGreenTea.bgra.empty())
+            !g.logoGreenTea.bgra.empty() && !g.logoVessel.bgra.empty())
             break;
     }
 }
 
 const PngBits *CurrentLogo() {
     EnsureLogos();
+    if (g.vessel) {
+        if (SystemDark() && !g.logoVesselDark.bgra.empty()) return &g.logoVesselDark;
+        if (!g.logoVessel.bgra.empty()) return &g.logoVessel;
+    }
     if (g.greentea) {
         if (SystemDark() && !g.logoGreenTeaDark.bgra.empty()) return &g.logoGreenTeaDark;
         if (!g.logoGreenTea.bgra.empty()) return &g.logoGreenTea;
@@ -529,9 +540,13 @@ void LayoutAndPaint() {
         return Rgb{static_cast<uint8_t>(v >> 16), static_cast<uint8_t>(v >> 8),
                    static_cast<uint8_t>(v)};
     };
-    const Rgb gtPaper = pick(0xFFFFFF, 0x202E27), gtBorder = pick(0xD5E1D9, 0x394E42),
-              gtInk = pick(0x25352E, 0xEEF5F0), gtTile = pick(0xF1F6F3, 0x2B3D33);
-    const Rgb gtSel = {0x00, 0x63, 0x41};
+    // Vessel (macOS Theme.vesselTheme) shares the layout in cream, near-black and red.
+    const bool vsl = g.vessel;
+    const Rgb gtPaper = vsl ? pick(0xF7F2E8, 0x251F1D) : pick(0xFFFFFF, 0x202E27),
+              gtBorder = vsl ? pick(0xCDC1AB, 0x4A403A) : pick(0xD5E1D9, 0x394E42),
+              gtInk = vsl ? pick(0x151515, 0xEFE8DA) : pick(0x25352E, 0xEEF5F0),
+              gtTile = vsl ? pick(0xE6DDCB, 0x342B29) : pick(0xF1F6F3, 0x2B3D33);
+    const Rgb gtSel = vsl ? Rgb{0xA6, 0x2E, 0x2F} : Rgb{0x00, 0x63, 0x41};
 
     // Logical sizes mirror macOS Toolbar.swift (controls at the 0.7 scale:
     // mode ≥31×21, tool ≥27×21, from 44×30 and 38×30).
@@ -743,7 +758,8 @@ void ApplyState(WPARAM w, HWND callback) {
     UnpackState(w, &latin, &locked, &brutal);
     g.latin = latin;
     g.locked = locked;
-    g.greentea = ttime_settings::Style() == ttime_settings::kStyleGreenTea;
+    g.vessel = ttime_settings::Style() == ttime_settings::kStyleVessel;
+    g.greentea = g.vessel || ttime_settings::Style() == ttime_settings::kStyleGreenTea;
     g.brutal = brutal && !g.greentea;
     if (IsWindowVisible(g.hwnd)) LayoutAndPaint();
 }
@@ -904,7 +920,8 @@ int RunToolbarHost(HINSTANCE instance) {
     g = {};
     g.dpi = USER_DEFAULT_SCREEN_DPI;
     g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
-    g.greentea = (ttime_settings::Style() == ttime_settings::kStyleGreenTea);
+    g.vessel = (ttime_settings::Style() == ttime_settings::kStyleVessel);
+    g.greentea = g.vessel || (ttime_settings::Style() == ttime_settings::kStyleGreenTea);
 
     g.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
                              kHostClassName, L"T-Time Toolbar", WS_POPUP, 0, 0, 10, 10, nullptr,

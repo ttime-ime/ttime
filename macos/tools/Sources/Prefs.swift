@@ -26,4 +26,5 @@ enum Prefs {
 
     static var brutal: Bool { styleName == "brutal" }
     static var greenTea: Bool { styleName == "greentea" }
+    static var vessel: Bool { styleName == "vessel" }
 }

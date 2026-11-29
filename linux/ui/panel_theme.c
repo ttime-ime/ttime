@@ -67,6 +67,17 @@ static gboolean prefer_dark(void) {
 
 static Palette current_palette(void) {
     const gboolean dark = prefer_dark();
+    if (ttime_prefs_vessel()) {
+        /* macOS Theme.vesselTheme: cream, near-black ink, one red (#A62E2F). */
+        if (dark) {
+            return (Palette){"#1A1615", "#EFE8DA", "#BDB3A3", "#978D7F", "#4A403A", "#251F1D",
+                             "#A62E2F", "#FFFFFF", "#4A403A", "#251F1D", "#211B1A", 10,
+                             6,         6,         14,        700};
+        }
+        return (Palette){"#EFE8DA", "#151515", "#5A5148", "#786D61", "#CDC1AB", "#E6DDCB",
+                         "#A62E2F", "#FFFFFF", "#CDC1AB", "#F7F2E8", "#E6DDCB", 10,
+                         6,         6,         14,        700};
+    }
     if (ttime_prefs_greentea()) {
         /* macOS Theme.greenTeaTheme: white, soft mint, one green (#006341). */
         if (dark) {
@@ -100,7 +111,13 @@ static Palette current_palette(void) {
 
 gboolean panel_theme_brutal(void) { return ttime_prefs_brutal(); }
 
-gboolean panel_theme_greentea(void) { return ttime_prefs_greentea(); }
+/* The flat family shared by GreenTea and Vessel: layout checks use this. */
+gboolean panel_theme_greentea(void) { return ttime_prefs_consumer(); }
+
+gboolean panel_theme_vessel(void) { return ttime_prefs_vessel(); }
+
+/* "vessel" or "greentea": the artwork file stem for the flat family. */
+const char *panel_theme_stem(void) { return ttime_prefs_vessel() ? "vessel" : "greentea"; }
 
 gboolean panel_theme_dark(void) { return prefer_dark(); }
 

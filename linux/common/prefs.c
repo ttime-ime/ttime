@@ -131,6 +131,8 @@ int ttime_prefs_style(void) {
     else if (style && (g_ascii_strcasecmp(style, "greentea") == 0 ||
                        g_ascii_strcasecmp(style, "green") == 0))
         result = 2;
+    else if (style && g_ascii_strcasecmp(style, "vessel") == 0)
+        result = 3;
     g_free(style);
     return result;
 }
@@ -139,10 +141,20 @@ bool ttime_prefs_brutal(void) { return ttime_prefs_style() == 1; }
 
 bool ttime_prefs_greentea(void) { return ttime_prefs_style() == 2; }
 
+bool ttime_prefs_vessel(void) { return ttime_prefs_style() == 3; }
+
+bool ttime_prefs_consumer(void) {
+    const int style = ttime_prefs_style();
+    return style == 2 || style == 3;
+}
+
+const char *ttime_prefs_style_name(int style) {
+    return style == 1 ? "brutal" : style == 2 ? "greentea" : style == 3 ? "vessel" : "bubblegum";
+}
+
 void ttime_prefs_set_style(int style) {
     GKeyFile *kf = load_keyfile();
-    g_key_file_set_string(kf, "ui", "style",
-                          style == 1 ? "brutal" : (style == 2 ? "greentea" : "bubblegum"));
+    g_key_file_set_string(kf, "ui", "style", ttime_prefs_style_name(style));
     save_keyfile(kf);
     g_key_file_unref(kf);
 }
@@ -314,7 +326,7 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
     }
     if (strcmp(name, "style") == 0) {
         const int style = ttime_prefs_style();
-        *out_owned = g_strdup(style == 1 ? "brutal" : (style == 2 ? "greentea" : "bubblegum"));
+        *out_owned = g_strdup(ttime_prefs_style_name(style));
         return true;
     }
     if (strcmp(name, "accents") == 0) {
@@ -364,6 +376,10 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         }
         if (g_ascii_strcasecmp(value, "greentea") == 0 || g_ascii_strcasecmp(value, "green") == 0) {
             ttime_prefs_set_style(2);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "vessel") == 0) {
+            ttime_prefs_set_style(3);
             return true;
         }
         if (g_ascii_strcasecmp(value, "bubblegum") == 0 || g_ascii_strcasecmp(value, "pink") == 0) {

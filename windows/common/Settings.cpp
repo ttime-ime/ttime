@@ -72,7 +72,7 @@ bool UpdatePrereleases() { return GetBool(kUpdatePrereleases, false); }
 
 std::wstring Style() {
     std::wstring s = GetString(kStyle, kStyleBubblegum);
-    if (s != kStyleBrutal && s != kStyleGreenTea) s = kStyleBubblegum;
+    if (s != kStyleBrutal && s != kStyleGreenTea && s != kStyleVessel) s = kStyleBubblegum;
     return s;
 }
 
@@ -93,10 +93,13 @@ void SetUpdateInBackground(bool on) { SetBool(kUpdateInBackground, on); }
 void SetUpdateAutoCheck(bool on) { SetBool(kUpdateAutoCheck, on); }
 void SetUpdatePrereleases(bool on) { SetBool(kUpdatePrereleases, on); }
 void SetStyle(const wchar_t *style) {
-    SetString(kStyle, style && _wcsicmp(style, kStyleBrutal) == 0
-                          ? kStyleBrutal
-                          : (style && _wcsicmp(style, kStyleGreenTea) == 0 ? kStyleGreenTea
-                                                                           : kStyleBubblegum));
+    SetString(kStyle,
+              style && _wcsicmp(style, kStyleBrutal) == 0
+                  ? kStyleBrutal
+                  : (style && _wcsicmp(style, kStyleGreenTea) == 0
+                         ? kStyleGreenTea
+                         : (style && _wcsicmp(style, kStyleVessel) == 0 ? kStyleVessel
+                                                                        : kStyleBubblegum)));
 }
 void SetLatinLayout(const wchar_t *klidOrAuto) {
     if (!klidOrAuto || !*klidOrAuto || _wcsicmp(klidOrAuto, kLatinLayoutAuto) == 0) {
@@ -225,7 +228,7 @@ bool SetSettingText(const wchar_t *name, const wchar_t *value) {
     case NamedSetting::Kind::String:
         if (_wcsicmp(name, kStyle) == 0) {
             if (_wcsicmp(value, kStyleBubblegum) != 0 && _wcsicmp(value, kStyleBrutal) != 0 &&
-                _wcsicmp(value, kStyleGreenTea) != 0)
+                _wcsicmp(value, kStyleGreenTea) != 0 && _wcsicmp(value, kStyleVessel) != 0)
                 return false;
             SetStyle(value);
             return true;

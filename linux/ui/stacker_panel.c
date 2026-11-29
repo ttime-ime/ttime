@@ -345,9 +345,10 @@ static void place_banner(void) {
     }
     const gboolean brutal = panel_theme_brutal();
     /* Shares the row with the result, half and half. Height follows the picture. */
-    g.banner = panel_theme_banner_flex(panel_theme_greentea() ? "stacker-art-greentea.png"
-                                       : brutal               ? "stacker-art-brutal.png"
-                                                              : "stacker-art.png",
+    g.banner = panel_theme_banner_flex(panel_theme_vessel()     ? "stacker-art-vessel.png"
+                                       : panel_theme_greentea() ? "stacker-art-greentea.png"
+                                       : brutal                 ? "stacker-art-brutal.png"
+                                                                : "stacker-art.png",
                                        !brutal);
     if (!g.banner) return;
     gtk_widget_set_valign(g.banner, GTK_ALIGN_START);

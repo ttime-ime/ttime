@@ -166,8 +166,12 @@ void navigator_restyle(void) {
             g.logo = NULL;
         }
         if (greentea) {
+            const gboolean vessel = panel_theme_vessel();
             g.logo = panel_theme_banner_width(
-                panel_theme_dark() ? "toolbar-logo-greentea-dark.png" : "toolbar-logo-greentea.png",
+                vessel ? (panel_theme_dark() ? "toolbar-logo-vessel-dark.png"
+                                             : "toolbar-logo-vessel.png")
+                       : (panel_theme_dark() ? "toolbar-logo-greentea-dark.png"
+                                             : "toolbar-logo-greentea.png"),
                 70, FALSE);
             if (!g.logo) g.logo = gtk_label_new("T-Time"); /* the picture is missing */
             gtk_widget_set_valign(g.logo, GTK_ALIGN_CENTER);
@@ -211,7 +215,9 @@ static void on_win_size(GObject *object, GParamSpec *pspec, gpointer user_data) 
 static void grip_draw(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data) {
     (void)area;
     (void)data;
-    if (panel_theme_greentea())
+    if (panel_theme_vessel())
+        cairo_set_source_rgba(cr, 0.47, 0.43, 0.38, 1); /* muted warm grey */
+    else if (panel_theme_greentea())
         cairo_set_source_rgba(cr, 0.44, 0.50, 0.47, 1); /* muted green-grey */
     else if (panel_theme_brutal())
         cairo_set_source_rgba(cr, 0.46, 0.46, 0.46, 1); /* muted */

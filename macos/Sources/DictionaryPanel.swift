@@ -277,20 +277,38 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
         } else {
             // Bubblegum confectionery reading surface (Nunito + cream / cherry), or
             // GreenTea's enterprise reading surface (the system face, white and green).
-            let gt = t.greenTea
-            let paper = gt ? (dark ? "#17221D" : "#FFFFFF") : (dark ? "#302029" : "#FBE8EC")
-            let surface = gt ? (dark ? "#202E27" : "#FFFFFF") : (dark ? "#392630" : "#FFF8F6")
-            let tile = gt ? (dark ? "#202E27" : "#F1F6F3") : (dark ? "#49303B" : "#FFF0E2")
-            let ink = gt ? (dark ? "#EEF5F0" : "#25352E") : (dark ? "#F8DCE4" : "#773047")
-            let secondary = gt ? (dark ? "#B6C9BE" : "#52665C") : (dark ? "#D5A5B6" : "#A65A72")
-            let muted = gt ? (dark ? "#92A79B" : "#718078") : (dark ? "#B88A9A" : "#C07A90")
-            let border = gt ? (dark ? "#394E42" : "#D5E1D9") : (dark ? "#79505F" : "#EDB2BE")
+            let gt = t.consumer
+            let paper =
+                t.vessel
+                ? (dark ? "#1A1615" : "#EFE8DA") : gt ? (dark ? "#17221D" : "#FFFFFF") : (dark ? "#302029" : "#FBE8EC")
+            let surface =
+                t.vessel
+                ? (dark ? "#251F1D" : "#F7F2E8") : gt ? (dark ? "#202E27" : "#FFFFFF") : (dark ? "#392630" : "#FFF8F6")
+            let tile =
+                t.vessel
+                ? (dark ? "#251F1D" : "#E6DDCB") : gt ? (dark ? "#202E27" : "#F1F6F3") : (dark ? "#49303B" : "#FFF0E2")
+            let ink =
+                t.vessel
+                ? (dark ? "#EFE8DA" : "#151515") : gt ? (dark ? "#EEF5F0" : "#25352E") : (dark ? "#F8DCE4" : "#773047")
+            let secondary =
+                t.vessel
+                ? (dark ? "#BDB3A3" : "#5A5148") : gt ? (dark ? "#B6C9BE" : "#52665C") : (dark ? "#D5A5B6" : "#A65A72")
+            let muted =
+                t.vessel
+                ? (dark ? "#978D7F" : "#786D61") : gt ? (dark ? "#92A79B" : "#718078") : (dark ? "#B88A9A" : "#C07A90")
+            let border =
+                t.vessel
+                ? (dark ? "#4A403A" : "#CDC1AB") : gt ? (dark ? "#394E42" : "#D5E1D9") : (dark ? "#79505F" : "#EDB2BE")
             // Darker raspberry for source labels (was too bright #E98CA4).
-            let source = gt ? (dark ? "#83C6A9" : "#006341") : (dark ? "#E0A0B4" : "#A34465")
-            let selection = gt ? (dark ? "#83C6A9" : "#006341") : (dark ? "#AD4267" : "#A33D60")
+            let source =
+                t.vessel
+                ? (dark ? "#E58A89" : "#A62E2F") : gt ? (dark ? "#83C6A9" : "#006341") : (dark ? "#E0A0B4" : "#A34465")
+            let selection =
+                t.vessel
+                ? (dark ? "#E58A89" : "#A62E2F") : gt ? (dark ? "#83C6A9" : "#006341") : (dark ? "#AD4267" : "#A33D60")
             let face = gt ? "-apple-system,BlinkMacSystemFont" : "Nunito,'Avenir Next Rounded',-apple-system"
-            let radius = gt ? "8px" : "12px"
-            let cardRadius = gt ? "10px" : "14px"
+            let radius = t.vessel ? "6px" : gt ? "8px" : "12px"
+            let cardRadius = t.vessel ? "6px" : gt ? "10px" : "14px"
             css = """
                 [class*='_topbar_']{box-sizing:border-box!important;padding:6px 10px 8px 10px!important;background:\(paper)!important;border-bottom:1px solid \(border)!important;box-shadow:none!important;border-top:none!important;min-height:0!important;display:flex!important;align-items:center!important}
                 [class*='_textInputWrap_']{border:1px solid \(border)!important;border-radius:\(radius)!important;background:\(tile)!important;box-shadow:none!important;min-height:34px!important;height:34px!important;max-height:34px!important;display:flex!important;align-items:center!important;padding:0 36px 0 10px!important;gap:0!important;box-sizing:border-box!important;position:relative!important;overflow:visible!important}

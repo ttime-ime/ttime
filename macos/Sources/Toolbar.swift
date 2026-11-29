@@ -82,6 +82,8 @@ final class Toolbar: NSObject {
     private static let brutalLogo = NSSize(width: 92, height: 25)
     /// The GreenTea logo (the teacup tile and the T-TIME wordmark, no slogan), 3.18 : 1.
     private static let greenTeaLogo = NSSize(width: 70, height: 22)
+    /// The Vessel logo (red tile and wordmark, no slogan), 2.76 : 1.
+    private static let vesselLogo = NSSize(width: 61, height: 22)
     private static let barHeight: CGFloat = 59.0728 * pointsPerUnit
 
     /// Actions, set by the active controller. A nil action disables its control.
@@ -166,7 +168,7 @@ final class Toolbar: NSObject {
         bar.layer?.cornerRadius = flat ? t.toolbarRadius : 15 * Self.c
         if flat {
             bar.layer?.borderWidth = 1
-            bar.layer?.borderColor = bar.resolved(t.greenTea ? t.separator : t.controlBorder)
+            bar.layer?.borderColor = bar.resolved(t.consumer ? t.separator : t.controlBorder)
         }
         bar.translatesAutoresizingMaskIntoConstraints = false
 
@@ -176,6 +178,7 @@ final class Toolbar: NSObject {
         case .bubblegum: logoName = "toolbar-logo"
         case .brutal: logoName = Theme.systemIsDark ? "toolbar-logo-brutal-dark" : "toolbar-logo-brutal"
         case .greentea: logoName = Theme.systemIsDark ? "toolbar-logo-greentea-dark" : "toolbar-logo-greentea"
+        case .vessel: logoName = Theme.systemIsDark ? "toolbar-logo-vessel-dark" : "toolbar-logo-vessel"
         }
         logo.image = Bundle.main.image(forResource: logoName)
         logo.imageScaling = .scaleProportionallyUpOrDown
@@ -196,7 +199,7 @@ final class Toolbar: NSObject {
         pill.translatesAutoresizingMaskIntoConstraints = false
         let pillBox = NSView()
         pillBox.wantsLayer = true
-        pillBox.layer?.cornerRadius = t.greenTea ? t.actionRadius + 2 : (flat ? t.toolbarRadius : 12 * Self.c)
+        pillBox.layer?.cornerRadius = t.consumer ? t.actionRadius + 2 : (flat ? t.toolbarRadius : 12 * Self.c)
         pillBox.layer?.borderWidth = 1
         switch t.id {
         case .bubblegum:
@@ -205,8 +208,8 @@ final class Toolbar: NSObject {
         case .brutal:
             pillBox.layer?.borderColor = pillBox.resolved(t.controlBorder)
             pillBox.layer?.backgroundColor = NSColor.clear.cgColor
-        case .greentea:
-            // A segmented control on a soft-mint track.
+        case .greentea, .vessel:
+            // A segmented control on a soft track.
             pillBox.layer?.borderColor = pillBox.resolved(t.separator)
             pillBox.layer?.backgroundColor = pillBox.resolved(t.tile)
         }
@@ -245,11 +248,12 @@ final class Toolbar: NSObject {
 
         let container = DraggableView()
         for v in [bar, logo, controls] { container.addSubview(v) }
-        let logoSize = t.greenTea ? Self.greenTeaLogo : (t.brutal ? Self.brutalLogo : Self.imageSize)
+        let logoSize =
+            t.vessel ? Self.vesselLogo : t.greenTea ? Self.greenTeaLogo : (t.brutal ? Self.brutalLogo : Self.imageSize)
         let logoW = logoSize.width
         let logoH = logoSize.height
         NSLayoutConstraint.activate([
-            logo.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: t.greenTea ? 10 : (flat ? 8 : 0)),
+            logo.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: t.consumer ? 10 : (flat ? 8 : 0)),
             // Bubblegum hangs the paw below the bar; the flat styles centre the logo on it.
             flat
                 ? logo.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
@@ -268,7 +272,7 @@ final class Toolbar: NSObject {
             controls.leadingAnchor.constraint(equalTo: logo.trailingAnchor, constant: flat ? 12 : 3),
             controls.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
             bar.trailingAnchor.constraint(
-                equalTo: controls.trailingAnchor, constant: flat ? (t.greenTea ? 8 : 12) : 10),
+                equalTo: controls.trailingAnchor, constant: flat ? (t.consumer ? 8 : 12) : 10),
         ])
         container.layoutSubtreeIfNeeded()
 
@@ -319,7 +323,7 @@ final class Toolbar: NSObject {
             b.layer?.borderWidth = 1
             b.layer?.borderColor = b.resolved(t.controlBorder)
             b.layer?.backgroundColor = NSColor.clear.cgColor
-        } else if t.greenTea {
+        } else if t.consumer {
             b.layer?.cornerRadius = t.actionRadius
             b.layer?.borderWidth = 1
             b.layer?.borderColor = b.resolved(t.separator)
@@ -331,7 +335,7 @@ final class Toolbar: NSObject {
             string: title,
             attributes: [
                 .font: NSFont.systemFont(ofSize: 18 * Self.c),
-                .foregroundColor: t.greenTea ? Theme.greenTeaInk : Self.tint(t),
+                .foregroundColor: t.consumer ? Theme.brandInk : Self.tint(t),
             ])
         b.toolTip = tip
         b.setAccessibilityLabel(label)
@@ -346,7 +350,7 @@ final class Toolbar: NSObject {
         switch t.id {
         case .bubblegum: return plum
         case .brutal: return t.ink
-        case .greentea: return t.selection
+        case .greentea, .vessel: return t.selection
         }
     }
 
@@ -354,8 +358,8 @@ final class Toolbar: NSObject {
         let t = Theme.current
         b.layer?.backgroundColor = selected ? b.resolved(Self.tint(t)) : NSColor.clear.cgColor
         if t.brutal { b.layer?.cornerRadius = t.actionRadius }
-        if t.greenTea { b.layer?.cornerRadius = t.actionRadius }
-        let idle = t.greenTea ? t.secondaryText : Self.tint(t)
+        if t.consumer { b.layer?.cornerRadius = t.actionRadius }
+        let idle = t.consumer ? t.secondaryText : Self.tint(t)
         b.attributedTitle = NSAttributedString(
             string: b.title,
             attributes: [
@@ -371,7 +375,7 @@ final class Toolbar: NSObject {
         style(latinButton, selected: state.latin)
         let symbol = state.locked ? "lock.fill" : "lock.open"
         lockButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        let tint = Theme.current.greenTea ? Theme.current.secondaryText : Self.tint(Theme.current)
+        let tint = Theme.current.consumer ? Theme.current.secondaryText : Self.tint(Theme.current)
         lockButton.contentTintColor = state.locked ? tint : tint.withAlphaComponent(0.6)
         lockButton.toolTip =
             state.locked

@@ -21,7 +21,8 @@ $payload = "build\windows\stage"
 $needed = @("TTimeTSF.dll", "TTimeTSF32.dll", "TTime.exe", "WebView2Loader.dll", "ttime.ico", "iast-lexicon.tsv",
     "assets\symbols-art.png", "assets\stacker-art.png", "assets\symbols-brutal.png",
     "assets\stacker-art-brutal.png", "assets\symbols-greentea.png", "assets\stacker-art-greentea.png",
-    "assets\toolbar-logo-greentea.png", "assets\toolbar-logo-greentea-dark.png", "assets\fonts\Nunito-Regular.ttf", "assets\fonts\NotoSerifTibetan.ttf",
+    "assets\toolbar-logo-greentea.png", "assets\toolbar-logo-greentea-dark.png",
+    "assets\symbols-vessel.png", "assets\stacker-art-vessel.png", "assets\toolbar-logo-vessel.png", "assets\toolbar-logo-vessel-dark.png", "assets\fonts\Nunito-Regular.ttf", "assets\fonts\NotoSerifTibetan.ttf",
     "assets\dictionary.html")
 if ($msiArch -eq "arm64") { $needed += @("TTimeTSFArm64.dll", "TTimeTSF64X.dll") }
 foreach ($f in $needed) {

@@ -118,7 +118,8 @@ fi
 # Toolbar logos. Bubblegum hangs a paw below the bar; brutalist is the
 # black-and-white wordmark (a dark-mode twin, as on macOS).
 for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.png \
-            toolbar-logo-greentea.png toolbar-logo-greentea-dark.png; do
+            toolbar-logo-greentea.png toolbar-logo-greentea-dark.png \
+            toolbar-logo-vessel.png toolbar-logo-vessel-dark.png; do
   if [ -f "macos/Resources/$logo" ]; then
     cp -f "macos/Resources/$logo" "build/linux/$logo"
   elif [ -f "windows/toolbar/assets/$logo" ]; then
@@ -128,7 +129,8 @@ done
 # Panel illustrations. Bubblegum art is a PNG in the Windows tree; brutalist is in macOS.
 for art in symbols-art.png:windows/panel/assets stacker-art.png:windows/panel/assets \
            symbols-brutal.png:macos/Resources stacker-art-brutal.png:macos/Resources \
-           symbols-greentea.png:macos/Resources stacker-art-greentea.png:macos/Resources; do
+           symbols-greentea.png:macos/Resources stacker-art-greentea.png:macos/Resources \
+           symbols-vessel.png:macos/Resources stacker-art-vessel.png:macos/Resources; do
   file="${art%%:*}"
   dir="${art#*:}"
   if [ -f "$dir/$file" ]; then

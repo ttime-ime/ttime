@@ -57,7 +57,7 @@ enum GlyphCaptionLayout {
         if t.bubblegum {
             return BubblegumFonts.ui(size, weight: .semibold)
         }
-        if t.greenTea {
+        if t.consumer {
             return NSFont.systemFont(ofSize: size, weight: .regular)
         }
         return didot(size)

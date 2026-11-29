@@ -20,7 +20,7 @@ static void on_start_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user
 static void on_style_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
-    /* 0 = Bubblegum, 1 = Brutalist, 2 = GreenTea */
+    /* 0 = Bubblegum, 1 = Brutalist, 2 = GreenTea, 3 = Vessel */
     ttime_prefs_set_style((int)gtk_drop_down_get_selected(drop));
 }
 
@@ -108,7 +108,7 @@ static void activate(GtkApplication *app, gpointer user_data) {
     GtkWidget *style_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     gtk_box_append(GTK_BOX(style_row), gtk_label_new("Look of toolbar and panels:"));
     const char *style_items[] = {"Bubblegum (pink)", "Brutalist (black and white)",
-                                 "GreenTea (white and green)", NULL};
+                                 "GreenTea (white and green)", "Vessel (cream and red)", NULL};
     GtkWidget *style = gtk_drop_down_new_from_strings(style_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(style), (guint)ttime_prefs_style());
     g_signal_connect(style, "notify::selected", G_CALLBACK(on_style_changed), NULL);
@@ -188,7 +188,7 @@ static void print_usage(void) {
             "\n"
             "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys\n"
             "start: tibetan|latin|0|1\n"
-            "style: bubblegum|brutal|greentea\n"
+            "style: bubblegum|brutal|greentea|vessel\n"
             "Bools: 0/1, true/false, on/off\n");
 }
 

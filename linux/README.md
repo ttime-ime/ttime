@@ -123,7 +123,7 @@ panel — an engine menu item that launches `ttime-settings`), or run
 | Preference | Effect |
 |---|---|
 | T-Time starts in | Tibetan or Latin when a field gains focus and no mode is locked |
-| Look of toolbar and panels | Bubblegum (pink), Brutalist (black and white) or GreenTea (white and green), same as macOS |
+| Look of toolbar and panels | Bubblegum (pink), Brutalist (black and white), GreenTea (white and green) or Vessel (cream and red), same as macOS |
 | Precomposed Tibetan letters | Compatibility precomposed code points (off = normalised default) |
 | Sanskrit suggestions | IAST completions from the bundled lexicon |
 | Accents on long press | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
@@ -209,7 +209,7 @@ precomposed=false
 
 [ui]
 show_toolbar=true
-style=bubblegum     ; or brutal or greentea
+style=bubblegum     ; or brutal, greentea or vessel
 toolbar_x=0         ; written when you drag the bar (screen pixels)
 toolbar_y=0
 

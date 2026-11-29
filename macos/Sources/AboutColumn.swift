@@ -88,9 +88,22 @@ struct AboutPresentation {
                 body:
                     "T-Time brings Tibetan and Sanskrit typing together in one seamless experience, wherever life takes you.",
                 background: dynamic(light: 0xEAF2ED, dark: 0x1D2A23),
-                heading: Theme.greenTeaInk,
+                heading: Theme.brandInk,
                 text: t.ink, muted: t.secondaryText,
                 headlineFont: headlineFont, artRadius: t.artRadius)
+        case .vessel:
+            return AboutPresentation(
+                wordmark: Bundle.main.image(
+                    forResource: Theme.systemIsDark ? "vessel-wordmark-dark" : "vessel-wordmark"),
+                wordmarkMaxWidth: 300,
+                illustration: art("about-vessel"),
+                illustrationLabel:
+                    "A vast marble hall with red banners, a giant stone vessel on a stepped plinth, and people climbing the stairs",
+                headline: "Beyond the self.",
+                background: dynamic(light: 0xE6DDCB, dark: 0x221C1B),
+                heading: Theme.brandInk,
+                text: t.ink, muted: t.secondaryText,
+                headlineFont: .systemFont(ofSize: 23, weight: .bold), artRadius: t.artRadius)
         case .bubblegum:
             return AboutPresentation(
                 wordmark: Bundle.main.image(forResource: "toolbar-logo"), wordmarkMaxWidth: 180,

@@ -22,7 +22,13 @@ bool ttime_prefs_show_toolbar(void);
 bool ttime_prefs_brutal(void);
 /* GreenTea (white and green). Brutal and GreenTea are never both true. */
 bool ttime_prefs_greentea(void);
-/* 0 bubblegum, 1 brutal, 2 greentea. */
+/* Vessel (cream, near-black and red). */
+bool ttime_prefs_vessel(void);
+/* GreenTea or Vessel: the two looks that share one flat layout. */
+bool ttime_prefs_consumer(void);
+/* "bubblegum", "brutal", "greentea" or "vessel" for 0..3. */
+const char *ttime_prefs_style_name(int style);
+/* 0 bubblegum, 1 brutal, 2 greentea, 3 vessel. */
 int ttime_prefs_style(void);
 void ttime_prefs_set_style(int style);
 bool ttime_prefs_accents(void);
@@ -53,7 +59,7 @@ typedef void (*TTimePrefsChangedFn)(void);
 void ttime_prefs_watch(TTimePrefsChangedFn fn);
 
 /* CLI helpers. Names: start, precomposed, show_toolbar, style, accents, sanskrit,
- * debug_keys. start values: tibetan|latin|0|1. style: bubblegum|brutal|greentea.
+ * debug_keys. start values: tibetan|latin|0|1. style: bubblegum|brutal|greentea|vessel.
  * Bools: 0/1, true/false, on/off.
  * get: writes value + newline to stdout; returns false if unknown.
  * set: returns false if unknown name or bad value. */

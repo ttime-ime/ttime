@@ -225,7 +225,33 @@ const wchar_t *GreenTeaCss(bool dark) {
                   L".sideBar,[class*='sideBar'],[class*='SideBar']{display:none!important}";
 }
 
+// Vessel reads the same way as GreenTea, in its cream and red (macOS Theme.vesselTheme): the
+// GreenTea sheet with each of its colours swapped.
+const wchar_t *VesselCss(bool dark) {
+    static std::wstring css[2];
+    std::wstring &out = css[dark ? 1 : 0];
+    if (!out.empty()) return out.c_str();
+    out = GreenTeaCss(dark);
+    static const wchar_t *const kLight[][2] = {{L"#FFFFFF", L"#EFE8DA"}, {L"#D5E1D9", L"#CDC1AB"},
+                                               {L"#F1F6F3", L"#E6DDCB"}, {L"#25352E", L"#151515"},
+                                               {L"#006341", L"#A62E2F"}, {L"#52665C", L"#5A5148"}};
+    static const wchar_t *const kDark[][2] = {{L"#17221D", L"#1A1615"}, {L"#394E42", L"#4A403A"},
+                                              {L"#202E27", L"#251F1D"}, {L"#EEF5F0", L"#EFE8DA"},
+                                              {L"#83C6A9", L"#E58A89"}, {L"#B6C9BE", L"#BDB3A3"}};
+    const size_t count =
+        dark ? sizeof(kDark) / sizeof(kDark[0]) : sizeof(kLight) / sizeof(kLight[0]);
+    for (size_t i = 0; i < count; ++i) {
+        const wchar_t *from = dark ? kDark[i][0] : kLight[i][0];
+        const wchar_t *to = dark ? kDark[i][1] : kLight[i][1];
+        const size_t fromLen = wcslen(from);
+        for (size_t at = out.find(from); at != std::wstring::npos; at = out.find(from, at + 7))
+            out.replace(at, fromLen, to);
+    }
+    return out.c_str();
+}
+
 const wchar_t *ThemeCss(bool brutal, bool dark) {
+    if (!brutal && ttime_settings::Style() == ttime_settings::kStyleVessel) return VesselCss(dark);
     if (!brutal && ttime_settings::Style() == ttime_settings::kStyleGreenTea)
         return GreenTeaCss(dark);
     // Match macOS DictionaryPanel injection (paper / ink / padding / type scale).
@@ -371,7 +397,8 @@ const std::wstring &NunitoFontFaceCss() {
 void InjectTheme() {
     if (!g.webview) return;
     const bool dark = SystemIsDark();
-    const bool greentea = ttime_settings::Style() == ttime_settings::kStyleGreenTea;
+    const bool greentea = ttime_settings::Style() == ttime_settings::kStyleGreenTea ||
+                          ttime_settings::Style() == ttime_settings::kStyleVessel;
     std::wstring css = (g.brutal || greentea) ? std::wstring() : NunitoFontFaceCss();
     css += ThemeCss(g.brutal, dark);
     // Escape for embedding in a JS string (css has no backslashes or quotes in our constants).
@@ -468,7 +495,8 @@ bool NativePageInstalled() {
 
 std::wstring NativePageUrl() {
     return std::wstring(kPageOrigin) + L"dictionary.html?style=" +
-           (ttime_settings::Style() == ttime_settings::kStyleGreenTea
+           (ttime_settings::Style() == ttime_settings::kStyleVessel ? L"vessel"
+            : ttime_settings::Style() == ttime_settings::kStyleGreenTea
                 ? L"greentea"
                 : (g.brutal ? L"brutal" : L"bubblegum")) +
            L"&dark=" + (SystemIsDark() ? L"1" : L"0");

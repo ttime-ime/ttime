@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A fourth style, **Vessel** (cream and red, "Beyond the self."), on macOS, Windows and
+  Linux: cream paper, near-black ink, one red (#A62E2F), the system face, and a dark
+  palette. It shares GreenTea's flat layout and has its own logo (the vessel tile and
+  wordmark), toolbar, About column (the marble hall), Stacker (statue construction) and
+  Symbols (crowd, 3:1) pictures, Dictionary styles, converter palette, and an installer
+  choice with its own menu-bar icon (`icon-vessel.tiff`). Assets are generated from
+  `visual_design/logos/logo-vessel.svg` by `scripts/export-vessel-assets.sh`. The Windows
+  and Linux parts are unbuilt and untested here, like the GreenTea ports; check them
+  before release.
 - macOS: a third style, **GreenTea** (white and green), chosen in Settings. It is a
   polished corporate product: white surfaces, soft-mint tiles, one institutional green
   sampled from the T-TIME™ logo (#006341) for selection, the system face throughout, and

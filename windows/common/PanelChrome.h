@@ -23,7 +23,9 @@ PanelTab NextTab(PanelTab tab);
 PanelTab TabFromIndex(int index);
 
 bool IsBrutalStyle();
+// GreenTea or Vessel: the two looks that share one flat layout.
 bool IsGreenTeaStyle();
+bool IsVesselStyle();
 bool SystemDark();
 
 int ScalePx(int logical, int dpi);
@@ -59,7 +61,8 @@ struct Color {
 
 struct Theme {
     bool brutal = false;
-    bool greentea = false;  // flat like brutal, in white and green
+    bool greentea = false;  // flat like brutal: GreenTea (white and green) or Vessel
+    bool vessel = false;    // Vessel: cream, near-black and red (also sets greentea)
     bool dark = false;
     Color paper, ink, secondaryText, mutedText, controlBorder, separator;
     Color tile, surface, accent, selection, selectedInk, selectedCaption;
