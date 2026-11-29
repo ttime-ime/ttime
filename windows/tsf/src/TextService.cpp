@@ -944,11 +944,10 @@ void TextService::ShowNavigatorTab(ttime_panel::PanelTab tab, ITfContext *pic) {
         stacker_.Show();
         break;
     case ttime_panel::PanelTab::Dictionary: {
-        std::wstring term, url;
-        DictionaryTermAndUrl(pic, &term, &url);
+        const ttime_dictionary::Request request = DictionaryRequest(pic);
         const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
         POINT unused = {};
-        dictionary_.Show(url, term, brutal, unused);
+        dictionary_.Show(request, brutal, unused);
         break;
     }
     }
@@ -980,16 +979,19 @@ void TextService::ToggleDictionary(ITfContext *pic) {
 }
 
 bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection,
-                                        std::wstring *before) {
-    if (!pic || !selection || !before) return false;
+                                        std::wstring *before, std::wstring *after) {
+    if (!pic || !selection || !before || !after) return false;
     selection->clear();
     before->clear();
+    after->clear();
 
-    // Sync read so we have the term before launching the panel.
+    // Sync read so we have the text before launching the panel: the selection, and
+    // up to 64 characters either side of it (the dictionary finds the word there).
     class Reader : public EditSessionBase {
     public:
-        Reader(TextService *service, ITfContext *context, std::wstring *sel, std::wstring *bef)
-            : EditSessionBase(service, context), sel_(sel), bef_(bef) {}
+        Reader(TextService *service, ITfContext *context, std::wstring *sel, std::wstring *bef,
+               std::wstring *aft)
+            : EditSessionBase(service, context), sel_(sel), bef_(bef), aft_(aft) {}
         STDMETHODIMP DoEditSession(TfEditCookie ec) override {
             TF_SELECTION sel = {};
             ULONG fetched = 0;
@@ -1000,31 +1002,39 @@ bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection
                 if (SUCCEEDED(sel.range->GetText(ec, 0, selBuf, 255, &got)) && got > 0) {
                     sel_->assign(selBuf, got);
                 }
-
-                ITfRange *beforeRange = nullptr;
-                if (SUCCEEDED(sel.range->Clone(&beforeRange)) && beforeRange) {
-                    beforeRange->Collapse(ec, TF_ANCHOR_START);
-                    LONG moved = 0;
-                    beforeRange->ShiftStart(ec, -64, &moved, nullptr);
-                    wchar_t beforeBuf[80] = {};
-                    ULONG beforeGot = 0;
-                    if (SUCCEEDED(beforeRange->GetText(ec, 0, beforeBuf, 64, &beforeGot)) &&
-                        beforeGot > 0) {
-                        bef_->assign(beforeBuf, beforeGot);
-                    }
-                    beforeRange->Release();
-                }
+                Read(ec, sel.range, TF_ANCHOR_START, -64, bef_);
+                Read(ec, sel.range, TF_ANCHOR_END, 64, aft_);
                 sel.range->Release();
             }
             return S_OK;
         }
 
     private:
+        // The text from one end of the selection, `count` characters back (negative)
+        // or forward.
+        static void Read(TfEditCookie ec, ITfRange *range, TfAnchor end, LONG count,
+                         std::wstring *out) {
+            ITfRange *r = nullptr;
+            if (FAILED(range->Clone(&r)) || !r) return;
+            r->Collapse(ec, end);
+            LONG moved = 0;
+            if (count < 0) {
+                r->ShiftStart(ec, count, &moved, nullptr);
+            } else {
+                r->ShiftEnd(ec, count, &moved, nullptr);
+            }
+            wchar_t buf[80] = {};
+            ULONG got = 0;
+            if (SUCCEEDED(r->GetText(ec, 0, buf, 79, &got)) && got > 0) out->assign(buf, got);
+            r->Release();
+        }
+
         std::wstring *sel_;
         std::wstring *bef_;
+        std::wstring *aft_;
     };
 
-    auto *session = new (std::nothrow) Reader(this, pic, selection, before);
+    auto *session = new (std::nothrow) Reader(this, pic, selection, before, after);
     if (!session) return false;
     HRESULT hrSession = S_OK;
     HRESULT hr = pic->RequestEditSession(clientId_, session, TF_ES_SYNC | TF_ES_READ, &hrSession);
@@ -1032,32 +1042,28 @@ bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection
     return SUCCEEDED(hr) && SUCCEEDED(hrSession);
 }
 
-void TextService::DictionaryTermAndUrl(ITfContext *pic, std::wstring *termOut,
-                                       std::wstring *urlOut) {
-    if (!termOut || !urlOut) return;
-    termOut->clear();
-    urlOut->clear();
+ttime_dictionary::Request TextService::DictionaryRequest(ITfContext *pic) {
+    ttime_dictionary::Request r;
+    if (pic) ReadDictionaryContext(pic, &r.selection, &r.before, &r.after);
 
-    std::wstring selection, before;
-    if (pic) ReadDictionaryContext(pic, &selection, &before);
-
-    const std::string selUtf8 = WideToUtf8(selection);
-    const std::string beforeUtf8 = WideToUtf8(before);
+    // The website view looks up one term: the selection, or the syllable before the caret.
+    const std::string selUtf8 = WideToUtf8(r.selection);
+    const std::string beforeUtf8 = WideToUtf8(r.before);
     char *termUtf8 = ttime_dictionary_term(selUtf8.empty() ? nullptr : selUtf8.c_str(),
                                            beforeUtf8.empty() ? nullptr : beforeUtf8.c_str());
-    std::wstring term = Utf8ToWide(termUtf8);
+    r.term = Utf8ToWide(termUtf8);
     if (termUtf8) ttime_string_free(termUtf8);
-    *termOut = term;
 
     char *urlUtf8 = nullptr;
-    if (!term.empty()) {
-        const std::string t = WideToUtf8(term);
+    if (!r.term.empty()) {
+        const std::string t = WideToUtf8(r.term);
         urlUtf8 = ttime_dictionary_url(t.c_str());
     } else {
         urlUtf8 = ttime_dictionary_site();
     }
-    *urlOut = Utf8ToWide(urlUtf8);
+    r.url = Utf8ToWide(urlUtf8);
     if (urlUtf8) ttime_string_free(urlUtf8);
+    return r;
 }
 
 void TextService::InsertSymbol(const wchar_t *utf16) {

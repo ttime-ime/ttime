@@ -64,6 +64,7 @@ bool OutputPrecomposed() { return GetBool(kOutputPrecomposed, false); }
 bool SanskritSuggestions() { return GetBool(kSanskritSuggestions, true); }
 bool AccentPalette() { return GetBool(kAccentPalette, true); }
 bool ShowToolbar() { return GetBool(kShowToolbar, true); }
+bool DictionaryWebsite() { return GetBool(kDictionaryWebsite, false); }
 bool DebugKeys() { return GetBool(kDebugKeys, false); }
 bool UpdateInBackground() { return GetBool(kUpdateInBackground, true); }
 bool UpdateAutoCheck() { return GetBool(kUpdateAutoCheck, true); }
@@ -86,6 +87,7 @@ void SetOutputPrecomposed(bool on) { SetBool(kOutputPrecomposed, on); }
 void SetSanskritSuggestions(bool on) { SetBool(kSanskritSuggestions, on); }
 void SetAccentPalette(bool on) { SetBool(kAccentPalette, on); }
 void SetShowToolbar(bool on) { SetBool(kShowToolbar, on); }
+void SetDictionaryWebsite(bool on) { SetBool(kDictionaryWebsite, on); }
 void SetDebugKeys(bool on) { SetBool(kDebugKeys, on); }
 void SetUpdateInBackground(bool on) { SetBool(kUpdateInBackground, on); }
 void SetUpdateAutoCheck(bool on) { SetBool(kUpdateAutoCheck, on); }
@@ -115,6 +117,7 @@ const NamedSetting kSettings[] = {
     {kUpdateAutoCheck, NamedSetting::Kind::Bool},
     {kUpdatePrereleases, NamedSetting::Kind::Bool},
     {kLatinLayout, NamedSetting::Kind::String},
+    {kDictionaryWebsite, NamedSetting::Kind::Bool},
 };
 
 bool ParseBool(const wchar_t *value, bool *out) {

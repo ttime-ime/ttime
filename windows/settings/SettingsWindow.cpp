@@ -30,6 +30,7 @@ enum Ids {
     IDC_SANSKRIT,
     IDC_ACCENTS,
     IDC_TOOLBAR,
+    IDC_DICT_WEBSITE,
     IDC_DEBUG,
     IDC_SHOW_LOG,
     IDC_REG_TIP,
@@ -55,6 +56,7 @@ struct State {
     HWND sanskrit = nullptr;
     HWND accents = nullptr;
     HWND toolbar = nullptr;
+    HWND dictWebsite = nullptr;
     HWND debug = nullptr;
     HWND tipStatus = nullptr;
     HWND updBackground = nullptr;
@@ -111,6 +113,8 @@ void LoadIntoUi() {
                  ttime_settings::ShowToolbar() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.debug, BM_SETCHECK, ttime_settings::DebugKeys() ? BST_CHECKED : BST_UNCHECKED,
                  0);
+    SendMessageW(g.dictWebsite, BM_SETCHECK,
+                 ttime_settings::DictionaryWebsite() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.updBackground, BM_SETCHECK,
                  ttime_settings::UpdateInBackground() ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g.updPre, BM_SETCHECK,
@@ -212,6 +216,7 @@ void SaveFromUi() {
     ttime_settings::SetAccentPalette(SendMessageW(g.accents, BM_GETCHECK, 0, 0) == BST_CHECKED);
     ttime_settings::SetShowToolbar(SendMessageW(g.toolbar, BM_GETCHECK, 0, 0) == BST_CHECKED);
     ttime_settings::SetDebugKeys(SendMessageW(g.debug, BM_GETCHECK, 0, 0) == BST_CHECKED);
+    ttime_settings::SetDictionaryWebsite(Checked(g.dictWebsite));
     ttime_settings::SetUpdateInBackground(Checked(g.updBackground));
     ttime_settings::SetUpdatePrereleases(Checked(g.updPre));
 }
@@ -397,7 +402,7 @@ void ShowSettingsWindow(HINSTANCE instance) {
 
     int contentH = 0;
     // Rough height: headings + rows + notes + buttons.
-    contentH = kPad * 2 + (kRow + kGap) * 26 + 80;
+    contentH = kPad * 2 + (kRow + kGap) * 29 + 80;
 
     HWND hwnd =
         CreateWindowExW(0, cls, L"T-Time", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT,
@@ -447,6 +452,17 @@ void ShowSettingsWindow(HINSTANCE instance) {
                            yNext(y), kWinW - 2 * kPad, kRow, IDC_SANSKRIT, BS_AUTOCHECKBOX);
     g.accents = AddButton(hwnd, inst, L"Hold a letter for accented variants in Latin mode", xLabel,
                           yNext(y), kWinW - 2 * kPad, kRow, IDC_ACCENTS, BS_AUTOCHECKBOX);
+
+    y += kGap;
+    AddStatic(hwnd, inst, L"Dictionary", xLabel, yNext(y), 200, kRow);
+    g.dictWebsite =
+        AddButton(hwnd, inst, L"Show the dictionary website instead of T-Time\u2019s own pages",
+                  xLabel, yNext(y), kWinW - 2 * kPad, kRow, IDC_DICT_WEBSITE, BS_AUTOCHECKBOX);
+    AddStatic(hwnd, inst,
+              L"Entries come from Christian Steinert\u2019s Tibetan\u2013English dictionary "
+              L"when you open the Dictionary tab, and are kept only while it is open.",
+              xLabel, y, kWinW - 2 * kPad, kRow * 2);
+    y += kRow * 2 + kGap;
 
     y += kGap;
     AddStatic(hwnd, inst, L"Updates", xLabel, yNext(y), 200, kRow);

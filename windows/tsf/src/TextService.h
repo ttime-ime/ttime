@@ -133,8 +133,9 @@ private:
     void InsertSymbol(const wchar_t *utf16);
     void InsertStackerText(const wchar_t *utf16);
     // Selection text and up to `beforeMax` chars before the caret (for dictionary).
-    bool ReadDictionaryContext(ITfContext *pic, std::wstring *selection, std::wstring *before);
-    void DictionaryTermAndUrl(ITfContext *pic, std::wstring *termOut, std::wstring *urlOut);
+    bool ReadDictionaryContext(ITfContext *pic, std::wstring *selection, std::wstring *before,
+                               std::wstring *after);
+    ttime_dictionary::Request DictionaryRequest(ITfContext *pic);
     void RememberHostFocus();
     void RestoreHostFocus();
     static void OnToolbarMode(bool latin, void *user);

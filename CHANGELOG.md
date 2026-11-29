@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The Dictionary draws entries itself from Christian Steinert's dictionary API instead of
+  embedding his website, on macOS and Windows, and is new on Linux (Ctrl+Shift+F or the
+  toolbar). It finds the whole word around the caret (not just the syllable before it),
+  drops case particles when needed (`rgyal po'i` → `rgyal po`), shows Tibetan in our font
+  with every Tibetan passage a link, and takes Wylie in its own field. Reading the entry is
+  shared in `ttime-core`, so all three show the same dictionaries in the same order: the
+  first eight, then the rest on request, scans as links to the site. Every entry credits
+  the dictionary and links to it there. Lookups send the word only when the tab is opened
+  or a word is searched, with a `T-Time/<version>` User-Agent, and answers are kept in
+  memory only. On macOS and Windows, Settings > Dictionary brings back the website.
+  - Windows: the text service sends the text on both sides of the caret, so the dictionary
+    host and text service must come from the same version (the installer keeps them so);
+    the entry page ships as `assets\dictionary.html`.
+  - Linux: the engine now needs libsoup 3.
 - Unicode → EWTS (`ttime-cli --reverse`) spells syllables as dictionaries do: `gnas`,
   `'das`, `ba'i`, `bya'o`, `la'ang`, `g.yang` instead of `gans`, `'ads`, `b'i`, `by.'o`,
   `la'ng`, `g.ya.ng`. Sanskrit too: `bud+dha`, `shAkya`, `ban+de`, `karma` instead of

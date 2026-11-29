@@ -326,6 +326,33 @@ char *ttime_dictionary_url(const char *term);
 /* The site's home page. */
 char *ttime_dictionary_site(void);
 
+/* Native lookup through the site's JSON API, in two requests the app sends
+ * (this library never goes on the network):
+ *
+ * 1. ttime_dictionary_lookup_json(selection, before, after) returns
+ *    {"candidates":[{"term","key","stem"}...],"checkUrl","checkBody","userAgent"}:
+ *    the words around the caret, longest first, then forms without a case
+ *    particle (stem: true). `before` and `after` are the document text either
+ *    side of the caret (a few dozen characters); any argument may be NULL.
+ *    If candidates is not empty, POST checkBody (application/json) to checkUrl
+ *    with userAgent as the User-Agent.
+ * 2. ttime_dictionary_pick(answer) reads that POST's response body and returns
+ *    the index of the candidate to show, or -1 if the dictionary has none.
+ *    GET ttime_dictionary_entry_url(candidate key) for its entry: a JSON object
+ *    of dictionary name -> plain-text definition. */
+char *ttime_dictionary_lookup_json(const char *selection, const char *before, const char *after);
+int ttime_dictionary_pick(const char *answer);
+/* The API URL for a key's entry, or "" for a blank key. */
+char *ttime_dictionary_entry_url(const char *key);
+/* That GET's response body, read for drawing:
+ * {"shownAtFirst":8,"sections":[{"id","title","kind","senses":[[segment...]...]}...]}
+ * in reading order (English, the usual ones first; Sanskrit; Tibetan-language;
+ * scans). kind is "english", "sanskrit", "tibetan" or "scan" (a scan has only a
+ * page reference: link to the website instead). Each segment is {"text":"..."},
+ * {"tibetan":"<Unicode>","wylie":"..."} (draw in Tibetan; look up on click) or
+ * {"label":"person"}. Returns "" if the body isn't a JSON object. */
+char *ttime_dictionary_entry_json(const char *api_json);
+
 void ttime_string_free(char *s);
 
 #ifdef __cplusplus

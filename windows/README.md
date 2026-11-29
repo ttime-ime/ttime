@@ -4,8 +4,8 @@ T-Time input method for Windows 10/11. It links `ttime-ffi` and supports EWTS
 composition (underlined provisional text, commit on Space/Return, Backspace/Escape,
 Tibetan/Latin via left-Shift tap), a branded floating toolbar (out of process), and a
 shared navigator for Symbols (toolbar or right-Shift double tap), Stacker (toolbar or
-Alt+Shift+`), and Dictionary (toolbar or Ctrl+Shift+F) that embeds Christian
-Steinert’s site in WebView2 (out of process).
+Alt+Shift+`), and Dictionary (toolbar or Ctrl+Shift+F) with entries from Christian
+Steinert’s dictionary, drawn by T-Time in WebView2 (out of process).
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
 Start menu. It edits shared preferences, hosts the floating toolbar
@@ -20,7 +20,7 @@ Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
 | `windows/tsf/` | C++ TSF DLL, one per architecture (`TTimeTSF32.dll`, `TTimeTSF.dll`, `TTimeTSFArm64.dll`) |
 | `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` / `--dictionary` hosts, and `--get` / `--set` CLI |
 | `windows/toolbar/` | Out-of-process floating toolbar (linked into `TTime.exe`) |
-| `windows/dictionary/` | Out-of-process Dictionary panel / WebView2 host (linked into `TTime.exe`) |
+| `windows/dictionary/` | Out-of-process Dictionary panel / WebView2 host (linked into `TTime.exe`). `DictionaryLookup.cpp` sends the two HTTPS requests (WinHTTP, on a worker thread) and keeps answers in memory; the entry is drawn by `windows/panel/assets/dictionary.html`, served from the installed `assets\` folder as `https://ttime.assets/` |
 | `windows/common/` | Shared HKCU settings, Latin-layout helpers, panel chrome, toolbar/dictionary IPC, debug log |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
@@ -195,6 +195,7 @@ Preferences live in `HKCU\Software\T-Time` (shared by every app that loads the D
 | `SanskritSuggestions` | 0/1 IAST suggestions in Latin mode (Tab accepts) | Yes (needs `iast-lexicon.tsv` next to the DLL; read only there, and only once Latin mode is used: about 30 MB in each application) |
 | `Style` | `bubblegum` / `brutal` | Floating toolbar chrome (panels later) |
 | `ShowToolbar` | 0/1 (default on) | Floating branded toolbar (mode, lock, Symbols, Stacker, Dictionary stub) |
+| `DictionaryWebsite` | 0/1 (default off) | The Dictionary tab shows Steinert’s website instead of T-Time’s own pages; next time it opens |
 | `ToolbarX` / `ToolbarY` | pixel origin of the floating toolbar | Yes (written when you drag the bar) |
 | `NavigatorX` / `NavigatorY` | pixel origin of the Symbols/Stacker/Dictionary navigator | Yes (written when you move a panel) |
 | `NavigatorHeight.0` / `.1` / `.2` | remembered height per tab (Symbols / Stacker / Dictionary) | Yes |
@@ -242,7 +243,7 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, **Dictionary**; draggable; Bubblegum / Brutalist |
 | Symbols | Navigator tab; toolbar **Symbols**, or double-tap right Shift; arrows / Enter / click; Tab cycles tabs (Shift+Tab cycles categories) |
 | Stacker | Navigator tab; toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts; Tab cycles tabs |
-| Dictionary | Navigator tab; toolbar **Dictionary**, or Ctrl+Shift+F; looks up selection or last syllable on Steinert’s site (WebView2; needs network) |
+| Dictionary | Navigator tab; toolbar **Dictionary**, or Ctrl+Shift+F; looks up the selection, or the longest word around the caret, in Steinert’s dictionary API and draws the entry (WebView2; needs network). Tibetan in an entry looks itself up; the field at the top takes Wylie or Tibetan. Settings › Dictionary switches to the website |
 | Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
 | Latin mode | ASCII passes through |

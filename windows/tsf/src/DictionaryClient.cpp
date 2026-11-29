@@ -99,7 +99,7 @@ HWND DictionaryClient::EnsureHost() {
     return nullptr;
 }
 
-bool DictionaryClient::SendCopy(ULONG_PTR kind, const std::wstring &url, const std::wstring &term,
+bool DictionaryClient::SendCopy(ULONG_PTR kind, const ttime_dictionary::Request &request,
                                 bool brutal, POINT anchor) {
     EnsureCallback();
     HWND host = EnsureHost();
@@ -107,7 +107,7 @@ bool DictionaryClient::SendCopy(ULONG_PTR kind, const std::wstring &url, const s
 
     uint32_t flags = 0;
     if (brutal) flags |= ttime_dictionary::kFlagBrutal;
-    auto buf = ttime_dictionary::PackPayload(flags, anchor.x, anchor.y, url, term);
+    auto buf = ttime_dictionary::PackPayload(flags, anchor.x, anchor.y, request);
 
     COPYDATASTRUCT cds = {};
     cds.dwData = kind;
@@ -119,14 +119,12 @@ bool DictionaryClient::SendCopy(ULONG_PTR kind, const std::wstring &url, const s
     return ok != FALSE;
 }
 
-void DictionaryClient::Show(const std::wstring &url, const std::wstring &term, bool brutal,
-                            POINT anchor) {
-    if (SendCopy(ttime_dictionary::kCopyShow, url, term, brutal, anchor)) visible_ = true;
+void DictionaryClient::Show(const ttime_dictionary::Request &request, bool brutal, POINT anchor) {
+    if (SendCopy(ttime_dictionary::kCopyShow, request, brutal, anchor)) visible_ = true;
 }
 
-void DictionaryClient::Lookup(const std::wstring &url, const std::wstring &term, bool brutal,
-                              POINT anchor) {
-    if (SendCopy(ttime_dictionary::kCopyLookup, url, term, brutal, anchor)) visible_ = true;
+void DictionaryClient::Lookup(const ttime_dictionary::Request &request, bool brutal, POINT anchor) {
+    if (SendCopy(ttime_dictionary::kCopyLookup, request, brutal, anchor)) visible_ = true;
 }
 
 void DictionaryClient::Hide() {

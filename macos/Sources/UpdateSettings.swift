@@ -191,6 +191,8 @@ final class SettingsWindow: NSObject {
     private let accents = NSButton(
         checkboxWithTitle: "Hold a letter for accented variants in Latin mode", target: nil, action: nil)
     private let toolbarBox = NSButton(checkboxWithTitle: "Show the floating toolbar", target: nil, action: nil)
+    private let dictionaryWebsite = NSButton(
+        checkboxWithTitle: "Show the dictionary website instead of T-Time’s own pages", target: nil, action: nil)
     private let debug = NSButton(checkboxWithTitle: "Record a key log (for troubleshooting)", target: nil, action: nil)
     private let showLog = NSButton(title: "Show Log", target: nil, action: nil)
 
@@ -235,6 +237,8 @@ final class SettingsWindow: NSObject {
         accents.action = #selector(toggleAccents)
         toolbarBox.target = self
         toolbarBox.action = #selector(toggleToolbarBox)
+        dictionaryWebsite.target = self
+        dictionaryWebsite.action = #selector(toggleDictionaryWebsite)
         debug.target = self
         debug.action = #selector(toggleDebug)
         showLog.target = self
@@ -279,6 +283,11 @@ final class SettingsWindow: NSObject {
             note(
                 "Hold a, i, u, r, l, m, h, n, t, d or s to open a strip of IAST letters (ā, ṛ, ś, …); press its number, or cycle with Tab (then Return), use the arrow keys, or click. Any other key keeps the plain letter. Holding a letter no longer repeats it. Takes effect the next time a text field gets focus."
             ),
+            heading("Dictionary"),
+            dictionaryWebsite,
+            note(
+                "Entries come from Christian Steinert’s Tibetan–English dictionary (dictionary.christian-steinert.de) when you open the Dictionary tab, and are kept only while T-Time runs. The website shows the same dictionaries with its own search and layout."
+            ),
             heading("Updates"),
             background, status, approval, auto, pre, check,
             heading("Other"),
@@ -319,6 +328,10 @@ final class SettingsWindow: NSObject {
         Toolbar.isHidden = toolbarBox.state == .off
         if Toolbar.isHidden { Toolbar.shared.hideNow() } else { Toolbar.shared.show(Toolbar.shared.state) }
     }
+    @objc private func toggleDictionaryWebsite() {
+        Prefs.dictionaryWebsite = dictionaryWebsite.state == .on
+        DictionaryPanel.rebuild()
+    }
     @objc private func toggleDebug() { Prefs.debugKeys = debug.state == .on }
     @objc private func revealLog() {
         let url = DebugLog.url
@@ -336,6 +349,7 @@ final class SettingsWindow: NSObject {
         sanskrit.state = Prefs.sanskritSuggestions ? .on : .off
         accents.state = Prefs.accentPalette ? .on : .off
         toolbarBox.state = Toolbar.isHidden ? .off : .on
+        dictionaryWebsite.state = Prefs.dictionaryWebsite ? .on : .off
         debug.state = Prefs.debugKeys ? .on : .off
         background.state = UpdatePrefs.background ? .on : .off
         auto.state = UpdatePrefs.autoCheck ? .on : .off

@@ -6,6 +6,7 @@ use std::ffi::{c_char, c_int, CStr, CString};
 use std::slice;
 use std::sync::Arc;
 use ttime_core::policy::{
+    dictionary_entry_json, dictionary_entry_url, dictionary_lookup_json, dictionary_pick,
     dictionary_term, dictionary_url, AccentPalette, Composer, KeyInput, ModeLock, Outcome,
     SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel,
     DICTIONARY_SITE,
@@ -1051,6 +1052,48 @@ pub extern "C" fn ttime_dictionary_site() -> *mut c_char {
 }
 
 /// # Safety
+/// Each argument must be null (none) or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_dictionary_lookup_json(
+    selection: *const c_char,
+    before: *const c_char,
+    after: *const c_char,
+) -> *mut c_char {
+    let sel = cstr_opt(selection);
+    let before = cstr_opt(before);
+    let after = cstr_opt(after);
+    to_c(dictionary_lookup_json(
+        sel.as_deref(),
+        before.as_deref(),
+        after.as_deref(),
+    ))
+}
+
+/// # Safety
+/// `answer` must be null (no answer) or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_dictionary_pick(answer: *const c_char) -> c_int {
+    cstr_opt(answer)
+        .and_then(|a| dictionary_pick(&a))
+        .and_then(|i| c_int::try_from(i).ok())
+        .unwrap_or(-1)
+}
+
+/// # Safety
+/// `api_json` must be null (treated as empty) or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_dictionary_entry_json(api_json: *const c_char) -> *mut c_char {
+    to_c(dictionary_entry_json(&cstr(api_json)).unwrap_or_default())
+}
+
+/// # Safety
+/// `key` must be null (treated as empty) or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_dictionary_entry_url(key: *const c_char) -> *mut c_char {
+    to_c(dictionary_entry_url(&cstr(key)).unwrap_or_default())
+}
+
+/// # Safety
 /// `s` must be null or a string returned by this library, not yet freed.
 #[no_mangle]
 pub unsafe extern "C" fn ttime_string_free(s: *mut c_char) {
@@ -1345,6 +1388,27 @@ mod tests {
             let blank = CString::new("  ").unwrap();
             assert_eq!(take(ttime_dictionary_url(blank.as_ptr())), "");
             assert!(take(ttime_dictionary_site()).starts_with("https://"));
+            let before = CString::new("བྱང་ཆུབ་").unwrap();
+            let after = CString::new("སེམས་དཔའ").unwrap();
+            let q = take(ttime_dictionary_lookup_json(
+                std::ptr::null(),
+                before.as_ptr(),
+                after.as_ptr(),
+            ));
+            assert!(q.starts_with(r#"{"candidates":[{"term":"བྱང་ཆུབ་སེམས་དཔའ","key":"byang chub sems dpa'","stem":false}"#), "{q}");
+            assert!(
+                q.contains(r#""checkBody":"{\"0\":\"byang chub sems dpa'\""#),
+                "{q}"
+            );
+            let answer = CString::new(r#"["2","1"]"#).unwrap();
+            assert_eq!(ttime_dictionary_pick(answer.as_ptr()), 1);
+            assert_eq!(ttime_dictionary_pick(std::ptr::null()), -1);
+            let key = CString::new("chos").unwrap();
+            assert!(take(ttime_dictionary_entry_url(key.as_ptr())).ends_with("/term/bo/chos"));
+            let api = CString::new(r#"{"Berzin":"{chos}"}"#).unwrap();
+            assert!(take(ttime_dictionary_entry_json(api.as_ptr())).contains(r#""tibetan":"ཆོས""#));
+            let bad = CString::new("oops").unwrap();
+            assert_eq!(take(ttime_dictionary_entry_json(bad.as_ptr())), "");
             for (letter, want) in [("a", true), ("S", true), ("k", false), ("ab", false)] {
                 let l = CString::new(letter).unwrap();
                 assert_eq!(ttime_accent_has_variants(l.as_ptr()), want, "{letter}");

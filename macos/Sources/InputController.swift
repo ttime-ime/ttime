@@ -214,7 +214,7 @@ final class TTimeInputController: IMKInputController {
         StackerPanel.shared.cancelClose()
         SymbolsPanel.shared.cancelClose()
         DictionaryPanel.shared.cancelClose()
-        DictionaryPanel.shared.currentTerm = { [weak self] in self?.termAtCaret() ?? "" }
+        DictionaryPanel.shared.currentContext = { [weak self] in self?.contextAtCaret() ?? .empty }
         // Use the shared document client, not `self.client`, so a later
         // activation for our own process cannot steal inserts.
         StackerPanel.shared.insert = { text in Self.insertIntoDocument(text) }
@@ -267,7 +267,7 @@ final class TTimeInputController: IMKInputController {
         var comps = URLComponents()
         comps.scheme = "ttime-tools"
         comps.host = "convert"
-        let term = String(termAtCaret().prefix(2000))
+        let term = String(contextAtCaret().term.prefix(2000))
         if !term.isEmpty { comps.queryItems = [URLQueryItem(name: "text", value: term)] }
         if let url = comps.url { NSWorkspace.shared.open(url) }
     }
@@ -322,19 +322,29 @@ final class TTimeInputController: IMKInputController {
         DictionaryPanel.shared.toggle()
     }
 
-    /// The selected text in the document, else the syllable before the caret.
-    /// Not every application can say; then this is empty.
-    private func termAtCaret() -> String {
-        guard let client = client else { return "" }
+    /// The selected text in the document, else the text either side of the caret
+    /// (the dictionary finds the word there). Not every application can say; then
+    /// this is empty.
+    private func contextAtCaret() -> DictionaryContext {
+        guard let client = client else { return .empty }
         let sel = client.selectedRange()
-        guard sel.location != NSNotFound else { return "" }
+        guard sel.location != NSNotFound else { return .empty }
         if sel.length > 0 {
-            return DictionaryLookup.term(selection: client.attributedSubstring(from: sel)?.string, before: nil)
+            return DictionaryContext(selection: client.attributedSubstring(from: sel)?.string)
         }
+        var context = DictionaryContext()
         let n = min(40, sel.location)
-        guard n > 0 else { return "" }
-        let before = client.attributedSubstring(from: NSRange(location: sel.location - n, length: n))?.string
-        return DictionaryLookup.term(selection: nil, before: before)
+        if n > 0 {
+            context.before = client.attributedSubstring(from: NSRange(location: sel.location - n, length: n))?.string
+        }
+        // Some applications report no length; then ask for 40 and take what comes.
+        let total = client.length()
+        let available = total > sel.location && total != NSNotFound ? total - sel.location : 40
+        let m = min(40, available)
+        if m > 0 {
+            context.after = client.attributedSubstring(from: NSRange(location: sel.location, length: m))?.string
+        }
+        return context
     }
 
     private func commitPending() {

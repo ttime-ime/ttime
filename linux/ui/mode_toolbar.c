@@ -20,6 +20,7 @@
 extern void ttime_engine_toolbar_set_latin(IBusEngine *engine, bool latin);
 extern void ttime_engine_toolbar_open_symbols(IBusEngine *engine);
 extern void ttime_engine_toolbar_open_stacker(IBusEngine *engine);
+extern void ttime_engine_toolbar_open_dictionary(IBusEngine *engine);
 
 enum { kToolbarMargin = 24, kHideDelayMs = 300 };
 
@@ -281,6 +282,14 @@ static void on_stacker(GtkButton *btn, gpointer user_data) {
     ttime_engine_toolbar_open_stacker(g.engine);
 }
 
+static void on_dictionary(GtkButton *btn, gpointer user_data) {
+    (void)btn;
+    (void)user_data;
+    if (!g.engine) return;
+    cancel_pending_hide();
+    ttime_engine_toolbar_open_dictionary(g.engine);
+}
+
 static GtkWidget *make_tool_button(const char *label, GCallback cb) {
     GtkWidget *btn = gtk_button_new_with_label(label);
     /* marinaMoji-style: never take keyboard focus from the document. */
@@ -373,6 +382,7 @@ void mode_toolbar_ensure(void) {
 
     gtk_box_append(GTK_BOX(bar), make_tool_button("Symbols", G_CALLBACK(on_symbols)));
     gtk_box_append(GTK_BOX(bar), make_tool_button("Stacker", G_CALLBACK(on_stacker)));
+    gtk_box_append(GTK_BOX(bar), make_tool_button("Dictionary", G_CALLBACK(on_dictionary)));
 
     g_object_ref_sink(g.win);
 }

@@ -25,6 +25,7 @@ constexpr wchar_t kUpdateInBackground[] = L"UpdateInBackground";
 constexpr wchar_t kUpdateAutoCheck[] = L"UpdateAutoCheck";
 constexpr wchar_t kUpdatePrereleases[] = L"UpdatePrereleases";
 constexpr wchar_t kLatinLayout[] = L"LatinLayout";
+constexpr wchar_t kDictionaryWebsite[] = L"DictionaryWebsite";
 
 constexpr wchar_t kStyleBubblegum[] = L"bubblegum";
 constexpr wchar_t kStyleBrutal[] = L"brutal";
@@ -56,7 +57,9 @@ bool DebugKeys();            // default false
 bool UpdateInBackground();   // default true
 bool UpdateAutoCheck();      // default true
 bool UpdatePrereleases();    // default false
-std::wstring Style();        // "bubblegum" or "brutal"
+// The Dictionary tab shows the website instead of drawing entries from its API.
+bool DictionaryWebsite();  // default false
+std::wstring Style();      // "bubblegum" or "brutal"
 // Empty or "auto" means pick from the language list; otherwise an 8-digit KLID.
 std::wstring LatinLayout();
 
@@ -69,6 +72,7 @@ void SetDebugKeys(bool on);
 void SetUpdateInBackground(bool on);
 void SetUpdateAutoCheck(bool on);
 void SetUpdatePrereleases(bool on);
+void SetDictionaryWebsite(bool on);
 void SetStyle(const wchar_t *style);
 void SetLatinLayout(const wchar_t *klidOrAuto);
 

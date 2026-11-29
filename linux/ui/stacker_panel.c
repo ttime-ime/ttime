@@ -1,6 +1,7 @@
 #include "stacker_panel.h"
 
 #include "prefs.h"
+#include "dictionary_panel.h"
 #include "symbols_panel.h"
 #include "ttime.h"
 
@@ -404,6 +405,7 @@ static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
     (void)caret_y;
     stacker_panel_ensure();
     symbols_panel_hide(); /* mutual exclusion */
+    dictionary_panel_hide();
 
     clear_engine_ref();
     g.engine = g_object_ref(engine);

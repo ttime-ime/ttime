@@ -7,6 +7,7 @@ mod composer;
 #[cfg(test)]
 mod composer_tests;
 mod dictionary;
+mod dictionary_entry;
 mod key;
 mod mode_lock;
 mod sanskrit;
@@ -16,7 +17,18 @@ mod symbols_model;
 
 pub use accent::AccentPalette;
 pub use composer::Composer;
-pub use dictionary::{term as dictionary_term, url_for as dictionary_url, SITE as DICTIONARY_SITE};
+pub use dictionary::{
+    candidates as dictionary_candidates, check_body as dictionary_check_body,
+    check_url as dictionary_check_url, entry_url as dictionary_entry_url,
+    key_for as dictionary_key, lookup_json as dictionary_lookup_json, pick as dictionary_pick,
+    term as dictionary_term, url_for as dictionary_url, user_agent as dictionary_user_agent,
+    Candidate as DictionaryCandidate, API as DICTIONARY_API, SITE as DICTIONARY_SITE,
+};
+pub use dictionary_entry::{
+    read as dictionary_entry, read_json as dictionary_entry_json, Kind as DictionaryKind,
+    Section as DictionarySection, Segment as DictionarySegment,
+    SHOWN_AT_FIRST as DICTIONARY_SHOWN_AT_FIRST,
+};
 pub use key::{KeyInput, Outcome};
 pub use mode_lock::ModeLock;
 pub use sanskrit::{SanskritLexicon, SanskritSuggester};

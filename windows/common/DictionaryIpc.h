@@ -12,9 +12,9 @@
 namespace ttime_dictionary {
 
 // Bump the suffix if the host protocol changes so a TIP never talks to an old blank host.
-constexpr wchar_t kHostClassName[] = L"TTimeDictionaryHost.2";
-constexpr wchar_t kCallbackClassName[] = L"TTimeDictionaryCallback.2";
-constexpr wchar_t kHostMutexName[] = L"Local\\TTimeDictionaryHostSingleton.2";
+constexpr wchar_t kHostClassName[] = L"TTimeDictionaryHost.3";
+constexpr wchar_t kCallbackClassName[] = L"TTimeDictionaryCallback.3";
+constexpr wchar_t kHostMutexName[] = L"Local\\TTimeDictionaryHostSingleton.3";
 
 constexpr wchar_t kMsgHideName[] = L"TTime.Dictionary.Hide";
 constexpr wchar_t kMsgClosedName[] = L"TTime.Dictionary.Closed";
@@ -22,7 +22,7 @@ constexpr wchar_t kMsgHeartbeatName[] = L"TTime.Dictionary.Heartbeat";
 // Host → TIP: open another navigator tab. wParam = PanelTab index (0 Symbols, 1 Stacker).
 constexpr wchar_t kMsgOpenTabName[] = L"TTime.Dictionary.OpenTab";
 
-constexpr uint32_t kPayloadVersion = 1;
+constexpr uint32_t kPayloadVersion = 2;
 constexpr uint32_t kFlagBrutal = 1u;
 
 // COPYDATASTRUCT::dwData
@@ -86,8 +86,18 @@ inline void AppendWideZ(std::vector<uint8_t> *buf, const std::wstring &s) {
     std::memcpy(buf->data() + at, s.c_str(), n);
 }
 
+// What the TIP sends: the website URL and term (for the website view), and the text
+// around the caret (for the native view, which finds the word there itself).
+struct Request {
+    std::wstring url;
+    std::wstring term;
+    std::wstring selection;
+    std::wstring before;
+    std::wstring after;
+};
+
 inline std::vector<uint8_t> PackPayload(uint32_t flags, int anchorX, int anchorY,
-                                        const std::wstring &url, const std::wstring &term) {
+                                        const Request &r) {
     PayloadHeader h{};
     h.version = kPayloadVersion;
     h.flags = flags;
@@ -95,14 +105,14 @@ inline std::vector<uint8_t> PackPayload(uint32_t flags, int anchorX, int anchorY
     h.anchorY = anchorY;
     std::vector<uint8_t> buf(sizeof(h));
     std::memcpy(buf.data(), &h, sizeof(h));
-    AppendWideZ(&buf, url);
-    AppendWideZ(&buf, term);
+    for (const std::wstring *s : {&r.url, &r.term, &r.selection, &r.before, &r.after}) {
+        AppendWideZ(&buf, *s);
+    }
     return buf;
 }
 
-inline bool UnpackPayload(const void *data, DWORD cb, PayloadHeader *outHeader,
-                          std::wstring *outUrl, std::wstring *outTerm) {
-    if (!data || !outHeader || !outUrl || !outTerm) return false;
+inline bool UnpackPayload(const void *data, DWORD cb, PayloadHeader *outHeader, Request *out) {
+    if (!data || !outHeader || !out) return false;
     if (cb < sizeof(PayloadHeader)) return false;
     std::memcpy(outHeader, data, sizeof(PayloadHeader));
     if (outHeader->version != kPayloadVersion) return false;
@@ -110,19 +120,20 @@ inline bool UnpackPayload(const void *data, DWORD cb, PayloadHeader *outHeader,
     const uint8_t *p = static_cast<const uint8_t *>(data) + sizeof(PayloadHeader);
     const uint8_t *end = static_cast<const uint8_t *>(data) + cb;
 
-    auto readWideZ = [&](std::wstring *out) -> bool {
+    auto readWideZ = [&](std::wstring *s) -> bool {
         if (p >= end) return false;
         const wchar_t *w = reinterpret_cast<const wchar_t *>(p);
         const size_t maxChars = static_cast<size_t>(end - p) / sizeof(wchar_t);
         size_t len = 0;
         while (len < maxChars && w[len] != L'\0') ++len;
         if (len >= maxChars) return false;
-        out->assign(w, len);
+        s->assign(w, len);
         p += (len + 1) * sizeof(wchar_t);
         return true;
     };
 
-    return readWideZ(outUrl) && readWideZ(outTerm);
+    return readWideZ(&out->url) && readWideZ(&out->term) && readWideZ(&out->selection) &&
+           readWideZ(&out->before) && readWideZ(&out->after);
 }
 
 }  // namespace ttime_dictionary

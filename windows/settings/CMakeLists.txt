@@ -7,6 +7,7 @@ add_executable(TTime WIN32
   TTime.rc
   ../toolbar/ToolbarHost.cpp
   ../dictionary/DictionaryHost.cpp
+  ../dictionary/DictionaryLookup.cpp
 )
 
 target_include_directories(TTime PRIVATE
@@ -16,6 +17,7 @@ target_include_directories(TTime PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/../common
   ${CMAKE_BINARY_DIR}/generated
   "${TTIME_WEBVIEW2_ROOT}/build/native/include"
+  ${TTIME_FFI_INCLUDE}
 )
 
 target_compile_definitions(TTime PRIVATE
@@ -23,8 +25,14 @@ target_compile_definitions(TTime PRIVATE
 )
 target_compile_options(TTime PRIVATE /utf-8 /W4 /EHsc)
 
+# The dictionary host's native view asks ttime-core which word to look up and how to
+# read the answer (ttime_dictionary_*).
+separate_arguments(_ttime_exe_native_libs NATIVE_COMMAND "${TTIME_NATIVE_LIBS}")
+
 target_link_libraries(TTime PRIVATE
   ttime_win_common
+  "${TTIME_FFI_LIB}"
+  ${_ttime_exe_native_libs}
   user32
   gdi32
   comctl32

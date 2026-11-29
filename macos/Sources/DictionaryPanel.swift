@@ -59,10 +59,11 @@ private final class KeyablePanel: NSPanel {
     }
 }
 
-/// The dictionary tab: Christian Steinert's Tibetan-English dictionary, shown from
-/// its own website (`DictionaryLookup`). Nothing from it is bundled, and nothing
-/// is requested until the tab is opened; opening it sends the term (the
-/// selection, or the syllable before the caret) to that site.
+/// The dictionary tab: Christian Steinert's Tibetan-English dictionary. By default
+/// T-Time draws entries itself from the site's API (DictionaryNative.swift); with
+/// `Prefs.dictionaryWebsite` it shows the website instead. Nothing from it is
+/// bundled, and nothing is requested until the tab is opened; opening it sends
+/// the word at the caret (or the selection) to that site.
 ///
 /// It does not take focus when it opens: the document keeps the caret and the term
 /// comes from there. Click into the page and it takes the keyboard like any
@@ -79,19 +80,20 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
         old.pendingClose?.cancel()
         old.panel?.orderOut(nil)
         let new = DictionaryPanel()
-        new.currentTerm = old.currentTerm
+        new.currentContext = old.currentContext
         shared = new
         if wasOpen { new.open(topLeft: tl) }
     }
 
-    /// The term to look up now; set by the active controller.
-    var currentTerm: (() -> String)?
+    /// The document text around the caret now; set by the active controller.
+    var currentContext: (() -> DictionaryContext)?
 
     private static let originKey = PanelTabs.originKey
 
     private var panel: NSPanel?
     private var pendingClose: DispatchWorkItem?
     private var web: PassiveWebView?
+    private var native: DictionaryNativeView?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private var loadedTerm = ""
     private var lastURL: URL?
@@ -117,8 +119,10 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
         // Show the chrome first; look up on the next turn so Tab switching stays snappy.
         panel.orderFrontRegardless()
         panel.invalidateShadow()
-        let term = currentTerm?() ?? ""
-        DispatchQueue.main.async { [weak self] in self?.lookUp(term) }
+        let context = currentContext?() ?? .empty
+        DispatchQueue.main.async { [weak self] in
+            if let native = self?.native { native.lookUp(context) } else { self?.lookUp(context.term) }
+        }
     }
 
     func close() {
@@ -169,6 +173,7 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
     /// Puts a key typed while the page has the keyboard straight into the page.
     /// Returns false for keys left to the system (Command shortcuts).
     func type(_ event: NSEvent) -> Bool {
+        if let native = native { return native.type(event) }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.command) || flags.contains(.control) { return false }
         let js: String
@@ -287,6 +292,19 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
     private func ensurePanel() -> NSPanel {
         if let panel = panel { return panel }
         let t = Theme.current
+        let page: NSView = Prefs.dictionaryWebsite ? makeWebView(t) : makeNativeView()
+        return makePanel(page, t)
+    }
+
+    private func makeNativeView() -> NSView {
+        let v = DictionaryNativeView(frame: .zero)
+        v.setContentHuggingPriority(.init(1), for: .vertical)
+        v.setContentCompressionResistancePriority(.init(1), for: .vertical)
+        native = v
+        return v
+    }
+
+    private func makeWebView(_ t: Theme) -> NSView {
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
@@ -389,7 +407,10 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
         web.setContentHuggingPriority(.init(1), for: .horizontal)
         web.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         self.web = web
+        return web
+    }
 
+    private func makePanel(_ page: NSView, _ t: Theme) -> NSPanel {
         // The same title, tabs and close button as the other panels.
         let header = PanelTabs.makeHeader(selected: .dictionary, panel: { [weak self] in self?.panel }) { [weak self] in
             self?.close()
@@ -400,19 +421,22 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
         statusLabel.maximumNumberOfLines = 2
         statusLabel.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
-        var body: [NSView] = [header, web]
-        if t.usesComposeLayout {
-            let rule = RuleView(vertical: false)
-            body.append(rule)
+        var body: [NSView] = [header, page]
+        // The native view credits the dictionary in each entry.
+        if web != nil {
+            if t.usesComposeLayout {
+                let rule = RuleView(vertical: false)
+                body.append(rule)
+            }
+            body.append(statusLabel)
         }
-        body.append(statusLabel)
         let root = NSStackView(views: body)
         root.orientation = .vertical
         root.alignment = .leading
         root.spacing = t.rootSpacing
         root.edgeInsets = PanelTabs.insets
         root.translatesAutoresizingMaskIntoConstraints = false
-        for v in [header, web, statusLabel] {
+        for v in body where !(v is RuleView) {
             v.widthAnchor.constraint(
                 equalTo: root.widthAnchor, constant: -(PanelTabs.insets.left + PanelTabs.insets.right)
             ).isActive = true
@@ -430,7 +454,7 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate {
             root.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             root.topAnchor.constraint(equalTo: container.topAnchor),
             root.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            web.heightAnchor.constraint(greaterThanOrEqualToConstant: 200),
+            page.heightAnchor.constraint(greaterThanOrEqualToConstant: 200),
         ])
         let grip = ResizeGrip()
         grip.constrain = { wanted in PanelTabs.proposed(wanted, tab: .dictionary) }

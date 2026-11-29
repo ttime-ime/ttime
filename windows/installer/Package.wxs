@@ -201,6 +201,10 @@
       <Component Id="Panel_stacker_art_brutal_webp" Directory="ToolbarAssetsDir">
         <File Id="panel_stacker_art_brutal_webp" Source="$(var.TTimePayloadDir)\assets\stacker-art-brutal.webp" KeyPath="yes" />
       </Component>
+      <!-- The Dictionary tab's page (native view): DictionaryHost serves assets\ to WebView2. -->
+      <Component Id="Panel_dictionary_html" Directory="ToolbarAssetsDir">
+        <File Id="panel_dictionary_html" Source="$(var.TTimePayloadDir)\assets\dictionary.html" KeyPath="yes" />
+      </Component>
       <Component Id="Font_Nunito_Regular_ttf" Directory="PanelFontsDir">
         <File Id="font_Nunito_Regular_ttf" Source="$(var.TTimePayloadDir)\assets\fonts\Nunito-Regular.ttf" KeyPath="yes" />
       </Component>

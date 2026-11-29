@@ -1,6 +1,7 @@
 #include "engine.h"
 
 #include "composer_host.h"
+#include "dictionary_panel.h"
 #include "lexicon_host.h"
 #include "mode_toolbar.h"
 #include "prefs.h"
@@ -182,7 +183,7 @@ static void free_string_array(char **items, int n) {
 }
 
 static void refresh_lookup(IBusEngine *engine, TTimeEngine *self) {
-    if (symbols_panel_is_visible() || stacker_panel_is_visible()) {
+    if (symbols_panel_is_visible() || stacker_panel_is_visible() || dictionary_panel_is_visible()) {
         hide_lookup(engine, self);
         return;
     }
@@ -250,6 +251,47 @@ static void toggle_stacker(IBusEngine *engine, TTimeEngine *self) {
     stacker_panel_toggle(engine, self->caret_x, self->caret_y);
 }
 
+static gboolean can_replace(IBusEngine *engine);
+
+/* Up to `n` characters of `text` (UTF-8) from character `from` to `to`, as a new string. */
+static char *utf8_slice(const char *text, glong from, glong to) {
+    const glong len = g_utf8_strlen(text, -1);
+    from = CLAMP(from, 0, len);
+    to = CLAMP(to, from, len);
+    const char *a = g_utf8_offset_to_pointer(text, from);
+    const char *b = g_utf8_offset_to_pointer(text, to);
+    return g_strndup(a, (gsize)(b - a));
+}
+
+/* Opens the Dictionary on the word at the caret: the selection, or the text either
+ * side of the caret (IBus surrounding text, when the application gives it). */
+static void toggle_dictionary(IBusEngine *engine, TTimeEngine *self) {
+    if (!ui_available) return;
+    hide_lookup(engine, self);
+    if (dictionary_panel_is_visible()) {
+        dictionary_panel_hide();
+        return;
+    }
+    commit_pending(engine, self);
+    char *selection = NULL, *before = NULL, *after = NULL;
+    if (can_replace(engine)) {
+        IBusText *text = NULL;
+        guint cursor = 0, anchor = 0;
+        ibus_engine_get_surrounding_text(engine, &text, &cursor, &anchor);
+        const char *t = text ? ibus_text_get_text(text) : NULL;
+        if (t && t[0]) {
+            const glong lo = MIN(cursor, anchor), hi = MAX(cursor, anchor);
+            if (hi > lo) selection = utf8_slice(t, lo, hi);
+            before = utf8_slice(t, lo - 40, lo);
+            after = utf8_slice(t, hi, hi + 40);
+        }
+    }
+    dictionary_panel_toggle(selection, before, after);
+    g_free(selection);
+    g_free(before);
+    g_free(after);
+}
+
 /* Called from mode_toolbar.c (extern). */
 void ttime_engine_toolbar_set_latin(IBusEngine *engine, bool latin) {
     TTimeEngine *self = TTIME_ENGINE(engine);
@@ -266,6 +308,10 @@ void ttime_engine_toolbar_open_symbols(IBusEngine *engine) {
 
 void ttime_engine_toolbar_open_stacker(IBusEngine *engine) {
     toggle_stacker(engine, TTIME_ENGINE(engine));
+}
+
+void ttime_engine_toolbar_open_dictionary(IBusEngine *engine) {
+    toggle_dictionary(engine, TTIME_ENGINE(engine));
 }
 
 static IBusPropState prop_state(bool on) { return on ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED; }
@@ -314,6 +360,15 @@ static gboolean is_stacker_shortcut(guint keyval, guint modifiers) {
     return TRUE;
 }
 
+/* Control+Shift+F — the Dictionary, as on macOS and Windows. */
+static gboolean is_dictionary_shortcut(guint keyval, guint modifiers) {
+    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
+    if (keyval != IBUS_KEY_f && keyval != IBUS_KEY_F) return FALSE;
+    if (!(modifiers & IBUS_CONTROL_MASK) || !(modifiers & IBUS_SHIFT_MASK)) return FALSE;
+    if (modifiers & (IBUS_MOD1_MASK | IBUS_SUPER_MASK | IBUS_META_MASK)) return FALSE;
+    return TRUE;
+}
+
 static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
                                                guint modifiers) {
     TTimeEngine *self = TTIME_ENGINE(engine);
@@ -326,6 +381,13 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
 
     if (is_stacker_shortcut(keyval, modifiers)) {
         toggle_stacker(engine, self);
+        return TRUE;
+    }
+    if (is_dictionary_shortcut(keyval, modifiers)) {
+        toggle_dictionary(engine, self);
+        return TRUE;
+    }
+    if (dictionary_panel_is_visible() && dictionary_panel_handle_key(keyval, modifiers)) {
         return TRUE;
     }
 
@@ -470,6 +532,7 @@ static void ttime_engine_disable(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     symbols_panel_hide();
     stacker_panel_hide();
+    dictionary_panel_hide();
     hide_lookup(engine, self);
     mode_toolbar_hide();
     commit_pending(engine, self);

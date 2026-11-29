@@ -814,6 +814,46 @@ do {
         "https://dictionary.christian-steinert.de/#/search/tib/a%20b%26c%23?activeTerm=a%20b%26c%23",
         "URL escapes reserved characters")
     eq(DictionaryLookup.url(for: "  ")?.absoluteString ?? "none", "none", "blank term has no URL")
+
+    // Native lookup: the words around the caret, from ttime-core.
+    let q = DictionaryLookup.query(DictionaryContext(selection: nil, before: "བྱང་ཆུབ་", after: "སེམས་དཔའ།"))
+    eq(q?.candidates.first?.key ?? "", "byang chub sems dpa'", "longest word across the caret first")
+    eq(q?.candidates.first?.term ?? "", "བྱང་ཆུབ་སེམས་དཔའ", "candidate term")
+    eq(
+        q?.checkURL.absoluteString ?? "", "https://dictionary.christian-steinert.de/backend/api/check-terms/bo",
+        "check URL")
+    eq(String(q?.userAgent.prefix(7) ?? ""), "T-Time/", "user agent")
+    eq(DictionaryLookup.query(.empty)?.candidates.count.description ?? "nil", "0", "nothing to look up")
+    eq(DictionaryLookup.pick(#"["2","1"]"#)?.description ?? "nil", "1", "pick the first found")
+    eq(DictionaryLookup.pick("[]")?.description ?? "nil", "nil", "none found")
+    eq(
+        DictionaryLookup.entryURL("chos")?.absoluteString ?? "",
+        "https://dictionary.christian-steinert.de/backend/api/term/bo/chos", "entry URL")
+    eq(DictionaryLookup.tibetan("bod skad"), "བོད་སྐད", "EWTS to Tibetan")
+
+    // Reading an entry.
+    let json = #"""
+        {"IvesWaldo":"bodhisattva; {byang sems}","RangjungYeshe":"bodhisattva\n-----\nawakening being",
+         "Jaeschke_Scan":"400?","84000Dict":"<person> Sukha\n-----\n<term> bliss [sound:x.mp3]",
+         "tshig-mdzod-chen-mo-Tib":"{sems can} gyi don","Hopkins-Skt2015":"[LCh]bodhisattva","Empty":" "}
+        """#
+    let entry = DictionaryEntry(json: json.data(using: .utf8)!)
+    eq(
+        entry?.sections.map(\.id).joined(separator: ",") ?? "",
+        "RangjungYeshe,IvesWaldo,84000Dict,Hopkins-Skt2015,tshig-mdzod-chen-mo-Tib,Jaeschke_Scan",
+        "English (preferred first), Sanskrit, Tibetan, scans; empty dropped")
+    eq("\(entry?.sections[0].senses.count ?? 0)", "2", "senses split at -----")
+    eq(entry?.sections[0].title ?? "", "Rangjung Yeshe", "title")
+    eq(
+        "\(entry?.sections[1].senses[0] ?? [])",
+        "\([DictionaryEntry.Segment.text("bodhisattva; "), .tibetan("བྱང་སེམས", wylie: "byang sems")])", "{wylie} marked")
+    eq(
+        "\(entry?.sections[2].senses[1] ?? [])",
+        "\([DictionaryEntry.Segment.label("term"), .text("bliss")])", "label read, sound dropped")
+    eq(
+        "\(entry?.sections[4].senses[0] ?? [])",
+        "\([DictionaryEntry.Segment.tibetan("སེམས་ཅན་གྱི་དོན", wylie: "sems can gyi don")])",
+        "Tibetan dictionary text is all Wylie")
 }
 
 do {

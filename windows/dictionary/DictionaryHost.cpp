@@ -1,10 +1,13 @@
 #include "DictionaryHost.h"
 
 #include "DictionaryIpc.h"
+#include "DictionaryLookup.h"
+#include "Json.h"
 #include "PanelChrome.h"
 #include "Settings.h"
 
 #include <objbase.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <wrl.h>
 
@@ -17,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 
 using Microsoft::WRL::Callback;
@@ -29,6 +33,11 @@ constexpr UINT_PTR kIdleTimerId = 1;
 constexpr UINT kIdleMs = 3 * 60 * 1000;
 constexpr int kStatusH = 56;  // two tip lines + vertical padding (macOS status)
 constexpr UINT kMsgFocusWeb = WM_USER + 90;
+// A lookup finished: wParam its generation, lParam a std::string * (the page's message).
+constexpr UINT kMsgLookupDone = WM_USER + 91;
+// The native view's page, served from the installed assets folder.
+constexpr wchar_t kAssetsHost[] = L"ttime.assets";
+constexpr wchar_t kPageOrigin[] = L"https://ttime.assets/";
 
 struct Host {
     HWND hwnd = nullptr;
@@ -48,8 +57,16 @@ struct Host {
 
     std::wstring loadedTerm;
     std::wstring lastUrl;
-    std::wstring pendingUrl;
-    std::wstring pendingTerm;
+    Request pending;
+    bool hasPending = false;
+
+    // Native view (the default): T-Time's page draws entries from the API.
+    bool native = false;
+    bool mapped = false;
+    std::wstring pageUrl;        // the native page loaded, with its style
+    std::string pendingMessage;  // for the page, until it has loaded
+    WPARAM generation = 0;       // of the latest lookup; older answers are dropped
+    bool showedSomething = false;
     int originX = 0;
     int originY = 0;
     int dpi = USER_DEFAULT_SCREEN_DPI;
@@ -318,11 +335,10 @@ void NavigateSpaTerm(const std::wstring &term) {
     g.webview->ExecuteScript(js.c_str(), nullptr);
 }
 
-// Content adapter: today navigates a URL; a later API/local renderer can replace this.
-void LoadContent(const std::wstring &url, const std::wstring &term) {
-    g.pendingUrl = url;
-    g.pendingTerm = term;
+void LoadNative(const Request &r);
 
+// The website view: navigates Steinert's site to the term.
+void LoadWebsite(const std::wstring &url, const std::wstring &term) {
     if (term.empty()) {
         SetStatus(
             L"Click the search box to type.\n"
@@ -353,6 +369,90 @@ void LoadContent(const std::wstring &url, const std::wstring &term) {
     g.webview->Navigate(url.c_str());
 }
 
+void LoadContent(const Request &r) {
+    g.pending = r;
+    g.hasPending = true;
+    if (g.native) {
+        LoadNative(r);
+    } else {
+        LoadWebsite(r.url, r.term);
+    }
+}
+
+// ---- Native view ----
+
+bool NativePageInstalled() {
+    const std::wstring dir = ttime_panel::FindAssetsDir();
+    return !dir.empty() &&
+           GetFileAttributesW((dir + L"\\dictionary.html").c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+std::wstring NativePageUrl() {
+    return std::wstring(kPageOrigin) + L"dictionary.html?style=" +
+           (g.brutal ? L"brutal" : L"bubblegum") + L"&dark=" + (SystemIsDark() ? L"1" : L"0");
+}
+
+void PostToPage(const std::string &json) {
+    if (g.webview && g.pageReady) {
+        g.webview->PostWebMessageAsJson(Utf8ToWide(json).c_str());
+    } else {
+        g.pendingMessage = json;
+    }
+}
+
+// Opens a link from the page in the browser: only Steinert's site.
+void OpenSite(const std::wstring &url) {
+    const std::wstring site = SiteUrl(std::string());
+    if (url.compare(0, site.size(), site) != 0) return;
+    ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+void LookUpNative(const LookupContext &c) {
+    g.generation++;
+    PostToPage("{\"type\":\"loading\"}");
+    StartLookup(g.hwnd, kMsgLookupDone, g.generation, c);
+}
+
+// Loads the page (once per style), then looks up what the document's caret is in.
+void LoadNative(const Request &r) {
+    if (!g.webReady || !g.webview || g.envFailed) return;
+    if (!g.mapped) {
+        ComPtr<ICoreWebView2_3> w3;
+        if (SUCCEEDED(g.webview.As(&w3)) && w3) {
+            w3->SetVirtualHostNameToFolderMapping(kAssetsHost, ttime_panel::FindAssetsDir().c_str(),
+                                                  COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY);
+            g.mapped = true;
+        }
+    }
+    const std::wstring url = NativePageUrl();
+    if (url != g.pageUrl) {
+        g.pageUrl = url;
+        g.pageReady = false;
+        g.webview->Navigate(url.c_str());
+    }
+    LookupContext c;
+    c.selection = WideToUtf8(r.selection);
+    c.before = WideToUtf8(r.before);
+    c.after = WideToUtf8(r.after);
+    // Nothing at the caret: keep what you were reading.
+    if (c.selection.empty() && c.before.empty() && c.after.empty() && g.showedSomething) return;
+    g.showedSomething = true;
+    LookUpNative(c);
+}
+
+// {"search":...}, {"lookup":...} or {"open":...} from the page.
+void PageMessage(const std::wstring &json) {
+    ttime_json::Value m;
+    if (!ttime_json::Parse(WideToUtf8(json).c_str(), &m)) return;
+    if (const ttime_json::Value *v = m.Get("search")) {
+        LookUpNative(ContextForSearch(Utf8ToWide(v->AsString())));
+    } else if (const ttime_json::Value *w = m.Get("lookup")) {
+        LookUpNative(ContextForWylie(w->AsString()));
+    } else if (const ttime_json::Value *o = m.Get("open")) {
+        OpenSite(Utf8ToWide(o->AsString()));
+    }
+}
+
 void LayoutChildren() {
     if (!g.hwnd) return;
     RECT rc = {};
@@ -360,7 +460,10 @@ void LayoutChildren() {
     const int w = rc.right - rc.left;
     const int h = rc.bottom - rc.top;
     const int cap = ttime_panel::HeaderHeight(g.dpi);
-    const int st = S(kStatusH);
+    // The native page shows its own messages; the status line is for the website view.
+    const bool status = !g.native || g.envFailed;
+    if (g.statusHwnd) ShowWindow(g.statusHwnd, status ? SW_SHOWNA : SW_HIDE);
+    const int st = status ? S(kStatusH) : S(8);
     const int pad = ttime_panel::ContentInset(g.dpi);
 
     if (g.captionHwnd) {
@@ -426,9 +529,19 @@ void RequestOpenTab(ttime_panel::PanelTab tab) {
 
 void EnsureWebView();
 
-void ShowPanel(const PayloadHeader &hdr, const std::wstring &url, const std::wstring &term) {
+void ShowPanel(const PayloadHeader &hdr, const Request &r) {
     TouchIdle();
     g.brutal = (hdr.flags & kFlagBrutal) != 0;
+    const bool native = !ttime_settings::DictionaryWebsite() && NativePageInstalled();
+    if (native != g.native) {
+        // Switching views: whatever page is loaded belongs to the other one.
+        g.native = native;
+        g.pageReady = false;
+        g.pageUrl.clear();
+        g.lastUrl.clear();
+        g.loadedTerm.clear();
+        g.showedSomething = false;
+    }
     g.dpi = static_cast<int>(ttime_panel::GetWindowDpiSafe(g.hwnd));
     PlaceNavigator();
     g.visible = true;
@@ -440,8 +553,7 @@ void ShowPanel(const PayloadHeader &hdr, const std::wstring &url, const std::wst
         SetStatus(L"Loading dictionary…");
     }
     EnsureWebView();
-    LoadContent(url, term);
-    (void)hdr;
+    LoadContent(r);
 }
 
 std::wstring HresultHex(HRESULT hr) {
@@ -505,9 +617,19 @@ void EnsureWebView() {
                                        ICoreWebView2NavigationCompletedEventArgs *args) -> HRESULT {
                                         BOOL ok = FALSE;
                                         if (args) args->get_IsSuccess(&ok);
-                                        if (ok) {
+                                        if (ok && g.native) {
+                                            g.pageReady = true;
+                                            if (!g.pendingMessage.empty()) {
+                                                const std::string m = g.pendingMessage;
+                                                g.pendingMessage.clear();
+                                                PostToPage(m);
+                                            }
+                                        } else if (ok) {
                                             g.pageReady = true;
                                             InjectTheme();
+                                        } else if (g.native) {
+                                            g.pageReady = false;
+                                            g.pageUrl.clear();
                                         } else {
                                             g.pageReady = false;
                                             g.loadedTerm.clear();
@@ -541,11 +663,61 @@ void EnsureWebView() {
                                     .Get(),
                                 &procToken);
 
-                            if (!g.pendingUrl.empty()) {
-                                const std::wstring url = g.pendingUrl;
-                                const std::wstring term = g.pendingTerm;
-                                LoadContent(url, term);
-                            }
+                            // The page's messages, and its links: only T-Time's page loads
+                            // here; Steinert's site opens in the browser.
+                            EventRegistrationToken msgToken{};
+                            g.webview->add_WebMessageReceived(
+                                Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                                    [](ICoreWebView2 *,
+                                       ICoreWebView2WebMessageReceivedEventArgs *args) -> HRESULT {
+                                        if (!g.native || !args) return S_OK;
+                                        LPWSTR json = nullptr;
+                                        if (SUCCEEDED(args->get_WebMessageAsJson(&json)) && json) {
+                                            PageMessage(json);
+                                            CoTaskMemFree(json);
+                                        }
+                                        return S_OK;
+                                    })
+                                    .Get(),
+                                &msgToken);
+                            EventRegistrationToken startToken{};
+                            g.webview->add_NavigationStarting(
+                                Callback<ICoreWebView2NavigationStartingEventHandler>(
+                                    [](ICoreWebView2 *,
+                                       ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
+                                        if (!g.native || !args) return S_OK;
+                                        LPWSTR uri = nullptr;
+                                        if (SUCCEEDED(args->get_Uri(&uri)) && uri) {
+                                            const std::wstring u = uri;
+                                            CoTaskMemFree(uri);
+                                            if (u.compare(0, wcslen(kPageOrigin), kPageOrigin) !=
+                                                0) {
+                                                args->put_Cancel(TRUE);
+                                                OpenSite(u);
+                                            }
+                                        }
+                                        return S_OK;
+                                    })
+                                    .Get(),
+                                &startToken);
+                            EventRegistrationToken windowToken{};
+                            g.webview->add_NewWindowRequested(
+                                Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+                                    [](ICoreWebView2 *,
+                                       ICoreWebView2NewWindowRequestedEventArgs *args) -> HRESULT {
+                                        if (!g.native || !args) return S_OK;
+                                        args->put_Handled(TRUE);
+                                        LPWSTR uri = nullptr;
+                                        if (SUCCEEDED(args->get_Uri(&uri)) && uri) {
+                                            OpenSite(uri);
+                                            CoTaskMemFree(uri);
+                                        }
+                                        return S_OK;
+                                    })
+                                    .Get(),
+                                &windowToken);
+
+                            if (g.hasPending) LoadContent(g.pending);
                             return S_OK;
                         })
                         .Get());
@@ -684,20 +856,20 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             g.ownerCallback = reinterpret_cast<HWND>(wParam);
 
         PayloadHeader hdr{};
-        std::wstring url, term;
-        if (!UnpackPayload(cds->lpData, cds->cbData, &hdr, &url, &term)) return FALSE;
+        Request request;
+        if (!UnpackPayload(cds->lpData, cds->cbData, &hdr, &request)) return FALSE;
 
         if (cds->dwData == kCopyShow) {
-            ShowPanel(hdr, url, term);
+            ShowPanel(hdr, request);
             return TRUE;
         }
         if (cds->dwData == kCopyLookup) {
             TouchIdle();
             g.brutal = (hdr.flags & kFlagBrutal) != 0;
             if (g.visible) {
-                LoadContent(url, term);
+                LoadContent(request);
             } else {
-                ShowPanel(hdr, url, term);
+                ShowPanel(hdr, request);
             }
             return TRUE;
         }
@@ -712,6 +884,11 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case kMsgFocusWeb:
         FocusWebView();
         return 0;
+    case kMsgLookupDone: {
+        std::unique_ptr<std::string> message(reinterpret_cast<std::string *>(lParam));
+        if (message && wParam == g.generation) PostToPage(*message);
+        return 0;
+    }
     case WM_CTLCOLORSTATIC: {
         HDC hdc = reinterpret_cast<HDC>(wParam);
         const ttime_panel::Theme th = ttime_panel::CurrentTheme();

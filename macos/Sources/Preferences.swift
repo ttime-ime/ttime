@@ -30,6 +30,13 @@ enum Prefs {
         set { d.set(newValue, forKey: "AccentPalette") }
     }
 
+    /// The dictionary tab shows Steinert's website instead of drawing entries from
+    /// its API. Off by default.
+    static var dictionaryWebsite: Bool {
+        get { d.bool(forKey: "DictionaryWebsite") }
+        set { d.set(newValue, forKey: "DictionaryWebsite") }
+    }
+
     /// The opt-in key log, see DebugLog.
     static var debugKeys: Bool {
         get { d.bool(forKey: "DebugKeys") }
