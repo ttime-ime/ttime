@@ -208,13 +208,16 @@ HFONT MakeSerifFont(int px, bool bold) {
 
 HFONT MakeTibetanFont(int px) {
     EnsurePanelFonts();
+    // Negative lfHeight is the em size. Noto Serif Tibetan's Win line box is 2.82× the
+    // em, so a positive height made the ink about a third of the requested px.
+    const int em = px > 0 ? -px : px;
     // Same order the toolbar uses: the bundled face first, then what Windows ships.
     static const wchar_t *kFaces[] = {L"Noto Serif Tibetan", L"Microsoft Himalaya",
                                       L"Noto Sans Tibetan", L"Tibetan Machine Uni"};
     for (const wchar_t *face : kFaces) {
-        if (FaceAvailable(face)) return MakeFace(px, FW_NORMAL, face, FF_DONTCARE);
+        if (FaceAvailable(face)) return MakeFace(em, FW_NORMAL, face, FF_DONTCARE);
     }
-    return MakeFace(px, FW_NORMAL, L"Microsoft Himalaya", FF_DONTCARE);
+    return MakeFace(em, FW_NORMAL, L"Microsoft Himalaya", FF_DONTCARE);
 }
 
 void FillRectColor(HDC hdc, const RECT &rc, Color c) {
@@ -804,6 +807,120 @@ void DrawImageContain(HDC hdc, const ImageBits &img, int boxX, int boxY, int box
     const int dx = boxX + (boxW - dw) / 2;
     const int dy = boxY + (boxH - dh) / 2;
     DrawImage(hdc, img, dx, dy, dw, dh);
+}
+
+bool MeasureGlyphBaseline(HFONT font, const wchar_t *text, int *above, int *below, int *advance) {
+    if (!font || !text || !text[0] || !above || !below || !advance) return false;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return false;
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    SIZE sz{};
+    const int len = lstrlenW(text);
+    GetTextExtentPoint32W(dc, text, len, &sz);
+    TEXTMETRICW tm{};
+    GetTextMetricsW(dc, &tm);
+    const int drawX = 12;
+    const int drawY = 12;
+    const int bw = (std::max)(static_cast<int>(sz.cx), static_cast<int>(tm.tmMaxCharWidth)) + 48;
+    const int bh = tm.tmHeight + 48;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = bw;
+    bi.bmiHeader.biHeight = -bh;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void *bits = nullptr;
+    HBITMAP dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib || !bits) {
+        SelectObject(dc, oldFont);
+        DeleteDC(dc);
+        return false;
+    }
+    HGDIOBJ oldBmp = SelectObject(dc, dib);
+    RECT fill{0, 0, bw, bh};
+    HBRUSH white = CreateSolidBrush(RGB(255, 255, 255));
+    FillRect(dc, &fill, white);
+    DeleteObject(white);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(0, 0, 0));
+    ExtTextOutW(dc, drawX, drawY, 0, nullptr, text, len, nullptr);
+    GdiFlush();
+    int minX = bw, minY = bh, maxX = -1, maxY = -1;
+    auto *px = static_cast<const uint8_t *>(bits);
+    for (int y = 0; y < bh; y++) {
+        for (int x = 0; x < bw; x++) {
+            const uint8_t *p = px + (static_cast<size_t>(y) * bw + x) * 4;
+            if (p[0] < 248 || p[1] < 248 || p[2] < 248) {
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+    SelectObject(dc, oldBmp);
+    SelectObject(dc, oldFont);
+    DeleteObject(dib);
+    DeleteDC(dc);
+    if (maxX < minX) return false;
+    const int baseline = drawY + tm.tmAscent;
+    *above = (std::max)(0, baseline - minY);
+    *below = (std::max)(0, maxY - baseline);
+    *advance = (std::max)(1, static_cast<int>(sz.cx));
+    return true;
+}
+
+void DrawBaselineCell(HDC hdc, const RECT &cell, int dpi, bool brutal, HFONT glyphFont,
+                      const wchar_t *glyph, HFONT capFont, const wchar_t *caption,
+                      COLORREF glyphColor, COLORREF capColor, GlyphEnvelope env) {
+    if (!hdc || cell.right <= cell.left || cell.bottom <= cell.top) return;
+    const int pad = ScalePx(brutal ? 2 : 4, dpi);
+    const int cellW = cell.right - cell.left;
+    const int cellH = cell.bottom - cell.top;
+    HGDIOBJ old = SelectObject(hdc, capFont);
+    TEXTMETRICW ctm{};
+    GetTextMetricsW(hdc, &ctm);
+    const int capBody = ctm.tmAscent + ctm.tmDescent;
+    const int captionBand = capBody + pad + 1;
+    const int glyphBand = (std::max)(0, cellH - captionBand);
+    if (env.above <= 0 && env.below <= 0) {
+        env.above = ScalePx(16, dpi);
+        env.below = ScalePx(8, dpi);
+    }
+    const int need = env.above + env.below + 2 * pad;
+    const int slack = glyphBand - need;
+    int fromBottom = captionBand + pad + env.below;
+    if (slack > 0) fromBottom += static_cast<int>(std::lround(slack * 0.28));
+    if (fromBottom > cellH - 1) fromBottom = cellH - 1;
+    if (fromBottom < captionBand) fromBottom = captionBand;
+    const int baselineY = cell.bottom - fromBottom;
+
+    SaveDC(hdc);
+    IntersectClipRect(hdc, cell.left, cell.top, cell.right, cell.bottom);
+    SetBkMode(hdc, TRANSPARENT);
+    if (glyph && glyph[0] && glyphFont) {
+        SelectObject(hdc, glyphFont);
+        TEXTMETRICW gtm{};
+        GetTextMetricsW(hdc, &gtm);
+        SIZE sz{};
+        GetTextExtentPoint32W(hdc, glyph, lstrlenW(glyph), &sz);
+        const int advance = (std::max)(1, static_cast<int>(sz.cx));
+        const int x = cell.left + (cellW - advance) / 2;
+        const int y = baselineY - gtm.tmAscent;
+        SetTextColor(hdc, glyphColor);
+        ExtTextOutW(hdc, x, y, 0, nullptr, glyph, lstrlenW(glyph), nullptr);
+    }
+    if (caption && caption[0] && capFont) {
+        SelectObject(hdc, capFont);
+        SetTextColor(hdc, capColor);
+        RECT cap{cell.left + 2, cell.bottom - captionBand, cell.right - 2, cell.bottom - pad / 2};
+        if (cap.bottom <= cap.top) cap.bottom = cap.top + capBody;
+        DrawTextW(hdc, caption, -1, &cap,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+    }
+    RestoreDC(hdc, -1);
+    SelectObject(hdc, old);
 }
 
 }  // namespace ttime_panel

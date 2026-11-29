@@ -367,20 +367,70 @@ void DrawTextBlend(uint8_t *dst, int dstW, int dstH, const RECT &rc, const wchar
     HGDIOBJ oldFont = SelectObject(mem, font);
     SetBkMode(mem, TRANSPARENT);
     SetTextColor(mem, RGB(0, 0, 0));
-    RECT local = {0, 0, tw, th};
-    DrawTextW(mem, text, -1, &local, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    TEXTMETRICW tm{};
+    GetTextMetricsW(mem, &tm);
+    SIZE sz{};
+    GetTextExtentPoint32W(mem, text, lstrlenW(text), &sz);
+    // Rasterize the whole line box, then center the ink in the pill. Centering the
+    // line box crops Noto (its box is 2.82× the em) and leaves a thin slice of a huge letter.
+    const int srcW = (std::max)(tw, static_cast<int>(sz.cx) + 32);
+    const int srcH = (std::max)(th, static_cast<int>(tm.tmHeight) + 32);
+    // The DIB was created at tw×th. Rebuild it if the line box is taller than the pill.
+    SelectObject(mem, oldFont);
+    SelectObject(mem, oldBmp);
+    DeleteObject(dib);
+    DeleteDC(mem);
+    bi.bmiHeader.biWidth = srcW;
+    bi.bmiHeader.biHeight = -srcH;
+    dib = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &tb, nullptr, 0);
+    if (!dib || !tb) return;
+    src = static_cast<uint8_t *>(tb);
+    for (int i = 0; i < srcW * srcH; ++i) {
+        src[i * 4 + 0] = 255;
+        src[i * 4 + 1] = 255;
+        src[i * 4 + 2] = 255;
+        src[i * 4 + 3] = 255;
+    }
+    mem = CreateCompatibleDC(nullptr);
+    oldBmp = SelectObject(mem, dib);
+    oldFont = SelectObject(mem, font);
+    SetBkMode(mem, TRANSPARENT);
+    SetTextColor(mem, RGB(0, 0, 0));
+    RECT local = {0, 0, srcW, srcH};
+    DrawTextW(mem, text, -1, &local, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, oldFont);
     SelectObject(mem, oldBmp);
     DeleteDC(mem);
 
-    for (int y = 0; y < th; ++y) {
-        for (int x = 0; x < tw; ++x) {
-            const uint8_t *s = src + (y * tw + x) * 4;
+    int minX = srcW, minY = srcH, maxX = -1, maxY = -1;
+    for (int y = 0; y < srcH; ++y) {
+        for (int x = 0; x < srcW; ++x) {
+            const uint8_t *s = src + (y * srcW + x) * 4;
+            if (s[0] < 248 || s[1] < 248 || s[2] < 248) {
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+    if (maxX < minX) {
+        DeleteObject(dib);
+        return;
+    }
+    const int inkW = maxX - minX + 1;
+    const int inkH = maxY - minY + 1;
+    const int originX = rc.left + (tw - inkW) / 2;
+    const int originY = rc.top + (th - inkH) / 2;
+
+    for (int y = minY; y <= maxY; ++y) {
+        for (int x = minX; x <= maxX; ++x) {
+            const uint8_t *s = src + (y * srcW + x) * 4;
             // Coverage from darkness (grayscale AA). Ignore near-white pixels.
             const double cov = 1.0 - (s[0] + s[1] + s[2]) / (3.0 * 255.0);
             if (cov < 0.02) continue;
-            const int dx = rc.left + x;
-            const int dy = rc.top + y;
+            const int dx = originX + (x - minX);
+            const int dy = originY + (y - minY);
             if (dx < 0 || dy < 0 || dx >= dstW || dy >= dstH) continue;
             uint8_t *d = dst + (dy * dstW + dx) * 4;
             if (d[3] == 0) continue;  // don't paint glyphs into transparent chrome
@@ -456,13 +506,14 @@ void LayoutAndPaint() {
     const bool dark = SystemDark();
     const PngBits *logo = CurrentLogo();
 
-    // Logical sizes mirror macOS Toolbar.swift (controls at ~0.7 scale).
+    // Logical sizes mirror macOS Toolbar.swift (controls at the 0.7 scale:
+    // mode ≥31×21, tool ≥27×21, from 44×30 and 38×30).
     const int pad = S(brutal ? 10 : 6);
     const int gap = S(brutal ? 10 : 7);
     const int barH = S(brutal ? 34 : 34);
-    const int btnH = S(26);
-    const int modeW = S(42);
-    const int toolW = S(40);
+    const int btnH = S(21);
+    const int modeW = S(31);
+    const int toolW = S(27);
     const int lockW = S(26);
 
     int logoDrawW = S(brutal ? 92 : 120);
@@ -558,7 +609,7 @@ void LayoutAndPaint() {
         const uint8_t tb = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkB;
         const uint8_t tg = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkG;
         const uint8_t tr = selected ? (brutal ? (dark ? 20 : 255) : 255) : inkR;
-        HFONT f = tibetan ? MakeTibetanFont(S(16)) : MakeUiFont(S(14), true);
+        HFONT f = tibetan ? MakeTibetanFont(S(11)) : MakeUiFont(S(11), false);
         DrawTextBlend(bits, winW, winH, rc, label, f, tb, tg, tr);
         DeleteObject(f);
     };
@@ -583,7 +634,7 @@ void LayoutAndPaint() {
             BlendRoundedOver(bits, winW, x, btnY, toolW, btnH, S(3), dark ? 40 : 245,
                              dark ? 40 : 245, dark ? 40 : 245);
         }
-        HFONT f = MakeTibetanFont(S(17));
+        HFONT f = MakeTibetanFont(S(13));
         DrawTextBlend(bits, winW, winH, g.hits[id], tibetanLabel, f, inkB, inkG, inkR);
         DeleteObject(f);
         x += toolW + gap;

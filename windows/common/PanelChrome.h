@@ -118,4 +118,21 @@ std::wstring FindAssetsDir();
 // Content inset matching macOS PanelTabs.insets.left/right (22 logical).
 int ContentInset(int dpi);
 
+// Ink above and below the baseline, shared by every cell in one inventory
+// (macOS GlyphCaptionLayout). A shared envelope keeps short letters on the same
+// line as tall ones.
+struct GlyphEnvelope {
+    int above = 0;
+    int below = 0;
+};
+
+// `above` / `below` are pixels from the baseline. `advance` is the typographic width.
+bool MeasureGlyphBaseline(HFONT font, const wchar_t *text, int *above, int *below, int *advance);
+
+// Draw glyph + caption the way macOS GlyphCaptionLayout does: caption band at the
+// bottom, baseline biased toward that band (28% of the spare space sits under the ink).
+void DrawBaselineCell(HDC hdc, const RECT &cell, int dpi, bool brutal, HFONT glyphFont,
+                      const wchar_t *glyph, HFONT capFont, const wchar_t *caption,
+                      COLORREF glyphColor, COLORREF capColor, GlyphEnvelope env);
+
 }  // namespace ttime_panel

@@ -62,13 +62,13 @@ Layout ComputeLayout(int dpi, int entryCount) {
     const ttime_panel::Theme th = ttime_panel::CurrentTheme();
     L.inset = ttime_panel::ContentInset(dpi);
     L.headerH = ttime_panel::HeaderHeight(dpi);
-    L.footerH = ttime_panel::ScalePx(52, dpi);
-    L.railH = ttime_panel::ScalePx(22, dpi);
-    // Larger than macOS pt sizes so 96-DPI Windows stays readable (macOS is Retina).
-    L.cellW = ttime_panel::ScalePx(th.brutal ? 68 : 72, dpi);
-    L.cellH = ttime_panel::ScalePx(th.brutal ? 64 : 68, dpi);
-    L.gapX = ttime_panel::ScalePx(th.brutal ? 10 : 10, dpi);
-    L.gapY = ttime_panel::ScalePx(th.brutal ? 6 : 8, dpi);
+    L.footerH = ttime_panel::ScalePx(40, dpi);
+    L.railH = ttime_panel::ScalePx(th.brutal ? 16 : 18, dpi);
+    // macOS symbolsCell: bubblegum 58×54, brutal 56×52. Gap so seven columns span the inset.
+    L.cellW = ttime_panel::ScalePx(th.brutal ? 56 : 58, dpi);
+    L.cellH = ttime_panel::ScalePx(th.brutal ? 52 : 54, dpi);
+    L.gapX = ttime_panel::ScalePx(th.brutal ? 14 : 16, dpi);
+    L.gapY = ttime_panel::ScalePx(th.brutal ? 2 : 4, dpi);
     L.cols = kCols;
 
     EnsureBanner();
@@ -219,9 +219,17 @@ void SymbolsPanel::Place() {
     const Layout L = ComputeLayout(dpi_, static_cast<int>(entries_.size()));
     const int w = ttime_panel::NavigatorWidth(dpi_);
     // Prefer content-tight height; honour a taller remembered size.
-    const int remembered = ttime_panel::LoadHeight(ttime_panel::PanelTab::Symbols, dpi_);
     const int floor = ttime_panel::MinHeight(ttime_panel::PanelTab::Symbols, dpi_);
-    const int h = (std::max)(floor, (std::max)(L.contentH, remembered));
+    int workH = L.contentH;
+    HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    if (GetMonitorInfoW(mon, &mi)) {
+        const int margin = ttime_panel::ScalePx(8, dpi_);
+        workH = (mi.rcWork.bottom - mi.rcWork.top) - margin * 2;
+    }
+    int h = L.contentH;
+    if (h > workH) h = workH;
+    if (h < floor && floor <= workH) h = floor;
     ttime_panel::SaveHeight(ttime_panel::PanelTab::Symbols, h);
     ttime_panel::PlaceWindow(hwnd_, w, h);
     InvalidateRect(hwnd_, nullptr, TRUE);
@@ -362,10 +370,22 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         DeleteObject(rail);
 
         const int radius = ttime_panel::ScalePx(th.cellRadius, self->dpi_);
-        HFONT glyphFont = ttime_panel::MakeTibetanFont(ttime_panel::ScalePx(26, self->dpi_));
+        const int glyphPx = ttime_panel::ScalePx(18, self->dpi_);
+        HFONT glyphFont = ttime_panel::MakeTibetanFont(glyphPx);
         HFONT capFont =
-            th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(12, self->dpi_), false)
-                      : ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true);
+            th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(10, self->dpi_), false)
+                      : ttime_panel::MakeUiFont(ttime_panel::ScalePx(10, self->dpi_), true);
+        ttime_panel::GlyphEnvelope env{};
+        for (const auto &e : self->entries_) {
+            int above = 0, below = 0, advance = 0;
+            if (!ttime_panel::MeasureGlyphBaseline(glyphFont, e.display.c_str(), &above, &below,
+                                                   &advance))
+                continue;
+            if (above > env.above) env.above = above;
+            if (below > env.below) env.below = below;
+        }
+        if (env.above <= 0) env.above = glyphPx * 115 / 100;
+        if (env.below <= 0) env.below = glyphPx * 55 / 100;
 
         for (size_t i = 0; i < self->entries_.size(); i++) {
             const int col = static_cast<int>(i) % L.cols;
@@ -383,20 +403,11 @@ LRESULT CALLBACK SymbolsPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                 ttime_panel::Color border = th.controlBorder;
                 ttime_panel::FillRoundRectSoft(hdc, cell, radius, th.tile, th.paper, &border);
             }
-            RECT glyphRc = cell;
-            glyphRc.bottom = cell.top + ttime_panel::ScalePx(42, self->dpi_);
-            SelectObject(hdc, glyphFont);
-            SetTextColor(hdc, on ? th.selectedInk.Ref() : th.ink.Ref());
-            DrawTextW(hdc, self->entries_[i].display.c_str(), -1, &glyphRc,
-                      DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-            SelectObject(hdc, capFont);
-            SetTextColor(hdc, on ? th.selectedCaption.Ref() : th.glyphCaption.Ref());
-            RECT capRc = cell;
-            capRc.top = cell.top + ttime_panel::ScalePx(42, self->dpi_);
-            if (!self->entries_[i].ewts.empty()) {
-                DrawTextW(hdc, self->entries_[i].ewts.c_str(), -1, &capRc,
-                          DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-            }
+            const COLORREF capColor = on ? th.selectedCaption.Ref() : th.glyphCaption.Ref();
+            ttime_panel::DrawBaselineCell(hdc, cell, self->dpi_, th.brutal, glyphFont,
+                                          self->entries_[i].display.c_str(), capFont,
+                                          self->entries_[i].ewts.c_str(),
+                                          on ? th.selectedInk.Ref() : th.ink.Ref(), capColor, env);
         }
 
         RECT footer = {L.inset, rc.bottom - L.footerH + ttime_panel::ScalePx(10, self->dpi_),

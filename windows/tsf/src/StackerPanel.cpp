@@ -17,14 +17,16 @@
 namespace {
 
 constexpr wchar_t kClass[] = L"TTimeStackerPanel";
-constexpr int kCols = 8;
-constexpr int kCellW = 56;  // readable on 96-DPI (macOS 42 feels tiny here)
-constexpr int kCellH = 64;
-constexpr int kPreviewH = 140;
+constexpr int kCols = 9;  // 42px cells fit nine across the 550px navigator (marks do too)
+constexpr int kPreviewH = 100;
 constexpr int kArtColW = 220;
-constexpr int kPresetH = 32;
-constexpr int kFooterH = 52;
-constexpr int kGap = 6;
+constexpr int kPresetH = 28;
+constexpr int kFooterH = 40;
+
+int CellW(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 40 : 42, dpi); }
+int CellH(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 50 : 52, dpi); }
+int GapX(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 2 : 4, dpi); }
+int GapY(int dpi) { return ttime_panel::ScalePx(ttime_panel::IsBrutalStyle() ? 2 : 3, dpi); }
 
 int ContentPad(int dpi) { return ttime_panel::ContentInset(dpi); }
 constexpr UINT kMsgHide = WM_USER + 70;
@@ -71,6 +73,16 @@ void AppendLetters(const ttime_json::Value &alphabet, const char *name,
 }
 
 bool Down(int vk) { return (GetKeyState(vk) & 0x8000) != 0; }
+
+// macOS wraps vowels at 8 and marks at 9. Clamp if a row would pass the window edge.
+int FitCols(int contentW, int pad, int cellW, int gap, int want) {
+    const int inner = contentW - pad * 2;
+    int fit = 1;
+    if (cellW + gap > 0) fit = (inner + gap) / (cellW + gap);
+    if (fit < 1) fit = 1;
+    if (want < 1) want = 1;
+    return want < fit ? want : fit;
+}
 
 HFONT MakeGlyphFont(int px) {
     HFONT f = CreateFontW(px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
@@ -125,15 +137,23 @@ void StackerPanel::SetOnSelectTab(SelectTabFn fn, void *user) {
 bool StackerPanel::IsVisible() const { return hwnd_ && IsWindowVisible(hwnd_); }
 
 void StackerPanel::InstallKeyHook() {
-    if (keyHook_) return;
     hookOwner_ = this;
-    keyHook_ = SetWindowsHookExW(WH_KEYBOARD, KeyHookProc, nullptr, GetCurrentThreadId());
+    if (!keyHook_)
+        keyHook_ = SetWindowsHookExW(WH_KEYBOARD, KeyHookProc, nullptr, GetCurrentThreadId());
+    // Wheel is delivered to the focused editor. This thread hook sees it while
+    // the cursor is over the (non-activating) panel.
+    if (!mouseHook_)
+        mouseHook_ = SetWindowsHookExW(WH_MOUSE, MouseHookProc, nullptr, GetCurrentThreadId());
 }
 
 void StackerPanel::RemoveKeyHook() {
     if (keyHook_) {
         UnhookWindowsHookEx(keyHook_);
         keyHook_ = nullptr;
+    }
+    if (mouseHook_) {
+        UnhookWindowsHookEx(mouseHook_);
+        mouseHook_ = nullptr;
     }
     if (hookOwner_ == this) hookOwner_ = nullptr;
 }
@@ -146,6 +166,23 @@ LRESULT CALLBACK StackerPanel::KeyHookProc(int code, WPARAM wParam, LPARAM lPara
         }
     }
     return CallNextHookEx(hookOwner_ ? hookOwner_->keyHook_ : nullptr, code, wParam, lParam);
+}
+
+LRESULT CALLBACK StackerPanel::MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && wParam == WM_MOUSEWHEEL && hookOwner_ && hookOwner_->IsVisible() &&
+        hookOwner_->hwnd_) {
+        auto *ms = reinterpret_cast<MOUSEHOOKSTRUCTEX *>(lParam);
+        RECT wr{};
+        if (GetWindowRect(hookOwner_->hwnd_, &wr) && PtInRect(&wr, ms->pt)) {
+            const int delta = GET_WHEEL_DELTA_WPARAM(ms->mouseData);
+            int notches = delta / WHEEL_DELTA;
+            if (notches == 0) notches = delta > 0 ? 1 : -1;
+            const int step = CellH(hookOwner_->dpi_) + GapY(hookOwner_->dpi_);
+            hookOwner_->ScrollBy(-notches * step);
+            return 1;
+        }
+    }
+    return CallNextHookEx(hookOwner_ ? hookOwner_->mouseHook_ : nullptr, code, wParam, lParam);
 }
 
 void StackerPanel::Hide() {
@@ -241,9 +278,10 @@ void StackerPanel::RebuildHits(int clientW) {
     const int contentW = clientW > 0 ? clientW : ttime_panel::NavigatorWidth(dpi_);
     const int headerH = ttime_panel::HeaderHeight(dpi_);
     const int previewH = ttime_panel::ScalePx(kPreviewH, dpi_);
-    const int cellW = ttime_panel::ScalePx(kCellW, dpi_);
-    const int cellH = ttime_panel::ScalePx(kCellH, dpi_);
-    const int gap = ttime_panel::ScalePx(kGap, dpi_);
+    const int cellW = CellW(dpi_);
+    const int cellH = CellH(dpi_);
+    const int gap = GapX(dpi_);
+    const int gapY = GapY(dpi_);
     const int btnH = ttime_panel::ScalePx(32, dpi_);
 
     int y = headerH + ttime_panel::ScalePx(12, dpi_);
@@ -281,6 +319,9 @@ void StackerPanel::RebuildHits(int clientW) {
     }
     y += presetH + pad;
 
+    // Letter rows scroll. Everything above this y (tabs, picture, actions, presets) stays put.
+    alphabetTop_ = y;
+
     for (size_t i = 0; i < consonants_.size(); i++) {
         const int col = static_cast<int>(i) % kCols;
         const int row = static_cast<int>(i) / kCols;
@@ -288,66 +329,106 @@ void StackerPanel::RebuildHits(int clientW) {
         h.kind = HitKind::Consonant;
         h.index = static_cast<int>(i);
         h.key = consonants_[i].key;
-        h.rc = {pad + col * (cellW + gap), y + row * (cellH + gap), 0, 0};
+        h.rc = {pad + col * (cellW + gap), y + row * (cellH + gapY), 0, 0};
         h.rc.right = h.rc.left + cellW;
         h.rc.bottom = h.rc.top + cellH;
         hits_.push_back(h);
     }
     const int consRows =
         consonants_.empty() ? 0 : (static_cast<int>(consonants_.size()) + kCols - 1) / kCols;
-    y += consRows * (cellH + gap) + pad;
+    y += consRows * (cellH + gapY) + pad;
 
-    {
-        Hit a;
-        a.kind = HitKind::Vowel;
-        a.index = -1;
-        a.key.clear();
-        a.rc = {pad, y, pad + cellW, y + cellH};
-        hits_.push_back(a);
-        for (size_t i = 0; i < vowels_.size(); i++) {
-            Hit h;
-            h.kind = HitKind::Vowel;
-            h.index = static_cast<int>(i);
-            h.key = vowels_[i].key;
-            h.rc = {pad + static_cast<int>(i + 1) * (cellW + gap), y,
-                    pad + static_cast<int>(i + 1) * (cellW + gap) + cellW, y + cellH};
-            hits_.push_back(h);
-        }
-    }
-    y += cellH + gap + 4;
-
-    for (size_t i = 0; i < marks_.size(); i++) {
+    const int vowelCols = FitCols(contentW, pad, cellW, gap, 8);
+    const int vowelCount = 1 + static_cast<int>(vowels_.size());
+    for (int i = 0; i < vowelCount; i++) {
+        const int col = i % vowelCols;
+        const int row = i / vowelCols;
         Hit h;
-        h.kind = HitKind::Mark;
-        h.index = static_cast<int>(i);
-        h.key = marks_[i].key;
-        h.rc = {pad + static_cast<int>(i) * (cellW + gap), y,
-                pad + static_cast<int>(i) * (cellW + gap) + cellW, y + cellH};
+        h.kind = HitKind::Vowel;
+        if (i == 0) {
+            h.index = -1;
+            h.key.clear();
+        } else {
+            h.index = i - 1;
+            h.key = vowels_[static_cast<size_t>(i - 1)].key;
+        }
+        h.rc = {pad + col * (cellW + gap), y + row * (cellH + gapY), 0, 0};
+        h.rc.right = h.rc.left + cellW;
+        h.rc.bottom = h.rc.top + cellH;
         hits_.push_back(h);
     }
+    const int vowelRows = (vowelCount + vowelCols - 1) / vowelCols;
+    y += vowelRows * (cellH + gapY) + gapY;
+
+    const int markCols = FitCols(contentW, pad, cellW, gap, 9);
+    const int markCount = static_cast<int>(marks_.size());
+    for (int i = 0; i < markCount; i++) {
+        const int col = i % markCols;
+        const int row = i / markCols;
+        Hit h;
+        h.kind = HitKind::Mark;
+        h.index = i;
+        h.key = marks_[static_cast<size_t>(i)].key;
+        h.rc = {pad + col * (cellW + gap), y + row * (cellH + gapY), 0, 0};
+        h.rc.right = h.rc.left + cellW;
+        h.rc.bottom = h.rc.top + cellH;
+        hits_.push_back(h);
+    }
+    const int markRows = markCount <= 0 ? 0 : (markCount + markCols - 1) / markCols;
+    y += markRows * (cellH + gapY);
+    lettersBottom_ = y;
+}
+
+int StackerPanel::AlphabetBottom(int clientH) const {
+    const int footerH = ttime_panel::ScalePx(kFooterH, dpi_);
+    int bottom = clientH - footerH;
+    if (bottom < alphabetTop_) bottom = alphabetTop_;
+    return bottom;
+}
+
+int StackerPanel::ScrollMax(int clientH) const {
+    const int limit = lettersBottom_ + ttime_panel::ScalePx(8, dpi_) - AlphabetBottom(clientH);
+    return limit > 0 ? limit : 0;
+}
+
+void StackerPanel::ScrollBy(int dy) {
+    if (!hwnd_ || dy == 0) return;
+    RECT rc{};
+    GetClientRect(hwnd_, &rc);
+    const int maxScroll = ScrollMax(rc.bottom - rc.top);
+    int next = scroll_ + dy;
+    if (next < 0) next = 0;
+    if (next > maxScroll) next = maxScroll;
+    if (next == scroll_) return;
+    scroll_ = next;
+    InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
 void StackerPanel::Place() {
     if (!hwnd_) return;
     dpi_ = static_cast<int>(ttime_panel::GetWindowDpiSafe(hwnd_));
     EnsureStackerArt();
-    const int headerH = ttime_panel::HeaderHeight(dpi_);
-    const int previewH = ttime_panel::ScalePx(kPreviewH, dpi_);
-    const int cellH = ttime_panel::ScalePx(kCellH, dpi_);
-    const int gap = ttime_panel::ScalePx(kGap, dpi_);
-    const int consRows =
-        consonants_.empty() ? 1 : (static_cast<int>(consonants_.size()) + kCols - 1) / kCols;
-    const int pad = ContentPad(dpi_);
-    const int contentH = headerH + ttime_panel::ScalePx(12, dpi_) + previewH +
-                         ttime_panel::ScalePx(12, dpi_) + ttime_panel::ScalePx(kPresetH, dpi_) +
-                         pad + consRows * (cellH + gap) + pad + (cellH + gap) + 4 + cellH +
-                         ttime_panel::ScalePx(kFooterH, dpi_);
     const int w = ttime_panel::NavigatorWidth(dpi_);
-    const int remembered = ttime_panel::LoadHeight(ttime_panel::PanelTab::Stacker, dpi_);
-    const int floor = ttime_panel::MinHeight(ttime_panel::PanelTab::Stacker, dpi_);
-    const int h = (std::max)(floor, (std::max)(contentH, remembered));
-    ttime_panel::SaveHeight(ttime_panel::PanelTab::Stacker, h);
     RebuildHits(w);
+    const int footerH = ttime_panel::ScalePx(kFooterH, dpi_);
+    const int contentH = lettersBottom_ + ttime_panel::ScalePx(8, dpi_) + footerH;
+    const int floor = ttime_panel::MinHeight(ttime_panel::PanelTab::Stacker, dpi_);
+    int workH = contentH;
+    HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    if (GetMonitorInfoW(mon, &mi)) {
+        const int margin = ttime_panel::ScalePx(8, dpi_);
+        workH = (mi.rcWork.bottom - mi.rcWork.top) - margin * 2;
+        const int headerH = ttime_panel::HeaderHeight(dpi_);
+        if (workH < footerH + headerH) workH = footerH + headerH;
+    }
+    int h = contentH;
+    if (h > workH) h = workH;
+    if (h < floor && floor <= workH) h = floor;
+    const int maxScroll = ScrollMax(h);
+    if (scroll_ > maxScroll) scroll_ = maxScroll;
+    if (scroll_ < 0) scroll_ = 0;
+    ttime_panel::SaveHeight(ttime_panel::PanelTab::Stacker, h);
     ttime_panel::PlaceWindow(hwnd_, w, h);
     InvalidateRect(hwnd_, nullptr, TRUE);
 }
@@ -367,6 +448,7 @@ void StackerPanel::Show() {
                                "cycles · Esc closes");
     }
     ReloadState();
+    scroll_ = 0;
     Place();
     InstallKeyHook();
 }
@@ -390,8 +472,17 @@ void StackerPanel::DoClear() {
 }
 
 const StackerPanel::Hit *StackerPanel::HitAt(int x, int y) const {
+    RECT rc{};
+    int clientH = 0;
+    if (hwnd_ && GetClientRect(hwnd_, &rc)) clientH = rc.bottom - rc.top;
+    const int viewBottom = AlphabetBottom(clientH);
+    const bool inLetters = y >= alphabetTop_ && y < viewBottom;
     POINT p{x, y};
+    if (inLetters) p.y += scroll_;
     for (const auto &h : hits_) {
+        const bool letter = h.kind == HitKind::Consonant || h.kind == HitKind::Vowel ||
+                            h.kind == HitKind::Mark;
+        if (letter != inLetters) continue;
         if (PtInRect(&h.rc, p)) return &h;
     }
     return nullptr;
@@ -525,11 +616,35 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         const int radius = ttime_panel::ScalePx(th.cellRadius, self->dpi_);
         const int pad = ContentPad(self->dpi_);
 
-        HFONT glyphFont = ttime_panel::MakeTibetanFont(ttime_panel::ScalePx(24, self->dpi_));
-        HFONT smallGlyph = ttime_panel::MakeTibetanFont(ttime_panel::ScalePx(22, self->dpi_));
+        const int glyphPx = ttime_panel::ScalePx(15, self->dpi_);
+        HFONT glyphFont = ttime_panel::MakeTibetanFont(glyphPx);
         HFONT capFont =
-            th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(12, self->dpi_), false)
-                      : ttime_panel::MakeUiFont(ttime_panel::ScalePx(12, self->dpi_), true);
+            th.brutal ? ttime_panel::MakeSerifFont(ttime_panel::ScalePx(10, self->dpi_), false)
+                      : ttime_panel::MakeUiFont(ttime_panel::ScalePx(10, self->dpi_), true);
+        auto envelopeFor = [&](const wchar_t *const *samples, int n) {
+            ttime_panel::GlyphEnvelope env{};
+            for (int i = 0; i < n; i++) {
+                int above = 0, below = 0, advance = 0;
+                if (!ttime_panel::MeasureGlyphBaseline(glyphFont, samples[i], &above, &below,
+                                                       &advance))
+                    continue;
+                if (above > env.above) env.above = above;
+                if (below > env.below) env.below = below;
+            }
+            if (env.above <= 0) env.above = glyphPx * 115 / 100;
+            if (env.below <= 0) env.below = glyphPx * 55 / 100;
+            return env;
+        };
+        static const wchar_t *kCons[] = {
+            L"\u0F40", L"\u0F41", L"\u0F42", L"\u0F44", L"\u0F45", L"\u0F4F", L"\u0F54", L"\u0F58",
+            L"\u0F61", L"\u0F62", L"\u0F63", L"\u0F64", L"\u0F66", L"\u0F67"};
+        static const wchar_t *kTiles[] = {L"\u0F40\u0F72", L"\u0F40\u0F74", L"\u0F40\u0F7A",
+                                          L"\u0F40\u0F7C", L"\u0F72",     L"\u0F74",
+                                          L"\u0F7A",       L"\u0F7C"};
+        const ttime_panel::GlyphEnvelope consEnv =
+            envelopeFor(kCons, static_cast<int>(sizeof(kCons) / sizeof(kCons[0])));
+        const ttime_panel::GlyphEnvelope tileEnv =
+            envelopeFor(kTiles, static_cast<int>(sizeof(kTiles) / sizeof(kTiles[0])));
 
         auto paintChip = [&](const RECT &r, const wchar_t *label, bool primary) {
             ttime_panel::Color fill = primary ? th.selection : th.surface;
@@ -542,7 +657,21 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                       DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         };
 
+        auto paintPair = [&](const RECT &cell, const wchar_t *glyph, const wchar_t *caption,
+                             COLORREF glyphColor, ttime_panel::GlyphEnvelope env) {
+            ttime_panel::DrawBaselineCell(hdc, cell, self->dpi_, th.brutal, glyphFont, glyph,
+                                          capFont, caption, glyphColor, th.glyphCaption.Ref(), env);
+        };
+
+        const int viewBottom = self->AlphabetBottom(rc.bottom - rc.top);
         for (const auto &h : self->hits_) {
+            const bool letter = h.kind == HitKind::Consonant || h.kind == HitKind::Vowel ||
+                                h.kind == HitKind::Mark;
+            RECT draw = h.rc;
+            if (letter) {
+                OffsetRect(&draw, 0, -self->scroll_);
+                if (draw.bottom <= self->alphabetTop_ || draw.top >= viewBottom) continue;
+            }
             switch (h.kind) {
             case HitKind::Insert:
                 paintChip(h.rc, L"Insert", true);
@@ -566,67 +695,37 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                     !self->stacker_ || ttime_stacker_matches(self->stacker_, L.key.c_str());
                 ttime_panel::Color fill = match ? th.tile : th.dimmedFill;
                 ttime_panel::Color border = th.controlBorder;
-                ttime_panel::FillRoundRectSoft(hdc, h.rc, radius, fill, th.paper, &border);
-                SetTextColor(hdc, match ? th.ink.Ref() : th.mutedText.Ref());
-                RECT glyphRc = h.rc;
-                glyphRc.bottom = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                SelectObject(hdc, glyphFont);
-                DrawTextW(hdc, L.example.c_str(), -1, &glyphRc,
-                          DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-                SelectObject(hdc, capFont);
-                SetTextColor(hdc, th.glyphCaption.Ref());
-                RECT cap = h.rc;
-                cap.top = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                DrawTextW(hdc, L.label.c_str(), -1, &cap,
-                          DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+                SaveDC(hdc);
+                IntersectClipRect(hdc, 0, self->alphabetTop_, rc.right, viewBottom);
+                ttime_panel::FillRoundRectSoft(hdc, draw, radius, fill, th.paper, &border);
+                paintPair(draw, L.example.c_str(), L.label.c_str(),
+                          (match ? th.ink : th.mutedText).Ref(), consEnv);
+                RestoreDC(hdc, -1);
                 break;
             }
             case HitKind::Vowel: {
                 ttime_panel::Color border = th.controlBorder;
-                ttime_panel::FillRoundRectSoft(hdc, h.rc, radius, th.tile, th.paper, &border);
-                SetTextColor(hdc, th.ink.Ref());
-                RECT glyphRc = h.rc;
-                glyphRc.bottom = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                SelectObject(hdc, smallGlyph);
+                SaveDC(hdc);
+                IntersectClipRect(hdc, 0, self->alphabetTop_, rc.right, viewBottom);
+                ttime_panel::FillRoundRectSoft(hdc, draw, radius, th.tile, th.paper, &border);
                 if (h.key.empty()) {
-                    DrawTextW(hdc, L"a", -1, &glyphRc,
-                              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-                    SelectObject(hdc, capFont);
-                    SetTextColor(hdc, th.glyphCaption.Ref());
-                    RECT cap = h.rc;
-                    cap.top = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                    DrawTextW(hdc, L"a", -1, &cap,
-                              DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+                    paintPair(draw, L"a", L"a", th.ink.Ref(), tileEnv);
                 } else if (h.index >= 0 && h.index < static_cast<int>(self->vowels_.size())) {
                     const Letter &L = self->vowels_[static_cast<size_t>(h.index)];
-                    DrawTextW(hdc, L.example.c_str(), -1, &glyphRc,
-                              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-                    SelectObject(hdc, capFont);
-                    SetTextColor(hdc, th.glyphCaption.Ref());
-                    RECT cap = h.rc;
-                    cap.top = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                    DrawTextW(hdc, L.label.c_str(), -1, &cap,
-                              DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+                    paintPair(draw, L.example.c_str(), L.label.c_str(), th.ink.Ref(), tileEnv);
                 }
+                RestoreDC(hdc, -1);
                 break;
             }
             case HitKind::Mark: {
                 if (h.index < 0 || h.index >= static_cast<int>(self->marks_.size())) break;
                 const Letter &L = self->marks_[static_cast<size_t>(h.index)];
                 ttime_panel::Color border = th.controlBorder;
-                ttime_panel::FillRoundRectSoft(hdc, h.rc, radius, th.tile, th.paper, &border);
-                SetTextColor(hdc, th.ink.Ref());
-                RECT glyphRc = h.rc;
-                glyphRc.bottom = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                SelectObject(hdc, smallGlyph);
-                DrawTextW(hdc, L.example.c_str(), -1, &glyphRc,
-                          DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-                SelectObject(hdc, capFont);
-                SetTextColor(hdc, th.glyphCaption.Ref());
-                RECT cap = h.rc;
-                cap.top = h.rc.top + ttime_panel::ScalePx(40, self->dpi_);
-                DrawTextW(hdc, L.label.c_str(), -1, &cap,
-                          DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+                SaveDC(hdc);
+                IntersectClipRect(hdc, 0, self->alphabetTop_, rc.right, viewBottom);
+                ttime_panel::FillRoundRectSoft(hdc, draw, radius, th.tile, th.paper, &border);
+                paintPair(draw, L.example.c_str(), L.label.c_str(), th.ink.Ref(), tileEnv);
+                RestoreDC(hdc, -1);
                 break;
             }
             default:
@@ -684,7 +783,6 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         DeleteObject(hintF);
 
         DeleteObject(glyphFont);
-        DeleteObject(smallGlyph);
         DeleteObject(capFont);
         SelectObject(hdc, old);
         DeleteObject(uiFont);
@@ -761,6 +859,14 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             return 0;
         }
         break;
+    case WM_MOUSEWHEEL: {
+        const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+        int notches = delta / WHEEL_DELTA;
+        if (notches == 0) notches = delta > 0 ? 1 : -1;
+        const int step = CellH(self->dpi_) + GapY(self->dpi_);
+        self->ScrollBy(-notches * step);
+        return 0;
+    }
     case WM_CAPTURECHANGED:
         if (self->drag_.active && reinterpret_cast<HWND>(lParam) != hwnd)
             self->drag_.active = false;

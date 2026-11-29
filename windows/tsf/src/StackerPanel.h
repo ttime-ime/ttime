@@ -67,6 +67,11 @@ private:
 
     std::vector<Hit> hits_;
     int dpi_ = USER_DEFAULT_SCREEN_DPI;
+    // Alphabet scroll. 0 shows the first letter row. Compose chrome stays fixed.
+    int scroll_ = 0;
+    int alphabetTop_ = 0;     // client y where letter rows begin
+    int lettersBottom_ = 0;  // document y just under the last letter row
+    HHOOK mouseHook_ = nullptr;
     ttime_panel::DragState drag_{};
     InsertFn onInsert_ = nullptr;
     void *onInsertUser_ = nullptr;
@@ -80,6 +85,9 @@ private:
     void ReloadState();
     void RebuildHits(int clientW);
     void Place();
+    void ScrollBy(int dy);
+    int AlphabetBottom(int clientH) const;
+    int ScrollMax(int clientH) const;
     void DoInsert();
     void DoClear();
     void InstallKeyHook();
@@ -88,5 +96,6 @@ private:
     const Hit *HitAt(int x, int y) const;
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK KeyHookProc(int code, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam);
     static StackerPanel *hookOwner_;
 };
