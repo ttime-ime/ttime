@@ -1,0 +1,707 @@
+{
+  "path_a_partial_note": "Built from sparse DCS checkout (9 Buddhist + 3 held-out), not full 271-text dump. Production Path A must use full conllu tree.",
+  "path_a_size": 10627,
+  "mangalam": {
+    "source": "Zenodo 10.5281/zenodo.15739330 LugliAndQuinones2025_BuddhistSanskritCorpus_lemmatized.zip",
+    "sha256_zip": "51c16b126bac751e5dec156eec20c5e385def42cdc2051edf474bf44d6e7bd6d",
+    "license": "CC BY 4.0 (Zenodo record); underlying GRETIL texts NC — Mangalam notes derivative permission from GRETIL; verify before shipping lemma list",
+    "distinct_lemmas": 96605,
+    "in_path_a_ge3": 8247,
+    "only_vs_path_a_ge3": 88168,
+    "top_only_vs_path_a": [
+      {
+        "count": 227457,
+        "word": "alpha_privativum"
+      },
+      {
+        "count": 64947,
+        "word": "bhav"
+      },
+      {
+        "count": 34598,
+        "word": "mat"
+      },
+      {
+        "count": 31396,
+        "word": "kar"
+      },
+      {
+        "count": 24827,
+        "word": "vak"
+      },
+      {
+        "count": 16653,
+        "word": "ukta"
+      },
+      {
+        "count": 12679,
+        "word": "darś"
+      },
+      {
+        "count": 11980,
+        "word": "tvat"
+      },
+      {
+        "count": 10994,
+        "word": "sa_saha"
+      },
+      {
+        "count": 9888,
+        "word": "tiṣṭh"
+      },
+      {
+        "count": 9876,
+        "word": "gacch"
+      },
+      {
+        "count": 9044,
+        "word": "pañca"
+      },
+      {
+        "count": 8817,
+        "word": "dṛṣṭa"
+      },
+      {
+        "count": 7888,
+        "word": "śṛṇ"
+      },
+      {
+        "count": 6861,
+        "word": "niḥ_privativum"
+      },
+      {
+        "count": 6773,
+        "word": "asmat"
+      },
+      {
+        "count": 6163,
+        "word": "sthita"
+      },
+      {
+        "count": 5938,
+        "word": "prajān"
+      },
+      {
+        "count": 5521,
+        "word": "dad"
+      },
+      {
+        "count": 5517,
+        "word": "upādad"
+      },
+      {
+        "count": 5215,
+        "word": "arhat"
+      },
+      {
+        "count": 5093,
+        "word": "jān"
+      },
+      {
+        "count": 4957,
+        "word": "prāpta"
+      },
+      {
+        "count": 4952,
+        "word": "daśa"
+      },
+      {
+        "count": 4812,
+        "word": "jñatā"
+      },
+      {
+        "count": 4679,
+        "word": "dik"
+      },
+      {
+        "count": 4648,
+        "word": "sādhya"
+      },
+      {
+        "count": 4531,
+        "word": "kath"
+      },
+      {
+        "count": 4407,
+        "word": "aṣṭin"
+      },
+      {
+        "count": 4352,
+        "word": "jagat"
+      },
+      {
+        "count": 4319,
+        "word": "saṃskṛta"
+      },
+      {
+        "count": 4190,
+        "word": "utpanna"
+      },
+      {
+        "count": 3833,
+        "word": "tadyathā"
+      },
+      {
+        "count": 3797,
+        "word": "dva"
+      },
+      {
+        "count": 3718,
+        "word": "bhinna"
+      },
+      {
+        "count": 3572,
+        "word": "sapta"
+      },
+      {
+        "count": 3493,
+        "word": "āgacch"
+      },
+      {
+        "count": 3459,
+        "word": "yuṣmat"
+      },
+      {
+        "count": 3435,
+        "word": "śakn"
+      },
+      {
+        "count": 3322,
+        "word": "yaduta"
+      }
+    ]
+  },
+  "lugli_visual_dict": {
+    "source": "Zenodo 10.5281/zenodo.13985112",
+    "sha256": "279132e05a419d3e4c493b22e5bd25f2d73c57dbd35b104dfaaa38bf14d51ff5",
+    "license": "CC BY 4.0",
+    "lemmas": 144,
+    "missing_from_path_a": [
+      "abhilapana",
+      "abhilāpitā",
+      "abhilāpya",
+      "abhiprārth",
+      "anusmar",
+      "anusmara",
+      "anuvicār",
+      "anuvicārita",
+      "anuvitark",
+      "anuvitarkaṇā",
+      "anuvitarkita",
+      "anuvyavahāra",
+      "arthaka",
+      "aupacārika",
+      "avakalp",
+      "jalpita",
+      "jalpājalpi",
+      "kalp",
+      "kalpika",
+      "kalpita",
+      "kalpya",
+      "khyāta",
+      "parikalp",
+      "parikalpanā",
+      "parikalpita",
+      "parisaṃkhyāta",
+      "prajñapta",
+      "prakalp",
+      "prakalpa",
+      "prakalpita",
+      "prapañc",
+      "pratijalp",
+      "pratismṛta",
+      "prativikalp",
+      "pratyākhyāta",
+      "pravicār",
+      "pravikalp",
+      "prārthanā",
+      "pūrvābhilāpin",
+      "samanusmar",
+      "samākhyāta",
+      "saṃjalp",
+      "saṃkalp",
+      "saṃkalpanā",
+      "saṃkalpita",
+      "saṃkhyāta",
+      "saṃprakhyā",
+      "smar",
+      "smāraka",
+      "smṛta",
+      "upakalpita",
+      "vicār",
+      "vicārita",
+      "vicārya",
+      "vikalp",
+      "vikalpaka",
+      "vikalpatā",
+      "vikalpika",
+      "vikalpita",
+      "vikalpya",
+      "vikhyāta",
+      "viruta",
+      "vismar",
+      "vismaraṇa",
+      "vismṛta",
+      "vitark",
+      "vitarkita",
+      "vitiṣṭh",
+      "viṣṭhita",
+      "viṣṭhāpana",
+      "viṭhap",
+      "viṭhapana",
+      "viṭhapita",
+      "vyavahar",
+      "vyavahartṛ",
+      "vyavahārin",
+      "vyavahṛta",
+      "vyāhāra",
+      "vyāhṛta",
+      "vyākhyāta",
+      "ākhyāta"
+    ]
+  },
+  "diagnostic_probes": [
+    {
+      "category": "common_technical",
+      "n": 88,
+      "hit": 73,
+      "miss": 15,
+      "missing": [
+        "arhat",
+        "bodhicitta",
+        "catuṣkoṭi",
+        "karma",
+        "nibbāna",
+        "nirmāṇakāya",
+        "parikalpita",
+        "samatha",
+        "sambhogakāya",
+        "saṅgha",
+        "tantra",
+        "trisvabhāva",
+        "vajrayāna",
+        "yogācāra"
+      ],
+      "present": [
+        "abhidharma",
+        "anitya",
+        "anātman",
+        "arhant",
+        "bhagavant",
+        "bhikṣu",
+        "bhikṣuṇī",
+        "bhūmi",
+        "bodhisattva",
+        "buddha",
+        "dharma",
+        "dharmakāya",
+        "dhyāna",
+        "dhāraṇī",
+        "dhātu",
+        "duḥkha",
+        "gotra",
+        "hīnayāna",
+        "jñāna",
+        "karman",
+        "karuṇā",
+        "kleśa",
+        "lokottara",
+        "madhyamaka",
+        "mahāsattva",
+        "mahāyāna",
+        "maitrī",
+        "mantra",
+        "muditā",
+        "nirvāṇa",
+        "paramārtha",
+        "paratantra",
+        "pariniṣpanna",
+        "prajñapti",
+        "prajñā",
+        "prajñāpāramitā",
+        "prapañca",
+        "pratyekabuddha",
+        "pratītyasamutpāda",
+        "puṇya",
+        "pāpa",
+        "pāramitā",
+        "samādhi",
+        "saṃgha",
+        "saṃsāra",
+        "saṃvṛti",
+        "skandha",
+        "smṛti",
+        "sugata",
+        "sūtra",
+        "tathatā",
+        "tathāgata",
+        "tathāgatagarbha",
+        "trikāya",
+        "upekṣā",
+        "upāsaka",
+        "upāsikā",
+        "upāya",
+        "vijñāna",
+        "vikalpa",
+        "vinaya",
+        "vipaśyanā",
+        "vitarka",
+        "vyavahāra",
+        "vāsanā",
+        "ālaya",
+        "ālayavijñāna",
+        "āvaraṇa",
+        "āyatana",
+        "śamatha",
+        "śrāvaka",
+        "śīla",
+        "śūnyatā"
+      ]
+    },
+    {
+      "category": "rare_or_late_technical_probe",
+      "n": 20,
+      "hit": 9,
+      "miss": 11,
+      "missing": [
+        "bodhicitta",
+        "catuṣkoṭi",
+        "kliṣṭamanas",
+        "manovijñāna",
+        "nirmāṇakāya",
+        "niṣyanda",
+        "prātimokṣa",
+        "sambhogakāya",
+        "saṃbhogakāya",
+        "trisvabhāva",
+        "vajrayāna"
+      ],
+      "present": [
+        "hīnayāna",
+        "saṃjñā",
+        "saṃskāra",
+        "sparśa",
+        "tathatā",
+        "vedanā",
+        "vipaśyanā",
+        "ādāna",
+        "ālayavijñāna"
+      ]
+    },
+    {
+      "category": "compounds",
+      "n": 22,
+      "hit": 13,
+      "miss": 9,
+      "missing": [
+        "amitābha",
+        "bodhicittotpāda",
+        "kāyavākcitta",
+        "mahāvairocana",
+        "sarvajñatā",
+        "sukhāvatīvyūha",
+        "svabhāvaśūnya",
+        "vijñaptimātra",
+        "ādibuddha"
+      ],
+      "present": [
+        "amitāyus",
+        "asaṃskṛta",
+        "avalokiteśvara",
+        "cittamātra",
+        "dharmadhātu",
+        "mañjuśrī",
+        "niḥsvabhāva",
+        "prajñāpāramitā",
+        "pratisaṃvid",
+        "pratītyasamutpāda",
+        "saddharmapuṇḍarīka",
+        "tathāgatagarbha",
+        "ālayavijñāna"
+      ]
+    },
+    {
+      "category": "mantra_dharani_tokens",
+      "n": 21,
+      "hit": 5,
+      "miss": 16,
+      "missing": [
+        "gate",
+        "hrīḥ",
+        "hūṃ",
+        "namaḥ",
+        "namo",
+        "om",
+        "oṃ",
+        "padme",
+        "phaṭ",
+        "pāragate",
+        "pārasaṃgate",
+        "svāhā",
+        "tadyathā"
+      ],
+      "present": [
+        "bodhi",
+        "dhāraṇī",
+        "mantra",
+        "maṇi",
+        "vidyā"
+      ]
+    },
+    {
+      "category": "short_grammatical",
+      "n": 18,
+      "hit": 11,
+      "miss": 7,
+      "missing": [
+        "an",
+        "as",
+        "kṛ",
+        "su",
+        "tat",
+        "te",
+        "yaḥ"
+      ],
+      "present": [
+        "a",
+        "api",
+        "ca",
+        "eva",
+        "hi",
+        "iti",
+        "ka",
+        "na",
+        "sa",
+        "tu",
+        "vā"
+      ]
+    }
+  ],
+  "nc_lexicon_diagnostic_only": {
+    "note": "Diagnostic only: counts from the NC production lexicon. Examples must NOT be copied into a free dataset.",
+    "b_flag_count0_total": 16379,
+    "b_flag_count_gt0_missing_from_path_a": 0,
+    "example_count0_missing_from_path_a": [
+      "abaddhapralāpa",
+      "abahumāna",
+      "abalaṃkartar",
+      "abhaiṣajya",
+      "abhauti",
+      "abhavyatā",
+      "abhayadeva",
+      "abhayagirivāsin",
+      "abhayapurā",
+      "abhayaṃdada",
+      "abhayaṃkarā",
+      "abhayā",
+      "abhayākaragupta",
+      "abhibhakṣaṇa",
+      "abhibhavati"
+    ]
+  },
+  "independent_gretil_eval": [
+    {
+      "text": "Heart Sutra",
+      "tokens": 355,
+      "types": 236,
+      "stem_path_a": 40.3,
+      "stem_path_a_plus_mangalam": 57.7,
+      "stem_path_a_plus_lugli": 40.3,
+      "stem_current_nc": 54.6
+    },
+    {
+      "text": "Vajracchedikā",
+      "tokens": 3675,
+      "types": 1202,
+      "stem_path_a": 61.7,
+      "stem_path_a_plus_mangalam": 85.4,
+      "stem_path_a_plus_lugli": 61.7,
+      "stem_current_nc": 82.9
+    },
+    {
+      "text": "Amoghapāśahṛdaya",
+      "tokens": 1705,
+      "types": 1026,
+      "stem_path_a": 58.5,
+      "stem_path_a_plus_mangalam": 83.3,
+      "stem_path_a_plus_lugli": 58.5,
+      "stem_current_nc": 80.3
+    },
+    {
+      "text": "Vajravidāraṇā dhāraṇī",
+      "tokens": 658,
+      "types": 415,
+      "stem_path_a": 39.5,
+      "stem_path_a_plus_mangalam": 59.6,
+      "stem_path_a_plus_lugli": 39.5,
+      "stem_current_nc": 57.1
+    },
+    {
+      "text": "Gaṇapatihṛdayadhāraṇī",
+      "tokens": 471,
+      "types": 279,
+      "stem_path_a": 34.2,
+      "stem_path_a_plus_mangalam": 51.6,
+      "stem_path_a_plus_lugli": 34.2,
+      "stem_current_nc": 48.8
+    },
+    {
+      "text": "MMK (Nāgārjuna)",
+      "tokens": 6065,
+      "types": 2262,
+      "stem_path_a": 58.2,
+      "stem_path_a_plus_mangalam": 81.6,
+      "stem_path_a_plus_lugli": 58.3,
+      "stem_current_nc": 78.6
+    },
+    {
+      "text": "Dharmasaṃgraha",
+      "tokens": 2029,
+      "types": 1358,
+      "stem_path_a": 62.0,
+      "stem_path_a_plus_mangalam": 83.8,
+      "stem_path_a_plus_lugli": 62.1,
+      "stem_current_nc": 84.0
+    },
+    {
+      "text": "Pratītyasamutpādahṛdaya",
+      "tokens": 288,
+      "types": 197,
+      "stem_path_a": 18.1,
+      "stem_path_a_plus_mangalam": 36.5,
+      "stem_path_a_plus_lugli": 18.1,
+      "stem_current_nc": 30.6
+    },
+    {
+      "text": "Samādhirājasūtra",
+      "tokens": 41683,
+      "types": 17043,
+      "stem_path_a": 62.7,
+      "stem_path_a_plus_mangalam": 84.6,
+      "stem_path_a_plus_lugli": 62.9,
+      "stem_current_nc": 82.5
+    },
+    {
+      "text": "Bodhipathapradīpa",
+      "tokens": 860,
+      "types": 634,
+      "stem_path_a": 48.5,
+      "stem_path_a_plus_mangalam": 65.7,
+      "stem_path_a_plus_lugli": 49.0,
+      "stem_current_nc": 62.4
+    },
+    {
+      "text": "Bodhisattvaprātimokṣa",
+      "tokens": 723,
+      "types": 501,
+      "stem_path_a": 47.0,
+      "stem_path_a_plus_mangalam": 69.8,
+      "stem_path_a_plus_lugli": 47.0,
+      "stem_current_nc": 67.4
+    }
+  ],
+  "independent_gretil_eval_full_path_a_proxy": [
+    {
+      "text": "Heart Sutra",
+      "tokens": 355,
+      "stem_path_a_full_proxy": 50.7,
+      "stem_path_a_plus_mangalam": 59.4,
+      "stem_current_nc": 54.6
+    },
+    {
+      "text": "Vajracchedikā",
+      "tokens": 3675,
+      "stem_path_a_full_proxy": 67.5,
+      "stem_path_a_plus_mangalam": 86.1,
+      "stem_current_nc": 82.9
+    },
+    {
+      "text": "Amoghapāśahṛdaya",
+      "tokens": 1705,
+      "stem_path_a_full_proxy": 72.4,
+      "stem_path_a_plus_mangalam": 84.6,
+      "stem_current_nc": 80.3
+    },
+    {
+      "text": "Vajravidāraṇā dhāraṇī",
+      "tokens": 658,
+      "stem_path_a_full_proxy": 52.1,
+      "stem_path_a_plus_mangalam": 61.4,
+      "stem_current_nc": 57.1
+    },
+    {
+      "text": "Gaṇapatihṛdayadhāraṇī",
+      "tokens": 471,
+      "stem_path_a_full_proxy": 44.4,
+      "stem_path_a_plus_mangalam": 52.2,
+      "stem_current_nc": 48.8
+    },
+    {
+      "text": "MMK (Nāgārjuna)",
+      "tokens": 6065,
+      "stem_path_a_full_proxy": 67.2,
+      "stem_path_a_plus_mangalam": 83.1,
+      "stem_current_nc": 78.6
+    },
+    {
+      "text": "Dharmasaṃgraha",
+      "tokens": 2029,
+      "stem_path_a_full_proxy": 73.3,
+      "stem_path_a_plus_mangalam": 86.0,
+      "stem_current_nc": 84.0
+    },
+    {
+      "text": "Pratītyasamutpādahṛdaya",
+      "tokens": 288,
+      "stem_path_a_full_proxy": 24.7,
+      "stem_path_a_plus_mangalam": 36.8,
+      "stem_current_nc": 30.6
+    },
+    {
+      "text": "Samādhirājasūtra",
+      "tokens": 41683,
+      "stem_path_a_full_proxy": 72.7,
+      "stem_path_a_plus_mangalam": 86.2,
+      "stem_current_nc": 82.5
+    },
+    {
+      "text": "Bodhipathapradīpa",
+      "tokens": 860,
+      "stem_path_a_full_proxy": 55.8,
+      "stem_path_a_plus_mangalam": 67.1,
+      "stem_current_nc": 62.4
+    },
+    {
+      "text": "Bodhisattvaprātimokṣa",
+      "tokens": 723,
+      "stem_path_a_full_proxy": 55.0,
+      "stem_path_a_plus_mangalam": 70.7,
+      "stem_current_nc": 67.4
+    }
+  ],
+  "path_a_full_proxy_size": 59055,
+  "path_a_full_proxy_note": "Attested lemmas from kosha lemma_frequency (eval proxy only). Production Path A recounts from full Hellwig CoNLL-U under CC BY.",
+  "diagnostic_probes_full_proxy": {
+    "common_technical": {
+      "hit": 72,
+      "miss": 11,
+      "missing": [
+        "bodhicitta",
+        "catuṣkoṭi",
+        "karma",
+        "madhyamaka",
+        "nirmāṇakāya",
+        "parikalpita",
+        "sambhogakāya",
+        "saṅgha",
+        "trisvabhāva",
+        "vajrayāna",
+        "yogācāra"
+      ]
+    },
+    "common_technical_plus_mangalam_missing": [
+      "catuṣkoṭi",
+      "trisvabhāva"
+    ]
+  }
+}

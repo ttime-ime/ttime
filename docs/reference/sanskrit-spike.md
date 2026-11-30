@@ -168,3 +168,8 @@ and more vocabulary does not fix that. Usage counts from the Digital Corpus of S
 the Tibetologists first. Next steps if wanted: confirm the licences against the repository files, test on held-out
 passages (fit counts on seven texts, test on two), consider fetching the rest of the
 corpus for general counts, and ask the Tibetologists which texts matter.
+
+**Follow-up (2026-11-30):** a Debian-oriented free-list spike (DCS-only inventories,
+union/intersection, licensing questions for Hellwig) is in
+`docs/reference/sanskrit-free-lexicon-spike.md` (issue #45). Production
+`data/sanskrit/iast-lexicon.tsv` was not changed.
