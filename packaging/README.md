@@ -120,6 +120,17 @@ scripts/package-linux-fcitx5-deb.sh
 scripts/build-apt-repo.sh /tmp/ttime-apt build/linux
 ```
 
+## Source tarball
+
+Each GitHub release includes `ttime-<version>.tar.gz` (from
+`scripts/make-source-tarball.sh`) and lists it in `SHA256SUMS`.
+`packaging/debian/watch` is written for uscan against that asset.
+
+```sh
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) scripts/make-source-tarball.sh
+# → build/dist/ttime-<version>.tar.gz
+```
+
 ## Toward Debian
 
 `packaging/debian/rules` can drive `dpkg-buildpackage` once you place or symlink

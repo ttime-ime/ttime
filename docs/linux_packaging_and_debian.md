@@ -99,7 +99,7 @@ unstable containers. These are not set up.
 | apt repository | unstable suite on Pages | Keep as the user channel; consider `stable` suite when releases settle |
 | Arch (PKGBUILD) | scripts present, not in CI | Publish to the AUR as `ibus-ttime`, `fcitx5-ttime` when the project agrees |
 | Fedora RPM | none | Write a spec reusing `install-linux-prefix.sh`; Fedora has its own review; do not pursue until Debian structure is settled |
-| Source tarball | Tags | Provide a `make dist`-style tarball without `target/` and test fixtures |
+| Source tarball | `scripts/make-source-tarball.sh` on each tag (`ttime-<ver>.tar.gz` in the release + `SHA256SUMS`; `packaging/debian/watch` for uscan) | Keep; signing the tarball is still open |
 | Flatpak | none | Companion app only (the engine must stay on the host); see ADR 0006 |
 | AppImage, Snap | none | Not recommended: an IM cannot live in a sandbox without host integration |
 

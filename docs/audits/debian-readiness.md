@@ -41,7 +41,7 @@ Three separate goals (see `linux_packaging_and_debian.md`):
 | Generated files | Verify | `scripts/export-*.sh` produce PNG/ICNS | List each generator and its inputs |
 | `debian/` directory | **Modify** | Lives in `packaging/debian/`, format `3.0 (native)`, `ibus-ttime` as source name, one `rules` that builds IBus only | Move to top-level `debian/` in a packaging branch; source `ttime`, format `3.0 (quilt)` for a non-native upstream |
 | `debian/copyright` (DEP-5) | Verify | Format header present; `Files:` stanzas cover code and lexicon only | Add stanzas for fonts, images, icons, docs, fixtures |
-| `debian/watch` | Verify | Version 4 pointing at GitHub tags | Test with `uscan --report` |
+| `debian/watch` | Verify | Version 4 pointing at the release asset `ttime-<version>.tar.gz` | Test with `uscan --report` once a tag has published that asset |
 | Package names | Verify | `ibus-ttime`, `fcitx5-ttime` follow existing `ibus-*`/`fcitx5-*` conventions | Check `apt-cache` / packages.debian.org for conflicts before any ITP |
 | Shared `/usr/share/ttime` with `Conflicts:` | **Modify** | Two frontends that both ship `/usr/share/ttime` must conflict; a shared arch-all data package would let them coexist (design judgement, not a Policy rule) | Split `ttime-common` (arch-all data) |
 | FHS paths | Verify | `/usr/libexec` is used (whether current Policy accepts it for these files is unverified); `/usr/lib/<triplet>/fcitx5` for the addon | Check against Policy 9.1 and the multiarch rules |

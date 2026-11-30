@@ -1,3 +1,6 @@
-# Upstream release tags (for a future uscan / Debian watch).
+# Upstream release asset (not GitHub's auto tag archive): ttime-<version>.tar.gz
+# built by scripts/make-source-tarball.sh and published from release.yml.
 version=4
-https://github.com/ttime-ime/ttime/tags .*/v?(\d[\d\.]*)\.tar\.gz
+opts="searchmode=plain,filenamemangle=s%.*/ttime-@ANY_VERSION@\.tar\.gz%ttime-$1.tar.gz%" \
+  https://api.github.com/repos/ttime-ime/ttime/releases?per_page=100 \
+  https://github.com/ttime-ime/ttime/releases/download/v@ANY_VERSION@/ttime-@ANY_VERSION@\.tar\.gz

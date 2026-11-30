@@ -14,9 +14,12 @@ exist, builds the installer package, builds the Windows MSIs for x64 and ARM64
 (on a native ARM64 runner), and builds Linux `ibus-ttime` and `fcitx5-ttime`
 `.deb` packages for amd64 and arm64 (native runners). It then publishes a GitHub
 pre-release with the `.pkg`, the app as a `.zip`, the two MSIs, the four `.deb`s,
-and a `SHA256SUMS` covering them all. A tag without a `-` suffix (`v0.1.0`) is a
-full release. Tags are made by hand; CI never tags. The release is published only
-if all platforms build.
+a clean source tarball `ttime-<version>.tar.gz` (from
+`scripts/make-source-tarball.sh`, no `target/` or build trees), and a
+`SHA256SUMS` covering them all. `packaging/debian/watch` points uscan at that
+tarball on the release. A tag without a `-` suffix (`v0.1.0`) is a full release.
+Tags are made by hand; CI never tags. The release is published only if all
+platforms build.
 
 Then sign the Windows MSIs (next section). Once the release is published, the
 release workflow runs `apt-repo.yml`, which adds the new `.deb`s to the **unstable** apt repo on `gh-pages`
@@ -191,10 +194,21 @@ The two `.deb`s conflict (shared `/usr/share/ttime`). From the apt repo:
 `packaging/README.md`). Arch: `scripts/package-linux-arch.sh` /
 `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 
+## Source tarball
+
+Local dry-run (needs a checkout; GNU tar on Linux makes a reproducible file):
+
+```sh
+scripts/set-version.sh v0.1.0-rc.1   # optional; release.yml does this from the tag
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) scripts/make-source-tarball.sh 0.1.0-rc.1
+# → build/dist/ttime-0.1.0-rc.1.tar.gz
+```
+
 ## Not covered yet
 
 - Arch Linux packages in CI/release (build with the Arch packaging scripts
   on an Arch/CachyOS machine; `.deb` is what GitHub Actions publishes).
+- Signing the source tarball (open question on issue #52).
 - A `stable` apt suite (only **unstable** is published today).
 - A shared `ttime-data` package so IBus and Fcitx5 `.deb`s can coexist.
 - Signing the DLLs and `TTime.exe` inside the MSIs (only the MSIs are signed).

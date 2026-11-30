@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Releases publish a clean source tarball (`ttime-<version>.tar.gz` via
+  `scripts/make-source-tarball.sh`) and list it in `SHA256SUMS`.
+  `packaging/debian/watch` points uscan at that asset.
 - Double-tapping right Shift now opens or closes the navigator tab you used last
   (Symbols, Stacker or Dictionary; Symbols until you have used another) on macOS,
   Windows, and Linux (IBus and fcitx5), instead of always Symbols.
