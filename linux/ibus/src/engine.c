@@ -452,8 +452,7 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     /* Symbols, Stacker or Dictionary on show: they own the keyboard. Do not fall
      * through to EWTS composition into the document. */
     if (navigator_is_visible()) {
-        if (!(modifiers & TTIME_MOD_RELEASE))
-            navigator_handle_key(keyval, keycode, modifiers);
+        if (!(modifiers & TTIME_MOD_RELEASE)) navigator_handle_key(keyval, keycode, modifiers);
         result = TRUE;
         goto done;
     }
