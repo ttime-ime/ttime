@@ -459,8 +459,11 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     }
 
     ttime_outcome outcome = {0};
+    /* IBus clients send the evdev key code (the X keycode minus 8); the core and
+     * Fcitx5 use the X keycode. 0 stays 0, for a key with no hardware code. */
+    const uint32_t x_keycode = keycode ? keycode + 8 : 0;
     const bool handled =
-        composer_host_handle_key(&self->host, keyval, keycode, modifiers, &outcome);
+        composer_host_handle_key(&self->host, keyval, x_keycode, modifiers, &outcome);
 
     const bool has_insert = outcome.insert && outcome.insert[0];
     const bool has_marked = outcome.marked && outcome.marked[0];
