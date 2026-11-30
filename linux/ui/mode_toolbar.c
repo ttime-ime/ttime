@@ -1215,6 +1215,8 @@ void mode_toolbar_hide(void) {
     g.positioned = FALSE;
 }
 
+bool mode_toolbar_owns_host(TTimeHost *host) { return host && g.host && g.host == host; }
+
 static gboolean pending_hide_cb(gpointer user_data) {
     (void)user_data;
     g.hide_timeout_id = 0;

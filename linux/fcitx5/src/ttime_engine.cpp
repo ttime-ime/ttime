@@ -2,19 +2,25 @@
 
 #include "keynorm.h"
 #include "lexicon_host.h"
+#include "prefs.h"
 
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
 #include <fcitx-utils/log.h>
+#include <fcitx-utils/rect.h>
 #include <fcitx-utils/utf8.h>
+#include <fcitx/event.h>
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputpanel.h>
+#include <fcitx/surroundingtext.h>
 #include <fcitx/text.h>
 
 #include <json-glib/json-glib.h>
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -24,8 +30,6 @@ namespace {
 
 constexpr int kPageSize = 9;
 
-/* Number labels for the accent strip: the core picks a variant on its number key.
- * Suggestions get none, because a digit ends the word there. */
 const fcitx::KeyList &accentKeys() {
     static const fcitx::KeyList keys{
         fcitx::Key(FcitxKey_1), fcitx::Key(FcitxKey_2), fcitx::Key(FcitxKey_3),
@@ -36,53 +40,69 @@ const fcitx::KeyList &accentKeys() {
 
 uint32_t mapModifiers(const fcitx::KeyEvent &keyEvent) {
     uint32_t mods = 0;
-    if (keyEvent.isRelease()) {
-        mods |= TTIME_MOD_RELEASE;
-    }
+    if (keyEvent.isRelease()) mods |= TTIME_MOD_RELEASE;
     const auto states = keyEvent.rawKey().states();
-    if (states.test(fcitx::KeyState::Shift)) {
-        mods |= TTIME_MOD_SHIFT;
-    }
-    if (states.test(fcitx::KeyState::Ctrl)) {
-        mods |= TTIME_MOD_CONTROL;
-    }
-    if (states.test(fcitx::KeyState::Alt)) {
-        mods |= TTIME_MOD_MOD1;
-    }
-    if (states.test(fcitx::KeyState::Super)) {
-        mods |= TTIME_MOD_SUPER;
-    }
-    if (states.test(fcitx::KeyState::Meta)) {
-        mods |= TTIME_MOD_META;
-    }
+    if (states.test(fcitx::KeyState::Shift)) mods |= TTIME_MOD_SHIFT;
+    if (states.test(fcitx::KeyState::Ctrl)) mods |= TTIME_MOD_CONTROL;
+    if (states.test(fcitx::KeyState::Alt)) mods |= TTIME_MOD_MOD1;
+    if (states.test(fcitx::KeyState::Super)) mods |= TTIME_MOD_SUPER;
+    if (states.test(fcitx::KeyState::Meta)) mods |= TTIME_MOD_META;
     return mods;
 }
 
-/* Prefer the raw keysym so Shift_L / Shift_R and ASCII letters stay distinct
- * from fcitx's normalized Key (which strips Shift from letter presses). */
 uint32_t mapKeyval(const fcitx::KeyEvent &keyEvent) {
     return static_cast<uint32_t>(keyEvent.rawKey().sym());
 }
 
 bool parseStringArray(JsonObject *obj, const char *key, std::vector<std::string> *out) {
     out->clear();
-    if (!json_object_has_member(obj, key)) {
-        return false;
-    }
+    if (!json_object_has_member(obj, key)) return false;
     JsonArray *arr = json_object_get_array_member(obj, key);
-    if (!arr) {
-        return false;
-    }
+    if (!arr) return false;
     const guint n = json_array_get_length(arr);
-    if (n == 0) {
-        return false;
-    }
+    if (n == 0) return false;
     out->reserve(n);
     for (guint i = 0; i < n; i++) {
         const char *s = json_array_get_string_element(arr, i);
         out->emplace_back(s ? s : "");
     }
     return true;
+}
+
+bool isStackerShortcut(uint32_t keyval, uint32_t modifiers) {
+    if (modifiers & TTIME_MOD_RELEASE) return false;
+    if (keyval != TTIME_KEYVAL_grave) return false;
+    if (!(modifiers & TTIME_MOD_MOD1) || !(modifiers & TTIME_MOD_SHIFT)) return false;
+    if (modifiers & (TTIME_MOD_CONTROL | TTIME_MOD_SUPER | TTIME_MOD_META)) return false;
+    return true;
+}
+
+bool isDictionaryShortcut(uint32_t keyval, uint32_t modifiers) {
+    if (modifiers & TTIME_MOD_RELEASE) return false;
+    if (keyval != TTIME_KEYVAL_f && keyval != TTIME_KEYVAL_F) return false;
+    if (!(modifiers & TTIME_MOD_CONTROL) || !(modifiers & TTIME_MOD_SHIFT)) return false;
+    if (modifiers & (TTIME_MOD_MOD1 | TTIME_MOD_SUPER | TTIME_MOD_META)) return false;
+    return true;
+}
+
+char *utf8Slice(const std::string &text, long from, long to) {
+    const glong len = g_utf8_strlen(text.c_str(), -1);
+    from = CLAMP(from, 0, len);
+    to = CLAMP(to, from, len);
+    const char *a = g_utf8_offset_to_pointer(text.c_str(), from);
+    const char *b = g_utf8_offset_to_pointer(text.c_str(), to);
+    return g_strndup(a, static_cast<gsize>(b - a));
+}
+
+std::string uuidToHex(const fcitx::ICUUID &uuid) {
+    static const char *kHex = "0123456789abcdef";
+    std::string out;
+    out.resize(uuid.size() * 2);
+    for (size_t i = 0; i < uuid.size(); i++) {
+        out[i * 2] = kHex[(uuid[i] >> 4) & 0xf];
+        out[i * 2 + 1] = kHex[uuid[i] & 0xf];
+    }
+    return out;
 }
 
 }  // namespace
@@ -97,13 +117,55 @@ void TTimeCandidateWord::select(fcitx::InputContext *inputContext) const {
     engine_->chooseCandidate(inputContext, kind_, index_);
 }
 
-TTimeState::TTimeState() { composer_host_init(&host); }
+TTimeState::TTimeState(TTimeEngine *eng, fcitx::InputContext *inputContext)
+    : engine(eng), ic(inputContext), ctxId(uuidToHex(inputContext->uuid())) {
+    composer_host_init(&host);
+    if (engine) engine->registerState(this);
+}
 
-TTimeState::~TTimeState() { composer_host_destroy(&host); }
+TTimeState::~TTimeState() {
+    if (engine) {
+        engine->unregisterState(this);
+        engine->uiDropCtx(this);
+        engine = nullptr;
+    }
+    composer_host_destroy(&host);
+}
 
-TTimeEngine::TTimeEngine(fcitx::Instance *instance) : instance_(instance) {
+TTimeEngine::TTimeEngine(fcitx::Instance *instance)
+    : instance_(instance),
+      ui_(std::make_unique<UiBridge>(instance)),
+      factory_([this](fcitx::InputContext &ic) { return new TTimeState(this, &ic); }) {
     lexicon_host_ensure_loading();
+    ui_->setHandler([this](TTimeUiMsg *msg) { onUiMessage(msg); });
+    /* A helper that goes away with a panel open must not leave the keyboard captured. */
+    ui_->setDisconnectHandler([this] { panelOpen_ = false; });
     instance_->inputContextManager().registerProperty("ttimeState", &factory_);
+}
+
+TTimeEngine::~TTimeEngine() {
+    for (auto &entry : statesByCtx_) {
+        if (entry.second) entry.second->engine = nullptr;
+    }
+    statesByCtx_.clear();
+    ui_.reset();
+}
+
+void TTimeEngine::registerState(TTimeState *state) {
+    if (!state || state->ctxId.empty()) return;
+    statesByCtx_[state->ctxId] = state;
+}
+
+void TTimeEngine::unregisterState(TTimeState *state) {
+    if (!state) return;
+    auto it = statesByCtx_.find(state->ctxId);
+    if (it != statesByCtx_.end() && it->second == state) statesByCtx_.erase(it);
+}
+
+TTimeState *TTimeEngine::stateForCtx(const char *ctx) {
+    if (!ctx) return nullptr;
+    auto it = statesByCtx_.find(ctx);
+    return it == statesByCtx_.end() ? nullptr : it->second;
 }
 
 void TTimeEngine::clearPreedit(fcitx::InputContext *ic, TTimeState *state) {
@@ -120,7 +182,6 @@ void TTimeEngine::setPreedit(fcitx::InputContext *ic, TTimeState *state, const c
     }
     fcitx::Text preedit;
     preedit.append(utf8, fcitx::TextFormatFlag::Underline);
-    /* fcitx::Text cursors are byte offsets (IBus counts characters). */
     preedit.setCursor(static_cast<int>(std::strlen(utf8)));
     ic->inputPanel().setClientPreedit(preedit);
     ic->updatePreedit();
@@ -130,10 +191,7 @@ void TTimeEngine::setPreedit(fcitx::InputContext *ic, TTimeState *state, const c
 
 void TTimeEngine::applyOutcome(fcitx::InputContext *ic, TTimeState *state,
                                const ttime_outcome *out) {
-    if (!out) {
-        return;
-    }
-
+    if (!out) return;
     if (out->insert && out->insert[0]) {
         clearPreedit(ic, state);
         if (out->replacing && out->replacing[0]) {
@@ -144,13 +202,10 @@ void TTimeEngine::applyOutcome(fcitx::InputContext *ic, TTimeState *state,
         }
         ic->commitString(out->insert);
     }
-
     if (out->marked && out->marked[0]) {
         setPreedit(ic, state, out->marked);
     } else if (out->handled || (out->insert && out->insert[0])) {
-        if (state->composing) {
-            clearPreedit(ic, state);
-        }
+        if (state->composing) clearPreedit(ic, state);
     }
 }
 
@@ -158,21 +213,25 @@ void TTimeEngine::commitPending(fcitx::InputContext *ic, TTimeState *state) {
     char *pending = composer_host_commit_all(&state->host);
     hideLookup(ic, state);
     clearPreedit(ic, state);
-    if (pending && pending[0]) {
-        ic->commitString(pending);
-    }
+    if (pending && pending[0]) ic->commitString(pending);
     ttime_string_free(pending);
 }
 
 void TTimeEngine::syncCanReplace(fcitx::InputContext *ic, TTimeState *state) {
-    const bool can = ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
-    composer_host_set_can_replace(&state->host, can);
+    composer_host_set_can_replace(
+        &state->host, ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText));
+}
+
+void TTimeEngine::syncCaret(TTimeState *state) {
+    if (!state->ic) return;
+    const fcitx::Rect &r = state->ic->cursorRect();
+    state->caretX = r.left();
+    state->caretY = r.top();
+    state->caretH = r.height() > 0 ? r.height() : 20;
 }
 
 void TTimeEngine::hideLookup(fcitx::InputContext *ic, TTimeState *state) {
-    if (state->lookupKind == LookupKind::None) {
-        return;
-    }
+    if (state->lookupKind == LookupKind::None) return;
     state->lookupKind = LookupKind::None;
     ic->inputPanel().setCandidateList(nullptr);
     ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
@@ -182,11 +241,7 @@ void TTimeEngine::showLookup(fcitx::InputContext *ic, TTimeState *state, LookupK
                              const std::vector<std::string> &items, int selected) {
     auto list = std::make_unique<fcitx::CommonCandidateList>();
     const bool accent = kind == LookupKind::Accent;
-    if (accent) {
-        list->setSelectionKey(accentKeys());
-    } else {
-        list->setSelectionKey(fcitx::KeyList{});
-    }
+    list->setSelectionKey(accent ? accentKeys() : fcitx::KeyList{});
     list->setPageSize(kPageSize);
     list->setLayoutHint(accent ? fcitx::CandidateLayoutHint::Horizontal
                                : fcitx::CandidateLayoutHint::Vertical);
@@ -194,7 +249,6 @@ void TTimeEngine::showLookup(fcitx::InputContext *ic, TTimeState *state, LookupK
     for (int i = 0; i < static_cast<int>(items.size()); i++) {
         list->append<TTimeCandidateWord>(this, kind, i, items[i]);
     }
-    /* -1: accents open with no highlight until arrows / Tab move onto one. */
     list->setGlobalCursorIndex(selected);
     state->lookupKind = kind;
     ic->inputPanel().setCandidateList(std::move(list));
@@ -202,8 +256,12 @@ void TTimeEngine::showLookup(fcitx::InputContext *ic, TTimeState *state, LookupK
 }
 
 void TTimeEngine::refreshLookup(fcitx::InputContext *ic, TTimeState *state) {
+    /* Panels own the keyboard; hide candidates the way IBus does. */
+    if (panelOpen_) {
+        hideLookup(ic, state);
+        return;
+    }
     std::vector<std::string> items;
-
     if (char *accent = composer_host_accent_json(&state->host)) {
         int selected = -1;
         JsonParser *parser = json_parser_new();
@@ -217,17 +275,13 @@ void TTimeEngine::refreshLookup(fcitx::InputContext *ic, TTimeState *state) {
         }
         g_object_unref(parser);
         ttime_string_free(accent);
-        if (selected >= static_cast<int>(items.size())) {
-            selected = -1;
-        }
-        if (items.empty()) {
+        if (selected >= static_cast<int>(items.size())) selected = -1;
+        if (items.empty())
             hideLookup(ic, state);
-        } else {
+        else
             showLookup(ic, state, LookupKind::Accent, items, selected);
-        }
         return;
     }
-
     char *sug = composer_host_suggestion_json(&state->host);
     if (!sug) {
         hideLookup(ic, state);
@@ -240,37 +294,194 @@ void TTimeEngine::refreshLookup(fcitx::InputContext *ic, TTimeState *state) {
         if (parseStringArray(obj, "words", &items)) {
             selected =
                 static_cast<int>(json_object_get_int_member_with_default(obj, "selected", 0));
-            if (selected < 0 || selected >= static_cast<int>(items.size())) {
-                selected = 0;
-            }
+            if (selected < 0 || selected >= static_cast<int>(items.size())) selected = 0;
         }
     }
     g_object_unref(parser);
     ttime_string_free(sug);
-    if (items.empty()) {
+    if (items.empty())
         hideLookup(ic, state);
-    } else {
+    else
         showLookup(ic, state, LookupKind::Suggestion, items, selected);
-    }
 }
 
 void TTimeEngine::chooseCandidate(fcitx::InputContext *ic, LookupKind kind, int index) {
     auto *state = ic->propertyFor(&factory_);
     ttime_outcome out = {};
-    if (kind == LookupKind::Accent) {
+    if (kind == LookupKind::Accent)
         out = composer_host_choose_accent(&state->host, index);
-    } else if (kind == LookupKind::Suggestion) {
+    else if (kind == LookupKind::Suggestion)
         out = composer_host_choose_suggestion(&state->host, index);
-    } else {
+    else
         return;
-    }
     applyOutcome(ic, state, &out);
     ttime_outcome_free(&out);
     refreshLookup(ic, state);
 }
 
-void TTimeEngine::activate(const fcitx::InputMethodEntry & /*entry*/,
-                           fcitx::InputContextEvent &event) {
+void TTimeEngine::uiShowToolbar(TTimeState *state) {
+    showToolbar_ = ttime_prefs_show_toolbar();
+    if (!showToolbar_) return;
+    TTimeUiMsg *msg = ttime_ui_msg_new("show_toolbar");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    const bool latin = composer_host_is_latin(&state->host);
+    const bool locked = composer_host_is_locked();
+    ttime_ui_msg_set_bool(msg, "latin", latin);
+    ttime_ui_msg_set_bool(msg, "locked", locked);
+    state->lastLatin = latin;
+    state->lastLocked = locked;
+    state->modeSynced = true;
+    ui_->send(msg);
+}
+
+void TTimeEngine::uiSyncMode(TTimeState *state) {
+    if (!showToolbar_) return;
+    const bool latin = composer_host_is_latin(&state->host);
+    const bool locked = composer_host_is_locked();
+    if (state->modeSynced && state->lastLatin == latin && state->lastLocked == locked) return;
+    TTimeUiMsg *msg = ttime_ui_msg_new("sync_mode");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    ttime_ui_msg_set_bool(msg, "latin", latin);
+    ttime_ui_msg_set_bool(msg, "locked", locked);
+    state->lastLatin = latin;
+    state->lastLocked = locked;
+    state->modeSynced = true;
+    ui_->send(msg);
+}
+
+void TTimeEngine::uiToggleSymbols(TTimeState *state) {
+    syncCaret(state);
+    TTimeUiMsg *msg = ttime_ui_msg_new("toggle_symbols");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    ttime_ui_msg_set_int(msg, "caret_x", state->caretX);
+    ttime_ui_msg_set_int(msg, "caret_y", state->caretY);
+    ui_->send(msg);
+}
+
+void TTimeEngine::uiToggleStacker(TTimeState *state) {
+    syncCaret(state);
+    TTimeUiMsg *msg = ttime_ui_msg_new("toggle_stacker");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    ttime_ui_msg_set_int(msg, "caret_x", state->caretX);
+    ttime_ui_msg_set_int(msg, "caret_y", state->caretY);
+    ui_->send(msg);
+}
+
+void TTimeEngine::uiToggleDictionary(TTimeState *state) {
+    TTimeUiMsg *msg = ttime_ui_msg_new("toggle_dictionary");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    if (state->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
+        state->ic->surroundingText().isValid()) {
+        const auto &st = state->ic->surroundingText();
+        const std::string &t = st.text();
+        if (!t.empty()) {
+            const long lo = static_cast<long>(std::min(st.cursor(), st.anchor()));
+            const long hi = static_cast<long>(std::max(st.cursor(), st.anchor()));
+            if (hi > lo) {
+                char *selection = utf8Slice(t, lo, hi);
+                ttime_ui_msg_set_str(msg, "selection", selection);
+                g_free(selection);
+            }
+            char *before = utf8Slice(t, lo - 40, lo);
+            char *after = utf8Slice(t, hi, hi + 40);
+            ttime_ui_msg_set_str(msg, "before", before);
+            ttime_ui_msg_set_str(msg, "after", after);
+            g_free(before);
+            g_free(after);
+        }
+    }
+    ui_->send(msg);
+}
+
+void TTimeEngine::uiForwardKey(uint32_t keyval, uint32_t modifiers) {
+    TTimeUiMsg *msg = ttime_ui_msg_new("key");
+    ttime_ui_msg_set_int(msg, "keyval", static_cast<int>(keyval));
+    ttime_ui_msg_set_int(msg, "modifiers", static_cast<int>(modifiers));
+    ui_->send(msg);
+}
+
+void TTimeEngine::uiHideAll() {
+    panelOpen_ = false;
+    ui_->send(ttime_ui_msg_new("hide_all"));
+}
+
+void TTimeEngine::uiFocusOut() { ui_->send(ttime_ui_msg_new("toolbar_focus_out")); }
+
+void TTimeEngine::uiFocusIn(TTimeState *state) {
+    TTimeUiMsg *msg = ttime_ui_msg_new("focus_in");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    ui_->send(msg);
+}
+
+void TTimeEngine::uiDropCtx(TTimeState *state) {
+    if (!ui_ || !state || state->ctxId.empty()) return;
+    TTimeUiMsg *msg = ttime_ui_msg_new("drop_ctx");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    ui_->send(msg);
+}
+
+void TTimeEngine::onUiMessage(TTimeUiMsg *msg) {
+    const char *op = ttime_ui_msg_op(msg);
+    if (!op) return;
+    if (g_strcmp0(op, "ready") == 0) return;
+
+    if (g_strcmp0(op, "panel_visible") == 0) {
+        panelOpen_ = ttime_ui_msg_get_bool(msg, "visible");
+        /* Hide any open candidate strip when a panel takes over. */
+        if (panelOpen_) {
+            for (auto &entry : statesByCtx_) {
+                TTimeState *state = entry.second;
+                if (state && state->ic) hideLookup(state->ic, state);
+            }
+        }
+        return;
+    }
+
+    auto *state = stateForCtx(ttime_ui_msg_get_str(msg, "ctx"));
+    if (!state || !state->ic) return;
+
+    if (g_strcmp0(op, "set_latin") == 0) {
+        ttime_outcome out =
+            composer_host_set_latin(&state->host, ttime_ui_msg_get_bool(msg, "latin"));
+        applyOutcome(state->ic, state, &out);
+        ttime_outcome_free(&out);
+        state->modeSynced = false; /* force toolbar refresh */
+        uiSyncMode(state);
+        refreshLookup(state->ic, state);
+        return;
+    }
+    if (g_strcmp0(op, "toggle_lock") == 0) {
+        composer_host_toggle_lock(&state->host);
+        state->modeSynced = false;
+        uiSyncMode(state);
+        return;
+    }
+    if (g_strcmp0(op, "request_open_symbols") == 0) {
+        hideLookup(state->ic, state);
+        commitPending(state->ic, state);
+        uiToggleSymbols(state);
+        return;
+    }
+    if (g_strcmp0(op, "request_open_stacker") == 0) {
+        hideLookup(state->ic, state);
+        commitPending(state->ic, state);
+        uiToggleStacker(state);
+        return;
+    }
+    if (g_strcmp0(op, "request_open_dictionary") == 0) {
+        hideLookup(state->ic, state);
+        commitPending(state->ic, state);
+        uiToggleDictionary(state);
+        return;
+    }
+    if (g_strcmp0(op, "insert") == 0) {
+        const char *text = ttime_ui_msg_get_str(msg, "text");
+        if (text && text[0]) state->ic->commitString(text);
+        return;
+    }
+}
+
+void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
     syncCanReplace(ic, state);
@@ -278,28 +489,40 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry & /*entry*/,
     state->composing = false;
     hideLookup(ic, state);
     clearPreedit(ic, state);
+    uiFocusIn(state);
+    uiShowToolbar(state);
 }
 
-void TTimeEngine::deactivate(const fcitx::InputMethodEntry & /*entry*/,
-                             fcitx::InputContextEvent &event) {
+void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
-    commitPending(ic, state);
+    /* Only tear down chrome when leaving T-Time, not on every field focus-out
+     * (clicking a panel moves focus off the document). */
+    if (event.type() == fcitx::EventType::InputContextSwitchInputMethod) {
+        uiHideAll();
+        commitPending(ic, state);
+    } else {
+        hideLookup(ic, state);
+        commitPending(ic, state);
+        uiFocusOut();
+    }
 }
 
-void TTimeEngine::reset(const fcitx::InputMethodEntry & /*entry*/,
-                        fcitx::InputContextEvent &event) {
+void TTimeEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
+    hideLookup(ic, state);
     commitPending(ic, state);
     composer_host_reset(&state->host);
+    /* Do not uiFocusOut here: fcitx5 calls reset on in-field clicks / caret
+     * moves, and that would hide the toolbar after the debounce. */
 }
 
-void TTimeEngine::keyEvent(const fcitx::InputMethodEntry & /*entry*/, fcitx::KeyEvent &keyEvent) {
+void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &keyEvent) {
     auto *ic = keyEvent.inputContext();
     auto *state = ic->propertyFor(&factory_);
-
     syncCanReplace(ic, state);
+    syncCaret(state);
 
     if (state->host.debug_keys) {
         FCITX_INFO() << "T-Time key: " << keyEvent.rawKey() << " release=" << keyEvent.isRelease();
@@ -308,9 +531,30 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry & /*entry*/, fcitx::Key
     const uint32_t keyval = mapKeyval(keyEvent);
     const uint32_t modifiers = mapModifiers(keyEvent);
 
+    if (isStackerShortcut(keyval, modifiers)) {
+        hideLookup(ic, state);
+        commitPending(ic, state);
+        uiToggleStacker(state);
+        keyEvent.filterAndAccept();
+        return;
+    }
+    if (isDictionaryShortcut(keyval, modifiers)) {
+        hideLookup(ic, state);
+        commitPending(ic, state);
+        uiToggleDictionary(state);
+        keyEvent.filterAndAccept();
+        return;
+    }
+
+    /* Symbols / Stacker / Dictionary own the keyboard while open. */
+    if (panelOpen_) {
+        if (!(modifiers & TTIME_MOD_RELEASE)) uiForwardKey(keyval, modifiers);
+        keyEvent.filterAndAccept();
+        return;
+    }
+
     ttime_outcome out = {};
     const bool handled = composer_host_handle_key(&state->host, keyval, modifiers, &out);
-
     const bool has_insert = out.insert && out.insert[0];
     const bool has_marked = out.marked && out.marked[0];
     if (handled || has_insert || has_marked || (out.handled && state->composing)) {
@@ -318,14 +562,15 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry & /*entry*/, fcitx::Key
     }
     ttime_outcome_free(&out);
 
-    /* Symbols toggle is ignored until floating UI is wired. */
-    (void)composer_host_take_symbols_toggle(&state->host);
-
-    refreshLookup(ic, state);
-
-    if (handled) {
-        keyEvent.filterAndAccept();
+    if (composer_host_take_symbols_toggle(&state->host)) {
+        hideLookup(ic, state);
+        commitPending(ic, state);
+        uiToggleSymbols(state);
     }
+
+    uiSyncMode(state);
+    refreshLookup(ic, state);
+    if (handled) keyEvent.filterAndAccept();
 }
 
 fcitx::AddonInstance *TTimeEngineFactory::create(fcitx::AddonManager *manager) {

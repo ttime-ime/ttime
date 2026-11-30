@@ -1,5 +1,4 @@
-/* Fcitx5 shell for T-Time: EWTS composition, Shift mode, and candidate UI for
- * Latin accents / Sanskrit suggestions. Floating GTK UI is not wired yet. */
+/* Fcitx5 shell for T-Time: composition, candidates, and IPC to ttime-ui. */
 #ifndef TTIME_FCITX5_ENGINE_H
 #define TTIME_FCITX5_ENGINE_H
 
@@ -12,35 +11,57 @@
 #include <fcitx/instance.h>
 
 #include "composer_host.h"
+#include "ui_bridge.h"
+#include "ui_ipc.h"
 
+#include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace ttime {
 
 enum class LookupKind { None = 0, Accent, Suggestion };
 
+class TTimeEngine;
+
 class TTimeState : public fcitx::InputContextProperty {
 public:
-    TTimeState();
+    explicit TTimeState(TTimeEngine *engine, fcitx::InputContext *ic);
     ~TTimeState() override;
 
     ComposerHost host{};
+    TTimeEngine *engine = nullptr;
+    fcitx::InputContext *ic = nullptr;
+    std::string ctxId;
     bool composing = false;
     LookupKind lookupKind = LookupKind::None;
+    int caretX = 0;
+    int caretY = 0;
+    int caretH = 20;
+    /* Last mode pushed to the helper (avoid sync_mode on every key). */
+    bool modeSynced = false;
+    bool lastLatin = false;
+    bool lastLocked = false;
 };
 
 class TTimeEngine : public fcitx::InputMethodEngineV2 {
 public:
     explicit TTimeEngine(fcitx::Instance *instance);
+    ~TTimeEngine() override;
 
     void keyEvent(const fcitx::InputMethodEntry &entry, fcitx::KeyEvent &keyEvent) override;
     void activate(const fcitx::InputMethodEntry &entry, fcitx::InputContextEvent &event) override;
     void deactivate(const fcitx::InputMethodEntry &entry, fcitx::InputContextEvent &event) override;
     void reset(const fcitx::InputMethodEntry &entry, fcitx::InputContextEvent &event) override;
 
-    /* Called from CandidateWord::select (a click on a candidate). */
     void chooseCandidate(fcitx::InputContext *ic, LookupKind kind, int index);
+    void onUiMessage(TTimeUiMsg *msg);
+    void uiDropCtx(TTimeState *state);
+    void registerState(TTimeState *state);
+    void unregisterState(TTimeState *state);
+
+    TTimeState *stateForCtx(const char *ctx);
 
 private:
     void applyOutcome(fcitx::InputContext *ic, TTimeState *state, const ttime_outcome *out);
@@ -48,13 +69,28 @@ private:
     void setPreedit(fcitx::InputContext *ic, TTimeState *state, const char *utf8);
     void commitPending(fcitx::InputContext *ic, TTimeState *state);
     void syncCanReplace(fcitx::InputContext *ic, TTimeState *state);
+    void syncCaret(TTimeState *state);
     void hideLookup(fcitx::InputContext *ic, TTimeState *state);
     void refreshLookup(fcitx::InputContext *ic, TTimeState *state);
     void showLookup(fcitx::InputContext *ic, TTimeState *state, LookupKind kind,
                     const std::vector<std::string> &items, int selected);
+    void uiShowToolbar(TTimeState *state);
+    void uiSyncMode(TTimeState *state);
+    void uiToggleSymbols(TTimeState *state);
+    void uiToggleStacker(TTimeState *state);
+    void uiToggleDictionary(TTimeState *state);
+    void uiForwardKey(uint32_t keyval, uint32_t modifiers);
+    void uiHideAll();
+    void uiFocusOut();
+    void uiFocusIn(TTimeState *state);
 
     fcitx::Instance *instance_;
-    fcitx::FactoryFor<TTimeState> factory_{[](fcitx::InputContext &) { return new TTimeState; }};
+    std::unique_ptr<UiBridge> ui_;
+    fcitx::FactoryFor<TTimeState> factory_;
+    std::unordered_map<std::string, TTimeState *> statesByCtx_;
+    bool panelOpen_ = false;
+    /* Read at focus-in, never per key (it is a file read). */
+    bool showToolbar_ = true;
 };
 
 class TTimeCandidateWord : public fcitx::CandidateWord {

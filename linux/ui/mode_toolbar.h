@@ -28,6 +28,9 @@ void mode_toolbar_sync(TTimeHost *host, bool latin, bool locked);
 
 void mode_toolbar_hide(void);
 
+/* True when the toolbar's current field host is `host`. */
+bool mode_toolbar_owns_host(TTimeHost *host);
+
 /* Debounced hide when the document loses focus (keeps strip during palette use). */
 void mode_toolbar_on_focus_out(void);
 

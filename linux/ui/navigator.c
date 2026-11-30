@@ -38,6 +38,7 @@ static struct {
     GtkWidget *pages[NAV_TAB_COUNT];
     NavKeyFn keys[NAV_TAB_COUNT];
     NavHiddenFn hidden[NAV_TAB_COUNT];
+    NavVisibilityFn visibility_notify;
     NavTab current;
     gboolean has_current;
     TTimeHost *host;  /* the field the window was opened from (strong ref) */
@@ -447,9 +448,11 @@ void navigator_show(NavTab tab, TTimeHost *host) {
     g.has_current = TRUE;
     gtk_stack_set_visible_child(GTK_STACK(g.stack), g.pages[tab]);
     sync_tabs();
+    const gboolean was_visible = gtk_widget_get_visible(g.win);
     gtk_widget_set_visible(g.win, TRUE);
     gtk_window_present(GTK_WINDOW(g.win));
     gtk_widget_grab_focus(g.win);
+    if (!was_visible && g.visibility_notify) g.visibility_notify(TRUE);
 }
 
 void navigator_hide(void) {
@@ -460,6 +463,7 @@ void navigator_hide(void) {
     if (w >= kMinWidth && h >= kMinHeight) ttime_prefs_set_navigator_size(w, h);
     gtk_widget_set_visible(g.win, FALSE);
     leave_current();
+    if (g.visibility_notify) g.visibility_notify(FALSE);
 }
 
 bool navigator_is_visible(void) { return g.win && gtk_widget_get_visible(g.win); }
@@ -467,6 +471,10 @@ bool navigator_is_visible(void) { return g.win && gtk_widget_get_visible(g.win);
 bool navigator_is_showing(NavTab tab) {
     return navigator_is_visible() && g.has_current && g.current == tab;
 }
+
+bool navigator_owns_host(TTimeHost *host) { return host && g.host && g.host == host; }
+
+void navigator_set_visibility_notify(NavVisibilityFn fn) { g.visibility_notify = fn; }
 
 gboolean navigator_handle_key(guint keyval, guint modifiers) {
     if (!navigator_is_visible()) return FALSE;

@@ -5,23 +5,26 @@ T-Time on Linux links `ttime-ffi` through shared hosts in `linux/common/`.
 (underlined preedit, commit on Space/Return, Backspace/Escape, Tibetan/Latin via
 left-Shift tap), a floating **toolbar**, custom GTK4 **Symbols** / **Stacker** /
 **Dictionary** panels, and Latin **accents** plus **Sanskrit suggestions** via the
-native IBus candidate panel. **Fcitx5** has composition (preedit, commit, Shift mode) plus Latin **accents** and
-**Sanskrit suggestions** on fcitx5’s candidate panel — no floating toolbar or
-Symbols / Stacker / Dictionary yet.
+native IBus candidate panel. **Fcitx5** has the same composition and candidates,
+and the same floating chrome — but the GTK runs in a separate **`ttime-ui`
+helper** process (Unix-socket NDJSON), so a panel crash cannot take down fcitx5
+and the addon does not need a GLib main loop.
 
 Floating UI talks to the IME through `TTimeHost` (`linux/common/host.h`), not
-through IBus types, so both frontends can share the GTK panels later.
+through IBus types. IBus hosts the panels in-process; Fcitx5 hosts them in
+`ttime-ui`.
 
 | Path | Role |
 |---|---|
-| `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `linux/fcitx5/` | Fcitx5 addon (`ttime.so`: composer + candidates) |
-| `linux/ui/` | Floating toolbar and navigator (GTK4; IBus-wired today) |
-| `linux/common/` | Prefs, `composer_host`, `lexicon_host`, `TTimeHost`, keynorm |
+| `linux/ibus/` | IBus engine (`ibus-engine-ttime`; GTK in-process) |
+| `linux/fcitx5/` | Fcitx5 addon (`ttime.so`: composer, candidates, IPC client) |
+| `linux/ttime-ui/` | Out-of-process GTK helper for Fcitx5 (toolbar / panels) |
+| `linux/ui/` | Floating toolbar and navigator (GTK4; shared via `TTimeHost`) |
+| `linux/common/` | Prefs, `composer_host`, `lexicon_host`, `TTimeHost`, keynorm, `ui_ipc` |
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + IBus engine |
 | `scripts/install-linux-ibus.sh` | Install IBus into `~/.local` |
-| `scripts/build-linux-fcitx5.sh` | Build `ttime-ffi` + Fcitx5 addon |
-| `scripts/install-linux-fcitx5.sh` | Install Fcitx5 addon into `~/.local` |
+| `scripts/build-linux-fcitx5.sh` | Build `ttime-ffi` + Fcitx5 addon + `ttime-ui` |
+| `scripts/install-linux-fcitx5.sh` | Install Fcitx5 addon + helper into `~/.local` |
 
 Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS uses Latin
 letters as keysyms (`b`, `k`, `r`, `a`, …). The component uses
@@ -246,13 +249,23 @@ scripts/build-ffi-smoke.sh
 ./build/ffi-smoke
 ```
 
-## Fcitx5 (composer + candidates)
+## Fcitx5
 
-For KDE Plasma and other Fcitx5 sessions. Same EWTS rules and Shift mode as IBus;
-prefs file is still `~/.config/t-time/ibus.ini`. Accents (long-press) and Sanskrit
-suggestions use fcitx5’s candidate panel (arrows / Tab / click; the accent strip also
-numbers its variants 1–9; a digit still ends a Sanskrit word). No floating
-toolbar, Symbols, Stacker, or Dictionary yet.
+For KDE Plasma and other Fcitx5 sessions. Same EWTS rules, Shift mode, floating
+toolbar, Symbols / Stacker / Dictionary, and prefs file (`~/.config/t-time/ibus.ini`)
+as IBus. Accents and Sanskrit suggestions use fcitx5’s candidate panel (arrows /
+Tab / click; the accent strip also numbers its variants 1–9).
+
+The addon (`ttime.so`) stays free of GTK: it talks NDJSON over
+`$XDG_RUNTIME_DIR/ttime/ui.sock` to **`ttime-ui`**, which owns the GLib/GTK loop
+(needs a private `XDG_RUNTIME_DIR`; there is no `/tmp` fallback). The addon
+starts the helper on first use (override the binary with `TTIME_UI_PATH`).
+Leaving T-Time (SwitchInputMethod) sends `hide_all`; ordinary focus-out only
+debounces the toolbar so clicking a panel does not tear chrome down. While a
+panel is open the helper reports `panel_visible` and the engine forwards keys
+to it (Tab / arrows / Enter / Dictionary typing). If the helper exits with a panel
+open, the engine releases the keyboard at once. The Show Toolbar setting is read when a
+field gains focus, so a change in Settings applies from the next focus-in.
 
 ### Prerequisites
 
@@ -260,11 +273,13 @@ toolbar, Symbols, Stacker, or Dictionary yet.
 
 ```sh
 sudo apt install build-essential cmake pkg-config libfcitx5core-dev \
-  libglib2.0-dev libjson-glib-dev
+  libglib2.0-dev libjson-glib-dev libgtk-4-dev libsoup-3.0-dev \
+  libwebkitgtk-6.0-dev libx11-dev
 ```
 
-Arch: `fcitx5` plus its headers (often `fcitx5` / base-devel) and `json-glib`.
-Also need Rust as for the IBus build.
+Arch: `fcitx5`, `json-glib`, `gtk4`, `libsoup3`, `webkitgtk-6.0`, and base-devel.
+Also need Rust as for the IBus build. GTK / WebKit packages are for **`ttime-ui`**
+only; the addon itself links glib, json-glib, and fcitx5.
 
 ### Build and install
 
@@ -273,9 +288,9 @@ scripts/build-linux-fcitx5.sh
 scripts/install-linux-fcitx5.sh
 ```
 
-That puts `ttime.so` in `~/.local/lib/fcitx5` and the conf files under
-`~/.local/share/fcitx5/`. Restart with `fcitx5 -r`, then add **T-Time** in
-fcitx5-configtool (or your desktop’s input settings).
+That puts `ttime.so` in `~/.local/lib/fcitx5`, `ttime-ui` in `~/.local/libexec/`,
+and the conf files under `~/.local/share/fcitx5/`. Restart with `fcitx5 -r`, then
+add **T-Time** in fcitx5-configtool (or your desktop’s input settings).
 
 The per-user install needs the user lib dir in Fcitx5's addon search path: set, in the
 session environment before Fcitx5 starts, `FCITX_ADDON_DIRS=$HOME/.local/lib/fcitx5:/usr/lib/fcitx5` (adjust the
@@ -294,11 +309,18 @@ system-wide with `sudo scripts/install-linux-fcitx5.sh --system`.
 | Ctrl+S etc. | Reach the application |
 | Latin mode | ASCII pass-through |
 | Latin mode: hold `a` / `i` / … | Horizontal accent candidates; arrows / Tab / 1–9 / click |
-| Latin mode: type a Sanskrit stem (e.g. `dhar`) | Vertical suggestion list; arrows / Tab / click; a digit types itself |
+| Latin mode: type a Sanskrit stem (e.g. `dhar`) | Vertical suggestion list; arrows / Tab / click |
+| Right Shift double tap | Symbols palette (via `ttime-ui`) |
+| Alt+Shift+` | Stacker |
+| Ctrl+Shift+F | Dictionary |
+| Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary |
+| Click a panel, then the document | Panels stay; toolbar does not vanish |
+| Switch away from T-Time | Chrome hides |
 
 ## Desktop notes
 
-- Primary full-UI target: **GNOME + IBus**.
-- Other sessions that use IBus should work for the full IBus frontend.
-- **Fcitx5**: composer + candidates above; toolbar and panels come later via the
-  shared `TTimeHost` UI.
+- Primary GNOME target: **IBus** (GTK in-process, shares the IBus GLib loop).
+- **Fcitx5**: full typing UI for KDE and other fcitx5 sessions; floating chrome
+  runs in `ttime-ui`. On GNOME Wayland the helper still prefers the X11/XWayland
+  GDK backend (and forces `GTK_IM_MODULE=gtk-im-context-simple` so it cannot
+  recurse into an IME).

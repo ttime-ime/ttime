@@ -36,6 +36,13 @@ void navigator_restyle(void);
 bool navigator_is_visible(void);
 bool navigator_is_showing(NavTab tab);
 
+/* True when the navigator's current field host is `host`. */
+bool navigator_owns_host(TTimeHost *host);
+
+/* Optional: called when the window becomes shown or hidden (for out-of-process IMEs). */
+typedef void (*NavVisibilityFn)(bool visible);
+void navigator_set_visibility_notify(NavVisibilityFn fn);
+
 /* Keys from the IME while the window is open and the document still has focus: Tab
  * moves to the next tab, the rest go to the page. TRUE when taken.
  * `keyval` / `modifiers` use linux/common/keynorm.h. */

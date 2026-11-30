@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the T-Time fcitx5 addon against ttime-ffi (Linux).
-# Output: build/linux/fcitx5/ttime.so (+ addon / inputmethod conf files)
+# Builds the T-Time fcitx5 addon and ttime-ui helper against ttime-ffi (Linux).
+# Output: build/linux/fcitx5/ttime.so, ttime-ui, addon / inputmethod conf files
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="${HOME}/.cargo/bin:${PATH}"
@@ -52,14 +52,46 @@ if [ -z "$SO" ] || [ ! -f "$SO" ]; then
   exit 1
 fi
 cp -f "$SO" build/linux/fcitx5/ttime.so
+UI=$(find "$BUILD_DIR" -type f -name 'ttime-ui' -perm -111 -print -quit 2>/dev/null | head -n 1)
+if [ -z "$UI" ] || [ ! -f "$UI" ]; then
+  echo "cmake build finished but ttime-ui was not found under $BUILD_DIR" >&2
+  exit 1
+fi
+cp -f "$UI" build/linux/fcitx5/ttime-ui
 cp -f "$BUILD_DIR/ttime-addon.conf" build/linux/fcitx5/ttime-addon.conf
 cp -f "$BUILD_DIR/ttime.conf" build/linux/fcitx5/ttime-im.conf
 
-# Lexicon for Sanskrit: loaded when enabled, but with no candidate UI yet the
-# suggestions are not shown. Found next to ttime.so or in the XDG data dirs.
+# Lexicon + artwork: install puts these under share/ttime (fcitx5's exe is
+# not our .so, so panels look in XDG data dirs rather than next to the binary).
 if [ -f data/sanskrit/iast-lexicon.tsv ]; then
   cp -f data/sanskrit/iast-lexicon.tsv build/linux/fcitx5/iast-lexicon.tsv
 fi
+for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.png \
+           symbols-art.png symbols-brutal.png stacker-art.png stacker-art-brutal.png \
+           toolbar-logo-greentea.png toolbar-logo-greentea-dark.png symbols-greentea.png \
+           stacker-art-greentea.png toolbar-logo-vessel.png toolbar-logo-vessel-dark.png \
+           symbols-vessel.png stacker-art-vessel.png; do
+  if [ -f "macos/Resources/$logo" ]; then
+    cp -f "macos/Resources/$logo" "build/linux/fcitx5/$logo"
+  elif [ -f "windows/panel/assets/$logo" ]; then
+    cp -f "windows/panel/assets/$logo" "build/linux/fcitx5/$logo"
+  elif [ -f "windows/toolbar/assets/$logo" ]; then
+    cp -f "windows/toolbar/assets/$logo" "build/linux/fcitx5/$logo"
+  fi
+done
+mkdir -p build/linux/fcitx5/dictionary/fonts
+if [ -f assets/dictionary/dictionary.html ]; then
+  cp -f assets/dictionary/dictionary.html build/linux/fcitx5/dictionary/
+fi
+for font in Nunito-Regular.ttf Nunito-SemiBold.ttf Nunito-Bold.ttf NotoSerifTibetan.ttf; do
+  if [ -f "macos/Resources/Fonts/$font" ]; then
+    cp -f "macos/Resources/Fonts/$font" "build/linux/fcitx5/dictionary/fonts/"
+  elif [ -f "macos/Resources/$font" ]; then
+    cp -f "macos/Resources/$font" "build/linux/fcitx5/dictionary/fonts/"
+  elif [ -f "windows/panel/assets/fonts/$font" ]; then
+    cp -f "windows/panel/assets/fonts/$font" "build/linux/fcitx5/dictionary/fonts/"
+  fi
+done
 
-echo "built build/linux/fcitx5/ttime.so"
+echo "built build/linux/fcitx5/ttime.so and build/linux/fcitx5/ttime-ui"
 echo "Install (user-local): scripts/install-linux-fcitx5.sh"
