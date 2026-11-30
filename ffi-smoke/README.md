@@ -18,7 +18,9 @@ pwsh scripts/build-ffi-smoke.ps1   # Windows → build/ffi-smoke.exe
 .\build\ffi-smoke.exe
 ```
 
-Success prints `ffi-smoke: ok` and exits 0. The binary links the **static**
+Success prints `ffi-smoke: ok` and exits 0 (and checks `ttime_abi_version`).
+On Linux, `scripts/check-ffi-symbols.sh` also builds the **cdylib** and checks
+that its dynamic exports match `ttime.h`. The smoke binary links the **static**
 library (`libttime_ffi.a` / `ttime_ffi.lib`) so there is no DLL/so path to set
 for the smoke itself.
 

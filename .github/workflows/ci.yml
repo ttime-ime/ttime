@@ -106,6 +106,8 @@ jobs:
             target
           key: ffi-linux-${{ hashFiles('Cargo.lock') }}
       - run: scripts/build-ffi-smoke.sh
+      - name: Check cdylib exports match ttime.h
+        run: scripts/check-ffi-symbols.sh
 
   linux-ibus:
     name: Linux IBus (${{ matrix.arch }})

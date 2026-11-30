@@ -1,0 +1,13 @@
+/* Linker version script for the Linux cdylib (libttime_ffi.so).
+ * Applied via build.rs (cargo:rustc-cdylib-link-arg). Hides Rust/stdlib
+ * symbols so a packaged .so does not accidentally export a public ABI beyond
+ * the ttime_* functions declared in include/ttime.h.
+ *
+ * When bumping TTIME_ABI_VERSION for a breaking change, rename this node
+ * (e.g. TTIME_2) and keep older nodes only if you still export those symbols. */
+TTIME_1 {
+  global:
+    ttime_*;
+  local:
+    *;
+};

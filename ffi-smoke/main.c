@@ -35,6 +35,11 @@ int main(void) {
     printf("ttime_version=%s\n", ver);
     ttime_string_free(ver);
 
+    if (ttime_abi_version() != TTIME_ABI_VERSION) {
+        return fail("ttime_abi_version does not match TTIME_ABI_VERSION");
+    }
+    printf("ttime_abi_version=%u\n", (unsigned)ttime_abi_version());
+
     ttime_composer *c = ttime_composer_new(false);
     if (c == NULL) {
         return fail("ttime_composer_new returned NULL");

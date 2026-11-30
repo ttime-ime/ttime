@@ -29,9 +29,17 @@ fn to_c(s: String) -> *mut c_char {
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// Must match `TTIME_ABI_VERSION` in `include/ttime.h`.
+pub const TTIME_ABI_VERSION: u32 = 1;
+
 #[no_mangle]
 pub extern "C" fn ttime_version() -> *mut c_char {
     to_c(ttime_core::VERSION.to_string())
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_abi_version() -> u32 {
+    TTIME_ABI_VERSION
 }
 
 #[no_mangle]
@@ -1367,6 +1375,12 @@ mod tests {
     #[test]
     fn version_matches_core() {
         unsafe { assert_eq!(take(ttime_version()), ttime_core::VERSION) }
+    }
+
+    #[test]
+    fn abi_version_is_stable() {
+        assert_eq!(ttime_abi_version(), TTIME_ABI_VERSION);
+        assert_eq!(TTIME_ABI_VERSION, 1);
     }
 
     #[test]

@@ -81,9 +81,12 @@ Keep **Rust** for portable logic and the **C ABI** as the integration boundary.
 
 ## 5. Risks
 
-- The ABI is `ttime.h` and the `ttime_*` functions in `ttime-ffi`. Adding schemes needs a
-  versioned ABI and a symbol-visibility review before any external package
-  (`libttime`) is exposed. Do not ship a public shared library by accident.
+- The ABI is `ttime.h` and the `ttime_*` functions in `ttime-ffi`, with
+  `TTIME_ABI_VERSION` / `ttime_abi_version()`. The Linux cdylib uses
+  `crates/ttime-ffi/ttime.version` so only `ttime_*` is exported;
+  `scripts/check-ffi-symbols.sh` (CI) fails if the `.so` drifts from the header.
+  Shells still link the staticlib. Do not ship a public shared library by
+  accident without treating that ABI as stable.
 - `rusqlite` with `bundled` compiles SQLite from source; Debian policy prefers
   the system `libsqlite3`. Tracked in the Debian audit.
 - The web playground depends on `wasm-bindgen = "=0.2.130"`. It is on the

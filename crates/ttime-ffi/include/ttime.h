@@ -13,10 +13,17 @@
 extern "C" {
 #endif
 
+/* C ABI revision for this header / shared library. Bump when a exported
+ * signature changes or a symbol is removed. Independent of ttime_version(). */
+#define TTIME_ABI_VERSION 1u
+
 typedef struct ttime_session ttime_session;
 
 /* Engine version, e.g. "1.2.0" or "1.2.0-rc.3" (Cargo.toml's). */
 char *ttime_version(void);
+
+/* Same value as TTIME_ABI_VERSION (for hosts that only link the library). */
+uint32_t ttime_abi_version(void);
 
 ttime_session *ttime_session_new(bool precomposed);
 void ttime_session_free(ttime_session *s);

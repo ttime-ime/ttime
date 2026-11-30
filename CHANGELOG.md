@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- C ABI: `TTIME_ABI_VERSION` / `ttime_abi_version()`; Linux `libttime_ffi.so`
+  exports only `ttime_*` (linker version script); CI checks symbols against
+  `ttime.h` (`scripts/check-ffi-symbols.sh`).
 - Releases publish a clean source tarball (`ttime-<version>.tar.gz` via
   `scripts/make-source-tarball.sh`) and list it in `SHA256SUMS`.
   `packaging/debian/watch` points uscan at that asset.
