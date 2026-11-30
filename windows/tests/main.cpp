@@ -115,6 +115,43 @@ static void TestShiftSide() {
     Check(ttime_keymap::IsLeftShiftKey(VK_SHIFT, 0, true, false), "fallback L down");
 }
 
+static void TestChordClassification() {
+    using ttime_keymap::ClassifyChord;
+    using ttime_keymap::ModKeys;
+    ModKeys k;
+    Check(!ClassifyChord(k).shortcut && !ClassifyChord(k).option, "no modifiers");
+
+    k = {};
+    k.lctrl = true;
+    Check(ClassifyChord(k).shortcut && !ClassifyChord(k).option, "left Ctrl is a shortcut");
+    k = {};
+    k.rctrl = true;
+    Check(ClassifyChord(k).shortcut, "right Ctrl is a shortcut");
+
+    k = {};
+    k.lalt = true;
+    Check(!ClassifyChord(k).shortcut && ClassifyChord(k).option, "left Alt is Option");
+
+    // AltGr arrives as right Alt plus a synthesised left Ctrl.
+    k = {};
+    k.ralt = true;
+    k.lctrl = true;
+    Check(!ClassifyChord(k).shortcut && ClassifyChord(k).option, "AltGr is Option, not a shortcut");
+
+    // Real Ctrl held with AltGr is still a shortcut.
+    k.rctrl = true;
+    Check(ClassifyChord(k).shortcut, "Ctrl+AltGr is a shortcut");
+
+    k = {};
+    k.lctrl = true;
+    k.lalt = true;
+    Check(ClassifyChord(k).shortcut, "Ctrl+left Alt is a shortcut");
+
+    k = {};
+    k.rwin = true;
+    Check(ClassifyChord(k).shortcut, "Win is a shortcut");
+}
+
 static void TestSettings() {
     DeleteTestRoot();
     ttime_settings::SetRootForTesting(L"Software\\T-Time-Test");
@@ -238,6 +275,7 @@ static void TestJson() {
 int main() {
     TestKeyMapping();
     TestShiftSide();
+    TestChordClassification();
     TestSettings();
     TestShiftTapModeLock();
     TestJson();

@@ -23,4 +23,24 @@ int MapKey(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, const BYTE state[256], Mod
 // `lShiftDown` / `rShiftDown` replace GetKeyState for the last-resort branch.
 bool IsLeftShiftKey(WPARAM wParam, LPARAM lParam, bool lShiftDown, bool rShiftDown);
 
+// Which modifier keys are down, per side (GetKeyState on VK_LCONTROL etc.).
+struct ModKeys {
+    bool lctrl = false, rctrl = false;
+    bool lalt = false, ralt = false;
+    bool lwin = false, rwin = false;
+};
+
+struct Chord {
+    // Ctrl (not AltGr) or Win is held: the key is an application shortcut.
+    bool shortcut = false;
+    // Alt or AltGr is held: the Option layer of a direct layout.
+    bool option = false;
+};
+
+// Windows reports AltGr as right Alt plus a synthesised left Ctrl, so a plain
+// Ctrl test would call every AltGr key a shortcut. That Ctrl is ignored when the
+// right Ctrl is up. (A real Ctrl+right Alt on a layout without AltGr looks the
+// same and is also read as AltGr.)
+Chord ClassifyChord(ModKeys k);
+
 }  // namespace ttime_keymap

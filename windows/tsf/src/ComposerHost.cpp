@@ -271,11 +271,21 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
              _wcsicmp(scheme.c_str(), L"tibetan-prc-ascii") == 0)
         schemeId = 5;
     const bool capsLock = (GetKeyState(VK_CAPITAL) & 1) != 0;
-    const bool option = Down(VK_MENU);
+    ttime_keymap::ModKeys held;
+    held.lctrl = Down(VK_LCONTROL);
+    held.rctrl = Down(VK_RCONTROL);
+    held.lalt = Down(VK_LMENU);
+    held.ralt = Down(VK_RMENU);
+    held.lwin = Down(VK_LWIN);
+    held.rwin = Down(VK_RWIN);
+    const ttime_keymap::Chord chord = ttime_keymap::ClassifyChord(held);
+    const bool option = chord.option;
     const bool capsLatin = (schemeId == 1 || schemeId == 2) && capsLock && !option;
     const bool latin = ttime_composer_is_latin(composer_);
-    if (schemeId != 0 && !Down(VK_CONTROL) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
-        ttime_composer_set_scheme(composer_, schemeId);
+    // Always follow the setting; a Ctrl or Win shortcut must not flip the scheme
+    // (that would reset the composer), it just is not a typing key.
+    ttime_composer_set_scheme(composer_, schemeId);
+    if (schemeId != 0 && !chord.shortcut) {
         // Left-Shift Latin uses the user's own keyboard (the text path below).
         // Caps Lock on QWERTY and Otani stays in the table.
         if (!latin || capsLatin) {
@@ -311,8 +321,7 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
                 return out->handled;
             }
         }
-    } else {
-        ttime_composer_set_scheme(composer_, 0);
+    } else if (chord.shortcut) {
         capsLatinHold_ = false;
     }
     char utf8[16] = {};

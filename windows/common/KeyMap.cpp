@@ -65,4 +65,13 @@ bool IsLeftShiftKey(WPARAM wParam, LPARAM lParam, bool lShiftDown, bool rShiftDo
     return true;
 }
 
+Chord ClassifyChord(ModKeys k) {
+    const bool altGr = k.ralt && k.lctrl && !k.rctrl;
+    const bool ctrl = (k.lctrl || k.rctrl) && !altGr;
+    Chord c;
+    c.shortcut = ctrl || k.lwin || k.rwin;
+    c.option = k.lalt || k.ralt;
+    return c;
+}
+
 }  // namespace ttime_keymap
