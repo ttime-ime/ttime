@@ -2,8 +2,11 @@
  * Stacker, Dictionary). Owns its own GLib/GTK main loop so fcitx5 does not.
  *
  * Speak NDJSON on a Unix socket ($XDG_RUNTIME_DIR/ttime/ui.sock). */
+#include "composer_host.h"
 #include "dictionary_panel.h"
 #include "host.h"
+#include "keynorm.h"
+#include "lexicon_host.h"
 #include "mode_toolbar.h"
 #include "navigator.h"
 #include "panel_theme.h"
@@ -31,7 +34,27 @@ typedef struct CtxHost {
     int refcount;
 } CtxHost;
 
+/* One composer for Dictionary search typing in this process (engine has its own). */
+static ComposerHost g_dict_composer;
+static gboolean g_dict_composer_ready = FALSE;
+
 static GHashTable *g_hosts = NULL; /* id → CtxHost* */
+
+static void ensure_dict_composer(void) {
+    if (g_dict_composer_ready) return;
+    lexicon_host_ensure_loading();
+    composer_host_init(&g_dict_composer);
+    composer_host_set_can_replace(&g_dict_composer, FALSE);
+    composer_host_on_activate(&g_dict_composer);
+    g_dict_composer_ready = TRUE;
+}
+
+static void sync_dict_latin(bool latin) {
+    ensure_dict_composer();
+    if (composer_host_is_latin(&g_dict_composer) == latin) return;
+    ttime_outcome out = composer_host_set_latin(&g_dict_composer, latin);
+    ttime_outcome_free(&out);
+}
 static GSocketConnection *g_conn = NULL;
 static GDataInputStream *g_in = NULL;
 static GOutputStream *g_out = NULL;
@@ -159,6 +182,34 @@ static void host_open_dictionary(TTimeHost *base) {
     send_msg(msg);
 }
 
+static bool host_compose_dictionary_key(TTimeHost *base, unsigned keyval, unsigned keycode,
+                                        unsigned modifiers, char **insert, char **marked) {
+    CtxHost *h = host_from_base(base);
+    ensure_dict_composer();
+    if (insert) *insert = NULL;
+    if (marked) *marked = NULL;
+
+    const bool was_latin = composer_host_is_latin(&g_dict_composer);
+    ttime_outcome outcome = {0};
+    const bool handled =
+        composer_host_handle_key(&g_dict_composer, keyval, keycode, modifiers, &outcome);
+    const bool has_insert = outcome.insert && outcome.insert[0];
+    const bool has_marked = outcome.marked && outcome.marked[0];
+    if (insert && outcome.insert) *insert = g_strdup(outcome.insert);
+    if (marked) *marked = g_strdup(outcome.marked ? outcome.marked : "");
+    ttime_outcome_free(&outcome);
+
+    const bool now_latin = composer_host_is_latin(&g_dict_composer);
+    if (was_latin != now_latin) {
+        mode_toolbar_set_state(now_latin, composer_host_is_locked());
+        host_set_latin(&h->base, now_latin);
+    } else {
+        mode_toolbar_set_state(now_latin, composer_host_is_locked());
+    }
+    (void)composer_host_take_symbols_toggle(&g_dict_composer);
+    return handled || has_insert || has_marked;
+}
+
 static const TTimeHostClass kHostClass = {
     .ref = host_ref,
     .unref = host_unref,
@@ -167,6 +218,7 @@ static const TTimeHostClass kHostClass = {
     .open_symbols = host_open_symbols,
     .open_stacker = host_open_stacker,
     .open_dictionary = host_open_dictionary,
+    .compose_dictionary_key = host_compose_dictionary_key,
 };
 
 static CtxHost *ensure_host(const char *id) {
@@ -243,6 +295,7 @@ static void handle_engine_msg(TTimeUiMsg *msg) {
     }
     if (g_strcmp0(op, "key") == 0) {
         navigator_handle_key((guint)ttime_ui_msg_get_int(msg, "keyval"),
+                             (guint)ttime_ui_msg_get_int(msg, "keycode"),
                              (guint)ttime_ui_msg_get_int(msg, "modifiers"));
         return;
     }
@@ -256,8 +309,9 @@ static void handle_engine_msg(TTimeUiMsg *msg) {
         return;
     }
     if (g_strcmp0(op, "sync_mode") == 0) {
-        mode_toolbar_set_state(ttime_ui_msg_get_bool(msg, "latin"),
-                               ttime_ui_msg_get_bool(msg, "locked"));
+        const bool latin = ttime_ui_msg_get_bool(msg, "latin");
+        mode_toolbar_set_state(latin, ttime_ui_msg_get_bool(msg, "locked"));
+        sync_dict_latin(latin);
         return;
     }
     if (g_strcmp0(op, "focus_in") == 0) {

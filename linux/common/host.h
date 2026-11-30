@@ -6,6 +6,7 @@
 #define TTIME_LINUX_HOST_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,6 +22,11 @@ typedef struct TTimeHostClass {
     void (*open_symbols)(TTimeHost *host);
     void (*open_stacker)(TTimeHost *host);
     void (*open_dictionary)(TTimeHost *host);
+    /* Dictionary search box: compose one key without touching the document.
+     * Fills *insert / *marked (heap UTF-8 for g_free; either may be NULL).
+     * Returns true when the key was taken. Optional — NULL means no compose. */
+    bool (*compose_dictionary_key)(TTimeHost *host, unsigned keyval, unsigned keycode,
+                                   unsigned modifiers, char **insert, char **marked);
 } TTimeHostClass;
 
 struct TTimeHost {
@@ -53,6 +59,15 @@ static inline void ttime_host_open_stacker(TTimeHost *host) {
 
 static inline void ttime_host_open_dictionary(TTimeHost *host) {
     if (host && host->klass && host->klass->open_dictionary) host->klass->open_dictionary(host);
+}
+
+static inline bool ttime_host_compose_dictionary_key(TTimeHost *host, unsigned keyval,
+                                                     unsigned keycode, unsigned modifiers,
+                                                     char **insert, char **marked) {
+    if (insert) *insert = NULL;
+    if (marked) *marked = NULL;
+    if (!host || !host->klass || !host->klass->compose_dictionary_key) return false;
+    return host->klass->compose_dictionary_key(host, keyval, keycode, modifiers, insert, marked);
 }
 
 #ifdef __cplusplus

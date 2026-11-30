@@ -83,7 +83,7 @@ private:
     void uiToggleDictionary(TTimeState *state);
     void uiToggleLastTab(TTimeState *state);
     void addDictionaryContext(TTimeUiMsg *msg, TTimeState *state);
-    void uiForwardKey(uint32_t keyval, uint32_t modifiers);
+    void uiForwardKey(uint32_t keyval, uint32_t keycode, uint32_t modifiers);
     void uiHideAll();
     void uiFocusOut();
     void uiFocusIn(TTimeState *state);

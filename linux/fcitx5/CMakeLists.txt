@@ -79,6 +79,8 @@ add_executable(ttime-ui
   ../ttime-ui/main.c
   "${TTIME_LINUX_COMMON}/ui_ipc.c"
   "${TTIME_LINUX_COMMON}/prefs.c"
+  "${TTIME_LINUX_COMMON}/composer_host.c"
+  "${TTIME_LINUX_COMMON}/lexicon_host.c"
   "${TTIME_LINUX_UI}/mode_toolbar.c"
   "${TTIME_LINUX_UI}/symbols_panel.c"
   "${TTIME_LINUX_UI}/stacker_panel.c"

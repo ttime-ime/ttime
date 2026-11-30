@@ -459,14 +459,15 @@ a.tib { font-size: 0.95em; }
         page.append(...addUserAffordance(m));
       }
     } else if (m.type === "notFound") {
-      q.value = m.key || "";
+      /* Prefer Tibetan term in the box; key is the EWTS spelling used by the API. */
+      q.value = m.term || m.key || "";
       page.append(headword(m), note("No entry in the dictionary for this word."));
       if (m.canAddUserEntry !== false) page.append(...addUserAffordance(m));
       const p = el("p", "note");
       p.append(siteLink("Search the dictionary website", m.site));
       page.append(p);
     } else if (m.type === "entry") {
-      q.value = m.key || "";
+      q.value = m.term || m.key || "";
       page.append(headword(m));
       const entry = m.entry || { sections: [], shownAtFirst: 8 };
       const hasUser = (entry.sections || []).some((s) => s.kind === "user");

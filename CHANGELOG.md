@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Linux Dictionary: focusing the search field no longer crashes the IBus engine
+  (WebKitGTK IM disabled). EWTS / Tibetan composition still works in that box:
+  T-Time composes the keys itself and writes into the field over JavaScript.
+- Dictionary search box keeps the Tibetan headword after a lookup (it used to
+  switch to the API’s EWTS key).
 - Keyboard menu on Mac, Linux, and Windows, with EWTS still the default:
   - **Tibetan – QWERTY** and **Tibetan – Otani** (the macOS layouts). Caps Lock
     types ordinary Latin. Tables transcribed from Unicode CLDR, not from Apple's

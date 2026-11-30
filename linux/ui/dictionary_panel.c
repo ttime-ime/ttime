@@ -1,5 +1,7 @@
 #include "dictionary_panel.h"
 
+#include "host.h"
+#include "keynorm.h"
 #include "navigator.h"
 #include "panel_theme.h"
 #include "ttime.h"
@@ -31,6 +33,8 @@ static struct {
     /* Raw Steinert API bodies (before compose). */
     GHashTable *picks;   /* check body -> GINT_TO_POINTER(index + 1) */
     GHashTable *entries; /* key -> raw API JSON */
+    /* Search-field text already committed (preedit is shown after it). */
+    GString *committed;
 } g;
 
 static char *take(char *p) {
@@ -171,6 +175,9 @@ static void remember_headword(const char *term, const char *key) {
     g_free(g.last_term);
     g.last_key = g_strdup(key);
     g.last_term = g_strdup(term ? term : "");
+    /* Keep compose state aligned with the box (page shows term, not EWTS key). */
+    if (!g.committed) g.committed = g_string_new(NULL);
+    g_string_assign(g.committed, g.last_term);
 }
 
 typedef struct {
@@ -554,49 +561,85 @@ static void on_load_changed(WebKitWebView *web, WebKitLoadEvent event, gpointer 
     if (event == WEBKIT_LOAD_FINISHED) g.page_ready = TRUE;
 }
 
-/* Inject into the page's search field. Keys arrive through IBus (the WebView would
- * otherwise call back into this same engine as its IM and crash). */
+/* Inject into the page's search field. WebKit's IM is off (recursion); keys are
+ * composed by T-Time and written here as UTF-8. */
 static void eval_js(const char *js) {
     if (g.web) webkit_web_view_evaluate_javascript(g.web, js, -1, NULL, NULL, NULL, NULL, NULL);
 }
 
-static gboolean key(guint keyval, GdkModifierType state) {
+static void sync_search_field(const char *preedit) {
+    if (!g.committed) g.committed = g_string_new(NULL);
+    const char *pre = preedit ? preedit : "";
+    char *esc_c = json_escape(g.committed->str);
+    char *esc_p = json_escape(pre);
+    char *js = g_strdup_printf(
+        "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+        "var c=%s,p=%s;e.value=c+p;"
+        "e.selectionStart=c.length;e.selectionEnd=(c+p).length;})()",
+        esc_c, esc_p);
+    g_free(esc_c);
+    g_free(esc_p);
+    eval_js(js);
+    g_free(js);
+}
+
+static void apply_compose(const char *insert, const char *marked) {
+    if (!g.committed) g.committed = g_string_new(NULL);
+    if (insert && insert[0]) g_string_append(g.committed, insert);
+    /* marked "" clears preedit; NULL means clear too after an insert-only step. */
+    sync_search_field(marked && marked[0] ? marked : "");
+}
+
+static void run_search(void) {
+    eval_js(
+        "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
+        "var v=(e.value||'').trim();if(v&&window.webkit&&window.webkit.messageHandlers&&"
+        "window.webkit.messageHandlers.ttime)"
+        "window.webkit.messageHandlers.ttime.postMessage(JSON.stringify({search:v}));})()");
+}
+
+static unsigned gdk_to_ttime_mods(GdkModifierType state) {
+    unsigned m = 0;
+    if (state & GDK_SHIFT_MASK) m |= TTIME_MOD_SHIFT;
+    if (state & GDK_LOCK_MASK) m |= TTIME_MOD_LOCK;
+    if (state & GDK_CONTROL_MASK) m |= TTIME_MOD_CONTROL;
+    if (state & GDK_ALT_MASK) m |= TTIME_MOD_MOD1;
+    if (state & GDK_SUPER_MASK) m |= TTIME_MOD_SUPER;
+    return m;
+}
+
+static gboolean key(guint keyval, guint keycode, GdkModifierType state) {
+    navigator_refocus();
+
+    TTimeHost *host = navigator_host();
+    char *insert = NULL;
+    char *marked = NULL;
+    const bool composed = ttime_host_compose_dictionary_key(
+        host, (unsigned)keyval, (unsigned)keycode, gdk_to_ttime_mods(state), &insert, &marked);
+    if (composed) {
+        apply_compose(insert, marked);
+        g_free(insert);
+        g_free(marked);
+        if (keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter) run_search();
+        return TRUE;
+    }
+    g_free(insert);
+    g_free(marked);
+
+    /* Fallback when the host has no composer (should be rare): edit #q as Latin. */
+    if (!g.committed) g.committed = g_string_new(NULL);
     if (keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter) {
-        eval_js(
-            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-            "var v=(e.value||'').trim();if(v&&window.webkit&&window.webkit.messageHandlers&&"
-            "window.webkit.messageHandlers.ttime)"
-            "window.webkit.messageHandlers.ttime.postMessage(JSON.stringify({search:v}));})()");
+        run_search();
         return TRUE;
     }
     if (keyval == GDK_KEY_BackSpace) {
-        eval_js(
-            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-            "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
-            "if(s!==t){e.value=v.slice(0,s)+v.slice(t);e.selectionStart=e.selectionEnd=s;}"
-            "else if(s>0){e.value=v.slice(0,s-1)+v.slice(s);e.selectionStart=e.selectionEnd=s-1;}"
-            "})()");
-        return TRUE;
-    }
-    if (keyval == GDK_KEY_Delete) {
-        eval_js(
-            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-            "var s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
-            "if(s!==t){e.value=v.slice(0,s)+v.slice(t);}else{e.value=v.slice(0,s)+v.slice(s+1);}"
-            "e.selectionStart=e.selectionEnd=s;})()");
-        return TRUE;
-    }
-    if (keyval == GDK_KEY_Left) {
-        eval_js(
-            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-            "var s=e.selectionStart|0;e.selectionStart=e.selectionEnd=Math.max(0,s-1);})()");
-        return TRUE;
-    }
-    if (keyval == GDK_KEY_Right) {
-        eval_js(
-            "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-            "var s=e.selectionStart|0,v=e.value||'';"
-            "e.selectionStart=e.selectionEnd=Math.min(v.length,s+1);})()");
+        if (g.committed->len > 0) {
+            const char *s = g.committed->str;
+            const char *end = s + g.committed->len;
+            const char *prev = g_utf8_prev_char(end);
+            g_string_truncate(g.committed, (gsize)(prev - s));
+            sync_search_field("");
+        }
         return TRUE;
     }
     if (!(state & (GDK_ALT_MASK | GDK_CONTROL_MASK | GDK_SUPER_MASK))) {
@@ -605,16 +648,8 @@ static gboolean key(guint keyval, GdkModifierType state) {
             char utf8[8];
             const int n = g_unichar_to_utf8(ch, utf8);
             utf8[n] = '\0';
-            char *esc = json_escape(utf8);
-            char *js = g_strdup_printf(
-                "(function(){var e=document.getElementById('q');if(!e)return;e.focus();"
-                "var ch=%s,s=e.selectionStart|0,t=e.selectionEnd|0,v=e.value||'';"
-                "e.value=v.slice(0,s)+ch+v.slice(t);e.selectionStart=e.selectionEnd=s+ch.length;})("
-                ")",
-                esc);
-            g_free(esc);
-            eval_js(js);
-            g_free(js);
+            g_string_append(g.committed, utf8);
+            sync_search_field("");
             return TRUE;
         }
     }
@@ -671,10 +706,17 @@ static void ensure(void) {
 
     g.web = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "user-content-manager", mgr, NULL));
     g_object_unref(mgr);
+    /* No IM inside the page — that would call back into T-Time and crash. Keys are
+     * composed by the host (compose_dictionary_key) and written into #q. Keep the
+     * WebView from taking GTK focus so the navigator window still receives keys. */
+    webkit_web_view_set_input_method_context(g.web, NULL);
+    gtk_widget_set_focusable(GTK_WIDGET(g.web), FALSE);
+    gtk_widget_set_can_focus(GTK_WIDGET(g.web), FALSE);
     g_signal_connect(g.web, "load-changed", G_CALLBACK(on_load_changed), NULL);
     gtk_widget_set_vexpand(GTK_WIDGET(g.web), TRUE);
     gtk_widget_set_hexpand(GTK_WIDGET(g.web), TRUE);
     gtk_box_append(GTK_BOX(outer), GTK_WIDGET(g.web));
+    g.committed = g_string_new(NULL);
 
     g.html_path = find_dictionary_html();
     if (g.html_path) {
@@ -703,6 +745,7 @@ void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char 
         return;
     }
     ensure();
+    if (g.committed) g_string_assign(g.committed, "");
     navigator_show(NAV_DICTIONARY, host);
     const gboolean nothing =
         !(selection && selection[0]) && !(before && before[0]) && !(after && after[0]);

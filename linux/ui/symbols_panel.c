@@ -180,7 +180,8 @@ static gboolean nav_key(guint keyval) {
     }
 }
 
-static gboolean page_key(guint keyval, GdkModifierType state) {
+static gboolean page_key(guint keyval, guint keycode, GdkModifierType state) {
+    (void)keycode;
     (void)state;
     return nav_key(keyval);
 }

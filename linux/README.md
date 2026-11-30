@@ -195,10 +195,14 @@ in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from a packag
 | Latin mode | ASCII passes through |
 
 Try gedit or LibreOffice. The Dictionary finds the word at the caret from IBus’s
-surrounding text, which GTK and LibreOffice give; in an application that doesn’t,
-type the word in Wylie in the panel. Steinert entries come from his API (libsoup);
-personal entries and notes are in `~/.local/share/ttime/user-lexicon.sqlite` and are
-drawn by the shared HTML page in WebKitGTK (`linux/ui/dictionary_panel.c`).
+surrounding text, which GTK and LibreOffice give; in an application that doesn’t
+(Firefox on Wayland often doesn’t), type into the panel search box. Steinert entries
+come from his API (libsoup); personal entries and notes are in
+`~/.local/share/ttime/user-lexicon.sqlite` and are drawn by the shared HTML page in
+WebKitGTK (`linux/ui/dictionary_panel.c`). That WebView has its input method turned
+off on purpose (otherwise focusing the search field would call back into T-Time and
+crash). Typing still goes through T-Time: EWTS composition writes Tibetan into `#q`
+via JavaScript, same as typing into a document.
 
 Accents and Sanskrit suggestions use IBus’s built-in candidate panel (the same
 popup Mozc and pinyin use), which GNOME positions from relative caret

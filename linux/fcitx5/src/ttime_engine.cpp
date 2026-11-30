@@ -404,9 +404,10 @@ void TTimeEngine::addDictionaryContext(TTimeUiMsg *msg, TTimeState *state) {
     }
 }
 
-void TTimeEngine::uiForwardKey(uint32_t keyval, uint32_t modifiers) {
+void TTimeEngine::uiForwardKey(uint32_t keyval, uint32_t keycode, uint32_t modifiers) {
     TTimeUiMsg *msg = ttime_ui_msg_new("key");
     ttime_ui_msg_set_int(msg, "keyval", static_cast<int>(keyval));
+    ttime_ui_msg_set_int(msg, "keycode", static_cast<int>(keycode));
     ttime_ui_msg_set_int(msg, "modifiers", static_cast<int>(modifiers));
     ui_->send(msg);
 }
@@ -569,7 +570,8 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
 
     /* Symbols / Stacker / Dictionary own the keyboard while open. */
     if (panelOpen_) {
-        if (!(modifiers & TTIME_MOD_RELEASE)) uiForwardKey(keyval, modifiers);
+        if (!(modifiers & TTIME_MOD_RELEASE))
+            uiForwardKey(keyval, static_cast<uint32_t>(keyEvent.rawKey().code()), modifiers);
         keyEvent.filterAndAccept();
         return;
     }

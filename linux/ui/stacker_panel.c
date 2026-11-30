@@ -278,7 +278,8 @@ static void on_clear_clicked(GtkButton *btn, gpointer user_data) {
     reload_ui();
 }
 
-static gboolean nav_key(guint keyval, GdkModifierType state) {
+static gboolean nav_key(guint keyval, guint keycode, GdkModifierType state) {
+    (void)keycode;
     if (!g.stacker) return FALSE;
     if (keyval == GDK_KEY_KP_Enter || keyval == GDK_KEY_ISO_Enter) keyval = GDK_KEY_Return;
 

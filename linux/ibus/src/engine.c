@@ -349,6 +349,43 @@ static void host_open_dictionary(TTimeHost *host) {
     toggle_dictionary(IBUS_ENGINE(self), self);
 }
 
+/* Compose for the Dictionary search field only — never commit into the document. */
+static bool host_compose_dictionary_key(TTimeHost *host, unsigned keyval, unsigned keycode,
+                                        unsigned modifiers, char **insert, char **marked) {
+    TTimeEngine *self = engine_from_host(host);
+    IBusEngine *engine = IBUS_ENGINE(self);
+    if (insert) *insert = NULL;
+    if (marked) *marked = NULL;
+
+    ttime_outcome outcome = {0};
+    const bool handled =
+        composer_host_handle_key(&self->host, keyval, keycode, modifiers, &outcome);
+    const bool has_insert = outcome.insert && outcome.insert[0];
+    const bool has_marked = outcome.marked && outcome.marked[0];
+    if (insert && outcome.insert) *insert = g_strdup(outcome.insert);
+    if (marked) *marked = g_strdup(outcome.marked ? outcome.marked : "");
+    ttime_outcome_free(&outcome);
+
+    if (composer_host_take_symbols_toggle(&self->host)) {
+        switch (navigator_last_tab()) {
+        case NAV_STACKER:
+            toggle_stacker(engine, self);
+            break;
+        case NAV_DICTIONARY:
+            toggle_dictionary(engine, self);
+            break;
+        default:
+            toggle_symbols(engine, self);
+            break;
+        }
+    }
+    mode_toolbar_set_state(composer_host_is_latin(&self->host), composer_host_is_locked());
+    /* Accents / Sanskrit stay off here: the search field is not surrounding-text. */
+    hide_lookup(engine, self);
+
+    return handled || has_insert || has_marked;
+}
+
 static const TTimeHostClass kHostClass = {
     .ref = host_ref,
     .unref = host_unref,
@@ -357,6 +394,7 @@ static const TTimeHostClass kHostClass = {
     .open_symbols = host_open_symbols,
     .open_stacker = host_open_stacker,
     .open_dictionary = host_open_dictionary,
+    .compose_dictionary_key = host_compose_dictionary_key,
 };
 
 static IBusPropState prop_state(bool on) { return on ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED; }
@@ -393,6 +431,11 @@ static gboolean is_dictionary_shortcut(guint keyval, guint modifiers) {
 static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
                                                guint modifiers) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    /* Belt and braces: a nested call (e.g. old WebKit IM → IBus → here) must not
+     * compose again. Dictionary disables its IM context; this still catches others. */
+    static gboolean in_key = FALSE;
+    if (in_key) return TRUE;
+    in_key = TRUE;
 
     if (self->host.debug_keys) {
         g_message("T-Time key: keyval 0x%04x (%s) keycode %u modifiers 0x%x%s", keyval,
@@ -400,27 +443,31 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
                   (modifiers & TTIME_MOD_RELEASE) ? " release" : "");
     }
 
+    gboolean result = FALSE;
     if (is_dictionary_shortcut(keyval, modifiers)) {
         toggle_dictionary(engine, self);
-        return TRUE;
+        result = TRUE;
+        goto done;
     }
     /* Symbols, Stacker or Dictionary on show: they own the keyboard. Do not fall
-     * through to EWTS composition (that recurses when Dictionary's WebView uses
-     * IBus as its input method, and crashes). */
+     * through to EWTS composition into the document. */
     if (navigator_is_visible()) {
-        if (!(modifiers & TTIME_MOD_RELEASE)) navigator_handle_key(keyval, modifiers);
-        return TRUE;
+        if (!(modifiers & TTIME_MOD_RELEASE))
+            navigator_handle_key(keyval, keycode, modifiers);
+        result = TRUE;
+        goto done;
     }
 
-    ttime_outcome out = {0};
-    const bool handled = composer_host_handle_key(&self->host, keyval, keycode, modifiers, &out);
+    ttime_outcome outcome = {0};
+    const bool handled =
+        composer_host_handle_key(&self->host, keyval, keycode, modifiers, &outcome);
 
-    const bool has_insert = out.insert && out.insert[0];
-    const bool has_marked = out.marked && out.marked[0];
-    if (handled || has_insert || has_marked || (out.handled && self->composing)) {
-        apply_outcome(engine, self, &out);
+    const bool has_insert = outcome.insert && outcome.insert[0];
+    const bool has_marked = outcome.marked && outcome.marked[0];
+    if (handled || has_insert || has_marked || (outcome.handled && self->composing)) {
+        apply_outcome(engine, self, &outcome);
     }
-    ttime_outcome_free(&out);
+    ttime_outcome_free(&outcome);
 
     if (composer_host_take_symbols_toggle(&self->host)) {
         /* A right-Shift double tap opens the tab you last used. */
@@ -441,7 +488,10 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     mode_toolbar_set_state(composer_host_is_latin(&self->host), composer_host_is_locked());
     refresh_lookup(engine, self);
 
-    return handled ? TRUE : FALSE;
+    result = handled ? TRUE : FALSE;
+done:
+    in_key = FALSE;
+    return result;
 }
 
 static void feed_nav_key(IBusEngine *engine, TTimeEngine *self, guint keyval) {

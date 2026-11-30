@@ -111,7 +111,7 @@ static void leave_current(void) {
 }
 
 /* Keys in GDK terms, from the window or from IBus. */
-static gboolean key(guint keyval, GdkModifierType state) {
+static gboolean key(guint keyval, guint keycode, GdkModifierType state) {
     if (!g.has_current) return FALSE;
     if ((keyval == GDK_KEY_Tab || keyval == GDK_KEY_ISO_Left_Tab) &&
         !(state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK))) {
@@ -122,16 +122,15 @@ static gboolean key(guint keyval, GdkModifierType state) {
         navigator_hide();
         return TRUE;
     }
-    return g.keys[g.current] ? g.keys[g.current](keyval, state) : FALSE;
+    return g.keys[g.current] ? g.keys[g.current](keyval, keycode, state) : FALSE;
 }
 
 static gboolean on_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode,
                                GdkModifierType state, gpointer data) {
     (void)controller;
-    (void)keycode;
     (void)data;
     if (keyval == GDK_KEY_KP_Enter || keyval == GDK_KEY_ISO_Enter) keyval = GDK_KEY_Return;
-    return key(keyval, state);
+    return key(keyval, keycode, state);
 }
 
 static void on_close_clicked(GtkButton *btn, gpointer data) {
@@ -476,9 +475,15 @@ NavTab navigator_last_tab(void) { return g.has_current ? g.current : NAV_SYMBOLS
 
 bool navigator_owns_host(TTimeHost *host) { return host && g.host && g.host == host; }
 
+TTimeHost *navigator_host(void) { return g.host; }
+
+void navigator_refocus(void) {
+    if (g.win && gtk_widget_get_visible(g.win)) gtk_widget_grab_focus(g.win);
+}
+
 void navigator_set_visibility_notify(NavVisibilityFn fn) { g.visibility_notify = fn; }
 
-gboolean navigator_handle_key(guint keyval, guint modifiers) {
+gboolean navigator_handle_key(guint keyval, guint keycode, guint modifiers) {
     if (!navigator_is_visible()) return FALSE;
     if (modifiers & TTIME_MOD_RELEASE) return FALSE;
     GdkModifierType state = 0;
@@ -488,5 +493,5 @@ gboolean navigator_handle_key(guint keyval, guint modifiers) {
     if (keyval == TTIME_KEYVAL_Return || keyval == TTIME_KEYVAL_KP_Enter ||
         keyval == TTIME_KEYVAL_ISO_Enter)
         keyval = GDK_KEY_Return;
-    return key(keyval, state);
+    return key(keyval, keycode, state);
 }
