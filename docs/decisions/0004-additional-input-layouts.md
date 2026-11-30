@@ -82,6 +82,72 @@ The earlier plans ruled this out until a concrete requirement appeared
 - Sambhota can reuse the composition engine. TCC and Monlam need new code, whose
   size depends on the stacking answers above.
 
+## Addendum: layouts the system already ships (open question, 30 November 2026)
+
+Sambhota, TCC and Monlam fill a gap: a current machine does not ship them. A
+separate request is for layouts that the system or a standard already provides:
+Apple Tibetan QWERTY, Otani, the Keyman Tibetan Unicode Direct Input keyboard,
+and the Bhutanese government Dzongkha layout. Nothing is decided. This section
+records the considerations so they are not rediscovered.
+
+**What "type as before" can mean.** An input method replaces the keyboard layout;
+it does not sit on top of it. While T-Time is selected, the system's own layout
+does not also run. Two products follow, and they should stay distinct:
+
+- *A layout inside T-Time.* T-Time carries its own table, keyed by physical key
+  plus modifier layer. T-Time sees every key, so it can add syllable backspace,
+  shared normalization and the dictionary. The cost is maintaining tables that
+  can drift from the layouts they copy.
+- *Tools beside the system layout.* The user keeps the system layout. The stacker,
+  symbol palette and dictionary (T-Time Tools) insert Unicode into the focused
+  document. Nothing about the keyboard changes, but T-Time never sees keystrokes:
+  no underline, no syllable backspace.
+
+The stacker, palette and dictionary already work on the Unicode side of the line
+(they insert a string, or read the text around the caret), so they serve both.
+Remaining EWTS couplings: typing into the stacker window, the dictionary search
+box (the site does its own EWTS conversion), and the Wylie captions on symbols.
+
+**What a direct layout needs in the core.**
+
+- A direct layout is a table from `(physical key, modifier layer)` to Unicode.
+  Output usually commits at once; a pending state is needed only for a stacking
+  or dead key. It sits beside the EWTS engine, not on top of it: translating keys
+  to Wylie and running `ewts_to_unicode` would rewrite characters the layout
+  names directly. Both produce an `Outcome`.
+- Hosts must pass a physical key identity (macOS `keyCode`, Windows scan code,
+  Linux evdev code, mapped to one numbering) and the modifier state. Today they
+  reduce a key to ASCII (macOS discards non-ASCII; Windows runs the scan code
+  through the user's Latin layout, so a Dvorak typist types EWTS in Dvorak).
+- Option/AltGr cannot stay a shortcut modifier. On the Dzongkha layout the four
+  layers (plain, Shift, AltGr, Shift+AltGr) include the subjoined consonants, so
+  swallowing Option deletes half the keyboard, and Option-Shift-backtick (the
+  stacker shortcut) collides with the fourth layer.
+- The Latin escape cannot rely on capitals: Shift is a whole Tibetan layer in
+  these layouts, as capitals already are in EWTS and Sambhota.
+- The table data follows rule 4 above: written from the observed layout, with
+  the licence checked before copying anyone's keyboard file. Do not drop Apple's
+  layout files or a Keyman `.kmn` into the repository.
+
+**Why a typist would choose T-Time's copy.** A native Otani typist already has
+Otani. The reasons are behaviours the system layout lacks: backspace by
+orthographic piece (vowel, then subjoined letter, then base, not one code point);
+the same normalized Unicode from every scheme (decision 0001), so Dzongkha-mode
+and Wylie-mode syllables compare equal; an optional reading of the syllable just
+typed (stack, code points, headword); and panel captions that name the key on
+the active layout instead of always the Wylie spelling.
+
+**Suggested order, if pursued.** Keep EWTS the default. Add the scheme seam to
+the core (shared with Sambhota, which already needs it). Implement one direct
+layout end to end, Dzongkha first because it is specified and forces the
+modifier-layer and shortcut questions, before cloning Apple layouts or building
+a custom-layout editor. A custom layout is then a file in the same table format.
+Apple QWERTY and Otani only fill no gap; they are worth doing only if the editing
+behaviours above are good enough to beat the original.
+
+Tracked in GitHub issues #15 (whether to offer these layouts) and #16 (passing
+physical key and modifier state from the hosts to the core).
+
 ## Sources
 
 - THL, Tibetan Input System Principles, collab.its.virginia.edu/wiki/tibetan-script
