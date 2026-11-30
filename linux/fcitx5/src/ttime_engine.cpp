@@ -195,7 +195,8 @@ void TTimeEngine::applyOutcome(fcitx::InputContext *ic, TTimeState *state,
     if (out->insert && out->insert[0]) {
         clearPreedit(ic, state);
         if (out->replacing && out->replacing[0]) {
-            const auto n = static_cast<unsigned int>(fcitx::utf8::length(out->replacing));
+            const auto n =
+                static_cast<unsigned int>(fcitx::utf8::length(std::string(out->replacing)));
             if (n > 0) {
                 ic->deleteSurroundingText(-static_cast<int>(n), static_cast<unsigned int>(n));
             }
@@ -614,4 +615,4 @@ fcitx::AddonInstance *TTimeEngineFactory::create(fcitx::AddonManager *manager) {
 
 }  // namespace ttime
 
-FCITX_ADDON_FACTORY_V2(ttime, ttime::TTimeEngineFactory);
+FCITX_ADDON_FACTORY(ttime::TTimeEngineFactory);

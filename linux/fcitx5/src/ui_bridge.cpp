@@ -119,7 +119,7 @@ void UiBridge::retireIoEvent() {
         return;
     }
     pendingIoReset_ = true;
-    deferReset_ = instance_->eventLoop()->addDeferEvent([this](fcitx::EventSource *) {
+    deferReset_ = instance_->eventLoop().addDeferEvent([this](fcitx::EventSource *) {
         pendingIoReset_ = false;
         retired_.clear();
         return false;
@@ -176,8 +176,10 @@ bool UiBridge::ensure() {
 void UiBridge::armReader() {
     if (fd_ < 0 || !instance_) return;
     retireIoEvent();
-    ioEvent_ = instance_->eventLoop()->addIOEvent(
-        fd_, fcitx::IOEventFlag::In | fcitx::IOEventFlag::Err | fcitx::IOEventFlag::Hup,
+    ioEvent_ = instance_->eventLoop().addIOEvent(
+        fd_,
+        fcitx::IOEventFlags(fcitx::IOEventFlag::In) | fcitx::IOEventFlag::Err |
+            fcitx::IOEventFlag::Hup,
         [this](fcitx::EventSourceIO *, int, fcitx::IOEventFlags flags) {
             if (flags.test(fcitx::IOEventFlag::Err) || flags.test(fcitx::IOEventFlag::Hup)) {
                 markDead();
