@@ -269,7 +269,7 @@ Reproducible build for a **candidate** free list (research path A = cautious):
    > IAST suggestion list derived from the Digital Corpus of Sanskrit (Oliver
    > Hellwig). Corpus annotations © Hellwig, used under CC BY 4.0 (GitHub
    > conllu dump). No Monier-Williams or Edgerton definitions are included.
-   > [If Path B:] Dictionary headwords used with permission / under … 
+   > [If Path B:] Dictionary headwords used with permission / under …
 
 6. **Checksums** recorded in `data/sanskrit/README.md` on every rebuild.
 7. **Ship** as optional `ttime-data-sanskrit` (ADR 0007); do not block the MIT/Apache

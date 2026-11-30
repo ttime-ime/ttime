@@ -20,6 +20,15 @@ already says the IAST list should not go into `main` (`packaging/README.md`).
 3. **Core works without them.** Missing Sanskrit data disables suggestions;
    missing art gives a plain theme; missing dictionary data leaves the
    Dictionary tab with the online link only and **no network call by default**.
+4. **Artwork:** all images and logos were made by the maintainer, alone or with ChatGPT (maintainer statement, 30 November 2026), so no third-party rights holder needs clearing, and OpenAI's EU terms (updated 16 January 2026) assign its rights in Output to the user, subject to the caveats in the Debian audit; which files used ChatGPT is not yet recorded. The maintainer chooses one of (a) license it under a free
+   licence and record provenance for each file; (b) keep it proprietary and
+   exclude it from Debian; (c) replace with free-licensed art. This ADR does not
+   choose. Whatever is chosen, record author, method, tool and terms for each
+   asset.
+5. **Data directories** each carry a README and `copyright` stanza stating
+   source, licence and what was changed.
+6. **No new runtime dependency on a service** without an opt-in setting and a
+   privacy note.
 
 ### Packaging boundary for NC / non-free Sanskrit data (issue #45)
 
@@ -43,15 +52,6 @@ only that the installed app can tolerate a missing file:
    confirmed BY licence). Research evals that use GRETIL stay outside the Debian
    source tree (local/`experiments/` not installed; or documented as
    maintainer-only).
-4. **Artwork:** all images and logos were made by the maintainer, alone or with ChatGPT (maintainer statement, 30 November 2026), so no third-party rights holder needs clearing, and OpenAI's EU terms (updated 16 January 2026) assign its rights in Output to the user, subject to the caveats in the Debian audit; which files used ChatGPT is not yet recorded. The maintainer chooses one of (a) license it under a free
-   licence and record provenance for each file; (b) keep it proprietary and
-   exclude it from Debian; (c) replace with free-licensed art. This ADR does not
-   choose. Whatever is chosen, record author, method, tool and terms for each
-   asset.
-5. **Data directories** each carry a README and `copyright` stanza stating
-   source, licence and what was changed.
-6. **No new runtime dependency on a service** without an opt-in setting and a
-   privacy note.
 
 ## Alternatives
 

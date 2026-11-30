@@ -65,7 +65,8 @@ Mehner/GRETIL derivative permission; **48** still say permission must be asked.
 
 ## Draft questions for Ligeia Lugli / Mangalam
 
-To: `ligeia.lugli@kcl.ac.uk`  
+To: `ligeia.lugli@kcl.ac.uk`
+
 Subject: Licence clarification — lemma-only extract from Mangalam Buddhist Sanskrit Corpus
 
 > We are evaluating a DFSG-free IAST word list for the T-Time input method

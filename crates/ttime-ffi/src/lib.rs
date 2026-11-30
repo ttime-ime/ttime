@@ -382,6 +382,8 @@ pub extern "C" fn ttime_composer_new(precomposed: bool) -> *mut ttime_composer {
     Box::into_raw(Box::new(ttime_composer(Composer::new(precomposed))))
 }
 
+/// # Safety
+/// `c` must be null or a live composer from `ttime_composer_new`.
 #[no_mangle]
 pub unsafe extern "C" fn ttime_composer_set_scheme(c: *mut ttime_composer, scheme: c_int) {
     if let Some(c) = c.as_mut() {
@@ -389,6 +391,8 @@ pub unsafe extern "C" fn ttime_composer_set_scheme(c: *mut ttime_composer, schem
     }
 }
 
+/// # Safety
+/// `c` must be null or a live composer from `ttime_composer_new`.
 #[no_mangle]
 pub unsafe extern "C" fn ttime_composer_scheme(c: *const ttime_composer) -> c_int {
     c.as_ref().map(|c| c.0.scheme() as c_int).unwrap_or(0)
@@ -413,6 +417,8 @@ pub extern "C" fn ttime_hardware_key_from_at_scan(scan: c_int) -> c_int {
     ttime_core::from_at_scan(scan).map(|k| k as c_int).unwrap_or(-1)
 }
 
+/// # Safety
+/// `c` must be null or a live composer from `ttime_composer_new`.
 #[no_mangle]
 pub unsafe extern "C" fn ttime_composer_handle_physical(
     c: *mut ttime_composer,
