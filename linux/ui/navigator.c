@@ -472,6 +472,8 @@ bool navigator_is_showing(NavTab tab) {
     return navigator_is_visible() && g.has_current && g.current == tab;
 }
 
+NavTab navigator_last_tab(void) { return g.has_current ? g.current : NAV_SYMBOLS; }
+
 bool navigator_owns_host(TTimeHost *host) { return host && g.host && g.host == host; }
 
 void navigator_set_visibility_notify(NavVisibilityFn fn) { g.visibility_notify = fn; }

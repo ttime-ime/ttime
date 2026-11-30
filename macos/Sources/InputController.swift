@@ -305,6 +305,15 @@ final class TTimeInputController: IMKInputController {
         StackerPanel.shared.toggle()
     }
 
+    /// Right Shift twice: the tab you used last (Symbols until you have used another).
+    private func toggleLastTab() {
+        switch Navigator.shared.current {
+        case .symbols: toggleSymbols()
+        case .stacker: toggleStacker()
+        case .dictionary: toggleDictionary()
+        }
+    }
+
     /// The same for the symbols window. Only one of the two is open at a time.
     private func toggleSymbols() {
         if !SymbolsPanel.shared.isOpen { commitPending() }
@@ -396,7 +405,7 @@ final class TTimeInputController: IMKInputController {
             if tap.kind == .double { Self.saveLock() }
             refreshToolbar()
         case (.right, .double):
-            toggleSymbols()
+            toggleLastTab()
         case (.right, .single):
             break
         }

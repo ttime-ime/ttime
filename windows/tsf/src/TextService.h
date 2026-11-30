@@ -125,6 +125,7 @@ private:
     void ToggleSymbols(ITfContext *pic);
     void ToggleStacker(ITfContext *pic);
     void ToggleDictionary(ITfContext *pic);
+    void ToggleLastTab(ITfContext *pic);
     // Open one navigator tab (closes the other two). Used by toolbar, shortcuts, and tab clicks.
     void ShowNavigatorTab(ttime_panel::PanelTab tab, ITfContext *pic);
     ITfContext *FocusedDocumentContext();

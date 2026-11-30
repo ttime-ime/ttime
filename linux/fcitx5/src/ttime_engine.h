@@ -81,6 +81,8 @@ private:
     void uiToggleSymbols(TTimeState *state);
     void uiToggleStacker(TTimeState *state);
     void uiToggleDictionary(TTimeState *state);
+    void uiToggleLastTab(TTimeState *state);
+    void addDictionaryContext(TTimeUiMsg *msg, TTimeState *state);
     void uiForwardKey(uint32_t keyval, uint32_t modifiers);
     void uiHideAll();
     void uiFocusOut();

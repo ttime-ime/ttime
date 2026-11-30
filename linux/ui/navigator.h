@@ -36,6 +36,9 @@ void navigator_restyle(void);
 bool navigator_is_visible(void);
 bool navigator_is_showing(NavTab tab);
 
+/* The tab on show, or the one last shown when hidden (Symbols before any). */
+NavTab navigator_last_tab(void);
+
 /* True when the navigator's current field host is `host`. */
 bool navigator_owns_host(TTimeHost *host);
 

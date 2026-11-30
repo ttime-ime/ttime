@@ -275,6 +275,24 @@ static void handle_engine_msg(TTimeUiMsg *msg) {
                              ttime_ui_msg_get_int(msg, "caret_y"));
         return;
     }
+    if (g_strcmp0(op, "toggle_last_tab") == 0) {
+        switch (navigator_last_tab()) {
+        case NAV_STACKER:
+            stacker_panel_toggle(&h->base, ttime_ui_msg_get_int(msg, "caret_x"),
+                                 ttime_ui_msg_get_int(msg, "caret_y"));
+            break;
+        case NAV_DICTIONARY:
+            dictionary_panel_toggle(&h->base, ttime_ui_msg_get_str(msg, "selection"),
+                                    ttime_ui_msg_get_str(msg, "before"),
+                                    ttime_ui_msg_get_str(msg, "after"));
+            break;
+        default:
+            symbols_panel_toggle(&h->base, ttime_ui_msg_get_int(msg, "caret_x"),
+                                 ttime_ui_msg_get_int(msg, "caret_y"));
+            break;
+        }
+        return;
+    }
     if (g_strcmp0(op, "toggle_dictionary") == 0) {
         dictionary_panel_toggle(&h->base, ttime_ui_msg_get_str(msg, "selection"),
                                 ttime_ui_msg_get_str(msg, "before"),

@@ -231,7 +231,7 @@ final class Toolbar: NSObject {
 
         symbolsButton = toolButton(
             "༄", action: #selector(symbolsClicked),
-            tip: "Symbols (double-tap right Shift)", label: "Symbols")
+            tip: "Symbols", label: "Symbols")
         stackerButton = toolButton(
             "ཀྵ", action: #selector(stackerClicked),
             tip: "Stacker", label: "Stacker")

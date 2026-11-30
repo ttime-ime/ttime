@@ -344,7 +344,7 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
 
     HRESULT hr = ApplyOutcome(pic, outcome);
     ttime_outcome_free(&outcome);
-    if (host_.TakeSymbolsToggle()) ToggleSymbols(pic);
+    if (host_.TakeSymbolsToggle()) ToggleLastTab(pic);
 
     // Remember only the letter that opened the strip (not later arrows / Tab).
     if (isDown) {
@@ -916,6 +916,21 @@ void TextService::ToggleStacker(ITfContext *pic) {
         return;
     }
     ShowNavigatorTab(ttime_panel::PanelTab::Stacker, pic);
+}
+
+// Right Shift twice: the tab used last (Symbols until another has been shown).
+void TextService::ToggleLastTab(ITfContext *pic) {
+    switch (navigator_.Current()) {
+    case ttime_panel::PanelTab::Stacker:
+        ToggleStacker(pic);
+        break;
+    case ttime_panel::PanelTab::Dictionary:
+        ToggleDictionary(pic);
+        break;
+    default:
+        ToggleSymbols(pic);
+        break;
+    }
 }
 
 void TextService::ToggleDictionary(ITfContext *pic) {

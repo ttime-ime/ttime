@@ -371,6 +371,23 @@ void TTimeEngine::uiToggleStacker(TTimeState *state) {
 
 void TTimeEngine::uiToggleDictionary(TTimeState *state) {
     TTimeUiMsg *msg = ttime_ui_msg_new("toggle_dictionary");
+    addDictionaryContext(msg, state);
+    ui_->send(msg);
+}
+
+/* Right-Shift double tap: the helper opens whichever tab was used last, so this carries
+ * what any of them needs (caret for Symbols and Stacker, the text around it for the
+ * Dictionary). */
+void TTimeEngine::uiToggleLastTab(TTimeState *state) {
+    syncCaret(state);
+    TTimeUiMsg *msg = ttime_ui_msg_new("toggle_last_tab");
+    ttime_ui_msg_set_int(msg, "caret_x", state->caretX);
+    ttime_ui_msg_set_int(msg, "caret_y", state->caretY);
+    addDictionaryContext(msg, state);
+    ui_->send(msg);
+}
+
+void TTimeEngine::addDictionaryContext(TTimeUiMsg *msg, TTimeState *state) {
     ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
     if (state->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
         state->ic->surroundingText().isValid()) {
@@ -392,7 +409,6 @@ void TTimeEngine::uiToggleDictionary(TTimeState *state) {
             g_free(after);
         }
     }
-    ui_->send(msg);
 }
 
 void TTimeEngine::uiForwardKey(uint32_t keyval, uint32_t modifiers) {
@@ -584,7 +600,7 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
     if (composer_host_take_symbols_toggle(&state->host)) {
         hideLookup(ic, state);
         commitPending(ic, state);
-        uiToggleSymbols(state);
+        uiToggleLastTab(state);
     }
 
     uiSyncMode(state);

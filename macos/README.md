@@ -75,7 +75,7 @@ you move to another field or app (until you flip it again). Double-tap it (withi
 in; the lock survives focus changes and restarts, single taps are ignored while
 it is on, and another double tap always clears it. The toolbar's Tibetan and Latin buttons
 still work while locked, and the lock then holds the mode you chose. A single tap of right Shift
-does nothing; a double tap is reserved for the symbols table (not built). A tap
+does nothing; a double tap opens or closes the navigator tab you used last. A tap
 means no other key or modifier in between and a press under 350 ms, so Shift
 for a capital never toggles. There is no on-screen indicator of the mode yet.
 Logic: `Sources/ShiftTap.swift`, `Sources/ModeLock.swift` (both tested).
@@ -98,8 +98,8 @@ through `ttime_build_stack_json`) builds every stack, so the window cannot
 disagree with typing.
 
 **Symbols.** Punctuation, head marks, brackets, numbers, syllables, Sanskrit
-letters and marks in one searchable table. Open it by double-tapping right
-Shift or with the toolbar button. Type to search (name, EWTS, code point or the
+letters and marks in one searchable table. Open it with the toolbar button (or by
+double-tapping right Shift while it is the tab you used last). Type to search (name, EWTS, code point or the
 character), click a category, arrows move, Return or a click inserts, Esc clears
 the search and then closes. Tab switches between the symbols and the stacker.
 The window opens with the cookie-icing illustration (`Resources/symbols-art.webp`, shown whole beside the table; made for T-Time, not under the code licence). The catalogue is a draft: labels have not been reviewed by a Tibetologist.

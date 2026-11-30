@@ -436,7 +436,18 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     ttime_outcome_free(&out);
 
     if (composer_host_take_symbols_toggle(&self->host)) {
-        toggle_symbols(engine, self);
+        /* A right-Shift double tap opens the tab you last used. */
+        switch (navigator_last_tab()) {
+        case NAV_STACKER:
+            toggle_stacker(engine, self);
+            break;
+        case NAV_DICTIONARY:
+            toggle_dictionary(engine, self);
+            break;
+        default:
+            toggle_symbols(engine, self);
+            break;
+        }
     }
 
     /* Left-Shift taps (and any other mode change) update the toolbar. */

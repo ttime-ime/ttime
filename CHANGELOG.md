@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Double-tapping right Shift now opens or closes the navigator tab you used last
+  (Symbols, Stacker or Dictionary; Symbols until you have used another) on macOS,
+  Windows, and Linux (IBus and fcitx5), instead of always Symbols.
 - Linux: floating UI no longer depends on IBus types. Panels and the toolbar talk to a
   shared `TTimeHost` (`linux/common/host.h`); `composer_host` / `lexicon_host` and
   keynorm live in `linux/common/` so frontends can share them. Fcitx5
