@@ -292,15 +292,6 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
         return S_OK;
     }
 
-    // Alt+Shift+` (VK_OEM_3, key left of 1) toggles the Stacker — macOS Option+Shift+`.
-    if (isDown && wParam == VK_OEM_3 && (GetKeyState(VK_MENU) & 0x8000) &&
-        (GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000)) {
-        ToggleStacker(pic);
-        *pfEaten = TRUE;
-        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
-        return S_OK;
-    }
-
     // Ctrl+Shift+F toggles the Dictionary — same shortcut as macOS.
     if (isDown && (wParam == 'F' || wParam == 'f') && (GetKeyState(VK_CONTROL) & 0x8000) &&
         (GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) {

@@ -82,13 +82,20 @@ The earlier plans ruled this out until a concrete requirement appeared
 - Sambhota can reuse the composition engine. TCC and Monlam need new code, whose
   size depends on the stacking answers above.
 
-## Addendum: layouts the system already ships (open question, 30 November 2026)
+## Addendum: layouts the system already ships (decided, 30 November 2026)
 
 Sambhota, TCC and Monlam fill a gap: a current machine does not ship them. A
 separate request is for layouts that the system or a standard already provides:
 Apple Tibetan QWERTY, Otani, the Keyman Tibetan Unicode Direct Input keyboard,
-and the Bhutanese government Dzongkha layout. Nothing is decided. This section
-records the considerations so they are not rediscovered.
+and the Bhutanese government Dzongkha layout.
+
+**Decided:** carry them inside T-Time. EWTS stays the default. The Keyboard menu
+on Mac, Linux, and Windows offers Tibetan – QWERTY, Tibetan – Otani, Dzongkha
+(October 2009), Tibetan – PRC, and Tibetan – PRC (ASCII numbers). Tables were
+written from Unicode CLDR (QWERTY and Otani), xkeyboard-config `symbols/bt`
+(Dzongkha, then corrected against a typed Mac chart), and xkeyboard-config
+`symbols/cn` plus five Keyman decomposed sequences (PRC). The original keyboard
+files are not in the repository. Issue #15.
 
 **What "type as before" can mean.** An input method replaces the keyboard layout;
 it does not sit on top of it. While T-Time is selected, the system's own layout
@@ -121,8 +128,9 @@ box (the site does its own EWTS conversion), and the Wylie captions on symbols.
   through the user's Latin layout, so a Dvorak typist types EWTS in Dvorak).
 - Option/AltGr cannot stay a shortcut modifier. On the Dzongkha layout the four
   layers (plain, Shift, AltGr, Shift+AltGr) include the subjoined consonants, so
-  swallowing Option deletes half the keyboard, and Option-Shift-backtick (the
-  stacker shortcut) collides with the fourth layer.
+  swallowing Option deletes half the keyboard. The old stacker chord,
+  Option+Shift on the key left of 1, was removed so that key can type §. Panels
+  open from the toolbar, or from a right-Shift double tap.
 - The Latin escape cannot rely on capitals: Shift is a whole Tibetan layer in
   these layouts, as capitals already are in EWTS and Sambhota.
 - The table data follows rule 4 above: written from the observed layout, with
@@ -137,16 +145,18 @@ and Wylie-mode syllables compare equal; an optional reading of the syllable just
 typed (stack, code points, headword); and panel captions that name the key on
 the active layout instead of always the Wylie spelling.
 
-**Suggested order, if pursued.** Keep EWTS the default. Add the scheme seam to
+**Suggested order, as first written.** Keep EWTS the default. Add the scheme seam to
 the core (shared with Sambhota, which already needs it). Implement one direct
 layout end to end, Dzongkha first because it is specified and forces the
 modifier-layer and shortcut questions, before cloning Apple layouts or building
 a custom-layout editor. A custom layout is then a file in the same table format.
 Apple QWERTY and Otani only fill no gap; they are worth doing only if the editing
-behaviours above are good enough to beat the original.
+behaviours above are good enough to beat the original. The decision above
+supersedes this: those layouts are in the Keyboard menu. Syllable backspace, a
+reading of the syllable just typed, and scheme-aware panel captions are not.
 
-Tracked in GitHub issues #15 (whether to offer these layouts) and #16 (passing
-physical key and modifier state from the hosts to the core).
+Tracked in GitHub issues #15 (offer these layouts: decided, carry them) and #16
+(passing physical key and modifier state from the hosts to the core).
 
 ## Sources
 

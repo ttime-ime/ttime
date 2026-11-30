@@ -381,15 +381,6 @@ static void ttime_engine_property_activate(IBusEngine *engine, const gchar *name
     sync_props(engine, self, TRUE);
 }
 
-/* Alt+Shift+` — same chord as Windows/macOS Stacker (no Ctrl). */
-static gboolean is_stacker_shortcut(guint keyval, guint modifiers) {
-    if (modifiers & TTIME_MOD_RELEASE) return FALSE;
-    if (keyval != TTIME_KEYVAL_grave) return FALSE;
-    if (!(modifiers & TTIME_MOD_MOD1) || !(modifiers & TTIME_MOD_SHIFT)) return FALSE;
-    if (modifiers & (TTIME_MOD_CONTROL | TTIME_MOD_SUPER | TTIME_MOD_META)) return FALSE;
-    return TRUE;
-}
-
 /* Control+Shift+F — the Dictionary, as on macOS and Windows. */
 static gboolean is_dictionary_shortcut(guint keyval, guint modifiers) {
     if (modifiers & TTIME_MOD_RELEASE) return FALSE;
@@ -409,10 +400,6 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
                   (modifiers & TTIME_MOD_RELEASE) ? " release" : "");
     }
 
-    if (is_stacker_shortcut(keyval, modifiers)) {
-        toggle_stacker(engine, self);
-        return TRUE;
-    }
     if (is_dictionary_shortcut(keyval, modifiers)) {
         toggle_dictionary(engine, self);
         return TRUE;

@@ -69,14 +69,6 @@ bool parseStringArray(JsonObject *obj, const char *key, std::vector<std::string>
     return true;
 }
 
-bool isStackerShortcut(uint32_t keyval, uint32_t modifiers) {
-    if (modifiers & TTIME_MOD_RELEASE) return false;
-    if (keyval != TTIME_KEYVAL_grave) return false;
-    if (!(modifiers & TTIME_MOD_MOD1) || !(modifiers & TTIME_MOD_SHIFT)) return false;
-    if (modifiers & (TTIME_MOD_CONTROL | TTIME_MOD_SUPER | TTIME_MOD_META)) return false;
-    return true;
-}
-
 bool isDictionaryShortcut(uint32_t keyval, uint32_t modifiers) {
     if (modifiers & TTIME_MOD_RELEASE) return false;
     if (keyval != TTIME_KEYVAL_f && keyval != TTIME_KEYVAL_F) return false;
@@ -567,13 +559,6 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
     const uint32_t keyval = mapKeyval(keyEvent);
     const uint32_t modifiers = mapModifiers(keyEvent);
 
-    if (isStackerShortcut(keyval, modifiers)) {
-        hideLookup(ic, state);
-        commitPending(ic, state);
-        uiToggleStacker(state);
-        keyEvent.filterAndAccept();
-        return;
-    }
     if (isDictionaryShortcut(keyval, modifiers)) {
         hideLookup(ic, state);
         commitPending(ic, state);

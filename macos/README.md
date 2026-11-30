@@ -92,7 +92,8 @@ bottom) or type their EWTS (Space or `+` adds the letter, Backspace removes one)
 choose a vowel and marks, and the window shows the stack, the *shortest* EWTS
 for it (`rgya` for `r+g+ya`) and what the engine reports. Return or Insert puts
 the stack in the document and starts the next one; Esc closes. Open it with the
-toolbar button or Option+Shift+\` (the key left of 1). While it is open, letters
+toolbar button, or by double-tapping right Shift when the Stacker was the panel
+you used last. While it is open, letters
 go to the stacker, not the document. The engine (`build_stack` in `ttime-core`,
 through `ttime_build_stack_json`) builds every stack, so the window cannot
 disagree with typing.

@@ -88,11 +88,6 @@ final class TTimeInputController: IMKInputController {
             "keyDown keyCode=\(event.keyCode) repeat=\(event.isARepeat) t=\(event.timestamp) flags=0x\(String(event.modifierFlags.rawValue, radix: 16))"
         )
         shiftTap.keyDown()
-        // Option+Shift+` (the key left of 1) opens and closes the stacker.
-        if event.keyCode == 50, event.modifierFlags.contains([.option, .shift]) {
-            toggleStacker()
-            return true
-        }
         // Control+Shift+F (the F key) opens and closes the dictionary.
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if event.keyCode == 3, mods == [.control, .shift] {

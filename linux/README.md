@@ -178,7 +178,6 @@ in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from a packag
 | Escape | Cancels the preedit |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Right Shift double tap | Opens / closes the tab you used last (Symbols, Stacker or Dictionary) |
-| Alt+Shift+` | Opens / closes the Stacker palette |
 | Ctrl+Shift+F | Opens / closes the Dictionary on the word at the caret (or the selection) |
 | Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary (if Show Toolbar is on) |
 | Input menu: Show Toolbar off / on | Toolbar hides / reappears at once |
@@ -337,7 +336,6 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 | Latin mode: hold `a` / `i` / … | Horizontal accent candidates; arrows / Tab / 1–9 / click |
 | Latin mode: type a Sanskrit stem (e.g. `dhar`) | Vertical suggestion list; arrows / Tab / click |
 | Right Shift double tap | Last-used navigator tab (via `ttime-ui`) |
-| Alt+Shift+` | Stacker |
 | Ctrl+Shift+F | Dictionary |
 | Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary |
 | Click a panel, then the document | Panels stay; toolbar does not vanish |

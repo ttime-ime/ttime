@@ -3,8 +3,8 @@
 T-Time input method for Windows 10/11. It links `ttime-ffi` and supports EWTS
 composition (underlined provisional text, commit on Space/Return, Backspace/Escape,
 Tibetan/Latin via left-Shift tap), a branded floating toolbar (out of process), and a
-shared navigator for Symbols (toolbar; a right-Shift double tap opens the tab you used last), Stacker (toolbar or
-Alt+Shift+`), and Dictionary (toolbar or Ctrl+Shift+F) with entries from Christian
+shared navigator for Symbols (toolbar; a right-Shift double tap opens the tab you used last), Stacker (toolbar,
+or that same double tap when the Stacker was the last tab), and Dictionary (toolbar or Ctrl+Shift+F) with entries from Christian
 Steinert’s dictionary, drawn by T-Time in WebView2 (out of process).
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
@@ -244,7 +244,7 @@ installer's progress shown). Uninstalling T-Time removes the task.
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Mode toolbar | Out-of-process branded bar: logo, Tibetan / Latin, lock, **Symbols**, **Stacker**, **Dictionary**; draggable; Bubblegum / Brutalist / GreenTea |
 | Symbols | Navigator tab; toolbar **Symbols**, or double-tap right Shift when it was the last tab; arrows / Enter / click; Tab cycles tabs (Shift+Tab cycles categories) |
-| Stacker | Navigator tab; toolbar **Stacker**, or Alt+Shift+` ; click letters or type EWTS; Enter inserts; Tab cycles tabs |
+| Stacker | Navigator tab; toolbar **Stacker**, or double-tap right Shift when it was the last tab; click letters or type EWTS; Enter inserts; Tab cycles tabs |
 | Dictionary | Navigator tab; toolbar **Dictionary**, or Ctrl+Shift+F; Steinert API + personal lexicon (WebView2). Tibetan links look themselves up; + / notes edit markdown in place. Settings › Dictionary switches to the website (no personal lexicon UI) |
 | Accent strip | Latin mode: hold `a`, `n`, `s`, … for IAST variants; arrows / Tab / 1–9 / click |
 | Switch to another app | Starts in the mode last chosen, or the locked mode |
