@@ -1,0 +1,115 @@
+# Linux distribution and Debian compliance
+
+**Status:** Planning, 30 November 2026. Existing facts come from
+`packaging/README.md` and the tree. **Debian Policy, Developer's Reference,
+copyright-format, New Maintainers' Guide, reproducible-builds and Rust-team
+documents were not read in full for this document**; the searches that were run
+(30 November 2026) returned only secondary summaries. Every Debian rule below is
+therefore **to be checked against the current text** before it is relied on.
+Nothing here claims Debian compliance.
+
+## 1. Three objectives
+
+1. **An installable `.deb`.** Done: `scripts/package-linux-deb.sh`,
+   `package-linux-fcitx5-deb.sh`, an unstable apt repository, amd64 and arm64.
+2. **A Policy-compliant source and binary package.** Not claimed. Needs a
+   top-level `debian/`, a `3.0 (quilt)` source with a clean orig tarball,
+   `dpkg-buildpackage` working offline, lintian clean, DEP-5 copyright for every
+   file.
+3. **Eligibility for `main`.** Aspirational. Blockers are in
+   `audits/debian-readiness.md`: data licence, artwork licence, bundled SQLite,
+   network defaults.
+
+Design now for (3) wherever it costs little; do not delay (1).
+
+## 2. Engine versus ordinary application
+
+An input-method package differs from an application package:
+
+- It registers with a framework (IBus component XML under
+  `/usr/share/ibus/component`; Fcitx5 addon and input-method conf files), not with
+  the desktop menu.
+- It is loaded by a daemon the user may not restart (`ibus restart`, `fcitx5 -r`),
+  so install and upgrade must say so, or trigger it.
+- It ships a shared library or an executable in a libexec path with an ABI
+  contract to the framework.
+- It must work for people who never open its settings.
+- Multiarch applies to the Fcitx5 addon (`/usr/lib/<triplet>/fcitx5`).
+
+## 3. Proposed package structure (names to be checked against the archive)
+
+| Package | Arch | Contents | Licence |
+|---|---|---|---|
+| `ttime-common` | all | schema, docs, default settings, non-art data | MIT/Apache |
+| `ibus-ttime` | any | IBus engine, component XML | MIT/Apache |
+| `fcitx5-ttime` | any | addon, conf files, `ttime-ui` helper | MIT/Apache |
+| `ttime-tools` | any | Stacker, Symbols, Dictionary, settings (companion) | MIT/Apache |
+| `ttime-data-sanskrit` | all | IAST word list | **CC BY-NC-SA 3.0: non-free or outside Debian** |
+| `ttime-themes-art` | all | illustrations and logos | decided by ADR 0007 |
+| `ttime-data-<dict>` | all | one per dictionary source, licence stated | per source |
+
+Existing `Conflicts:` between the two frontends comes from both shipping
+`/usr/share/ttime`. A `ttime-common` package removes the reason.
+
+`ibus-ttime` as a **source** package name is wrong for a project that also builds
+`fcitx5-ttime`; use `ttime` and several binary packages.
+
+## 4. Build compliance checklist
+
+| Requirement | Present state | Plan |
+|---|---|---|
+| Build with no network | Cargo resolves the registry | Vendor crates for the source package or depend on Debian `librust-*-dev`; the Rust team documents `debcargo` and `dh-cargo` (unverified details) |
+| Dependencies exist in Debian | ~38 crates in the lock file, `wasm-bindgen`, `syn`, `rusqlite` | Drop `ttime-wasm` from the Debian build; confirm each remaining crate is packaged |
+| System SQLite | `rusqlite` feature `bundled` | Build without `bundled` for packages |
+| Reproducible | Unknown | `reprotest`; remove timestamps; fixed `SOURCE_DATE_EPOCH` |
+| Hardening | Unknown | `dpkg-buildflags` for C/C++; `hardening-check` on outputs |
+| Debug symbols | Unknown | `-dbgsym` via debhelper; strip Rust output |
+| Tests at build | `cargo test` exists | Run in `dh_auto_test`; skip GUI tests |
+| FHS | `/usr/libexec` used | Confirm what current Policy requires |
+| Cross arch | CI builds amd64/arm64 natively | Debian also builds other arches; WebKitGTK may limit; mark `Architecture:` carefully |
+| No generated files without sources | Some images and ICNS are generated | Keep generator inputs |
+| Desktop entry, AppStream | Desktop yes, AppStream not seen | Add and validate with `appstreamcli` |
+
+## 5. Quality assurance (future)
+
+`lintian` (source and binary), `autopkgtest` (install/remove, FFI smoke),
+`sbuild` or `pbuilder` in clean stable and unstable chroots, `piuparts`
+(install/upgrade/remove), `reprotest`, and a CI job on Debian stable and
+unstable containers. These are not set up.
+
+## 6. Official inclusion process (information only; nothing initiated)
+
+- An **ITP** bug against `wnpp` announces the intent; do not file one now.
+- A **sponsor** uploads until the maintainer is a Debian Developer; the mentors
+  list is the route. Debian's input-method and i18n packagers are the people
+  likely to review (to be identified).
+- New source packages pass the **NEW queue** (ftp-masters licence review).
+  Licence and copyright files drive the review.
+- Long-term duties: respond to bugs, security updates, transitions of IBus,
+  Fcitx5, GTK, WebKitGTK, and Rust crates. For a single-maintainer upstream this
+  is the main risk, more than any technical item.
+- Upstream practice that helps: signed tags, a changelog, `uscan`-friendly
+  tarballs, no vendored binaries.
+
+## 7. Other distributions
+
+| Target | State | Plan |
+|---|---|---|
+| Debian/Ubuntu `.deb` | Built in CI (amd64, arm64) | Keep; add Policy-shaped source |
+| apt repository | unstable suite on Pages | Keep as the user channel; consider `stable` suite when releases settle |
+| Arch (PKGBUILD) | scripts present, not in CI | Publish to the AUR as `ibus-ttime`, `fcitx5-ttime` when the project agrees |
+| Fedora RPM | none | Write a spec reusing `install-linux-prefix.sh`; Fedora has its own review; do not pursue until Debian structure is settled |
+| Source tarball | Tags | Provide a `make dist`-style tarball without `target/` and test fixtures |
+| Flatpak | none | Companion app only (the engine must stay on the host); see ADR 0006 |
+| AppImage, Snap | none | Not recommended: an IM cannot live in a sandbox without host integration |
+
+One release pipeline: tag → CI builds, writes version from the tag → `.deb`,
+Arch tarball, source tarball → one `SHA256SUMS`. Distribution-specific files
+stay under `packaging/<distro>/` and call the same `install-*-prefix.sh`
+scripts, so a path change happens once.
+
+## 8. ARM64
+
+amd64 and arm64 are already built natively. Debian's other architectures are
+not tested; the Rust core has no architecture assumptions that were found, but
+this was not verified.
