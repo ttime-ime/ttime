@@ -143,6 +143,14 @@ jobs:
             target
           key: linux-ibus-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
       - run: scripts/build-linux-ibus.sh
+      # A real ibus-daemon, the built engine and a scripted client, under Xvfb (#59).
+      # Not blocking until it has run reliably for a while: the risk is flakiness.
+      - name: Headless IBus smoke test
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y --no-install-recommends ibus python3-gi gir1.2-ibus-1.0 \
+            xvfb xauth dbus-x11
+          scripts/smoke-ibus.sh
       - name: Build .deb
         run: scripts/package-linux-deb.sh
       - uses: actions/upload-artifact@v7
@@ -190,6 +198,13 @@ jobs:
           test -x build/linux/fcitx5/ttime-ui
           test -f build/linux/fcitx5/ttime.so
           test -x build/linux/ttime-settings
+      # A real fcitx5, the built addon and a scripted D-Bus client, under Xvfb (#59).
+      # Not blocking until it has run reliably for a while: the risk is flakiness.
+      - name: Headless Fcitx5 smoke test
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y --no-install-recommends fcitx5 python3-gi xvfb xauth dbus-x11
+          scripts/smoke-fcitx5.sh
       - name: Build .deb
         run: scripts/package-linux-fcitx5-deb.sh
       - name: Check .deb contains helper and settings
