@@ -123,6 +123,7 @@ const NamedSetting kSettings[] = {
     {kUpdateAutoCheck, NamedSetting::Kind::Bool},
     {kUpdatePrereleases, NamedSetting::Kind::Bool},
     {kLatinLayout, NamedSetting::Kind::String},
+    {kScheme, NamedSetting::Kind::String},
     {kDictionaryWebsite, NamedSetting::Kind::Bool},
 };
 
@@ -236,6 +237,13 @@ bool SetSettingText(const wchar_t *name, const wchar_t *value) {
         if (_wcsicmp(name, kLatinLayout) == 0) {
             if (_wcsicmp(value, kLatinLayoutAuto) != 0 && !IsHex8(value)) return false;
             SetLatinLayout(value);
+            return true;
+        }
+        if (_wcsicmp(name, kScheme) == 0) {
+            if (_wcsicmp(value, L"ewts") != 0 && _wcsicmp(value, L"qwerty") != 0 &&
+                _wcsicmp(value, L"otani") != 0)
+                return false;
+            SetString(kScheme, value);
             return true;
         }
         SetString(name, value);

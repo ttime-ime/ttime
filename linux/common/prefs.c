@@ -94,6 +94,34 @@ bool ttime_prefs_sanskrit(void) {
     return on;
 }
 
+int ttime_prefs_scheme(void) {
+    GKeyFile *kf = load_keyfile();
+    GError *err = NULL;
+    char *s = g_key_file_get_string(kf, "input", "scheme", &err);
+    g_key_file_unref(kf);
+    if (err) {
+        g_error_free(err);
+        return 0;
+    }
+    int scheme = 0;
+    if (s && (g_ascii_strcasecmp(s, "qwerty") == 0 || g_ascii_strcasecmp(s, "tibetan-qwerty") == 0))
+        scheme = 1;
+    else if (s && (g_ascii_strcasecmp(s, "otani") == 0 || g_ascii_strcasecmp(s, "tibetan-otani") == 0))
+        scheme = 2;
+    g_free(s);
+    return scheme;
+}
+
+void ttime_prefs_set_scheme(int scheme) {
+    const char *name = "ewts";
+    if (scheme == 1) name = "qwerty";
+    else if (scheme == 2) name = "otani";
+    GKeyFile *kf = load_keyfile();
+    g_key_file_set_string(kf, "input", "scheme", name);
+    save_keyfile(kf);
+    g_key_file_unref(kf);
+}
+
 bool ttime_prefs_debug_keys(void) {
     GKeyFile *kf = load_keyfile();
     GError *err = NULL;
@@ -341,6 +369,11 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
         *out_owned = g_strdup(ttime_prefs_debug_keys() ? "true" : "false");
         return true;
     }
+    if (strcmp(name, "scheme") == 0) {
+        const int scheme = ttime_prefs_scheme();
+        *out_owned = g_strdup(scheme == 1 ? "qwerty" : scheme == 2 ? "otani" : "ewts");
+        return true;
+    }
     return false;
 }
 
@@ -403,6 +436,23 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         ttime_prefs_set_debug_keys(on);
         return true;
     }
+    if (strcmp(name, "scheme") == 0) {
+        if (g_ascii_strcasecmp(value, "ewts") == 0) {
+            ttime_prefs_set_scheme(0);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "qwerty") == 0 ||
+            g_ascii_strcasecmp(value, "tibetan-qwerty") == 0) {
+            ttime_prefs_set_scheme(1);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "otani") == 0 ||
+            g_ascii_strcasecmp(value, "tibetan-otani") == 0) {
+            ttime_prefs_set_scheme(2);
+            return true;
+        }
+        return false;
+    }
     return false;
 }
 
@@ -414,4 +464,5 @@ void ttime_prefs_list_names(void) {
     puts("accents");
     puts("sanskrit");
     puts("debug_keys");
+    puts("scheme");
 }

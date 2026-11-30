@@ -426,7 +426,7 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     }
 
     ttime_outcome out = {0};
-    const bool handled = composer_host_handle_key(&self->host, keyval, modifiers, &out);
+    const bool handled = composer_host_handle_key(&self->host, keyval, keycode, modifiers, &out);
 
     const bool has_insert = out.insert && out.insert[0];
     const bool has_marked = out.marked && out.marked[0];
@@ -459,7 +459,7 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
 
 static void feed_nav_key(IBusEngine *engine, TTimeEngine *self, guint keyval) {
     ttime_outcome out = {0};
-    composer_host_handle_key(&self->host, keyval, 0, &out);
+    composer_host_handle_key(&self->host, keyval, 0, 0, &out);
     apply_outcome(engine, self, &out);
     ttime_outcome_free(&out);
     refresh_lookup(engine, self);

@@ -25,6 +25,7 @@ constexpr wchar_t kUpdateInBackground[] = L"UpdateInBackground";
 constexpr wchar_t kUpdateAutoCheck[] = L"UpdateAutoCheck";
 constexpr wchar_t kUpdatePrereleases[] = L"UpdatePrereleases";
 constexpr wchar_t kLatinLayout[] = L"LatinLayout";
+constexpr wchar_t kScheme[] = L"Scheme";
 constexpr wchar_t kDictionaryWebsite[] = L"DictionaryWebsite";
 
 constexpr wchar_t kStyleBubblegum[] = L"bubblegum";

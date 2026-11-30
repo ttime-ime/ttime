@@ -1,5 +1,7 @@
 //! Neutral keystrokes and what the host should do with them.
 
+use super::layout::{HardwareKey, KeyLayer};
+
 /// A keystroke reduced to what the engine cares about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyInput {
@@ -17,6 +19,9 @@ pub enum KeyInput {
     /// Anything else (arrows in Tibetan mode, shortcuts): commit what is pending,
     /// then let the application handle the key.
     Other,
+    /// A physical typing key and its modifier layer (direct Tibetan layouts).
+    /// EWTS ignores this and keeps using [`KeyInput::Text`].
+    Hardware { key: HardwareKey, layer: KeyLayer },
 }
 
 impl KeyInput {

@@ -155,6 +155,33 @@ enum {
 ttime_composer *ttime_composer_new(bool precomposed);
 void ttime_composer_free(ttime_composer *c);
 
+/* Input scheme: 0 EWTS (default), 1 Tibetan QWERTY, 2 Tibetan Otani.
+ * Direct schemes commit one character per physical key (see
+ * ttime_composer_handle_physical). Switching drops any provisional EWTS text. */
+void ttime_composer_set_scheme(ttime_composer *c, int scheme);
+int ttime_composer_scheme(const ttime_composer *c);
+
+/* Modifier layer for a direct layout. Caps Lock is the Latin layer. */
+enum {
+    TTIME_LAYER_BASE = 0,
+    TTIME_LAYER_SHIFT = 1,
+    TTIME_LAYER_OPTION = 2,
+    TTIME_LAYER_OPTION_SHIFT = 3,
+    TTIME_LAYER_CAPS = 4,
+    TTIME_LAYER_CAPS_SHIFT = 5
+};
+
+/* Hardware key from a platform code, or -1 if it is not a typing key.
+ * mac: NSEvent.keyCode. x: X keycode (evdev + 8). at_scan: Windows set-1 scan. */
+int ttime_hardware_key_from_mac(int key_code);
+int ttime_hardware_key_from_x(int keycode);
+int ttime_hardware_key_from_at_scan(int scan);
+
+/* Direct-layout key. `hardware_key` is a value from ttime_hardware_key_from_*.
+ * On EWTS this commits pending text and does not consume the key. */
+ttime_outcome ttime_composer_handle_physical(ttime_composer *c, int hardware_key, int layer,
+                                            bool is_repeat);
+
 /* Switches the output form. Anything being typed is dropped, so call it only
  * between compositions (when focus arrives). The Tibetan/Latin mode is kept. */
 void ttime_composer_set_precomposed(ttime_composer *c, bool on);

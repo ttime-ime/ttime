@@ -2,6 +2,7 @@
 
 use super::accent::AccentPalette;
 use super::key::{KeyInput, Outcome};
+use super::layout::{direct_lookup, HardwareKey, InputScheme, KeyLayer};
 use super::sanskrit::{SanskritLexicon, SanskritSuggester};
 use crate::composition::Session;
 use std::sync::Arc;
@@ -18,6 +19,7 @@ pub struct Composer {
     ignore_repeats: Option<String>,
     /// With no suggester, a letter that has variants waits as marked text.
     pending: String,
+    scheme: InputScheme,
 }
 
 impl Composer {
@@ -31,7 +33,21 @@ impl Composer {
             palette_letter: String::new(),
             ignore_repeats: None,
             pending: String::new(),
+            scheme: InputScheme::Ewts,
         }
+    }
+
+    pub fn scheme(&self) -> InputScheme {
+        self.scheme
+    }
+
+    /// Switches EWTS / Tibetan QWERTY / Otani. Pending EWTS text is dropped.
+    pub fn set_scheme(&mut self, scheme: InputScheme) {
+        if scheme == self.scheme {
+            return;
+        }
+        self.reset();
+        self.scheme = scheme;
     }
 
     pub fn precomposed(&self) -> bool {
@@ -408,8 +424,25 @@ impl Composer {
         })
     }
 
+    fn handle_direct(&self, key: HardwareKey, layer: KeyLayer) -> Outcome {
+        match direct_lookup(self.scheme, key, layer) {
+            Some(text) => Outcome {
+                insert: text.to_string(),
+                handled: true,
+                ..Outcome::default()
+            },
+            /* A blank cell on this layer still belongs to the layout. */
+            None => Outcome::handled_only(),
+        }
+    }
+
     /// `is_repeat` is true for the repeats of a held key (a long press).
     pub fn handle(&mut self, key: KeyInput, is_repeat: bool) -> Outcome {
+        if self.scheme.is_direct() {
+            if let KeyInput::Hardware { key, layer } = key {
+                return self.handle_direct(key, layer);
+            }
+        }
         if let Some(out) = self.handle_accent(&key, is_repeat) {
             return out;
         }
@@ -443,7 +476,8 @@ impl Composer {
                 self.session.cancel();
                 Outcome::handled_only()
             }
-            KeyInput::Enter
+            KeyInput::Hardware { .. }
+            | KeyInput::Enter
             | KeyInput::Other
             | KeyInput::Tab
             | KeyInput::Up

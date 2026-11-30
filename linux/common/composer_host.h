@@ -84,8 +84,9 @@ ttime_outcome composer_host_choose_suggestion(ComposerHost *h, int index);
  * key is not taken (Return commits, then the application gets it), and frees `out`
  * with ttime_outcome_free.
  */
-bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifiers,
-                              ttime_outcome *out);
+/* `keycode` is the X keycode (0 if unknown). Direct layouts use it, not the keysym. */
+bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t keycode,
+                              uint32_t modifiers, ttime_outcome *out);
 
 #ifdef __cplusplus
 }

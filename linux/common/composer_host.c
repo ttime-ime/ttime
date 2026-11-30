@@ -54,6 +54,7 @@ static void apply_features(ComposerHost *h) {
 static void reload_prefs_into_host(ComposerHost *h) {
     ttime_mode_lock_set_start_latin(shared_mode_lock(), ttime_prefs_start_latin());
     ttime_composer_set_precomposed(h->composer, ttime_prefs_precomposed());
+    ttime_composer_set_scheme(h->composer, ttime_prefs_scheme());
     h->accents_pref = ttime_prefs_accents();
     h->sanskrit_pref = ttime_prefs_sanskrit();
     h->debug_keys = ttime_prefs_debug_keys();
@@ -270,8 +271,20 @@ static bool handle_shift(ComposerHost *h, bool left, bool is_key_down, uint32_t 
     return false; /* the application sees every Shift event */
 }
 
-bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifiers,
-                              ttime_outcome *out) {
+static int direct_layer(uint32_t modifiers) {
+    const bool shift = (modifiers & TTIME_MOD_SHIFT) != 0;
+    const bool option = (modifiers & (TTIME_MOD_MOD1 | TTIME_MOD_MOD5)) != 0;
+    const bool caps = (modifiers & TTIME_MOD_LOCK) != 0;
+    if (option && shift) return TTIME_LAYER_OPTION_SHIFT;
+    if (option) return TTIME_LAYER_OPTION;
+    if (caps && shift) return TTIME_LAYER_CAPS_SHIFT;
+    if (caps) return TTIME_LAYER_CAPS;
+    if (shift) return TTIME_LAYER_SHIFT;
+    return TTIME_LAYER_BASE;
+}
+
+bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t keycode,
+                              uint32_t modifiers, ttime_outcome *out) {
     *out = (ttime_outcome){0};
     const bool is_key_down = (modifiers & TTIME_MOD_RELEASE) == 0;
 
@@ -307,6 +320,18 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifie
      * accent palette). */
     const bool repeat = keyval == h->held_keyval;
     h->held_keyval = keyval;
+
+    /* Positional layouts read the hardware key. EWTS keeps using the keysym. */
+    if (ttime_composer_scheme(h->composer) != 0) {
+        const int hw = ttime_hardware_key_from_x((int)keycode);
+        const bool ctrl = (modifiers & TTIME_MOD_CONTROL) != 0;
+        const bool super = (modifiers & (TTIME_MOD_MOD4 | TTIME_MOD_SUPER | TTIME_MOD_META)) != 0;
+        if (hw >= 0 && !ctrl && !super && !is_modifier_only(keyval)) {
+            *out = ttime_composer_handle_physical(h->composer, hw, direct_layer(modifiers), repeat);
+            refresh_accent_state(h, keyval);
+            return out->handled;
+        }
+    }
 
     char utf8[8] = {0};
     const int kind = map_key(keyval, modifiers, utf8, (int)sizeof(utf8));

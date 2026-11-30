@@ -457,6 +457,12 @@ static GtkWidget *about_scroller_new(App *a) {
 
 /* ---- Settings column ------------------------------------------------------- */
 
+static void on_scheme_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user_data) {
+    (void)pspec;
+    (void)user_data;
+    ttime_prefs_set_scheme((int)gtk_drop_down_get_selected(drop));
+}
+
 static void on_start_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
@@ -595,6 +601,12 @@ static GtkWidget *settings_column_new(App *a) {
     g_signal_connect(output, "notify::selected", G_CALLBACK(on_output_changed), NULL);
     gtk_box_append(GTK_BOX(outer), labelled("Output form:", output));
 
+    const char *scheme_items[] = {"EWTS", "Tibetan – QWERTY", "Tibetan – Otani", NULL};
+    GtkWidget *scheme = gtk_drop_down_new_from_strings(scheme_items);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(scheme), (guint)ttime_prefs_scheme());
+    g_signal_connect(scheme, "notify::selected", G_CALLBACK(on_scheme_changed), NULL);
+    gtk_box_append(GTK_BOX(outer), labelled("Keyboard:", scheme));
+
     const char *start_items[] = {"Tibetan", "Latin", NULL};
     GtkWidget *start = gtk_drop_down_new_from_strings(start_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(start), ttime_prefs_start_latin() ? 1 : 0);
@@ -709,7 +721,7 @@ static void print_usage(void) {
             "  ttime-settings --set NAME=VALUE\n"
             "  ttime-settings --list          list setting names\n"
             "\n"
-            "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys\n"
+            "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, scheme\n"
             "start: tibetan|latin|0|1\n"
             "style: bubblegum|brutal|greentea|vessel\n"
             "Bools: 0/1, true/false, on/off\n");

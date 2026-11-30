@@ -42,4 +42,10 @@ enum Prefs {
         get { d.bool(forKey: "DebugKeys") }
         set { d.set(newValue, forKey: "DebugKeys") }
     }
+
+    /// 0 EWTS, 1 Tibetan QWERTY, 2 Tibetan Otani.
+    static var scheme: Int {
+        get { d.integer(forKey: "InputScheme") }
+        set { d.set(newValue, forKey: "InputScheme") }
+    }
 }

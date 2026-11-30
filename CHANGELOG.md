@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Two positional Tibetan keyboards beside EWTS: **Tibetan – QWERTY** and **Tibetan – Otani**
+  (the macOS layouts). Choose Keyboard in Settings. They use the physical key and
+  the modifier layer (Shift, Option, Caps Lock for Latin), so they type the same
+  on AZERTY as on QWERTY. Tables are transcribed from Unicode CLDR, not from
+  Apple's keyboard files.
 - C ABI: `TTIME_ABI_VERSION` / `ttime_abi_version()`; Linux `libttime_ffi.so`
   exports only `ttime_*` (linker version script); CI checks symbols against
   `ttime.h` (`scripts/check-ffi-symbols.sh`).

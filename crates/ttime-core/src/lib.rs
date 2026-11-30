@@ -21,8 +21,9 @@ pub use ewts::{
     Fidelity, Letter, Options, Reverse, Severity, Stack, StackError,
 };
 pub use policy::{
-    AccentPalette, Composer, KeyInput, ModeLock, Outcome, SanskritLexicon, SanskritSuggester,
-    ShiftSide, ShiftTap, ShiftTapEvent, ShiftTapKind, StackerModel, SymbolsModel,
+    direct_lookup, from_at_scan, from_mac_keycode, from_x_keycode, AccentPalette, Composer,
+    HardwareKey, InputScheme, KeyInput, KeyLayer, ModeLock, Outcome, SanskritLexicon,
+    SanskritSuggester, ShiftSide, ShiftTap, ShiftTapEvent, ShiftTapKind, StackerModel, SymbolsModel,
 };
 
 /// Crate version, for builds that report which core produced a result.

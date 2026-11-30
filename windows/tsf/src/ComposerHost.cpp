@@ -312,6 +312,29 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     // Bit 30: previous key-state (auto-repeat). TSF often leaves it clear, so also
     // treat a second down of the same text VK with no key-up as a repeat.
     bool repeat = (lParam & (1 << 30)) != 0;
+    const std::wstring scheme = ttime_settings::GetString(ttime_settings::kScheme, L"ewts");
+    const bool direct = _wcsicmp(scheme.c_str(), L"qwerty") == 0 || _wcsicmp(scheme.c_str(), L"otani") == 0;
+    if (direct && !Down(VK_CONTROL) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
+        ttime_composer_set_scheme(composer_, _wcsicmp(scheme.c_str(), L"otani") == 0 ? 2 : 1);
+        const int hw = ttime_hardware_key_from_at_scan(static_cast<int>((lParam >> 16) & 0xFF));
+        if (hw >= 0 && wParam != VK_BACK && wParam != VK_ESCAPE && wParam != VK_RETURN &&
+            wParam != VK_TAB && wParam != VK_UP && wParam != VK_DOWN && wParam != VK_LEFT &&
+            wParam != VK_RIGHT) {
+            const bool shift = Down(VK_SHIFT);
+            const bool option = Down(VK_MENU);
+            const bool caps = (GetKeyState(VK_CAPITAL) & 1) != 0;
+            int layer = TTIME_LAYER_BASE;
+            if (option && shift) layer = TTIME_LAYER_OPTION_SHIFT;
+            else if (option) layer = TTIME_LAYER_OPTION;
+            else if (caps && shift) layer = TTIME_LAYER_CAPS_SHIFT;
+            else if (caps) layer = TTIME_LAYER_CAPS;
+            else if (shift) layer = TTIME_LAYER_SHIFT;
+            *out = ttime_composer_handle_physical(composer_, hw, layer, repeat);
+            return out->handled;
+        }
+    } else {
+        ttime_composer_set_scheme(composer_, 0);
+    }
     char utf8[16] = {};
     const int kind = MapKey(wParam, lParam, latinHkl_, utf8, sizeof(utf8));
     if (kind == TTIME_KEY_TEXT && utf8[0]) {

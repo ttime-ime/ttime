@@ -69,6 +69,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private let aboutButton = NSButton(title: "About T-Time…", target: nil, action: nil)
 
     private let output = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let schemeMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let startMode = NSPopUpButton(frame: .zero, pullsDown: false)
     private let styleMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sanskrit = NSButton(
@@ -164,6 +165,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         output.addItems(withTitles: ["Normalised (recommended)", "Precomposed compatibility characters"])
         output.target = self
         output.action = #selector(outputChanged)
+        schemeMenu.addItems(withTitles: ["EWTS", "Tibetan – QWERTY", "Tibetan – Otani"])
+        schemeMenu.target = self
+        schemeMenu.action = #selector(schemeChanged)
         startMode.addItems(withTitles: ["Tibetan", "Latin"])
         styleMenu.addItems(withTitles: StyleID.allCases.map(\.title))
         styleMenu.target = self
@@ -221,6 +225,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         let typing: [NSView] = [
             heading("Typing"),
             labelled("Output form:", output),
+            labelled("Keyboard:", schemeMenu),
             labelled("T-Time starts in:", startMode),
             labelled("Look of the toolbar and panels:", styleMenu),
             sanskrit,
@@ -356,6 +361,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     // MARK: Actions
 
     @objc private func outputChanged() { Prefs.precomposed = output.indexOfSelectedItem == 1 }
+    @objc private func schemeChanged() { Prefs.scheme = max(0, schemeMenu.indexOfSelectedItem) }
     @objc private func styleChanged() {
         Prefs.style = StyleID.allCases[max(0, styleMenu.indexOfSelectedItem)]
         Theme.restyleAll()
@@ -383,6 +389,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func refresh() {
         output.selectItem(at: Prefs.precomposed ? 1 : 0)
+        schemeMenu.selectItem(at: min(2, max(0, Prefs.scheme)))
         startMode.selectItem(at: Prefs.startLatin ? 1 : 0)
         styleMenu.selectItem(at: StyleID.allCases.firstIndex(of: Prefs.style) ?? 0)
         sanskrit.state = Prefs.sanskritSuggestions ? .on : .off

@@ -7,7 +7,8 @@ use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 use ttime_core::policy::{
     dictionary_entry_json, dictionary_entry_url, dictionary_lookup_json, dictionary_pick,
-    dictionary_term, dictionary_url, AccentPalette, Composer, KeyInput, ModeLock, Outcome,
+    dictionary_term, dictionary_url, AccentPalette, Composer, HardwareKey, InputScheme, KeyInput,
+    KeyLayer, ModeLock, Outcome,
     SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel, UserLexicon,
     DICTIONARY_SITE,
 };
@@ -379,6 +380,65 @@ pub struct ttime_composer(Composer);
 #[no_mangle]
 pub extern "C" fn ttime_composer_new(precomposed: bool) -> *mut ttime_composer {
     Box::into_raw(Box::new(ttime_composer(Composer::new(precomposed))))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn ttime_composer_set_scheme(c: *mut ttime_composer, scheme: c_int) {
+    if let Some(c) = c.as_mut() {
+        c.0.set_scheme(InputScheme::from_i32(scheme));
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn ttime_composer_scheme(c: *const ttime_composer) -> c_int {
+    c.as_ref().map(|c| c.0.scheme() as c_int).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_hardware_key_from_mac(key_code: c_int) -> c_int {
+    ttime_core::from_mac_keycode(key_code)
+        .map(|k| k as c_int)
+        .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_hardware_key_from_x(keycode: c_int) -> c_int {
+    ttime_core::from_x_keycode(keycode)
+        .map(|k| k as c_int)
+        .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_hardware_key_from_at_scan(scan: c_int) -> c_int {
+    ttime_core::from_at_scan(scan).map(|k| k as c_int).unwrap_or(-1)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn ttime_composer_handle_physical(
+    c: *mut ttime_composer,
+    hardware_key: c_int,
+    layer: c_int,
+    is_repeat: bool,
+) -> ttime_outcome {
+    let Some(c) = c.as_mut() else {
+        return Outcome::default().into();
+    };
+    let Some(key) = u8::try_from(hardware_key).ok().and_then(HardwareKey::from_u8) else {
+        return Outcome {
+            insert: c.0.commit_all(),
+            handled: false,
+            ..Outcome::default()
+        }
+        .into();
+    };
+    c.0.handle(
+        KeyInput::Hardware {
+            key,
+            layer: KeyLayer::from_i32(layer),
+        },
+        is_repeat,
+    )
+    .into()
 }
 
 /// # Safety

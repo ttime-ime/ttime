@@ -590,7 +590,8 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
     }
 
     ttime_outcome out = {};
-    const bool handled = composer_host_handle_key(&state->host, keyval, modifiers, &out);
+    const bool handled = composer_host_handle_key(
+        &state->host, keyval, static_cast<uint32_t>(keyEvent.rawKey().code()), modifiers, &out);
     const bool has_insert = out.insert && out.insert[0];
     const bool has_marked = out.marked && out.marked[0];
     if (handled || has_insert || has_marked || (out.handled && state->composing)) {

@@ -9,6 +9,7 @@ mod composer_tests;
 mod dictionary;
 mod dictionary_entry;
 mod key;
+mod layout;
 mod mode_lock;
 mod sanskrit;
 mod shift_tap;
@@ -32,6 +33,10 @@ pub use dictionary_entry::{
     SHOWN_AT_FIRST as DICTIONARY_SHOWN_AT_FIRST,
 };
 pub use key::{KeyInput, Outcome};
+pub use layout::{
+    direct_lookup, from_at_scan, from_mac_keycode, from_x_keycode, HardwareKey, InputScheme,
+    KeyLayer,
+};
 pub use mode_lock::ModeLock;
 pub use sanskrit::{SanskritLexicon, SanskritSuggester};
 pub use shift_tap::{ShiftSide, ShiftTap, ShiftTapEvent, ShiftTapKind};

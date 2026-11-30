@@ -34,6 +34,9 @@ void ttime_prefs_set_style(int style);
 bool ttime_prefs_accents(void);
 bool ttime_prefs_sanskrit(void);
 bool ttime_prefs_debug_keys(void);
+/* 0 EWTS, 1 Tibetan QWERTY, 2 Tibetan Otani. */
+int ttime_prefs_scheme(void);
+void ttime_prefs_set_scheme(int scheme);
 
 void ttime_prefs_set_start_latin(bool latin);
 void ttime_prefs_set_precomposed(bool on);

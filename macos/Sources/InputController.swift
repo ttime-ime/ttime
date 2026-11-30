@@ -83,6 +83,7 @@ final class TTimeInputController: IMKInputController {
             return false
         }
         guard event.type == .keyDown else { return false }
+        composer.scheme = Prefs.scheme
         DebugLog.log(
             "keyDown keyCode=\(event.keyCode) repeat=\(event.isARepeat) t=\(event.timestamp) flags=0x\(String(event.modifierFlags.rawValue, radix: 16))"
         )
@@ -190,6 +191,7 @@ final class TTimeInputController: IMKInputController {
         shiftTap.reset()
         composer.reset()
         composer.setPrecomposed(Prefs.precomposed)
+        composer.scheme = Prefs.scheme
         composer.accents = Prefs.accentPalette
         composer.lexicon = Prefs.sanskritSuggestions ? SanskritLexicon.shared : nil
         SuggestionPanel.shared.hide()
@@ -411,9 +413,22 @@ final class TTimeInputController: IMKInputController {
         }
     }
 
+    private func keyLayer(for event: NSEvent) -> Int32 {
+        let flags = event.modifierFlags
+        let shift = flags.contains(.shift)
+        let option = flags.contains(.option)
+        let caps = flags.contains(.capsLock)
+        if option && shift { return Int32(TTIME_LAYER_OPTION_SHIFT) }
+        if option { return Int32(TTIME_LAYER_OPTION) }
+        if caps && shift { return Int32(TTIME_LAYER_CAPS_SHIFT) }
+        if caps { return Int32(TTIME_LAYER_CAPS) }
+        if shift { return Int32(TTIME_LAYER_SHIFT) }
+        return Int32(TTIME_LAYER_BASE)
+    }
+
     private func keyInput(for event: NSEvent) -> KeyInput {
-        let shortcut: NSEvent.ModifierFlags = [.command, .control, .option]
-        if !event.modifierFlags.intersection(shortcut).isEmpty { return .other }
+        let commandControl: NSEvent.ModifierFlags = [.command, .control]
+        if !event.modifierFlags.intersection(commandControl).isEmpty { return .other }
         switch event.keyCode {
         case 51: return .backspace
         case 53: return .escape
@@ -425,6 +440,11 @@ final class TTimeInputController: IMKInputController {
         case 124: return .right
         default: break
         }
+        if composer.scheme != 0 {
+            let hw = ttime_hardware_key_from_mac(Int32(event.keyCode))
+            if hw >= 0 { return .hardware(hw, keyLayer(for: event)) }
+        }
+        if event.modifierFlags.contains(.option) { return .other }
         if let chars = event.characters, !chars.isEmpty,
             chars.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value < 0x7F })
         {

@@ -12,6 +12,8 @@ enum KeyInput {
     /// Anything else (shortcuts and so on): commit what is pending, then let the
     /// application handle the key.
     case other
+    /// Physical key id (from `ttime_hardware_key_from_mac`) and layer.
+    case hardware(Int32, Int32)
 
     /// The characters of a `.text` key.
     var textValue: String { if case .text(let s) = self { return s } else { return "" } }
@@ -28,7 +30,7 @@ enum KeyInput {
         case .down: return Int32(TTIME_KEY_DOWN)
         case .left: return Int32(TTIME_KEY_LEFT)
         case .right: return Int32(TTIME_KEY_RIGHT)
-        case .other: return Int32(TTIME_KEY_OTHER)
+        case .other, .hardware: return Int32(TTIME_KEY_OTHER)
         }
     }
 }
@@ -91,6 +93,12 @@ final class Composer {
     /// between compositions (when focus arrives).
     func setPrecomposed(_ on: Bool) { ttime_composer_set_precomposed(ptr, on) }
 
+    /// 0 EWTS, 1 Tibetan QWERTY, 2 Tibetan Otani.
+    var scheme: Int {
+        get { Int(ttime_composer_scheme(ptr)) }
+        set { ttime_composer_set_scheme(ptr, Int32(newValue)) }
+    }
+
     /// Whether holding a letter offers its accented variants. Set it between words.
     var accents: Bool {
         get { ttime_composer_accents(ptr) }
@@ -142,7 +150,10 @@ final class Composer {
 
     /// `isRepeat` is true for the repeats of a held key (a long press).
     func handle(_ key: KeyInput, isRepeat: Bool = false) -> Outcome {
-        key.textValue.withCString { p in
+        if case .hardware(let id, let layer) = key {
+            return Outcome(taking: ttime_composer_handle_physical(ptr, id, layer, isRepeat))
+        }
+        return key.textValue.withCString { p in
             Outcome(taking: ttime_composer_handle(ptr, key.kind, p, isRepeat))
         }
     }
