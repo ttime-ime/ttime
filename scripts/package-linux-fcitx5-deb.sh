@@ -38,7 +38,7 @@ fi
 
 # Newest glibc symbol needed by either binary (helper or addon).
 LIBC_MIN=$(
-  { grep -aoE 'GLIBC_[0-9]+\.[0-9]+' build/linux/fcitx5/ttime-ui build/linux/fcitx5/ttime.so \
+  { grep -haoE 'GLIBC_[0-9]+\.[0-9]+' build/linux/fcitx5/ttime-ui build/linux/fcitx5/ttime.so \
       build/linux/ttime-settings 2>/dev/null || true; } |
     sed 's/^GLIBC_//' | sort -u -t. -k1,1n -k2,2n | tail -n1
 )
