@@ -1,0 +1,6 @@
+# Must FAIL: "ka" + space is ཀ་, not ཁ་. Proves a wrong translation is caught.
+trace wrong expectation
+activate
+key k => marked="k"
+key a => marked="ka"
+key space => insert="ཁ་"

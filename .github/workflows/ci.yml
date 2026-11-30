@@ -108,6 +108,11 @@ jobs:
       - run: scripts/build-ffi-smoke.sh
       - name: Check cdylib exports match ttime.h
         run: scripts/check-ffi-symbols.sh
+      - name: Host key traces (composer_host, no display)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglib2.0-dev pkg-config
+          scripts/test-host-traces.sh
 
   linux-ibus:
     name: Linux IBus (${{ matrix.arch }})

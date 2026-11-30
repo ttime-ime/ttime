@@ -1,0 +1,26 @@
+# Left-Shift tap toggles Tibetan and Latin; a Shift chord does not.
+
+trace tap switches to Latin and back
+activate
+key Shift_L => unhandled
+key Release+Shift_L => unhandled
+key k => insert="k"
+key a => insert="a"
+key space => insert=" "
+key Shift_L => unhandled
+key Release+Shift_L => unhandled
+key k => marked="ཀ"
+
+trace Shift held with a key is a chord, not a tap
+activate
+key Shift_L => unhandled
+key Shift+k => marked="K"
+key Release+Shift_L => unhandled
+key k => marked="Kཀ"
+
+trace toolbar mode button
+activate
+mode latin
+key k => insert="k"
+mode tibetan
+key k => marked="ཀ"

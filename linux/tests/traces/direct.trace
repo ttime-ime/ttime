@@ -1,0 +1,71 @@
+# Direct layouts read the physical key and the modifier layer, not the keysym.
+
+trace qwerty: Q and space are Tibetan
+scheme qwerty
+activate
+key q => insert="ཨ"
+key space => insert="་"
+
+trace qwerty: Caps Lock is the Latin layer
+scheme qwerty
+activate
+key Caps+a => insert="a"
+key Caps+Shift+a => insert="A"
+
+trace qwerty: a Ctrl chord is left to the application
+scheme qwerty
+activate
+key Ctrl+q => unhandled
+
+trace qwerty: a blank cell is swallowed, not passed on
+scheme qwerty
+activate
+key Shift+q => handled
+
+trace dzongkha: Q and space
+scheme dzongkha
+activate
+key q => insert="ཀ"
+key space => insert="་"
+
+trace dzongkha: the key left of 1 is a typing key (section sign, plus-minus)
+scheme dzongkha
+activate
+key ` => insert="§"
+key Shift+` => insert="±"
+
+trace dzongkha: AltGr is a typing layer, not a shortcut
+scheme dzongkha
+activate
+key AltGr+q => handled
+key Alt+q => handled
+
+trace dzongkha: a left-Shift tap types Latin from the user's keyboard
+scheme dzongkha
+activate
+key q => insert="ཀ"
+key Shift_L => unhandled
+key Release+Shift_L => unhandled
+key q => insert="q"
+key Shift_L => unhandled
+key Release+Shift_L => unhandled
+key q => insert="ཀ"
+
+trace prc: M latches the subjoined layer for the next key
+scheme prc
+activate
+key q => insert="ཅ"
+key m => handled
+key q => insert="ྕ"
+key q => insert="ཅ"
+
+trace switching scheme between fields changes the table
+scheme qwerty
+activate
+key q => insert="ཨ"
+scheme dzongkha
+activate
+key q => insert="ཀ"
+scheme ewts
+activate
+key k => marked="ཀ"

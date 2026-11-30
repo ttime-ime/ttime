@@ -1,0 +1,49 @@
+# EWTS: the default scheme, typed through composer_host as IBus/Fcitx5 send it.
+
+trace syllable commits at space
+activate
+key b => marked="བ"
+key k => marked="བཀ"
+key r => marked="བཀྲ"
+key a => marked="བཀྲ"
+key space => insert="བཀྲ་"
+
+trace stacked consonant with a vowel sign
+activate
+key g
+key y
+key a => marked="གྱ"
+key space => insert="གྱ་"
+
+trace Return commits and is passed to the application
+activate
+key g
+key a
+key Return => insert="ག" unhandled
+
+trace Escape cancels, Backspace deletes
+activate
+key k => marked="ཀ"
+key Escape => handled
+key k => marked="ཀ"
+key BackSpace => handled
+key BackSpace => unhandled
+
+trace shortcuts are not typed
+activate
+key Ctrl+k => unhandled
+key Super+k => unhandled
+
+trace precomposed output
+precomposed 1
+activate
+key d
+key h
+key a
+key space => insert="དྷ་"
+
+trace commit_all flushes provisional text
+activate
+key k
+key a
+commit => insert="ཀ"
