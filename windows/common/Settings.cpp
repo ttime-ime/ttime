@@ -5,14 +5,31 @@
 namespace ttime_settings {
 namespace {
 
+wchar_t g_rootOverride[128] = {};
+
+const wchar_t *ActiveRoot() {
+    return g_rootOverride[0] ? g_rootOverride : kRoot;
+}
+
 DWORD ReadDwordRaw(const wchar_t *name, bool *found) {
     DWORD v = 0, size = sizeof(v);
-    LONG err = RegGetValueW(HKEY_CURRENT_USER, kRoot, name, RRF_RT_REG_DWORD, nullptr, &v, &size);
+    LONG err =
+        RegGetValueW(HKEY_CURRENT_USER, ActiveRoot(), name, RRF_RT_REG_DWORD, nullptr, &v, &size);
     if (found) *found = (err == ERROR_SUCCESS);
     return err == ERROR_SUCCESS ? v : 0;
 }
 
 }  // namespace
+
+void SetRootForTesting(const wchar_t *relativeToHkcu) {
+    if (!relativeToHkcu || !*relativeToHkcu) {
+        g_rootOverride[0] = 0;
+        return;
+    }
+    wcsncpy_s(g_rootOverride, relativeToHkcu, _TRUNCATE);
+}
+
+const wchar_t *Root() { return ActiveRoot(); }
 
 DWORD GetDword(const wchar_t *name, DWORD defaultValue) {
     bool found = false;
@@ -21,20 +38,21 @@ DWORD GetDword(const wchar_t *name, DWORD defaultValue) {
 }
 
 void SetDword(const wchar_t *name, DWORD value) {
-    RegSetKeyValueW(HKEY_CURRENT_USER, kRoot, name, REG_DWORD, &value, sizeof(value));
+    RegSetKeyValueW(HKEY_CURRENT_USER, ActiveRoot(), name, REG_DWORD, &value, sizeof(value));
 }
 
 std::wstring GetString(const wchar_t *name, const wchar_t *defaultValue) {
     wchar_t buf[256] = {};
     DWORD size = sizeof(buf);
-    LONG err = RegGetValueW(HKEY_CURRENT_USER, kRoot, name, RRF_RT_REG_SZ, nullptr, buf, &size);
+    LONG err =
+        RegGetValueW(HKEY_CURRENT_USER, ActiveRoot(), name, RRF_RT_REG_SZ, nullptr, buf, &size);
     if (err != ERROR_SUCCESS || buf[0] == 0) return defaultValue ? defaultValue : L"";
     return buf;
 }
 
 void SetString(const wchar_t *name, const wchar_t *value) {
     const wchar_t *v = value ? value : L"";
-    RegSetKeyValueW(HKEY_CURRENT_USER, kRoot, name, REG_SZ, v,
+    RegSetKeyValueW(HKEY_CURRENT_USER, ActiveRoot(), name, REG_SZ, v,
                     static_cast<DWORD>((wcslen(v) + 1) * sizeof(wchar_t)));
 }
 

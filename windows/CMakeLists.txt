@@ -25,13 +25,17 @@ configure_file(ttime_version.h.in "${CMAKE_BINARY_DIR}/generated/ttime_version.h
 
 add_library(ttime_win_common STATIC
   common/Settings.cpp
+  common/KeyMap.cpp
   common/LatinLayouts.cpp
   common/DebugLog.cpp
   common/Json.cpp
   common/UpdateLogic.cpp
   common/PanelChrome.cpp
 )
-target_include_directories(ttime_win_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common)
+target_include_directories(ttime_win_common PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/common
+  ${TTIME_FFI_INCLUDE}
+)
 target_compile_definitions(ttime_win_common PUBLIC UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(ttime_win_common PRIVATE /utf-8 /W4 /EHsc)
 target_link_libraries(ttime_win_common PUBLIC advapi32 user32 gdi32 dwmapi windowscodecs)
@@ -75,3 +79,26 @@ endif()
 
 add_subdirectory(tsf)
 add_subdirectory(settings)
+
+# Console shell tests (issue #5). Run by scripts/build-windows-tsf.ps1 after the build.
+separate_arguments(_ttime_native_libs_tests NATIVE_COMMAND "${TTIME_NATIVE_LIBS}")
+add_executable(TTimeShellTests
+  tests/main.cpp
+  tests/SanskritLexiconStub.cpp
+  tsf/src/ComposerHost.cpp
+)
+target_include_directories(TTimeShellTests PRIVATE
+  ${TTIME_FFI_INCLUDE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/common
+  ${CMAKE_CURRENT_SOURCE_DIR}/tsf/src
+)
+target_compile_definitions(TTimeShellTests PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(TTimeShellTests PRIVATE /utf-8 /W4 /EHsc)
+target_link_libraries(TTimeShellTests PRIVATE
+  ttime_win_common
+  "${TTIME_FFI_LIB}"
+  ole32
+  user32
+  advapi32
+  ${_ttime_native_libs_tests}
+)

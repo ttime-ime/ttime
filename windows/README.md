@@ -23,11 +23,12 @@ Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
 | `windows/navigator/` | The Symbols and Stacker tabs: child windows of the navigator window in `TTime.exe --dictionary` |
 | `windows/dictionary/` | The navigator window (Symbols, Stacker and Dictionary as tabs of one window, out of process) and the Dictionary's WebView2 page (linked into `TTime.exe`). `DictionaryLookup.cpp` sends Steinert HTTPS (WinHTTP) and composes with the personal SQLite lexicon; the shared `dictionary.html` draws entries and the in-place editor (`https://ttime.assets/`) |
 | `windows/common/` | Shared HKCU settings, Latin-layout helpers, panel chrome, toolbar/dictionary IPC, debug log |
+| `windows/tests/` | Console shell tests (`TTimeShellTests.exe`): key mapping, Shift side, settings, mode lock, JSON |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |
 | `windows/register.ps1` | `regsvr32` register / unregister (elevated; for local builds) |
 | `windows/install-start-menu.ps1` | Per-user Start Menu shortcut to `TTime.exe` (no admin) |
-| `scripts/build-windows-tsf.ps1` | Build `ttime-ffi`, the DLL, and the companion app |
+| `scripts/build-windows-tsf.ps1` | Build `ttime-ffi`, the DLL, the companion app, and run `TTimeShellTests` |
 | `scripts/build-windows-msi.ps1` | Build binaries + `T-Time-<version>-<x64|arm64>.msi` |
 | `scripts/build-windows-tip-forwarder.ps1` | Build `TTimeTSF64X.dll`, the ARM64X forwarder (run by the build on ARM64) |
 | `scripts/build-windows-msix.ps1` | Build binaries + signed test `T-Time-<version>.msix` |
@@ -62,8 +63,10 @@ Settings in `HKCU\Software\T-Time` carry over.
 ## Build
 
 ```powershell
-# DLL + companion app (installs nothing; register.ps1 adds the Start Menu entry)
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-tsf.ps1
+# DLL + companion app (installs nothing; register.ps1 adds the Start Menu entry).
+# Also builds and runs TTimeShellTests.exe for this PC's architecture (fails the
+# build on any failure). Or after a build:
+.\build\windows\x64\TTimeShellTests.exe   # or arm64\ on an ARM64 PC
 
 # MSI (also builds the binaries)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-msi.ps1

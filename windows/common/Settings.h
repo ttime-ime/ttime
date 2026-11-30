@@ -12,6 +12,11 @@ namespace ttime_settings {
 
 constexpr wchar_t kRoot[] = L"Software\\T-Time";
 
+// Tests may redirect registry reads/writes away from the real HKCU\Software\T-Time.
+// Pass null or empty to restore the production root. The test key is not deleted here.
+void SetRootForTesting(const wchar_t *relativeToHkcu);
+const wchar_t *Root();
+
 constexpr wchar_t kModeLock[] = L"ModeLock";
 constexpr wchar_t kLastMode[] = L"LastMode";
 constexpr wchar_t kStartMode[] = L"StartMode";

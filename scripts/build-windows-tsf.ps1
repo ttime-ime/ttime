@@ -216,4 +216,20 @@ Get-ChildItem -Path $buildDir -Directory -Filter 'tip-*' -ErrorAction SilentlyCo
     Where-Object { $_.FullName -ne $built.DirectoryName } |
     ForEach-Object { Remove-Item -Recurse -Force $_.FullName -ErrorAction SilentlyContinue }
 
+# Shell tests (issue #5): key mapping, Shift side, settings, mode lock, JSON.
+# Run only for this PC's architecture so CI and local builds fail on a real failure
+# without needing every cross-arch layout installed.
+if ($Arch -eq $hostArch) {
+    $tests = Get-ChildItem -Path $buildDir -Recurse -Filter TTimeShellTests.exe |
+        Select-Object -First 1
+    if (-not $tests) {
+        Write-Error "TTimeShellTests.exe was not produced"
+    }
+    Copy-Item -Force $tests.FullName "$outDir\TTimeShellTests.exe"
+    & "$outDir\TTimeShellTests.exe"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "windows shell tests failed"
+    }
+}
+
 Write-Host "built $outDir\$tipName.dll and $outDir\TTime.exe ($triple)"

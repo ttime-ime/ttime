@@ -1,6 +1,7 @@
 #include "ComposerHost.h"
 
 #include "DebugLog.h"
+#include "KeyMap.h"
 #include "LatinLayouts.h"
 #include "SanskritLexicon.h"
 #include "Settings.h"
@@ -36,63 +37,14 @@ bool IsModifierOnly(WPARAM vk) {
     }
 }
 
-// Maps a key to a ttime key kind; for TTIME_KEY_TEXT fills `utf8`.
-//
-// Important: with T-Time selected, TSF's wParam is often a QWERTY-style VK (VK_Q
-// for the physical Q key). ToUnicodeEx(VK_Q, …, Dvorak) still yields "q", because
-// letter VKs name the character, not the physical key. We must take the scan code
-// from lParam (the physical key) and map it through the Latin HKL first.
-int MapKey(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, char *utf8, int utf8Cap) {
-    switch (vkMsg) {
-    case VK_BACK:
-        return TTIME_KEY_BACKSPACE;
-    case VK_ESCAPE:
-        return TTIME_KEY_ESCAPE;
-    case VK_RETURN:
-        return TTIME_KEY_ENTER;
-    case VK_TAB:
-        return TTIME_KEY_TAB;
-    case VK_UP:
-        return TTIME_KEY_UP;
-    case VK_DOWN:
-        return TTIME_KEY_DOWN;
-    case VK_LEFT:
-        return TTIME_KEY_LEFT;
-    case VK_RIGHT:
-        return TTIME_KEY_RIGHT;
-    default:
-        break;
-    }
-
-    // Shortcuts (Ctrl+S, Alt+F) belong to the application. Ctrl+Alt together is
-    // AltGr on layouts that have it, which can type characters, so it is let through
-    // to ToUnicode and judged by what it produces.
-    const bool ctrl = Down(VK_CONTROL), alt = Down(VK_MENU);
-    if ((ctrl || alt) && !(ctrl && alt)) return TTIME_KEY_OTHER;
-    if (Down(VK_LWIN) || Down(VK_RWIN)) return TTIME_KEY_OTHER;
-
+int MapKeyLive(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, char *utf8, int utf8Cap) {
     BYTE state[256];
     if (!GetKeyboardState(state)) return TTIME_KEY_OTHER;
-
-    const HKL hkl = latinHkl ? latinHkl : GetKeyboardLayout(0);
-    UINT sc = (static_cast<UINT>(lParam) >> 16) & 0xFFu;
-    if (lParam & (1 << 24)) sc |= 0xE000;  // extended keys for MAPVK_VSC_TO_VK_EX
-
-    UINT vk = MapVirtualKeyExW(sc, MAPVK_VSC_TO_VK_EX, hkl);
-    if (!vk) vk = static_cast<UINT>(vkMsg);
-
-    WCHAR chars[8] = {};
-    // Flag 0x4: do not change the keyboard's dead-key state (Windows 10 1607+).
-    int n = ToUnicodeEx(vk, sc & 0xFFu, state, chars, 8, 0x4, hkl);
-    if (n <= 0) return TTIME_KEY_OTHER;  // dead key or not a character
-    for (int i = 0; i < n; i++) {
-        if (chars[i] < 0x20 || chars[i] == 0x7F) return TTIME_KEY_OTHER;  // control character
-    }
-    int bytes = WideCharToMultiByte(CP_UTF8, 0, chars, n, nullptr, 0, nullptr, nullptr);
-    if (bytes <= 0 || bytes >= utf8Cap) return TTIME_KEY_OTHER;
-    WideCharToMultiByte(CP_UTF8, 0, chars, n, utf8, utf8Cap, nullptr, nullptr);
-    utf8[bytes] = 0;
-    return TTIME_KEY_TEXT;
+    ttime_keymap::Mods mods;
+    mods.ctrl = Down(VK_CONTROL);
+    mods.alt = Down(VK_MENU);
+    mods.win = Down(VK_LWIN) || Down(VK_RWIN);
+    return ttime_keymap::MapKey(vkMsg, lParam, latinHkl, state, mods, utf8, utf8Cap);
 }
 
 }  // namespace
@@ -229,17 +181,8 @@ void ComposerHost::ToggleLock() {
     SaveMode();
 }
 
-// Prefer scan code: TSF often reports VK_SHIFT for both sides. 0x36 = right Shift.
 bool IsLeftShiftKey(WPARAM wParam, LPARAM lParam) {
-    if (wParam == VK_LSHIFT) return true;
-    if (wParam == VK_RSHIFT) return false;
-    const UINT sc = (static_cast<UINT>(lParam) >> 16) & 0xFFu;
-    if (sc == 0x36) return false;
-    if (sc == 0x2A) return true;
-    // Last resort on key-down only (on key-up the key may already be clear).
-    if (GetKeyState(VK_RSHIFT) & 0x8000) return false;
-    if (GetKeyState(VK_LSHIFT) & 0x8000) return true;
-    return true;
+    return ttime_keymap::IsLeftShiftKey(wParam, lParam, Down(VK_LSHIFT), Down(VK_RSHIFT));
 }
 
 bool ComposerHost::HandleShift(bool left, bool isKeyDown, double timeSec, ttime_outcome *out) {
@@ -347,7 +290,7 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
         ttime_composer_set_scheme(composer_, 0);
     }
     char utf8[16] = {};
-    const int kind = MapKey(wParam, lParam, latinHkl_, utf8, sizeof(utf8));
+    const int kind = MapKeyLive(wParam, lParam, latinHkl_, utf8, sizeof(utf8));
     if (kind == TTIME_KEY_TEXT && utf8[0]) {
         if (!repeat && textDownVk_ == wParam) repeat = true;
         if (!repeat) {
