@@ -313,9 +313,20 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     // treat a second down of the same text VK with no key-up as a repeat.
     bool repeat = (lParam & (1 << 30)) != 0;
     const std::wstring scheme = ttime_settings::GetString(ttime_settings::kScheme, L"ewts");
-    const bool direct = _wcsicmp(scheme.c_str(), L"qwerty") == 0 || _wcsicmp(scheme.c_str(), L"otani") == 0;
-    if (direct && !Down(VK_CONTROL) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
-        ttime_composer_set_scheme(composer_, _wcsicmp(scheme.c_str(), L"otani") == 0 ? 2 : 1);
+    int schemeId = 0;
+    if (_wcsicmp(scheme.c_str(), L"qwerty") == 0 || _wcsicmp(scheme.c_str(), L"tibetan-qwerty") == 0)
+        schemeId = 1;
+    else if (_wcsicmp(scheme.c_str(), L"otani") == 0 || _wcsicmp(scheme.c_str(), L"tibetan-otani") == 0)
+        schemeId = 2;
+    else if (_wcsicmp(scheme.c_str(), L"dzongkha") == 0)
+        schemeId = 3;
+    else if (_wcsicmp(scheme.c_str(), L"prc") == 0 || _wcsicmp(scheme.c_str(), L"tibetan-prc") == 0)
+        schemeId = 4;
+    else if (_wcsicmp(scheme.c_str(), L"prc-ascii") == 0 ||
+             _wcsicmp(scheme.c_str(), L"tibetan-prc-ascii") == 0)
+        schemeId = 5;
+    if (schemeId != 0 && !Down(VK_CONTROL) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
+        ttime_composer_set_scheme(composer_, schemeId);
         const int hw = ttime_hardware_key_from_at_scan(static_cast<int>((lParam >> 16) & 0xFF));
         if (hw >= 0 && wParam != VK_BACK && wParam != VK_ESCAPE && wParam != VK_RETURN &&
             wParam != VK_TAB && wParam != VK_UP && wParam != VK_DOWN && wParam != VK_LEFT &&

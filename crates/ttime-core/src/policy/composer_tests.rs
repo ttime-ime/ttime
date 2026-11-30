@@ -3,6 +3,7 @@
 
 use super::composer::Composer;
 use super::key::{KeyInput, Outcome};
+use super::layout::{HardwareKey, InputScheme, KeyLayer};
 use super::sanskrit::SanskritLexicon;
 use std::sync::Arc;
 
@@ -470,4 +471,27 @@ fn list_json() {
         c.accent_json().as_deref(),
         Some("{\"options\":[\"ā\"],\"selected\":null}")
     );
+}
+
+#[test]
+fn prc_m_then_q_types_the_subjoined_letter() {
+    let mut c = Composer::new(false);
+    c.set_scheme(InputScheme::TibetanPrc);
+    let prefix = c.handle(
+        KeyInput::Hardware {
+            key: HardwareKey::B07,
+            layer: KeyLayer::Base,
+        },
+        false,
+    );
+    assert_eq!(prefix.insert, "");
+    assert!(prefix.handled);
+    let letter = c.handle(
+        KeyInput::Hardware {
+            key: HardwareKey::D01,
+            layer: KeyLayer::Base,
+        },
+        false,
+    );
+    assert_eq!(letter.insert, "\u{0F95}");
 }

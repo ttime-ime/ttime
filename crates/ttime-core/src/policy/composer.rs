@@ -20,6 +20,8 @@ pub struct Composer {
     /// With no suggester, a letter that has variants waits as marked text.
     pending: String,
     scheme: InputScheme,
+    /// PRC only: M was pressed, so the next key uses the subjoined layer.
+    prc_latch: bool,
 }
 
 impl Composer {
@@ -34,6 +36,7 @@ impl Composer {
             ignore_repeats: None,
             pending: String::new(),
             scheme: InputScheme::Ewts,
+            prc_latch: false,
         }
     }
 
@@ -41,7 +44,7 @@ impl Composer {
         self.scheme
     }
 
-    /// Switches EWTS / Tibetan QWERTY / Otani. Pending EWTS text is dropped.
+    /// Switches keyboard. Pending EWTS text is dropped.
     pub fn set_scheme(&mut self, scheme: InputScheme) {
         if scheme == self.scheme {
             return;
@@ -424,7 +427,25 @@ impl Composer {
         })
     }
 
-    fn handle_direct(&self, key: HardwareKey, layer: KeyLayer) -> Outcome {
+    fn handle_direct(&mut self, key_id: HardwareKey, mut layer: KeyLayer) -> Outcome {
+        if self.scheme.uses_m_prefix() && self.prc_latch {
+            self.prc_latch = false;
+            layer = match layer {
+                KeyLayer::Base | KeyLayer::Caps => KeyLayer::Option,
+                KeyLayer::Shift | KeyLayer::CapsShift => KeyLayer::OptionShift,
+                other => other,
+            };
+        } else if self.scheme.uses_m_prefix()
+            && key_id == HardwareKey::B07
+            && matches!(
+                layer,
+                KeyLayer::Base | KeyLayer::Shift | KeyLayer::Caps | KeyLayer::CapsShift
+            )
+        {
+            self.prc_latch = true;
+            return Outcome::handled_only();
+        }
+        let key = key_id;
         match direct_lookup(self.scheme, key, layer) {
             Some(text) => Outcome {
                 insert: text.to_string(),
@@ -442,6 +463,7 @@ impl Composer {
             if let KeyInput::Hardware { key, layer } = key {
                 return self.handle_direct(key, layer);
             }
+            self.prc_latch = false;
         }
         if let Some(out) = self.handle_accent(&key, is_repeat) {
             return out;
@@ -519,6 +541,7 @@ impl Composer {
             s.clear();
         }
         self.pending.clear();
+        self.prc_latch = false;
         self.palette.close();
         self.session.cancel();
         let _ = self.session.take_committed();

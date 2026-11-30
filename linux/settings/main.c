@@ -601,7 +601,8 @@ static GtkWidget *settings_column_new(App *a) {
     g_signal_connect(output, "notify::selected", G_CALLBACK(on_output_changed), NULL);
     gtk_box_append(GTK_BOX(outer), labelled("Output form:", output));
 
-    const char *scheme_items[] = {"EWTS", "Tibetan – QWERTY", "Tibetan – Otani", NULL};
+    const char *scheme_items[] = {"EWTS", "Tibetan – QWERTY", "Tibetan – Otani", "Dzongkha",
+                                  "Tibetan – PRC", "Tibetan – PRC (ASCII numbers)", NULL};
     GtkWidget *scheme = gtk_drop_down_new_from_strings(scheme_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(scheme), (guint)ttime_prefs_scheme());
     g_signal_connect(scheme, "notify::selected", G_CALLBACK(on_scheme_changed), NULL);

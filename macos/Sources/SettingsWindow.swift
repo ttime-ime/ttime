@@ -159,13 +159,16 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         w.contentMinSize = Self.minimumSize
         w.delegate = self
 
-        for popup in [output, startMode, styleMenu] {
+        for popup in [output, schemeMenu, startMode, styleMenu] {
             popup.widthAnchor.constraint(greaterThanOrEqualToConstant: 300).isActive = true
         }
         output.addItems(withTitles: ["Normalised (recommended)", "Precomposed compatibility characters"])
         output.target = self
         output.action = #selector(outputChanged)
-        schemeMenu.addItems(withTitles: ["EWTS", "Tibetan – QWERTY", "Tibetan – Otani"])
+        schemeMenu.addItems(withTitles: [
+            "EWTS", "Tibetan – QWERTY", "Tibetan – Otani", "Dzongkha",
+            "Tibetan – PRC", "Tibetan – PRC (ASCII numbers)",
+        ])
         schemeMenu.target = self
         schemeMenu.action = #selector(schemeChanged)
         startMode.addItems(withTitles: ["Tibetan", "Latin"])
@@ -389,7 +392,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func refresh() {
         output.selectItem(at: Prefs.precomposed ? 1 : 0)
-        schemeMenu.selectItem(at: min(2, max(0, Prefs.scheme)))
+        schemeMenu.selectItem(at: min(5, max(0, Prefs.scheme)))
         startMode.selectItem(at: Prefs.startLatin ? 1 : 0)
         styleMenu.selectItem(at: StyleID.allCases.firstIndex(of: Prefs.style) ?? 0)
         sanskrit.state = Prefs.sanskritSuggestions ? .on : .off

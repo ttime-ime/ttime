@@ -374,11 +374,21 @@ vs +Mangalam vs current NC:
 
 | Resource | Licence | Finding |
 |---|---|---|
-| **Mangalam** lemmatized Buddhist corpus (Zenodo 15739330) | CC BY 4.0 | ~96k lemmas; strongest free Buddhist supplement; verify GRETIL-derivative note before shipping a lemma extract |
+| **Mangalam** lemmatized Buddhist corpus (Zenodo 15739330) | Zenodo CC BY 4.0; **upstream unclear** | ~96k lemmas; strongest Buddhist supplement **if** lemma extracts are cleared. Metadata: majority “Mehner/GRETIL derivatives”; dozens “permission to be asked” / empty. **Do not ship until Lugli confirms.** See `mangalam-licensing-audit.md`. |
 | **Lugli** Visual Dictionary data (Zenodo 13985112) | CC BY 4.0 | 144 deeply annotated lemmas — seed for ranking/semantics, not coverage |
 | Wiktionary Sanskrit (Kaikki) | CC BY-SA 4.0 | Possible but ShareAlike |
 | DSBC | Not open | Cannot use |
-| GRETIL | CC BY-NC-SA 4.0 | Eval only, not a lexicon source |
+| GRETIL | CC BY-NC-SA 4.0 | Eval only; **not** in the Debian source package |
+
+## Free vs NC packaging boundary
+
+See ADR 0007. For Debian `main` readiness (definition used by issue #45):
+
+1. Free source package contains **no** NC lexicon.
+2. Free build neither requires nor downloads NC data.
+3. Application fully usable without NC Sanskrit data.
+4. Any NC lexicon is a **separate** distribution under its own terms.
+5. Debian-packaged tests use **no** NC fixtures (including GRETIL).
 
 ## Independently curated micro-list (feasibility)
 
@@ -395,16 +405,19 @@ maintainer** from personal knowledge / public citation forms:
 
 ## Recommendation (resolution while waiting)
 
-1. **Retain Path A** as provisional preferred DFSG lexicon; keep the NC file for
-   optional/non-Debian packages (ADR 0007).
-2. **Do not** replace production data or close #45 until licensing is confirmed
+1. **Retain Path A** as provisional preferred DFSG lexicon.
+2. Treat the NC lexicon per the **packaging boundary** above (ADR 0007): not in
+   the free Debian source; separate optional distribution only; no NC test
+   fixtures in that source.
+3. **Do not** replace production data or close #45 until licensing is confirmed
    and an explicit authorization is given.
-3. After Hellwig confirms CoNLL-U BY terms: rebuild Path A from the **full**
-   dump; consider a second optional package from Mangalam lemmas (after
-   derivative check) plus a tiny curated gap list.
-4. Path B (`dictionary.csv` headwords) remains blocked on Hellwig’s MW-provenance
-   answer.
-5. Issue #3 remains relevant for the current NC file only.
+4. **Ask Mangalam** (draft in `mangalam-licensing-audit.md`) before any Buddhist
+   lemma supplement. If cleared: Path A + Mangalam + tiny curated gaps is the
+   strong end-state (general coverage + specialist vocabulary + ranking).
+5. Path B (`dictionary.csv` headwords) remains gated on Hellwig’s MW-provenance
+   answer (per his reply / outstanding points).
+6. Issue #3 remains relevant only if an NC Cologne-derived file continues to
+   ship anywhere.
 
 ## Outstanding questions (already emailed)
 

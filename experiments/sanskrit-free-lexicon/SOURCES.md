@@ -38,7 +38,7 @@ Investigated 2026-11-30; **not** wired into the prototype yet.
 
 | Resource | Licence | Role | Caveat |
 |---|---|---|---|
-| Mangalam Corpus of Buddhist Sanskrit Literature (lemmatized), Zenodo `10.5281/zenodo.15739330` | **CC BY 4.0** | Large Buddhist lemma inventory (~96k distinct lemmas in v2.2.3.2 zip) | Many underlying texts from GRETIL; Mangalam notes derivative permission — verify redistribution of a lemma-only extract before shipping |
+| Mangalam Corpus of Buddhist Sanskrit Literature (lemmatized), Zenodo `10.5281/zenodo.15739330` | Zenodo **CC BY 4.0**; upstream **unresolved** | Large Buddhist lemma inventory (~96k lemmas) | Metadata: mostly Mehner/GRETIL derivative permission; many empty / “permission to be asked”. Ask Lugli before shipping — `docs/reference/mangalam-licensing-audit.md` |
 | Visual Dictionary and Thesaurus of Buddhist Sanskrit (Data), Zenodo `10.5281/zenodo.13985112` | **CC BY 4.0** | Small curated semantic set (144 lemmas in v5) | Deep annotation of selected lemmas, not a general word list |
 | English Wiktionary Sanskrit lemmas (via Kaikki dumps) | **CC BY-SA 4.0** | Possible BY-SA supplement | ShareAlike; coverage of Buddhist technical terms uneven |
 | IIT Bombay Sanskrit WordNet | GPL-3.0 / GFDL | Probably unsuitable for a simple word list package | Copyleft complexity; not evaluated in depth |

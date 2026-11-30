@@ -241,7 +241,10 @@ bool SetSettingText(const wchar_t *name, const wchar_t *value) {
         }
         if (_wcsicmp(name, kScheme) == 0) {
             if (_wcsicmp(value, L"ewts") != 0 && _wcsicmp(value, L"qwerty") != 0 &&
-                _wcsicmp(value, L"otani") != 0)
+                _wcsicmp(value, L"tibetan-qwerty") != 0 && _wcsicmp(value, L"otani") != 0 &&
+                _wcsicmp(value, L"tibetan-otani") != 0 && _wcsicmp(value, L"dzongkha") != 0 &&
+                _wcsicmp(value, L"prc") != 0 && _wcsicmp(value, L"tibetan-prc") != 0 &&
+                _wcsicmp(value, L"prc-ascii") != 0 && _wcsicmp(value, L"tibetan-prc-ascii") != 0)
                 return false;
             SetString(kScheme, value);
             return true;

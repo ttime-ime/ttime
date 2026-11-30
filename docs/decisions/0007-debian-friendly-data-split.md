@@ -20,6 +20,29 @@ already says the IAST list should not go into `main` (`packaging/README.md`).
 3. **Core works without them.** Missing Sanskrit data disables suggestions;
    missing art gives a plain theme; missing dictionary data leaves the
    Dictionary tab with the online link only and **no network call by default**.
+
+### Packaging boundary for NC / non-free Sanskrit data (issue #45)
+
+For eventual Debian `main` inclusion, “optional” means all of the following — not
+only that the installed app can tolerate a missing file:
+
+1. **The free source package must not contain** the NC lexicon
+   (`data/sanskrit/iast-lexicon.tsv` or any rebuild from Cologne MW/BHS under
+   CC BY-NC-SA).
+2. **The free build must not require or download** NC data (no build-Depends
+   fetch, no vendored NC tarball in `debian/`, no network step that pulls GRETIL
+   or Cologne NC sources).
+3. **T-Time must be fully functional without it** (IAST suggestions off or
+   empty; all other input features work).
+4. **Any optional NC lexicon is a separate distribution** (outside `main`, e.g.
+   upstream-only or `non-free`), under its own licensing conditions and
+   `copyright` stanza.
+5. **Tests shipped in the Debian source package must not depend on NC fixtures**,
+   including GRETIL evaluation texts (CC BY-NC-SA). Free-package CI may use only
+   DFSG-free fixtures (e.g. synthetic IAST strings, or Hellwig CoNLL-U under a
+   confirmed BY licence). Research evals that use GRETIL stay outside the Debian
+   source tree (local/`experiments/` not installed; or documented as
+   maintainer-only).
 4. **Artwork:** all images and logos were made by the maintainer, alone or with ChatGPT (maintainer statement, 30 November 2026), so no third-party rights holder needs clearing, and OpenAI's EU terms (updated 16 January 2026) assign its rights in Output to the user, subject to the caveats in the Debian audit; which files used ChatGPT is not yet recorded. The maintainer chooses one of (a) license it under a free
    licence and record provenance for each file; (b) keep it proprietary and
    exclude it from Debian; (c) replace with free-licensed art. This ADR does not
@@ -47,4 +70,5 @@ already says the IAST list should not go into `main` (`packaging/README.md`).
 ## Open
 
 Which licence for artwork; whether a headword-only list is bound by the
-Cologne dictionary terms (issue #3); who maintains the data packages.
+Cologne dictionary terms (issue #3); Mangalam lemma-extract licensing
+(`docs/reference/mangalam-licensing-audit.md`); who maintains the data packages.

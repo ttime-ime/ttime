@@ -108,14 +108,30 @@ int ttime_prefs_scheme(void) {
         scheme = 1;
     else if (s && (g_ascii_strcasecmp(s, "otani") == 0 || g_ascii_strcasecmp(s, "tibetan-otani") == 0))
         scheme = 2;
+    else if (s && g_ascii_strcasecmp(s, "dzongkha") == 0)
+        scheme = 3;
+    else if (s && (g_ascii_strcasecmp(s, "prc") == 0 || g_ascii_strcasecmp(s, "tibetan-prc") == 0))
+        scheme = 4;
+    else if (s && (g_ascii_strcasecmp(s, "prc-ascii") == 0 ||
+                   g_ascii_strcasecmp(s, "tibetan-prc-ascii") == 0))
+        scheme = 5;
     g_free(s);
     return scheme;
 }
 
+static const char *scheme_name(int scheme) {
+    switch (scheme) {
+    case 1: return "qwerty";
+    case 2: return "otani";
+    case 3: return "dzongkha";
+    case 4: return "prc";
+    case 5: return "prc-ascii";
+    default: return "ewts";
+    }
+}
+
 void ttime_prefs_set_scheme(int scheme) {
-    const char *name = "ewts";
-    if (scheme == 1) name = "qwerty";
-    else if (scheme == 2) name = "otani";
+    const char *name = scheme_name(scheme);
     GKeyFile *kf = load_keyfile();
     g_key_file_set_string(kf, "input", "scheme", name);
     save_keyfile(kf);
@@ -371,7 +387,7 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
     }
     if (strcmp(name, "scheme") == 0) {
         const int scheme = ttime_prefs_scheme();
-        *out_owned = g_strdup(scheme == 1 ? "qwerty" : scheme == 2 ? "otani" : "ewts");
+        *out_owned = g_strdup(scheme_name(scheme));
         return true;
     }
     return false;
@@ -449,6 +465,19 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
         if (g_ascii_strcasecmp(value, "otani") == 0 ||
             g_ascii_strcasecmp(value, "tibetan-otani") == 0) {
             ttime_prefs_set_scheme(2);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "dzongkha") == 0) {
+            ttime_prefs_set_scheme(3);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "prc") == 0 || g_ascii_strcasecmp(value, "tibetan-prc") == 0) {
+            ttime_prefs_set_scheme(4);
+            return true;
+        }
+        if (g_ascii_strcasecmp(value, "prc-ascii") == 0 ||
+            g_ascii_strcasecmp(value, "tibetan-prc-ascii") == 0) {
+            ttime_prefs_set_scheme(5);
             return true;
         }
         return false;

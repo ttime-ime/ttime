@@ -7,6 +7,12 @@
   the modifier layer (Shift, Option, Caps Lock for Latin), so they type the same
   on AZERTY as on QWERTY. Tables are transcribed from Unicode CLDR, not from
   Apple's keyboard files.
+- **Dzongkha** (the October 2009 Bhutan keyboard) and **Tibetan – PRC**, including
+  the Linux variant whose number row types ordinary digits. On PRC, press M and
+  then a letter for the subjoined form. Same Keyboard menu on Mac, Linux, and Windows.
+  A few Dzongkha keys follow a typed Mac chart: the key left of 1 is § (Shift ±),
+  Option+Shift on T is ྋྙ, Option+Shift on 9 and 0 is [ ], and G/H with Option
+  are blank.
 - C ABI: `TTIME_ABI_VERSION` / `ttime_abi_version()`; Linux `libttime_ffi.so`
   exports only `ttime_*` (linker version script); CI checks symbols against
   `ttime.h` (`scripts/check-ffi-symbols.sh`).
