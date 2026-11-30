@@ -12,6 +12,7 @@ set(CMAKE_C_STANDARD 11)
 find_package(Fcitx5Core REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0 gio-2.0)
+pkg_check_modules(JSONGLIB REQUIRED IMPORTED_TARGET json-glib-1.0)
 
 include("${FCITX_INSTALL_CMAKECONFIG_DIR}/Fcitx5Utils/Fcitx5CompilerSettings.cmake")
 
@@ -40,6 +41,7 @@ target_include_directories(ttime PRIVATE
 target_link_libraries(ttime PRIVATE
   Fcitx5::Core
   PkgConfig::GLIB
+  PkgConfig::JSONGLIB
   "${TTIME_FFI_LIB}"
   ${CMAKE_DL_LIBS}
   m

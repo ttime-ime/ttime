@@ -5,8 +5,9 @@ T-Time on Linux links `ttime-ffi` through shared hosts in `linux/common/`.
 (underlined preedit, commit on Space/Return, Backspace/Escape, Tibetan/Latin via
 left-Shift tap), a floating **toolbar**, custom GTK4 **Symbols** / **Stacker** /
 **Dictionary** panels, and Latin **accents** plus **Sanskrit suggestions** via the
-native IBus candidate panel. **Fcitx5** has a composer-only MVP (preedit, commit,
-Shift mode) — no toolbar or candidate UI yet.
+native IBus candidate panel. **Fcitx5** has composition (preedit, commit, Shift mode) plus Latin **accents** and
+**Sanskrit suggestions** on fcitx5’s candidate panel — no floating toolbar or
+Symbols / Stacker / Dictionary yet.
 
 Floating UI talks to the IME through `TTimeHost` (`linux/common/host.h`), not
 through IBus types, so both frontends can share the GTK panels later.
@@ -14,7 +15,7 @@ through IBus types, so both frontends can share the GTK panels later.
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `linux/fcitx5/` | Fcitx5 addon (`ttime.so`, composer MVP) |
+| `linux/fcitx5/` | Fcitx5 addon (`ttime.so`: composer + candidates) |
 | `linux/ui/` | Floating toolbar and navigator (GTK4; IBus-wired today) |
 | `linux/common/` | Prefs, `composer_host`, `lexicon_host`, `TTimeHost`, keynorm |
 | `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + IBus engine |
@@ -245,11 +246,13 @@ scripts/build-ffi-smoke.sh
 ./build/ffi-smoke
 ```
 
-## Fcitx5 (composer MVP)
+## Fcitx5 (composer + candidates)
 
 For KDE Plasma and other Fcitx5 sessions. Same EWTS rules and Shift mode as IBus;
-prefs file is still `~/.config/t-time/ibus.ini`. No floating toolbar, Symbols,
-Stacker, Dictionary, or accent/Sanskrit candidate panel yet.
+prefs file is still `~/.config/t-time/ibus.ini`. Accents (long-press) and Sanskrit
+suggestions use fcitx5’s candidate panel (arrows / Tab / click; the accent strip also
+numbers its variants 1–9; a digit still ends a Sanskrit word). No floating
+toolbar, Symbols, Stacker, or Dictionary yet.
 
 ### Prerequisites
 
@@ -257,11 +260,11 @@ Stacker, Dictionary, or accent/Sanskrit candidate panel yet.
 
 ```sh
 sudo apt install build-essential cmake pkg-config libfcitx5core-dev \
-  libglib2.0-dev
+  libglib2.0-dev libjson-glib-dev
 ```
 
-Arch: `fcitx5` plus its headers (often `fcitx5` / base-devel). Also need Rust as
-for the IBus build.
+Arch: `fcitx5` plus its headers (often `fcitx5` / base-devel) and `json-glib`.
+Also need Rust as for the IBus build.
 
 ### Build and install
 
@@ -279,7 +282,7 @@ session environment before Fcitx5 starts, `FCITX_ADDON_DIRS=$HOME/.local/lib/fci
 system path for multiarch, e.g. `/usr/lib/x86_64-linux-gnu/fcitx5`). Or install
 system-wide with `sudo scripts/install-linux-fcitx5.sh --system`.
 
-### Composer test checklist
+### Test checklist
 
 | Action | Expected |
 |---|---|
@@ -290,10 +293,12 @@ system-wide with `sudo scripts/install-linux-fcitx5.sh --system`.
 | Double tap | Mode lock persists across fields |
 | Ctrl+S etc. | Reach the application |
 | Latin mode | ASCII pass-through |
+| Latin mode: hold `a` / `i` / … | Horizontal accent candidates; arrows / Tab / 1–9 / click |
+| Latin mode: type a Sanskrit stem (e.g. `dhar`) | Vertical suggestion list; arrows / Tab / click; a digit types itself |
 
 ## Desktop notes
 
 - Primary full-UI target: **GNOME + IBus**.
 - Other sessions that use IBus should work for the full IBus frontend.
-- **Fcitx5**: composer MVP above; toolbar and panels come later via the shared
-  `TTimeHost` UI.
+- **Fcitx5**: composer + candidates above; toolbar and panels come later via the
+  shared `TTimeHost` UI.

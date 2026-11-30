@@ -4,11 +4,19 @@
 
 - Linux: floating UI no longer depends on IBus types. Panels and the toolbar talk to a
   shared `TTimeHost` (`linux/common/host.h`); `composer_host` / `lexicon_host` and
-  keynorm live in `linux/common/` so frontends can share them. Fcitx5 has a
-  **composer-only MVP** (`linux/fcitx5/`, `scripts/build-linux-fcitx5.sh` /
-  `install-linux-fcitx5.sh`): EWTS preedit/commit and left-Shift Tibetan/Latin, same
-  prefs file as IBus. No Fcitx5 toolbar, Symbols, Stacker, Dictionary, or candidate
-  panel yet. IBus keeps full UI parity through the new host.
+  keynorm live in `linux/common/` so frontends can share them. Fcitx5
+  (`linux/fcitx5/`, `scripts/build-linux-fcitx5.sh` / `install-linux-fcitx5.sh`) does
+  EWTS preedit/commit, left-Shift Tibetan/Latin, and **accent / Sanskrit candidates**
+  on fcitx5’s panel (same prefs file as IBus). No Fcitx5 toolbar, Symbols, Stacker, or
+  Dictionary yet. IBus keeps full UI parity through the new host.
+  The Fcitx5 addon installs per user (needs `FCITX_ADDON_DIRS`) or system-wide with
+  `scripts/install-linux-fcitx5.sh --system`, finds `iast-lexicon.tsv` next to
+  `ttime.so`, and has its own CI job. A digit still ends a Sanskrit word, as in IBus.
+  Untested on a live Fcitx5 session.
+- macOS: Settings > About has an **Uninstall T-Time…** button. The app carries
+  `uninstall.sh` in its Resources and runs it after a password prompt, only for the
+  installed copy under `/Library/Input Methods`. `sudo sh macos/installer/uninstall.sh`
+  still works. Untested on a Mac with the installed package.
 - Windows Settings: sizes now follow the display scale (the window was laid out in raw
   pixels while its fonts scaled, so it was cramped at 125-150%), and rebuild when the scale
   changes. Pictures are shrunk with an averaging filter and blended in premultiplied
