@@ -106,7 +106,8 @@ int ttime_prefs_scheme(void) {
     int scheme = 0;
     if (s && (g_ascii_strcasecmp(s, "qwerty") == 0 || g_ascii_strcasecmp(s, "tibetan-qwerty") == 0))
         scheme = 1;
-    else if (s && (g_ascii_strcasecmp(s, "otani") == 0 || g_ascii_strcasecmp(s, "tibetan-otani") == 0))
+    else if (s &&
+             (g_ascii_strcasecmp(s, "otani") == 0 || g_ascii_strcasecmp(s, "tibetan-otani") == 0))
         scheme = 2;
     else if (s && g_ascii_strcasecmp(s, "dzongkha") == 0)
         scheme = 3;
@@ -121,12 +122,18 @@ int ttime_prefs_scheme(void) {
 
 static const char *scheme_name(int scheme) {
     switch (scheme) {
-    case 1: return "qwerty";
-    case 2: return "otani";
-    case 3: return "dzongkha";
-    case 4: return "prc";
-    case 5: return "prc-ascii";
-    default: return "ewts";
+    case 1:
+        return "qwerty";
+    case 2:
+        return "otani";
+    case 3:
+        return "dzongkha";
+    case 4:
+        return "prc";
+    case 5:
+        return "prc-ascii";
+    default:
+        return "ewts";
     }
 }
 
@@ -471,7 +478,8 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
             ttime_prefs_set_scheme(3);
             return true;
         }
-        if (g_ascii_strcasecmp(value, "prc") == 0 || g_ascii_strcasecmp(value, "tibetan-prc") == 0) {
+        if (g_ascii_strcasecmp(value, "prc") == 0 ||
+            g_ascii_strcasecmp(value, "tibetan-prc") == 0) {
             ttime_prefs_set_scheme(4);
             return true;
         }

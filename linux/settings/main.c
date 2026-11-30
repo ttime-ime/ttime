@@ -601,8 +601,9 @@ static GtkWidget *settings_column_new(App *a) {
     g_signal_connect(output, "notify::selected", G_CALLBACK(on_output_changed), NULL);
     gtk_box_append(GTK_BOX(outer), labelled("Output form:", output));
 
-    const char *scheme_items[] = {"EWTS", "Tibetan – QWERTY", "Tibetan – Otani", "Dzongkha",
-                                  "Tibetan – PRC", "Tibetan – PRC (ASCII numbers)", NULL};
+    const char *scheme_items[] = {"EWTS",     "Tibetan – QWERTY", "Tibetan – Otani",
+                                  "Dzongkha", "Tibetan – PRC",    "Tibetan – PRC (ASCII numbers)",
+                                  NULL};
     GtkWidget *scheme = gtk_drop_down_new_from_strings(scheme_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(scheme), (guint)ttime_prefs_scheme());
     g_signal_connect(scheme, "notify::selected", G_CALLBACK(on_scheme_changed), NULL);
@@ -714,18 +715,19 @@ static void activate(GtkApplication *app, gpointer user_data) {
 }
 
 static void print_usage(void) {
-    fprintf(stderr,
-            "T-Time — preferences (~/.config/t-time/ibus.ini)\n"
-            "\n"
-            "  ttime-settings                 open the settings window\n"
-            "  ttime-settings --get NAME      print a setting\n"
-            "  ttime-settings --set NAME=VALUE\n"
-            "  ttime-settings --list          list setting names\n"
-            "\n"
-            "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, scheme\n"
-            "start: tibetan|latin|0|1\n"
-            "style: bubblegum|brutal|greentea|vessel\n"
-            "Bools: 0/1, true/false, on/off\n");
+    fprintf(
+        stderr,
+        "T-Time — preferences (~/.config/t-time/ibus.ini)\n"
+        "\n"
+        "  ttime-settings                 open the settings window\n"
+        "  ttime-settings --get NAME      print a setting\n"
+        "  ttime-settings --set NAME=VALUE\n"
+        "  ttime-settings --list          list setting names\n"
+        "\n"
+        "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, scheme\n"
+        "start: tibetan|latin|0|1\n"
+        "style: bubblegum|brutal|greentea|vessel\n"
+        "Bools: 0/1, true/false, on/off\n");
 }
 
 static int run_cli(int argc, char **argv) {

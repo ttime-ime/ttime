@@ -383,13 +383,18 @@ int yNext(int &y, int step = kRow + kGap) {
 
 void LoadIntoUi() {
     SendMessageW(g.output, CB_SETCURSEL, ttime_settings::OutputPrecomposed() ? 1 : 0, 0);
-    const wchar_t *schemeNames[] = {L"ewts", L"qwerty", L"otani", L"dzongkha", L"prc", L"prc-ascii"};
+    const wchar_t *schemeNames[] = {L"ewts",     L"qwerty", L"otani",
+                                    L"dzongkha", L"prc",    L"prc-ascii"};
     std::wstring scheme = ttime_settings::GetString(ttime_settings::kScheme, L"ewts");
     int schemeSel = 0;
-    if (_wcsicmp(scheme.c_str(), L"tibetan-qwerty") == 0) scheme = L"qwerty";
-    else if (_wcsicmp(scheme.c_str(), L"tibetan-otani") == 0) scheme = L"otani";
-    else if (_wcsicmp(scheme.c_str(), L"tibetan-prc") == 0) scheme = L"prc";
-    else if (_wcsicmp(scheme.c_str(), L"tibetan-prc-ascii") == 0) scheme = L"prc-ascii";
+    if (_wcsicmp(scheme.c_str(), L"tibetan-qwerty") == 0)
+        scheme = L"qwerty";
+    else if (_wcsicmp(scheme.c_str(), L"tibetan-otani") == 0)
+        scheme = L"otani";
+    else if (_wcsicmp(scheme.c_str(), L"tibetan-prc") == 0)
+        scheme = L"prc";
+    else if (_wcsicmp(scheme.c_str(), L"tibetan-prc-ascii") == 0)
+        scheme = L"prc-ascii";
     for (int i = 0; i < 6; i++) {
         if (_wcsicmp(scheme.c_str(), schemeNames[i]) == 0) schemeSel = i;
     }
@@ -425,7 +430,8 @@ void LoadIntoUi() {
 void SaveFromUi(bool restyleIfNeeded) {
     const std::wstring before = ttime_settings::Style();
     ttime_settings::SetOutputPrecomposed(SendMessageW(g.output, CB_GETCURSEL, 0, 0) == 1);
-    const wchar_t *schemeNames[] = {L"ewts", L"qwerty", L"otani", L"dzongkha", L"prc", L"prc-ascii"};
+    const wchar_t *schemeNames[] = {L"ewts",     L"qwerty", L"otani",
+                                    L"dzongkha", L"prc",    L"prc-ascii"};
     LRESULT schemeSel = SendMessageW(g.scheme, CB_GETCURSEL, 0, 0);
     if (schemeSel < 0 || schemeSel > 5) schemeSel = 0;
     ttime_settings::SetString(ttime_settings::kScheme, schemeNames[schemeSel]);
@@ -1019,12 +1025,9 @@ void BuildLeftControls(HINSTANCE inst) {
     SendMessageW(g.output, CB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(L"Precomposed compatibility characters"));
     labelled(L"Keyboard:", &g.scheme, IDC_SCHEME);
-    const wchar_t *schemeLabels[] = {L"EWTS",
-                                     L"Tibetan \u2013 QWERTY",
-                                     L"Tibetan \u2013 Otani",
-                                     L"Dzongkha",
-                                     L"Tibetan \u2013 PRC",
-                                     L"Tibetan \u2013 PRC (ASCII numbers)"};
+    const wchar_t *schemeLabels[] = {
+        L"EWTS",     L"Tibetan \u2013 QWERTY", L"Tibetan \u2013 Otani",
+        L"Dzongkha", L"Tibetan \u2013 PRC",    L"Tibetan \u2013 PRC (ASCII numbers)"};
     for (const wchar_t *label : schemeLabels) {
         SendMessageW(g.scheme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
     }

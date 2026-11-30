@@ -7,9 +7,7 @@ namespace {
 
 wchar_t g_rootOverride[128] = {};
 
-const wchar_t *ActiveRoot() {
-    return g_rootOverride[0] ? g_rootOverride : kRoot;
-}
+const wchar_t *ActiveRoot() { return g_rootOverride[0] ? g_rootOverride : kRoot; }
 
 DWORD ReadDwordRaw(const wchar_t *name, bool *found) {
     DWORD v = 0, size = sizeof(v);

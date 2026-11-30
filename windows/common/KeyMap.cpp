@@ -2,8 +2,8 @@
 
 namespace ttime_keymap {
 
-int MapKey(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, const BYTE state[256], Mods mods,
-           char *utf8, int utf8Cap) {
+int MapKey(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, const BYTE state[256], Mods mods, char *utf8,
+           int utf8Cap) {
     switch (vkMsg) {
     case VK_BACK:
         return TTIME_KEY_BACKSPACE;

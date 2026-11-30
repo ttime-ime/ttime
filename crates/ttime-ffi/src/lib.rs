@@ -8,9 +8,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use ttime_core::policy::{
     dictionary_entry_json, dictionary_entry_url, dictionary_lookup_json, dictionary_pick,
     dictionary_term, dictionary_url, AccentPalette, Composer, HardwareKey, InputScheme, KeyInput,
-    KeyLayer, ModeLock, Outcome,
-    SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel, UserLexicon,
-    DICTIONARY_SITE,
+    KeyLayer, ModeLock, Outcome, SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel,
+    SymbolsModel, UserLexicon, DICTIONARY_SITE,
 };
 use ttime_core::{convert, unicode_to_ewts, Options, Session};
 
@@ -414,7 +413,9 @@ pub extern "C" fn ttime_hardware_key_from_x(keycode: c_int) -> c_int {
 
 #[no_mangle]
 pub extern "C" fn ttime_hardware_key_from_at_scan(scan: c_int) -> c_int {
-    ttime_core::from_at_scan(scan).map(|k| k as c_int).unwrap_or(-1)
+    ttime_core::from_at_scan(scan)
+        .map(|k| k as c_int)
+        .unwrap_or(-1)
 }
 
 /// # Safety
@@ -429,7 +430,10 @@ pub unsafe extern "C" fn ttime_composer_handle_physical(
     let Some(c) = c.as_mut() else {
         return Outcome::default().into();
     };
-    let Some(key) = u8::try_from(hardware_key).ok().and_then(HardwareKey::from_u8) else {
+    let Some(key) = u8::try_from(hardware_key)
+        .ok()
+        .and_then(HardwareKey::from_u8)
+    else {
         return Outcome {
             insert: c.0.commit_all(),
             handled: false,

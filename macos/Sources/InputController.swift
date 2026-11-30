@@ -440,7 +440,8 @@ final class TTimeInputController: IMKInputController {
         // A left-Shift tap is Latin from the user's own keyboard, on every
         // direct layout, so that key is text rather than a Tibetan cell.
         let scheme = composer.scheme
-        let capsLatin = (scheme == 1 || scheme == 2)
+        let capsLatin =
+            (scheme == 1 || scheme == 2)
             && event.modifierFlags.contains(.capsLock)
             && !event.modifierFlags.contains(.option)
         if scheme != 0 && (!composer.isLatin || capsLatin) {

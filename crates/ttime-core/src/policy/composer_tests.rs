@@ -507,18 +507,26 @@ fn dzongkha_shift_tap_types_latin_with_accents_and_sanskrit() {
     c.set_accents(true);
     c.set_lexicon(Some(Arc::new(SanskritLexicon::from_tsv(SAMPLE))));
     assert_eq!(
-        c.handle(hardware(HardwareKey::D01, KeyLayer::Base), false).insert,
+        c.handle(hardware(HardwareKey::D01, KeyLayer::Base), false)
+            .insert,
         "\u{0F40}",
         "before the tap, Q is the Tibetan letter"
     );
     let _ = c.set_latin(true);
     let swallowed = c.handle(hardware(HardwareKey::D01, KeyLayer::Base), false);
     assert_eq!(swallowed.insert, "");
-    assert!(!swallowed.handled, "the Tibetan cell is not used in Latin mode");
+    assert!(
+        !swallowed.handled,
+        "the Tibetan cell is not used in Latin mode"
+    );
     assert_eq!(c.handle(text("p"), false).insert, "p");
     assert_eq!(c.handle(text("r"), false).insert, "r");
     assert_eq!(c.handle(text("a"), false).insert, "a");
-    assert_eq!(hold(&mut c, "a"), handled(), "holding the letter opens the accents");
+    assert_eq!(
+        hold(&mut c, "a"),
+        handled(),
+        "holding the letter opens the accents"
+    );
     assert_eq!(c.accent_list(), Some((vec!["ā".into()], None)));
     assert_eq!(c.handle(text("1"), false), out("ā", "", "a", true));
     assert_eq!(c.handle(text("j"), false).insert, "j");
@@ -533,9 +541,21 @@ fn qwerty_caps_lock_has_accents_and_sanskrit() {
     c.set_accents(true);
     c.set_lexicon(Some(Arc::new(SanskritLexicon::from_tsv(SAMPLE))));
     assert!(!c.is_latin(), "Caps Lock does not flip the Shift-tap mode");
-    assert_eq!(c.handle(hardware(HardwareKey::D10, KeyLayer::Caps), false).insert, "p");
-    assert_eq!(c.handle(hardware(HardwareKey::D04, KeyLayer::Caps), false).insert, "r");
-    assert_eq!(c.handle(hardware(HardwareKey::C01, KeyLayer::Caps), false).insert, "a");
+    assert_eq!(
+        c.handle(hardware(HardwareKey::D10, KeyLayer::Caps), false)
+            .insert,
+        "p"
+    );
+    assert_eq!(
+        c.handle(hardware(HardwareKey::D04, KeyLayer::Caps), false)
+            .insert,
+        "r"
+    );
+    assert_eq!(
+        c.handle(hardware(HardwareKey::C01, KeyLayer::Caps), false)
+            .insert,
+        "a"
+    );
     assert_eq!(
         c.handle(hardware(HardwareKey::C01, KeyLayer::Caps), true),
         handled(),
@@ -543,10 +563,17 @@ fn qwerty_caps_lock_has_accents_and_sanskrit() {
     );
     assert_eq!(c.accent_list(), Some((vec!["ā".into()], None)));
     assert_eq!(c.handle(text("1"), false), out("ā", "", "a", true));
-    assert_eq!(c.handle(hardware(HardwareKey::C07, KeyLayer::Caps), false).insert, "j");
+    assert_eq!(
+        c.handle(hardware(HardwareKey::C07, KeyLayer::Caps), false)
+            .insert,
+        "j"
+    );
     assert_eq!(c.suggestion_buffer(), "prāj");
     assert_eq!(c.suggestion_list().unwrap().0[0], "prajñā");
     let back = c.handle(hardware(HardwareKey::D01, KeyLayer::Base), false);
-    assert!(back.insert.contains('\u{0F68}'), "Caps Lock off returns to Tibetan");
+    assert!(
+        back.insert.contains('\u{0F68}'),
+        "Caps Lock off returns to Tibetan"
+    );
     assert!(c.suggestion_list().is_none());
 }

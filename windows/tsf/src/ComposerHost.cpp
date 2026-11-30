@@ -259,9 +259,11 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     bool repeat = (lParam & (1 << 30)) != 0;
     const std::wstring scheme = ttime_settings::GetString(ttime_settings::kScheme, L"ewts");
     int schemeId = 0;
-    if (_wcsicmp(scheme.c_str(), L"qwerty") == 0 || _wcsicmp(scheme.c_str(), L"tibetan-qwerty") == 0)
+    if (_wcsicmp(scheme.c_str(), L"qwerty") == 0 ||
+        _wcsicmp(scheme.c_str(), L"tibetan-qwerty") == 0)
         schemeId = 1;
-    else if (_wcsicmp(scheme.c_str(), L"otani") == 0 || _wcsicmp(scheme.c_str(), L"tibetan-otani") == 0)
+    else if (_wcsicmp(scheme.c_str(), L"otani") == 0 ||
+             _wcsicmp(scheme.c_str(), L"tibetan-otani") == 0)
         schemeId = 2;
     else if (_wcsicmp(scheme.c_str(), L"dzongkha") == 0)
         schemeId = 3;
@@ -295,18 +297,22 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
                 wParam != VK_RIGHT) {
                 const bool shift = Down(VK_SHIFT);
                 int layer = TTIME_LAYER_BASE;
-                if (option && shift) layer = TTIME_LAYER_OPTION_SHIFT;
-                else if (option) layer = TTIME_LAYER_OPTION;
-                else if (capsLock && shift) layer = TTIME_LAYER_CAPS_SHIFT;
-                else if (capsLock) layer = TTIME_LAYER_CAPS;
-                else if (shift) layer = TTIME_LAYER_SHIFT;
+                if (option && shift)
+                    layer = TTIME_LAYER_OPTION_SHIFT;
+                else if (option)
+                    layer = TTIME_LAYER_OPTION;
+                else if (capsLock && shift)
+                    layer = TTIME_LAYER_CAPS_SHIFT;
+                else if (capsLock)
+                    layer = TTIME_LAYER_CAPS;
+                else if (shift)
+                    layer = TTIME_LAYER_SHIFT;
                 *out = ttime_composer_handle_physical(composer_, hw, layer, repeat);
-                const bool capsLayer =
-                    layer == TTIME_LAYER_CAPS || layer == TTIME_LAYER_CAPS_SHIFT;
+                const bool capsLayer = layer == TTIME_LAYER_CAPS || layer == TTIME_LAYER_CAPS_SHIFT;
                 const char *ins = out->insert;
-                const bool letter = ins && ins[0] && !ins[1] &&
-                                    ((ins[0] >= 'a' && ins[0] <= 'z') ||
-                                     (ins[0] >= 'A' && ins[0] <= 'Z'));
+                const bool letter =
+                    ins && ins[0] && !ins[1] &&
+                    ((ins[0] >= 'a' && ins[0] <= 'z') || (ins[0] >= 'A' && ins[0] <= 'Z'));
                 if (capsLayer && letter) {
                     if (!repeat) {
                         textDownVk_ = wParam;

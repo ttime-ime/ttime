@@ -15,6 +15,12 @@
 using ttime_json::Parse;
 using ttime_json::Value;
 
+// windows.h defines no VK_ names for the letter keys; their codes are the capitals.
+constexpr WPARAM VK_E = 'E';
+constexpr WPARAM VK_F = 'F';
+constexpr WPARAM VK_Q = 'Q';
+constexpr WPARAM VK_S = 'S';
+
 static int failures = 0;
 
 static void Check(bool ok, const char *label) {
@@ -210,8 +216,10 @@ static void TestShiftTapModeLock() {
         Check(!host.HandleKey(VK_LSHIFT, Sc(0x2A), false, &o), "shift2 up");
         ttime_outcome_free(&o);
         Check(host.IsLocked() && !host.IsLatin(), "locked Tibetan after double-tap");
-        Check(ttime_settings::GetTri(ttime_settings::kModeLock) == 0, "ModeLock Tibetan in registry");
-        Check(ttime_settings::GetTri(ttime_settings::kLastMode) == 0, "LastMode Tibetan in registry");
+        Check(ttime_settings::GetTri(ttime_settings::kModeLock) == 0,
+              "ModeLock Tibetan in registry");
+        Check(ttime_settings::GetTri(ttime_settings::kLastMode) == 0,
+              "LastMode Tibetan in registry");
     }
 
     {

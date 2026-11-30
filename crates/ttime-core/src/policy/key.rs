@@ -21,7 +21,10 @@ pub enum KeyInput {
     Other,
     /// A physical typing key and its modifier layer (direct Tibetan layouts).
     /// EWTS ignores this and keeps using [`KeyInput::Text`].
-    Hardware { key: HardwareKey, layer: KeyLayer },
+    Hardware {
+        key: HardwareKey,
+        layer: KeyLayer,
+    },
 }
 
 impl KeyInput {

@@ -180,7 +180,7 @@ int ttime_hardware_key_from_at_scan(int scan);
 /* Direct-layout key. `hardware_key` is a value from ttime_hardware_key_from_*.
  * On EWTS this commits pending text and does not consume the key. */
 ttime_outcome ttime_composer_handle_physical(ttime_composer *c, int hardware_key, int layer,
-                                            bool is_repeat);
+                                             bool is_repeat);
 
 /* Switches the output form. Anything being typed is dropped, so call it only
  * between compositions (when focus arrives). The Tibetan/Latin mode is kept. */
