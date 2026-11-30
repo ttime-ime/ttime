@@ -1,0 +1,16 @@
+post_install() {
+  echo "T-Time (fcitx5-ttime) installed."
+  echo "Restart Fcitx5: fcitx5 -r"
+  echo "Then add T-Time in fcitx5-configtool (or your desktop input settings)."
+  echo "Preferences: ttime-settings"
+  echo "If an older ~/.local copy exists, remove ~/.local/lib/fcitx5/ttime.so"
+  echo "and ~/.local/libexec/ttime-ui so the system package is used."
+}
+
+post_upgrade() {
+  post_install
+}
+
+post_remove() {
+  echo "T-Time (Fcitx5) removed. Run fcitx5 -r if Fcitx5 is still running."
+}

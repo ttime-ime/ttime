@@ -11,12 +11,12 @@ The tag is the version: there is nothing to bump first (see [Versions](#versions
 `.github/workflows/release.yml` runs the tests, builds the universal
 (arm64 + x86_64) macOS input method, signs and notarizes it when credentials
 exist, builds the installer package, builds the Windows MSIs for x64 and ARM64
-(on a native ARM64 runner), and builds Linux `ibus-ttime` `.deb` packages for
-amd64 and arm64 (native runners). It then publishes a GitHub pre-release with the
-`.pkg`, the app as a `.zip`, the two MSIs, the two `.deb`s, and a `SHA256SUMS`
-covering them all. A tag without a `-` suffix (`v0.1.0`) is a full release. Tags
-are made by hand; CI never tags. The release is published only if all platforms
-build.
+(on a native ARM64 runner), and builds Linux `ibus-ttime` and `fcitx5-ttime`
+`.deb` packages for amd64 and arm64 (native runners). It then publishes a GitHub
+pre-release with the `.pkg`, the app as a `.zip`, the two MSIs, the four `.deb`s,
+and a `SHA256SUMS` covering them all. A tag without a `-` suffix (`v0.1.0`) is a
+full release. Tags are made by hand; CI never tags. The release is published only
+if all platforms build.
 
 Then sign the Windows MSIs (next section). Once the release is published, the
 release workflow runs `apt-repo.yml`, which adds the new `.deb`s to the **unstable** apt repo on `gh-pages`
@@ -24,8 +24,9 @@ release workflow runs `apt-repo.yml`, which adds the new `.deb`s to the **unstab
 
 Continuous integration (`ci.yml`) runs on every push to `main` and every pull
 request: `cargo fmt`, `clippy -D warnings`, the whole test suite, the Wasm
-build, the macOS build (ad-hoc signed, kept as a 7-day artifact), and the Linux
-IBus engine on x86_64 and arm64 (binaries + `.deb` artifacts).
+build, the macOS build (ad-hoc signed, kept as a 7-day artifact), the Linux
+IBus engine on x86_64 and arm64 (binaries + `.deb` artifacts), and the Linux
+Fcitx5 addon + `ttime-ui` helper (binaries + `.deb` artifacts).
 
 ## What signing needs
 
@@ -176,11 +177,26 @@ TSF profile registration writes HKLM. Partner Center / Store submission and a
 real code-signing certificate are not set up yet; Win32 MSI may remain the Store
 path for the TIP until Microsoft’s IME packaging story is clearer.
 
+## Linux packages
+
+Release and CI publish:
+
+| Package | Front end | Install |
+|---|---|---|
+| `ibus-ttime_…_{amd64,arm64}.deb` | IBus | `sudo apt install ./ibus-ttime_….deb` then Keyboard → Input Sources |
+| `fcitx5-ttime_…_{amd64,arm64}.deb` | Fcitx5 (`ttime.so` + `ttime-ui` + `ttime-settings`) | `sudo apt install ./fcitx5-ttime_….deb`, then `fcitx5 -r` and fcitx5-configtool |
+
+The two `.deb`s conflict (shared `/usr/share/ttime`). From the apt repo:
+`sudo apt install ibus-ttime` or `sudo apt install fcitx5-ttime` (see
+`packaging/README.md`). Arch: `scripts/package-linux-arch.sh` /
+`scripts/package-linux-fcitx5-arch.sh` (not built in CI).
+
 ## Not covered yet
 
-- Arch Linux packages in CI/release (build with `scripts/package-linux-arch.sh`
+- Arch Linux packages in CI/release (build with the Arch packaging scripts
   on an Arch/CachyOS machine; `.deb` is what GitHub Actions publishes).
 - A `stable` apt suite (only **unstable** is published today).
+- A shared `ttime-data` package so IBus and Fcitx5 `.deb`s can coexist.
 - Signing the DLLs and `TTime.exe` inside the MSIs (only the MSIs are signed).
 - Microsoft Store listing. As marinaMoji notes, an MSIX cannot host a text service,
   so the Store would list the signed MSI.

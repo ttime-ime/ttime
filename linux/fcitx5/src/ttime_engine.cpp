@@ -249,7 +249,9 @@ void TTimeEngine::showLookup(fcitx::InputContext *ic, TTimeState *state, LookupK
     for (int i = 0; i < static_cast<int>(items.size()); i++) {
         list->append<TTimeCandidateWord>(this, kind, i, items[i]);
     }
-    list->setGlobalCursorIndex(selected);
+    /* Accents: no highlight until the user moves (IBus parity). Suggestions
+     * always have a selected row. */
+    if (selected >= 0) list->setGlobalCursorIndex(selected);
     state->lookupKind = kind;
     ic->inputPanel().setCandidateList(std::move(list));
     ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
@@ -476,9 +478,20 @@ void TTimeEngine::onUiMessage(TTimeUiMsg *msg) {
     }
     if (g_strcmp0(op, "insert") == 0) {
         const char *text = ttime_ui_msg_get_str(msg, "text");
-        if (text && text[0]) state->ic->commitString(text);
+        if (!text || !text[0]) return;
+        /* Wayland clients often ignore commitString on an unfocused IC (panel
+         * just closed). Keep the text and flush in activate / when focused. */
+        state->pendingInsert = text;
+        flushPendingInsert(state);
         return;
     }
+}
+
+void TTimeEngine::flushPendingInsert(TTimeState *state) {
+    if (!state || !state->ic || state->pendingInsert.empty()) return;
+    if (!state->ic->hasFocus()) return;
+    state->ic->commitString(state->pendingInsert);
+    state->pendingInsert.clear();
 }
 
 void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
@@ -489,6 +502,12 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextE
     state->composing = false;
     hideLookup(ic, state);
     clearPreedit(ic, state);
+    /* Panel text belongs to the field it was opened from (as in IBus): drop it
+     * if a different field got focus first. */
+    for (auto &entry : statesByCtx_) {
+        if (entry.second != state) entry.second->pendingInsert.clear();
+    }
+    flushPendingInsert(state);
     uiFocusIn(state);
     uiShowToolbar(state);
 }

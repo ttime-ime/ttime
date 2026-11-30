@@ -31,7 +31,9 @@ std::string findHelperPath() {
     }
     char *local = g_build_filename(g_get_home_dir(), ".local", "libexec", "ttime-ui", NULL);
     const char *cands[] = {
-        local,   "/usr/libexec/ttime-ui", "/usr/local/libexec/ttime-ui", "/usr/lib/ttime/ttime-ui",
+        local,
+        "/usr/libexec/ttime-ui",
+        "/usr/local/libexec/ttime-ui",
         nullptr,
     };
     std::string found = "ttime-ui"; /* PATH fallback for g_spawn SEARCH_PATH */
@@ -67,6 +69,8 @@ bool UiBridge::spawnHelper() {
     const std::string path = findHelperPath();
     gchar *argv[] = {const_cast<char *>(path.c_str()), nullptr};
     GError *err = NULL;
+    /* Let GLib double-fork and reap. fcitx5 has no GLib main loop, so a
+     * G_SPAWN_DO_NOT_REAP_CHILD + g_child_watch_add watch would never fire. */
     if (!g_spawn_async(nullptr, argv, nullptr,
                        static_cast<GSpawnFlags>(G_SPAWN_SEARCH_PATH | G_SPAWN_CLOEXEC_PIPES),
                        nullptr, nullptr, nullptr, &err)) {
@@ -141,7 +145,8 @@ bool UiBridge::ensure() {
     if (!probe) return false;
     g_free(probe);
 
-    /* Cheap: try an already-running helper first. */
+    /* Cheap: try an already-running helper first (including one we spawned
+     * earlier that was still finishing gtk_init when the first poll timed out). */
     if (connectSocket()) {
         armReader();
         spawnBackoffMs_ = 250;
@@ -163,6 +168,8 @@ bool UiBridge::ensure() {
             return true;
         }
     }
+    /* Leave the helper running: it binds the socket before gtk_init finishes,
+     * so the next ensure() can connect without respawning. */
     return false;
 }
 

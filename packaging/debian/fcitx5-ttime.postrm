@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+# No cache to rewrite; a running fcitx5 may still hold the old .so until restart.
+echo "T-Time (Fcitx5) removed. Run fcitx5 -r if Fcitx5 is still running."
+#DEBHELPER#

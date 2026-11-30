@@ -5,10 +5,10 @@ T-Time on Linux links `ttime-ffi` through shared hosts in `linux/common/`.
 (underlined preedit, commit on Space/Return, Backspace/Escape, Tibetan/Latin via
 left-Shift tap), a floating **toolbar**, custom GTK4 **Symbols** / **Stacker** /
 **Dictionary** panels, and Latin **accents** plus **Sanskrit suggestions** via the
-native IBus candidate panel. **Fcitx5** has the same composition and candidates,
-and the same floating chrome — but the GTK runs in a separate **`ttime-ui`
-helper** process (Unix-socket NDJSON), so a panel crash cannot take down fcitx5
-and the addon does not need a GLib main loop.
+native IBus candidate panel. **Fcitx5** has the same composition, candidates, floating chrome, and
+Preferences app — but the GTK chrome runs in a separate **`ttime-ui` helper**
+process (Unix-socket NDJSON), so a panel crash cannot take down fcitx5 and the
+addon does not need a GLib main loop. Live Fcitx5 testing is still pending.
 
 Floating UI talks to the IME through `TTimeHost` (`linux/common/host.h`), not
 through IBus types. IBus hosts the panels in-process; Fcitx5 hosts them in
@@ -25,6 +25,9 @@ through IBus types. IBus hosts the panels in-process; Fcitx5 hosts them in
 | `scripts/install-linux-ibus.sh` | Install IBus into `~/.local` |
 | `scripts/build-linux-fcitx5.sh` | Build `ttime-ffi` + Fcitx5 addon + `ttime-ui` |
 | `scripts/install-linux-fcitx5.sh` | Install Fcitx5 addon + helper into `~/.local` |
+| `scripts/install-linux-fcitx5-prefix.sh` | Fcitx5 `PREFIX` / `DESTDIR` layout (packaging) |
+| `scripts/package-linux-fcitx5-deb.sh` | Build `fcitx5-ttime_*.deb` |
+| `scripts/package-linux-fcitx5-arch.sh` | Build `fcitx5-ttime-*.pkg.tar.zst` |
 
 Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS uses Latin
 letters as keysyms (`b`, `k`, `r`, `a`, …). The component uses
@@ -264,8 +267,10 @@ Leaving T-Time (SwitchInputMethod) sends `hide_all`; ordinary focus-out only
 debounces the toolbar so clicking a panel does not tear chrome down. While a
 panel is open the helper reports `panel_visible` and the engine forwards keys
 to it (Tab / arrows / Enter / Dictionary typing). If the helper exits with a panel
-open, the engine releases the keyboard at once. The Show Toolbar setting is read when a
-field gains focus, so a change in Settings applies from the next focus-in.
+open, the engine releases the keyboard at once. Symbols/Stacker inserts are held until
+the document field has focus again (Wayland often drops commit on an unfocused IC).
+The Show Toolbar setting is read when a field gains focus, so a change in Settings
+applies from the next focus-in.
 
 ### Prerequisites
 
@@ -281,21 +286,42 @@ Arch: `fcitx5`, `json-glib`, `gtk4`, `libsoup3`, `webkitgtk-6.0`, and base-devel
 Also need Rust as for the IBus build. GTK / WebKit packages are for **`ttime-ui`**
 only; the addon itself links glib, json-glib, and fcitx5.
 
-### Build and install
+### Build and install (from source)
 
 ```sh
 scripts/build-linux-fcitx5.sh
 scripts/install-linux-fcitx5.sh
 ```
 
-That puts `ttime.so` in `~/.local/lib/fcitx5`, `ttime-ui` in `~/.local/libexec/`,
-and the conf files under `~/.local/share/fcitx5/`. Restart with `fcitx5 -r`, then
-add **T-Time** in fcitx5-configtool (or your desktop’s input settings).
+That puts `ttime.so` in `~/.local/lib/fcitx5`, `ttime-ui` and `ttime-settings` in
+`~/.local/libexec/`, and the conf / desktop files under `~/.local/share/`. Restart
+with `fcitx5 -r`, then add **T-Time** in fcitx5-configtool (or your desktop’s
+input settings).
 
 The per-user install needs the user lib dir in Fcitx5's addon search path: set, in the
 session environment before Fcitx5 starts, `FCITX_ADDON_DIRS=$HOME/.local/lib/fcitx5:/usr/lib/fcitx5` (adjust the
 system path for multiarch, e.g. `/usr/lib/x86_64-linux-gnu/fcitx5`). Or install
-system-wide with `sudo scripts/install-linux-fcitx5.sh --system`.
+system-wide with `sudo scripts/install-linux-fcitx5.sh --system`
+(or `DESTDIR=… PREFIX=/usr scripts/install-linux-fcitx5-prefix.sh` for packaging).
+
+### Install from a `.deb` / apt
+
+Release builds publish `fcitx5-ttime_…_{amd64,arm64}.deb` (and mirror them to the
+unstable apt repo — see `packaging/README.md`):
+
+```sh
+sudo apt install ./fcitx5-ttime_*.deb
+# or, after adding the apt source:
+sudo apt install fcitx5-ttime
+fcitx5 -r
+```
+
+Then add **T-Time** in fcitx5-configtool. Preferences: `ttime-settings` (same
+app and ini as IBus). This package conflicts with `ibus-ttime` (both ship
+`/usr/share/ttime`); install one system package and, if you need the other
+frontend, build it under `~/.local`.
+
+Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 
 ### Test checklist
 

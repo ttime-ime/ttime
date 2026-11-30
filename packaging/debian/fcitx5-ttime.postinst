@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+echo "T-Time (Fcitx5) installed. Restart with: fcitx5 -r"
+echo "Then add T-Time in fcitx5-configtool (or your desktop input settings)."
+echo "Preferences: ttime-settings"
+echo "If ~/.local still has ttime.so / ttime-ui, remove them so this package is used."
+#DEBHELPER#

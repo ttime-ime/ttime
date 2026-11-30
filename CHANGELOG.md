@@ -6,20 +6,22 @@
   shared `TTimeHost` (`linux/common/host.h`); `composer_host` / `lexicon_host` and
   keynorm live in `linux/common/` so frontends can share them. Fcitx5
   (`linux/fcitx5/`, `scripts/build-linux-fcitx5.sh` / `install-linux-fcitx5.sh`) now
-  matches IBus for typing UI: EWTS preedit/commit, left-Shift Tibetan/Latin, accent /
-  Sanskrit candidates, and the floating **toolbar / Symbols / Stacker / Dictionary**
-  (same prefs file as IBus). Fcitx5 runs that chrome in an out-of-process **`ttime-ui`**
-  helper (NDJSON over `$XDG_RUNTIME_DIR/ttime/ui.sock`; GTK4 `GMainLoop`) so the addon
-  itself has no GTK/GLib loop and a panel crash cannot kill fcitx5. Keys are forwarded
-  while a panel is open; focus-out only debounces the toolbar (not on in-field `reset`);
-  leaving T-Time hides all chrome; dropping one input context does not hide another’s
-  toolbar. The bridge uses spawn backoff, bounded non-blocking writes, and a live-state
-  registry. Installs per user (needs `FCITX_ADDON_DIRS`; helper under `~/.local/libexec/`)
-  or system-wide with `scripts/install-linux-fcitx5.sh --system`, finds `iast-lexicon.tsv`
-  under `share/ttime`, and has its own CI job (GTK deps for the helper). A digit still
-  ends a Sanskrit word, as in IBus. If the helper dies with a panel open the keyboard is
-  released; the toolbar setting is read at focus-in, not per key. Untested on a live Fcitx5
-  session.
+  covers the same typing surface as IBus (EWTS preedit/commit, left-Shift Tibetan/Latin,
+  accent / Sanskrit candidates, floating **toolbar / Symbols / Stacker / Dictionary**,
+  same prefs file and **`ttime-settings`**). Fcitx5 runs the chrome in an out-of-process
+  **`ttime-ui`** helper (NDJSON over `$XDG_RUNTIME_DIR/ttime/ui.sock`; GTK4 `GMainLoop`)
+  so the addon has no GTK/GLib loop and a panel crash cannot kill fcitx5. Keys are
+  forwarded while a panel is open; queued Symbols/Stacker text is sent when the panel
+  hides and committed once the document IC has focus. The helper binds its socket
+  before GTK init so the engine can connect during startup; it takes a lock so only one
+  runs, removes its socket on every exit (including SIGTERM and a failed GTK start), and
+  idles out 30 s after a disconnect or if nothing ever connects. Queued panel text is
+  dropped if a different field gets focus first. Focus-out only debounces the
+  toolbar (not on in-field `reset`); leaving T-Time hides all chrome.
+  Installs per user (needs `FCITX_ADDON_DIRS`) or via `fcitx5-ttime` `.deb` / apt (conflicts
+  with `ibus-ttime` on `/usr/share/ttime`). Arch: `scripts/package-linux-fcitx5-arch.sh`.
+  Not a full IBus clone yet (no input-method menu hooks; live Fcitx5 session still
+  untested). A digit still ends a Sanskrit word, as in IBus.
 - macOS: Settings > About has an **Uninstall T-Time…** button. The app carries
   `uninstall.sh` in its Resources and runs it after a password prompt, only for the
   installed copy under `/Library/Input Methods`. `sudo sh macos/installer/uninstall.sh`

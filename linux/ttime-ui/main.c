@@ -13,11 +13,15 @@
 #include "ui_ipc.h"
 
 #include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <string.h>
+#include <sys/file.h>
 #include <unistd.h>
 
 #include <gio/gio.h>
 #include <gio/gunixsocketaddress.h>
+#include <glib-unix.h>
 #include <glib.h>
 #include <gtk/gtk.h>
 
@@ -33,6 +37,31 @@ static GDataInputStream *g_in = NULL;
 static GOutputStream *g_out = NULL;
 static GMutex g_write_mu;
 static GMainLoop *g_loop = NULL;
+static guint g_idle_quit_id = 0;
+static char *g_sock_path = NULL; /* removed on every way out */
+static int g_lock_fd = -1;       /* held for the helper's lifetime */
+/* Quit if the engine stays disconnected this long (no PID kill from fcitx5). */
+static const guint kIdleQuitMs = 30 * 1000;
+
+static gboolean on_idle_quit(gpointer data) {
+    (void)data;
+    g_idle_quit_id = 0;
+    if (g_conn) return G_SOURCE_REMOVE;
+    if (g_loop) g_main_loop_quit(g_loop);
+    return G_SOURCE_REMOVE;
+}
+
+static void cancel_idle_quit(void) {
+    if (g_idle_quit_id) {
+        g_source_remove(g_idle_quit_id);
+        g_idle_quit_id = 0;
+    }
+}
+
+static void arm_idle_quit(void) {
+    cancel_idle_quit();
+    g_idle_quit_id = g_timeout_add(kIdleQuitMs, on_idle_quit, NULL);
+}
 
 static void send_msg(TTimeUiMsg *msg) {
     if (!msg || !g_out) {
@@ -53,7 +82,29 @@ static void send_msg(TTimeUiMsg *msg) {
     g_free(line);
 }
 
+/* Hand queued Symbols/Stacker text to the engine as soon as the panel hides.
+ * The engine defers commitString until the document IC has focus (Wayland). */
+static void flush_queued_inserts(void) {
+    if (!g_hosts) return;
+    GHashTableIter it;
+    gpointer key, value;
+    g_hash_table_iter_init(&it, g_hosts);
+    while (g_hash_table_iter_next(&it, &key, &value)) {
+        CtxHost *h = value;
+        char *queued = symbols_panel_take_queued_insert(&h->base);
+        if (!queued) queued = stacker_panel_take_queued_insert(&h->base);
+        if (!queued) continue;
+        TTimeUiMsg *out = ttime_ui_msg_new("insert");
+        ttime_ui_msg_set_str(out, "ctx", h->id);
+        ttime_ui_msg_set_str(out, "text", queued);
+        send_msg(out);
+        g_free(queued);
+        return; /* at most one queued insert at a time */
+    }
+}
+
 static void on_panel_visibility(bool visible) {
+    if (!visible) flush_queued_inserts();
     TTimeUiMsg *msg = ttime_ui_msg_new("panel_visible");
     ttime_ui_msg_set_bool(msg, "visible", visible);
     send_msg(msg);
@@ -210,16 +261,8 @@ static void handle_engine_msg(TTimeUiMsg *msg) {
         return;
     }
     if (g_strcmp0(op, "focus_in") == 0) {
-        /* Hand any queued Symbols/Stacker text back to the engine. */
-        char *queued = symbols_panel_take_queued_insert(&h->base);
-        if (!queued) queued = stacker_panel_take_queued_insert(&h->base);
-        if (queued) {
-            TTimeUiMsg *out = ttime_ui_msg_new("insert");
-            ttime_ui_msg_set_str(out, "ctx", h->id);
-            ttime_ui_msg_set_str(out, "text", queued);
-            send_msg(out);
-            g_free(queued);
-        }
+        /* Backup flush if anything was queued without a visibility notify. */
+        flush_queued_inserts();
         return;
     }
     if (g_strcmp0(op, "toggle_symbols") == 0) {
@@ -272,8 +315,9 @@ static void on_line(GObject *src, GAsyncResult *res, gpointer data) {
         }
         hide_all_ui();
         clear_all_hosts();
-        /* Stay alive and accept the next engine connection. */
+        /* Stay alive briefly for reconnect; quit if the engine never returns. */
         reset_connection();
+        arm_idle_quit();
         return;
     }
     TTimeUiMsg *msg = ttime_ui_msg_parse_line(line, len);
@@ -296,6 +340,7 @@ static gboolean on_incoming(GSocketService *service, GSocketConnection *conn, GO
         g_warning("T-Time UI: rejecting extra client (helper already connected)");
         return TRUE;
     }
+    cancel_idle_quit();
     g_conn = g_object_ref(conn);
     g_out = g_io_stream_get_output_stream(G_IO_STREAM(conn));
     GInputStream *raw = g_io_stream_get_input_stream(G_IO_STREAM(conn));
@@ -320,21 +365,39 @@ static void maybe_force_x11_on_gnome_wayland(void) {
 #endif
 }
 
-/* True if another helper is already answering on `path`. */
-static gboolean peer_helper_alive(const char *path) {
-    GError *err = NULL;
-    GSocketClient *client = g_socket_client_new();
-    g_socket_client_set_timeout(client, 1);
-    GSocketAddress *addr = g_unix_socket_address_new(path);
-    GSocketConnection *conn = g_socket_client_connect(client, addr, NULL, &err);
-    g_object_unref(addr);
-    g_object_unref(client);
-    if (conn) {
-        g_object_unref(conn);
-        return TRUE;
+static void cleanup_socket(void) {
+    if (g_sock_path) {
+        unlink(g_sock_path);
+        g_free(g_sock_path);
+        g_sock_path = NULL;
     }
-    g_clear_error(&err);
-    return FALSE;
+    if (g_lock_fd >= 0) {
+        close(g_lock_fd);
+        g_lock_fd = -1;
+    }
+}
+
+static gboolean on_term_signal(gpointer data) {
+    (void)data;
+    if (g_loop) g_main_loop_quit(g_loop);
+    return G_SOURCE_REMOVE;
+}
+
+/* One helper per user: an flock on ui.lock next to the socket. Unlike probing
+ * the socket, this never shows up as a client of the helper that is running. */
+static gboolean take_single_instance_lock(const char *sock_path) {
+    char *dir = g_path_get_dirname(sock_path);
+    char *lock = g_build_filename(dir, "ui.lock", NULL);
+    g_free(dir);
+    int fd = open(lock, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    g_free(lock);
+    if (fd < 0) return FALSE;
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        close(fd);
+        return FALSE;
+    }
+    g_lock_fd = fd;
+    return TRUE;
 }
 
 int main(int argc, char **argv) {
@@ -345,32 +408,21 @@ int main(int argc, char **argv) {
     g_setenv("GTK_IM_MODULE", "gtk-im-context-simple", TRUE);
     maybe_force_x11_on_gnome_wayland();
 
-    if (!gtk_init_check()) {
-        g_printerr("ttime-ui: no display\n");
-        return 1;
-    }
-
-    symbols_panel_ensure();
-    stacker_panel_ensure();
-    mode_toolbar_ensure();
-    panel_theme_watch_prefs();
-    navigator_set_visibility_notify(on_panel_visibility);
-
+    /* Bind the socket before gtk_init / panel construction so the engine can
+     * connect during its short post-spawn poll (gtk_init can exceed 100 ms). */
     char *path = ttime_ui_socket_path();
     if (!path) {
         g_printerr("ttime-ui: XDG_RUNTIME_DIR is unset or unsafe; refusing to start\n");
         return 1;
     }
-
-    if (g_file_test(path, G_FILE_TEST_EXISTS)) {
-        if (peer_helper_alive(path)) {
-            g_printerr("ttime-ui: already running on %s\n", path);
-            g_free(path);
-            return 0;
-        }
-        /* Stale socket left by a crashed helper. */
-        unlink(path);
+    if (!take_single_instance_lock(path)) {
+        g_printerr("ttime-ui: already running (or cannot lock) for %s\n", path);
+        g_free(path);
+        return 0;
     }
+    /* We hold the lock, so any socket file left here is stale. */
+    unlink(path);
+    g_sock_path = path;
 
     GError *err = NULL;
     GSocketService *svc = g_socket_service_new();
@@ -380,18 +432,40 @@ int main(int argc, char **argv) {
         g_printerr("ttime-ui: listen %s: %s\n", path, err ? err->message : "?");
         g_clear_error(&err);
         g_object_unref(addr);
-        g_free(path);
+        g_object_unref(svc);
+        cleanup_socket();
         return 1;
     }
     g_object_unref(addr);
+    /* Listening now so the engine's connect() can succeed while we still
+     * build GTK chrome; do not start accepting until panels exist. */
+    g_message("ttime-ui listening on %s", path);
+
+    if (!gtk_init_check()) {
+        g_printerr("ttime-ui: no display\n");
+        g_socket_service_stop(svc);
+        g_socket_listener_close(G_SOCKET_LISTENER(svc));
+        g_object_unref(svc);
+        cleanup_socket();
+        return 1;
+    }
+
+    symbols_panel_ensure();
+    stacker_panel_ensure();
+    mode_toolbar_ensure();
+    panel_theme_watch_prefs();
+    navigator_set_visibility_notify(on_panel_visibility);
+
     g_signal_connect(svc, "incoming", G_CALLBACK(on_incoming), NULL);
     g_socket_service_start(svc);
 
-    g_message("ttime-ui listening on %s", path);
-    g_free(path);
-
     g_loop = g_main_loop_new(NULL, FALSE);
+    g_unix_signal_add(SIGTERM, on_term_signal, NULL);
+    g_unix_signal_add(SIGINT, on_term_signal, NULL);
+    /* A helper nobody ever connects to must not linger either. */
+    arm_idle_quit();
     g_main_loop_run(g_loop);
+    cancel_idle_quit();
     g_main_loop_unref(g_loop);
     g_loop = NULL;
 
@@ -401,5 +475,9 @@ int main(int argc, char **argv) {
         g_hash_table_destroy(g_hosts);
         g_hosts = NULL;
     }
+    g_socket_service_stop(svc);
+    g_socket_listener_close(G_SOCKET_LISTENER(svc));
+    g_object_unref(svc);
+    cleanup_socket();
     return 0;
 }

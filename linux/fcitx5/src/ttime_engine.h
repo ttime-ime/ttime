@@ -43,6 +43,8 @@ public:
     bool modeSynced = false;
     bool lastLatin = false;
     bool lastLocked = false;
+    /* Symbols/Stacker text from the helper; commit once the IC has focus. */
+    std::string pendingInsert;
 };
 
 class TTimeEngine : public fcitx::InputMethodEngineV2 {
@@ -83,6 +85,7 @@ private:
     void uiHideAll();
     void uiFocusOut();
     void uiFocusIn(TTimeState *state);
+    void flushPendingInsert(TTimeState *state);
 
     fcitx::Instance *instance_;
     std::unique_ptr<UiBridge> ui_;

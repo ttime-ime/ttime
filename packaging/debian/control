@@ -6,8 +6,12 @@ Build-Depends:
  debhelper-compat (= 13),
  cargo,
  rustc,
+ cmake,
  pkg-config,
  libibus-1.0-dev,
+ libfcitx5core-dev,
+ libfcitx5utils-dev,
+ fcitx5-modules-dev,
  libgtk-4-dev,
  libjson-glib-dev,
  libsoup-3.0-dev,
@@ -25,6 +29,7 @@ Depends:
  ${shlibs:Depends},
  ${misc:Depends},
  ibus,
+Conflicts: fcitx5-ttime
 Description: Tibetan EWTS input method for IBus (T-Time)
  T-Time is a Tibetan EWTS input method. This package provides the IBus
  engine, Preferences (ttime-settings), Symbols and Stacker palettes, Latin
@@ -34,3 +39,19 @@ Description: Tibetan EWTS input method for IBus (T-Time)
  The engine code is MIT OR Apache-2.0. The IAST lexicon under
  /usr/share/ttime/ is CC BY-NC-SA 3.0 (non-commercial); see
  /usr/share/doc/ibus-ttime/copyright and data/sanskrit/README.md.
+
+Package: fcitx5-ttime
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ fcitx5 (>= 5.0),
+Conflicts: ibus-ttime
+Description: Tibetan EWTS input method for Fcitx5 (T-Time)
+ T-Time is a Tibetan EWTS input method. This package provides the Fcitx5
+ addon, the out-of-process GTK helper (ttime-ui) for floating chrome,
+ Preferences (ttime-settings), Latin accents and Sanskrit suggestions on
+ Fcitx5's candidate panel, and the bundled IAST lexicon.
+ .
+ Conflicts with ibus-ttime (both ship /usr/share/ttime). See
+ /usr/share/doc/fcitx5-ttime/copyright and data/sanskrit/README.md.

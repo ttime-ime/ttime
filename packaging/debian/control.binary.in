@@ -5,6 +5,7 @@ Priority: optional
 Architecture: @ARCH@
 Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
 Depends: ibus, libgtk-4-1, libjson-glib-1.0-0, libsoup-3.0-0, libwebkitgtk-6.0-4, libglib2.0-0, libx11-6, libc6 (>= @LIBC_MIN@)
+Conflicts: fcitx5-ttime
 Homepage: https://github.com/ttime-ime/ttime
 Description: Tibetan EWTS input method for IBus (T-Time)
  T-Time is a Tibetan EWTS input method. This package provides the IBus

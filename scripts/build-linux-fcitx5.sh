@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the T-Time fcitx5 addon and ttime-ui helper against ttime-ffi (Linux).
-# Output: build/linux/fcitx5/ttime.so, ttime-ui, addon / inputmethod conf files
+# Builds the T-Time fcitx5 addon, ttime-ui helper, and Preferences against ttime-ffi.
+# Output: build/linux/fcitx5/ttime.so, ttime-ui, confs; build/linux/ttime-settings
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="${HOME}/.cargo/bin:${PATH}"
@@ -93,5 +93,29 @@ for font in Nunito-Regular.ttf Nunito-SemiBold.ttf Nunito-Bold.ttf NotoSerifTibe
   fi
 done
 
+# Preferences window (same binary as IBus; shared ~/.config/t-time/ibus.ini).
+if ! pkg-config --exists gtk4; then
+  echo "gtk4 not found; needed for ttime-settings" >&2
+  exit 1
+fi
+GTK_CFLAGS=$(pkg-config --cflags gtk4)
+GTK_LIBS=$(pkg-config --libs gtk4)
+SETTINGS=build/linux/ttime-settings
+# shellcheck disable=SC2086
+cc -std=c11 -Wall -Wextra -O2 -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
+  linux/settings/main.c \
+  linux/common/prefs.c \
+  linux/ui/panel_palette.c \
+  -I linux/common -I linux/ui \
+  $GTK_CFLAGS \
+  $GTK_LIBS
+SETTINGS_PATH=$(cd build/linux && pwd)/ttime-settings
+sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
+  linux/settings/ttime-settings.desktop.in > build/linux/fcitx5/ttime-settings.desktop
+for f in linux/settings/assets/*; do
+  [ -f "$f" ] && cp -f "$f" "build/linux/fcitx5/$(basename "$f")"
+done
+
 echo "built build/linux/fcitx5/ttime.so and build/linux/fcitx5/ttime-ui"
+echo "built $SETTINGS"
 echo "Install (user-local): scripts/install-linux-fcitx5.sh"

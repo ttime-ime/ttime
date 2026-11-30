@@ -8,9 +8,10 @@ macOS has a working InputMethodKit shell (`macos/`). Windows has a TSF text serv
 with toolbar, Symbols, Stacker, and Dictionary (`windows/tsf/`, Settings app, and WiX
 MSI via `scripts/build-windows-msi.ps1`; see `windows/README.md`). Linux has a full IBus frontend (mode toolbar, Symbols, Stacker,
 long-press accents, settings; `linux/ibus/`, `linux/ui/`, `scripts/build-linux-ibus.sh`) and a
-Fcitx5 addon with composition, candidates, and floating UI via an out-of-process
-`ttime-ui` helper (`linux/fcitx5/`, `linux/ttime-ui/`, `scripts/build-linux-fcitx5.sh`).
-See `linux/README.md`. The
+Fcitx5 addon with composition, candidates, Preferences, and floating UI via an
+out-of-process `ttime-ui` helper (`linux/fcitx5/`, `linux/ttime-ui/`,
+`scripts/build-linux-fcitx5.sh`; `.deb` via `scripts/package-linux-fcitx5-deb.sh`).
+See `linux/README.md` and `packaging/README.md`. The
 shared C ABI is also exercised by `ffi-smoke/` (`scripts/build-ffi-smoke.sh` /
 `.ps1`).
 

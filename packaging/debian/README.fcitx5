@@ -1,0 +1,23 @@
+fcitx5-ttime for Debian
+-----------------------
+
+After installing, restart Fcitx5:
+
+  fcitx5 -r
+
+Then add **T-Time** in fcitx5-configtool (or your desktop's input settings).
+
+Preferences: run `ttime-settings` (desktop entry: T-Time Preferences), or edit
+`~/.config/t-time/ibus.ini` (same file as the IBus frontend).
+
+The floating toolbar and panels run in a separate helper (`ttime-ui`). It needs
+a private XDG_RUNTIME_DIR (normal for a graphical session). Override the helper
+binary with TTIME_UI_PATH if you install it somewhere unusual.
+
+If a previous user-local install exists under ~/.local/lib/fcitx5/ttime.so or
+~/.local/libexec/ttime-ui, remove those (and clear FCITX_ADDON_DIRS overrides)
+so this package is used.
+
+This package and ibus-ttime both ship /usr/share/ttime (lexicon and artwork).
+Do not install both .debs on the same system; use one system package and, if
+needed, a ~/.local install of the other frontend.

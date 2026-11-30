@@ -156,8 +156,10 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-24.04
+            deb_arch: amd64
           - arch: arm64
             runner: ubuntu-24.04-arm
+            deb_arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -176,8 +178,27 @@ jobs:
             target
           key: linux-fcitx5-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
       - run: scripts/build-linux-fcitx5.sh
-      - name: Check helper binary was staged
-        run: test -x build/linux/fcitx5/ttime-ui && test -f build/linux/fcitx5/ttime.so
+      - name: Check helper and Preferences were staged
+        run: |
+          test -x build/linux/fcitx5/ttime-ui
+          test -f build/linux/fcitx5/ttime.so
+          test -x build/linux/ttime-settings
+      - name: Build .deb
+        run: scripts/package-linux-fcitx5-deb.sh
+      - name: Check .deb contains helper and settings
+        run: |
+          deb=$(echo build/linux/fcitx5-ttime_*_${{ matrix.deb_arch }}.deb)
+          dpkg-deb -c "$deb" | grep -E 'usr/libexec/ttime-ui$'
+          dpkg-deb -c "$deb" | grep -E 'usr/libexec/ttime-settings$'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fcitx5-ttime-linux-${{ matrix.arch }}-ci
+          path: |
+            build/linux/fcitx5/ttime.so
+            build/linux/fcitx5/ttime-ui
+            build/linux/ttime-settings
+            build/linux/fcitx5-ttime_*_${{ matrix.deb_arch }}.deb
+          retention-days: 7
 
   ffi-windows:
     name: FFI smoke (Windows)

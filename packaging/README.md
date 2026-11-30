@@ -5,21 +5,39 @@ Debian upload yet.
 
 | Path | Role |
 |---|---|
-| `packaging/arch/` | Arch `PKGBUILD` + `.install` |
-| `packaging/debian/` | Policy-shaped metadata (`copyright`, `changelog`, `control`, `rules`, …) |
-| `scripts/install-linux-prefix.sh` | `PREFIX` / `DESTDIR` install layout |
+| `packaging/arch/` | Arch `PKGBUILD` + `.install` (IBus and Fcitx5) |
+| `packaging/debian/` | Policy-shaped metadata (`copyright`, `changelog`, `control`, …) |
+| `scripts/install-linux-prefix.sh` | IBus `PREFIX` / `DESTDIR` install layout |
+| `scripts/install-linux-fcitx5-prefix.sh` | Fcitx5 `PREFIX` / `DESTDIR` install layout |
 | `scripts/package-linux-arch.sh` | Build `build/linux/ibus-ttime-*.pkg.tar.zst` |
+| `scripts/package-linux-fcitx5-arch.sh` | Build `build/linux/fcitx5-ttime-*.pkg.tar.zst` |
 | `scripts/package-linux-deb.sh` | Build `build/linux/ibus-ttime_*.deb` |
+| `scripts/package-linux-fcitx5-deb.sh` | Build `build/linux/fcitx5-ttime_*.deb` |
 | `scripts/build-apt-repo.sh` | Build suite `unstable` apt tree from `.deb` files |
 | `scripts/version.sh` | Print the version (`[workspace.package]` in `Cargo.toml`) |
 
 ## Layout
 
-System packages install:
+**IBus** (`ibus-ttime`):
 
 - `/usr/libexec/ibus-engine-ttime`
+- `/usr/libexec/ttime-settings`
 - `/usr/share/ibus/component/ttime.xml`
-- `/usr/share/ttime/iast-lexicon.tsv`
+- `/usr/share/ttime/…` (lexicon, art, dictionary)
+
+**Fcitx5** (`fcitx5-ttime`):
+
+- `/usr/libexec/ttime-ui` (floating toolbar / panels helper)
+- `/usr/libexec/ttime-settings` (Preferences; same as IBus)
+- `/usr/share/applications/ttime-settings.desktop`
+- `/usr/lib/<triplet>/fcitx5/ttime.so` (or `/usr/lib/fcitx5/ttime.so`)
+- `/usr/share/fcitx5/addon/ttime.conf`
+- `/usr/share/fcitx5/inputmethod/ttime.conf`
+- `/usr/share/ttime/…` (same tree as IBus)
+
+The two packages **Conflict** because both ship `/usr/share/ttime`. Install the
+frontend that matches your session; you can still build the other under
+`~/.local` (see `linux/README.md`).
 
 ## Licences
 
@@ -35,7 +53,9 @@ package).
 
 ```sh
 scripts/package-linux-arch.sh
+scripts/package-linux-fcitx5-arch.sh
 scripts/package-linux-deb.sh
+scripts/package-linux-fcitx5-deb.sh
 ```
 
 The version is the one in `Cargo.toml` (see "Versions" in `docs/RELEASING.md`);
@@ -47,9 +67,9 @@ one only for notes worth keeping. The IBus component XML is filled at build time
 
 ## CI
 
-GitHub Actions builds the engine and `.deb` on **x86_64** and **arm64** (native
+GitHub Actions builds both engines and `.deb`s on **x86_64** and **arm64** (native
 runners). Arch `.pkg.tar.zst` is not built in CI (`makepkg` is Arch-only); use
-`scripts/package-linux-arch.sh` locally or on CachyOS.
+the Arch packaging scripts locally or on CachyOS.
 
 ## Apt repository (unstable)
 
@@ -82,22 +102,28 @@ echo 'deb [signed-by=/usr/share/keyrings/ttime-archive-keyring.gpg] https://ttim
   | sudo tee /etc/apt/sources.list.d/ttime.list
 
 sudo apt update
+# IBus (GNOME and other IBus sessions):
 sudo apt install ibus-ttime
+# or Fcitx5 (KDE and other Fcitx5 sessions) — conflicts with ibus-ttime:
+sudo apt install fcitx5-ttime
 ```
 
-Then add Tibetan / T-Time under Keyboard → Input Sources. Prerelease tags feed
-the same **unstable** suite (older `.deb`s stay in the pool).
+Then add the input source (IBus: Keyboard → Input Sources → Tibetan / T-Time;
+Fcitx5: `fcitx5 -r`, then fcitx5-configtool). Prerelease tags feed the same
+**unstable** suite (older `.deb`s stay in the pool).
 
 Local smoke test (unsigned):
 
 ```sh
 scripts/package-linux-deb.sh
+scripts/package-linux-fcitx5-deb.sh
 scripts/build-apt-repo.sh /tmp/ttime-apt build/linux
 ```
 
 ## Toward Debian
 
 `packaging/debian/rules` can drive `dpkg-buildpackage` once you place or symlink
-this metadata as top-level `debian/` on a release tarball. Still required before
-an ITP for main: resolve the lexicon licence, and expect Rust-team crate
-packaging work beyond this staging `.deb`.
+this metadata as top-level `debian/` on a release tarball (today it only builds
+the IBus binary; Fcitx5 uses `scripts/package-linux-fcitx5-deb.sh`). Still
+required before an ITP for main: resolve the lexicon licence, and expect
+Rust-team crate packaging work beyond this staging `.deb`.

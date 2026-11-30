@@ -1,0 +1,21 @@
+Package: fcitx5-ttime
+Version: @VERSION@-1
+Section: utils
+Priority: optional
+Architecture: @ARCH@
+Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Depends: fcitx5 (>= @FCITX5_MIN@), libgtk-4-1, libjson-glib-1.0-0, libsoup-3.0-0, libwebkitgtk-6.0-4, libglib2.0-0, libx11-6, libc6 (>= @LIBC_MIN@)
+Conflicts: ibus-ttime
+Homepage: https://github.com/ttime-ime/ttime
+Description: Tibetan EWTS input method for Fcitx5 (T-Time)
+ T-Time is a Tibetan EWTS input method. This package provides the Fcitx5
+ addon (ttime.so), the out-of-process GTK helper (ttime-ui) for the floating
+ toolbar / Symbols / Stacker / Dictionary, Preferences (ttime-settings),
+ Latin accents and Sanskrit suggestions on Fcitx5's candidate panel, and the
+ bundled IAST lexicon.
+ .
+ The engine code is MIT OR Apache-2.0. The IAST lexicon is CC BY-NC-SA 3.0
+ (non-commercial); see /usr/share/doc/fcitx5-ttime/copyright.
+ .
+ Conflicts with ibus-ttime (both ship /usr/share/ttime). Install one system
+ package; the other frontend can still be built under ~/.local.
