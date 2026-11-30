@@ -71,7 +71,8 @@ add the input source. macOS does not let an installer enable an input method, so
 those two steps stay manual. Its pages are in `macos/installer/`. Without
 `PKG_SIGN_IDENTITY` the package is unsigned. In CI both apps are signed and
 notarized first, so the stapled apps are what go into the package; the package is
-then signed, notarized and stapled too. To remove T-Time:
+then signed, notarized and stapled too. To remove T-Time: Settings > About > **Uninstall T-Time…** (the app carries a copy of
+`macos/installer/uninstall.sh` and runs it after a password prompt), or
 `sudo sh macos/installer/uninstall.sh`.
 
 Without the installer secrets the release still publishes the `.pkg`, named

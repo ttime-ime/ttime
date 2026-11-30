@@ -2,6 +2,7 @@
 # Removes T-Time and T-Time Tools. Remove T-Time from System Settings > Keyboard >
 # Input Sources first (or afterwards; macOS then drops the entry), then run:
 #   sudo sh uninstall.sh
+# Settings > About > Uninstall T-Time runs a copy of this file from the app's Resources.
 set -eu
 killall TTime 2>/dev/null || true
 killall TTimeTools 2>/dev/null || true

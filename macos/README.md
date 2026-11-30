@@ -24,7 +24,7 @@ wrappers; drawing stays in AppKit.
 Install (end users): open the `.pkg` from a release, follow the installer, log
 out and in, and add T-Time under System Settings > Keyboard > Input Sources. The
 same package installs **T-Time Tools** in Applications (Services menu converter,
-Shortcuts intents, and a paste/copy window). To remove both:
+Shortcuts intents, and a paste/copy window). To remove both: Settings > About > **Uninstall T-Time…**, or
 `sudo sh macos/installer/uninstall.sh`. Building the installer:
 `scripts/build-pkg.sh` after `scripts/build-macos.sh` (see `docs/RELEASING.md`).
 

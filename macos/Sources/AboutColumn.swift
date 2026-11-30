@@ -17,7 +17,7 @@ enum AboutFacts {
 
     static let summary = "An input method for Tibetan (EWTS) and Sanskrit (IAST)."
     static let uninstall =
-        "To uninstall, remove T-Time under System Settings › Keyboard › Input Sources, then delete T-Time.app from /Library/Input Methods (and T-Time Tools from Applications), and log out and back in."
+        "To uninstall, use the button below (it asks for your password), then log out and back in. Or remove T-Time under System Settings › Keyboard › Input Sources and delete T-Time.app from /Library/Input Methods (and T-Time Tools from Applications)."
     static let website = URL(string: "https://ttime-ime.github.io/site/")!
     static let repository = URL(string: "https://github.com/ttime-ime/ttime")!
     static let codeLicence =
@@ -264,7 +264,16 @@ enum AboutColumn {
         let un = wrapping(AboutFacts.uninstall, font: .systemFont(ofSize: 11), color: p.muted)
         stack.addArrangedSubview(un)
         wide(un)
-        stack.setCustomSpacing(16, after: un)
+        if Uninstaller.isAvailable {
+            stack.setCustomSpacing(6, after: un)
+            let b = NSButton(title: "Uninstall T-Time…", target: Uninstaller.shared, action: #selector(Uninstaller.run))
+            b.bezelStyle = .rounded
+            b.controlSize = .small
+            stack.addArrangedSubview(b)
+            stack.setCustomSpacing(16, after: b)
+        } else {
+            stack.setCustomSpacing(16, after: un)
+        }
 
         let ack = label("Acknowledgements", font: .systemFont(ofSize: 12, weight: .semibold), color: p.text)
         stack.addArrangedSubview(ack)
@@ -329,5 +338,41 @@ enum AboutColumn {
         b.toolTip = url.isFileURL ? url.lastPathComponent : url.absoluteString
         b.setAccessibilityRole(.link)
         return b
+    }
+}
+
+/// Removes T-Time with the same script as macos/installer/uninstall.sh, which the app
+/// carries in its Resources. Only offered for the installed copy, never a build-tree one.
+final class Uninstaller: NSObject {
+    static let shared = Uninstaller()
+
+    private static var script: String? { Bundle.main.path(forResource: "uninstall", ofType: "sh") }
+
+    static var isAvailable: Bool {
+        script != nil && Bundle.main.bundlePath.hasPrefix("/Library/Input Methods/")
+    }
+
+    @objc func run() {
+        guard let script = Uninstaller.script else { return }
+        let alert = NSAlert()
+        alert.messageText = "Uninstall T-Time?"
+        alert.informativeText =
+            "This removes T-Time and T-Time Tools. macOS asks for your password, and you will need to log out and back in to finish."
+        alert.addButton(withTitle: "Uninstall")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        // The script stops this app, so a separate osascript process runs it, asks for
+        // the password, and reports afterwards.
+        let path = script.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let source = """
+            do shell script "/bin/sh " & quoted form of "\(path)" with administrator privileges
+            display dialog "T-Time was removed. Log out and back in to finish." buttons {"OK"} default button 1 with title "T-Time"
+            """
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", source]
+        try? p.run()
     }
 }

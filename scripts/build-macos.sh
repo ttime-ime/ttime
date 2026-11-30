@@ -102,6 +102,8 @@ cp macos/Resources/Fonts/Nunito-Regular.ttf macos/Resources/Fonts/Nunito-SemiBol
    macos/Resources/Fonts/Nunito-Bold.ttf macos/Resources/NotoSerifTibetan.ttf \
    "$APP/Contents/Resources/dictionary/fonts/"
 cp -R macos/Resources/en.lproj "$APP/Contents/Resources/"
+# Settings > About runs this to uninstall (see Uninstaller in AboutColumn.swift).
+cp macos/installer/uninstall.sh "$APP/Contents/Resources/uninstall.sh"
 # Resource files must be readable by every user: the input method runs as the
 # logged-in user, and a source file with mode 600 would silently lose its art.
 chmod -R a+rX "$APP/Contents/Resources"
