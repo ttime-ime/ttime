@@ -1,5 +1,6 @@
 #include "navigator.h"
 
+#include "keynorm.h"
 #include "panel_theme.h"
 #include "prefs.h"
 
@@ -9,12 +10,6 @@
 #include <gdk/x11/gdkx.h>
 #include <X11/Xlib.h>
 #endif
-
-/* Opening a tab goes through the engine, which knows the field and what to show
- * (the Dictionary reads the word at the caret there). Defined in engine.c. */
-extern void ttime_engine_toolbar_open_symbols(IBusEngine *engine);
-extern void ttime_engine_toolbar_open_stacker(IBusEngine *engine);
-extern void ttime_engine_toolbar_open_dictionary(IBusEngine *engine);
 
 /* One size for every tab, about the Stacker's; drag the corner grip to change it. */
 enum {
@@ -45,8 +40,8 @@ static struct {
     NavHiddenFn hidden[NAV_TAB_COUNT];
     NavTab current;
     gboolean has_current;
-    IBusEngine *engine; /* the field the window was opened from (strong ref) */
-    gboolean syncing;   /* setting the tab buttons ourselves */
+    TTimeHost *host;  /* the field the window was opened from (strong ref) */
+    gboolean syncing; /* setting the tab buttons ourselves */
     guint save_size_id;
     /* Corner-grip resize (width and height). */
     gboolean resizing;
@@ -57,17 +52,17 @@ static struct {
 } g;
 
 static void open_tab(NavTab tab) {
-    if (!g.engine) return;
-    /* The engine closes or opens; a tab that isn't on show is opened. */
+    if (!g.host) return;
+    /* The host closes or opens; a tab that isn't on show is opened. */
     switch (tab) {
     case NAV_SYMBOLS:
-        ttime_engine_toolbar_open_symbols(g.engine);
+        ttime_host_open_symbols(g.host);
         break;
     case NAV_STACKER:
-        ttime_engine_toolbar_open_stacker(g.engine);
+        ttime_host_open_stacker(g.host);
         break;
     case NAV_DICTIONARY:
-        ttime_engine_toolbar_open_dictionary(g.engine);
+        ttime_host_open_dictionary(g.host);
         break;
     default:
         break;
@@ -439,13 +434,14 @@ void navigator_add_page(NavTab tab, GtkWidget *page, NavKeyFn keyfn, NavHiddenFn
     g.hidden[tab] = hidden;
 }
 
-void navigator_show(NavTab tab, IBusEngine *engine) {
+void navigator_show(NavTab tab, TTimeHost *host) {
     ensure();
     if (tab >= NAV_TAB_COUNT || !g.pages[tab]) return;
     if (g.has_current && g.current != tab && gtk_widget_get_visible(g.win)) leave_current();
-    if (engine && engine != g.engine) {
-        g_clear_object(&g.engine);
-        g.engine = g_object_ref(engine);
+    if (host && host != g.host) {
+        if (g.host) ttime_host_unref(g.host);
+        ttime_host_ref(host);
+        g.host = host;
     }
     g.current = tab;
     g.has_current = TRUE;
@@ -474,12 +470,13 @@ bool navigator_is_showing(NavTab tab) {
 
 gboolean navigator_handle_key(guint keyval, guint modifiers) {
     if (!navigator_is_visible()) return FALSE;
-    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
+    if (modifiers & TTIME_MOD_RELEASE) return FALSE;
     GdkModifierType state = 0;
-    if (modifiers & IBUS_SHIFT_MASK) state |= GDK_SHIFT_MASK;
-    if (modifiers & IBUS_CONTROL_MASK) state |= GDK_CONTROL_MASK;
-    if (modifiers & IBUS_MOD1_MASK) state |= GDK_ALT_MASK;
-    if (keyval == IBUS_KEY_Return || keyval == IBUS_KEY_KP_Enter || keyval == IBUS_KEY_ISO_Enter)
+    if (modifiers & TTIME_MOD_SHIFT) state |= GDK_SHIFT_MASK;
+    if (modifiers & TTIME_MOD_CONTROL) state |= GDK_CONTROL_MASK;
+    if (modifiers & TTIME_MOD_MOD1) state |= GDK_ALT_MASK;
+    if (keyval == TTIME_KEYVAL_Return || keyval == TTIME_KEYVAL_KP_Enter ||
+        keyval == TTIME_KEYVAL_ISO_Enter)
         keyval = GDK_KEY_Return;
     return key(keyval, state);
 }

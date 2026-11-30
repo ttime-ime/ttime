@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Linux: floating UI no longer depends on IBus types. Panels and the toolbar talk to a
+  shared `TTimeHost` (`linux/common/host.h`); `composer_host` / `lexicon_host` and
+  keynorm live in `linux/common/` so frontends can share them. Fcitx5 has a
+  **composer-only MVP** (`linux/fcitx5/`, `scripts/build-linux-fcitx5.sh` /
+  `install-linux-fcitx5.sh`): EWTS preedit/commit and left-Shift Tibetan/Latin, same
+  prefs file as IBus. No Fcitx5 toolbar, Symbols, Stacker, Dictionary, or candidate
+  panel yet. IBus keeps full UI parity through the new host.
 - Windows Settings: sizes now follow the display scale (the window was laid out in raw
   pixels while its fonts scaled, so it was cramped at 125-150%), and rebuild when the scale
   changes. Pictures are shrunk with an averaging filter and blended in premultiplied

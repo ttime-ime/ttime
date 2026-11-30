@@ -6,7 +6,8 @@
 #ifndef TTIME_DICTIONARY_PANEL_H
 #define TTIME_DICTIONARY_PANEL_H
 
-#include <ibus.h>
+#include "host.h"
+
 #include <stdbool.h>
 
 #ifdef __cplusplus
@@ -16,8 +17,8 @@ extern "C" {
 bool dictionary_panel_is_visible(void);
 
 /* Opens the Dictionary tab on the word in this text (UTF-8, any may be NULL), for the
- * field `engine`; closes it if it is on show. */
-void dictionary_panel_toggle(IBusEngine *engine, const char *selection, const char *before,
+ * field `host`; closes it if it is on show. */
+void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char *before,
                              const char *after);
 
 void dictionary_panel_hide(void);

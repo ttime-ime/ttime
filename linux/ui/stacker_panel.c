@@ -39,20 +39,20 @@ static struct {
     int n_marks;
     int letter_cols; /* consonants, vowels and marks: how many fit on a line */
     int preview_px;
-    IBusEngine *engine;
+    TTimeHost *host;
     char *queued_insert;
-    IBusEngine *queued_engine; /* the field the queued text belongs to */
-    char *built_text;          /* last result.text when kind==built */
+    TTimeHost *queued_host; /* the field the queued text belongs to */
+    char *built_text;       /* last result.text when kind==built */
     char *typed;
 } g;
 
 static int letter_cell(int *height);
 static int letters_for_width(int width);
 
-static void clear_engine_ref(void) {
-    if (g.engine) {
-        g_object_unref(g.engine);
-        g.engine = NULL;
+static void clear_host_ref(void) {
+    if (g.host) {
+        ttime_host_unref(g.host);
+        g.host = NULL;
     }
 }
 
@@ -101,8 +101,14 @@ static void queue_insert(const char *utf8) {
     g_free(g.queued_insert);
     g.queued_insert = g_strdup(utf8);
     /* Remember which field the panel was opened from: only that one gets the text. */
-    g_clear_object(&g.queued_engine);
-    if (g.engine) g.queued_engine = g_object_ref(g.engine);
+    if (g.queued_host) {
+        ttime_host_unref(g.queued_host);
+        g.queued_host = NULL;
+    }
+    if (g.host) {
+        ttime_host_ref(g.host);
+        g.queued_host = g.host;
+    }
     stacker_panel_hide();
 }
 
@@ -302,7 +308,7 @@ static gboolean nav_key(guint keyval, GdkModifierType state) {
     return FALSE;
 }
 
-static void page_hidden(void) { clear_engine_ref(); }
+static void page_hidden(void) { clear_host_ref(); }
 
 static int letter_cell(int *height) {
     const gboolean tight = panel_theme_brutal() || panel_theme_greentea();
@@ -490,14 +496,17 @@ bool stacker_panel_is_visible(void) { return navigator_is_showing(NAV_STACKER); 
 
 void stacker_panel_hide(void) {
     if (stacker_panel_is_visible()) navigator_hide();
-    clear_engine_ref();
+    clear_host_ref();
 }
 
-char *stacker_panel_take_queued_insert(IBusEngine *engine) {
+char *stacker_panel_take_queued_insert(TTimeHost *host) {
     char *s = g.queued_insert;
-    const gboolean same_field = g.queued_engine && g.queued_engine == engine;
+    const gboolean same_field = g.queued_host && g.queued_host == host;
     g.queued_insert = NULL;
-    g_clear_object(&g.queued_engine);
+    if (g.queued_host) {
+        ttime_host_unref(g.queued_host);
+        g.queued_host = NULL;
+    }
     if (!same_field) {
         /* Focus went somewhere else first: drop the text rather than type it there. */
         g_free(s);
@@ -506,25 +515,28 @@ char *stacker_panel_take_queued_insert(IBusEngine *engine) {
     return s;
 }
 
-static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
+static void show_near(TTimeHost *host, int caret_x, int caret_y) {
     (void)caret_x;
     (void)caret_y;
     stacker_panel_ensure();
 
-    clear_engine_ref();
-    g.engine = g_object_ref(engine);
+    clear_host_ref();
+    if (host) {
+        ttime_host_ref(host);
+        g.host = host;
+    }
 
     ttime_stacker_set_precomposed(g.stacker, ttime_prefs_precomposed());
     ttime_stacker_clear(g.stacker);
     ttime_stacker_set_hint(
         g.stacker, "Click letters or type EWTS. Enter inserts · Tab: next tab · Esc closes.");
     reload_ui();
-    navigator_show(NAV_STACKER, engine);
+    navigator_show(NAV_STACKER, host);
 }
 
-void stacker_panel_toggle(IBusEngine *engine, int caret_x, int caret_y) {
+void stacker_panel_toggle(TTimeHost *host, int caret_x, int caret_y) {
     if (stacker_panel_is_visible())
         stacker_panel_hide();
     else
-        show_near(engine, caret_x, caret_y);
+        show_near(host, caret_x, caret_y);
 }

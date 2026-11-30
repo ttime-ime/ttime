@@ -1,13 +1,14 @@
 #include "composer_host.h"
 
+#include "keynorm.h"
 #include "lexicon_host.h"
 #include "prefs.h"
 
-#include <ibus.h>
+#include <glib.h>
 
 /* --- The shared mode lock -------------------------------------------------------
- * One per process: IBus runs a single engine process and creates an engine object per
- * input context. The lock and the last mode are also saved, so they survive restarts
+ * One per process: each frontend creates one composer host per input context.
+ * The lock and the last mode are also saved, so they survive restarts
  * (macOS keeps its lock the same way), in $XDG_CONFIG_HOME/t-time/ibus.ini. */
 
 static ttime_mode_lock *mode_lock = NULL;
@@ -90,49 +91,49 @@ static double now_sec(void) { return (double)g_get_monotonic_time() / 1e6; }
 /* Modifier and lock keys on their own: they change no text and must not commit. */
 static bool is_modifier_only(uint32_t keyval) {
     switch (keyval) {
-    case IBUS_KEY_Control_L:
-    case IBUS_KEY_Control_R:
-    case IBUS_KEY_Alt_L:
-    case IBUS_KEY_Alt_R:
-    case IBUS_KEY_Meta_L:
-    case IBUS_KEY_Meta_R:
-    case IBUS_KEY_Super_L:
-    case IBUS_KEY_Super_R:
-    case IBUS_KEY_Hyper_L:
-    case IBUS_KEY_Hyper_R:
-    case IBUS_KEY_ISO_Level3_Shift:
-    case IBUS_KEY_Caps_Lock:
-    case IBUS_KEY_Num_Lock:
-    case IBUS_KEY_Scroll_Lock:
+    case TTIME_KEYVAL_Control_L:
+    case TTIME_KEYVAL_Control_R:
+    case TTIME_KEYVAL_Alt_L:
+    case TTIME_KEYVAL_Alt_R:
+    case TTIME_KEYVAL_Meta_L:
+    case TTIME_KEYVAL_Meta_R:
+    case TTIME_KEYVAL_Super_L:
+    case TTIME_KEYVAL_Super_R:
+    case TTIME_KEYVAL_Hyper_L:
+    case TTIME_KEYVAL_Hyper_R:
+    case TTIME_KEYVAL_ISO_Level3_Shift:
+    case TTIME_KEYVAL_Caps_Lock:
+    case TTIME_KEYVAL_Num_Lock:
+    case TTIME_KEYVAL_Scroll_Lock:
         return true;
     default:
         return false;
     }
 }
 
-static const guint kChordMask =
-    IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_MOD4_MASK | IBUS_SUPER_MASK | IBUS_META_MASK;
+static const uint32_t kChordMask =
+    TTIME_MOD_CONTROL | TTIME_MOD_MOD1 | TTIME_MOD_MOD4 | TTIME_MOD_SUPER | TTIME_MOD_META;
 
 /* Maps a keysym to a TTIME_KEY_* kind; for TTIME_KEY_TEXT writes one character. */
 static int map_key(uint32_t keyval, uint32_t modifiers, char *utf8, int utf8_cap) {
     switch (keyval) {
-    case IBUS_KEY_BackSpace:
+    case TTIME_KEYVAL_BackSpace:
         return TTIME_KEY_BACKSPACE;
-    case IBUS_KEY_Escape:
+    case TTIME_KEYVAL_Escape:
         return TTIME_KEY_ESCAPE;
-    case IBUS_KEY_Return:
-    case IBUS_KEY_KP_Enter:
+    case TTIME_KEYVAL_Return:
+    case TTIME_KEYVAL_KP_Enter:
         return TTIME_KEY_ENTER;
-    case IBUS_KEY_Tab:
-    case IBUS_KEY_ISO_Left_Tab:
+    case TTIME_KEYVAL_Tab:
+    case TTIME_KEYVAL_ISO_Left_Tab:
         return TTIME_KEY_TAB;
-    case IBUS_KEY_Up:
+    case TTIME_KEYVAL_Up:
         return TTIME_KEY_UP;
-    case IBUS_KEY_Down:
+    case TTIME_KEYVAL_Down:
         return TTIME_KEY_DOWN;
-    case IBUS_KEY_Left:
+    case TTIME_KEYVAL_Left:
         return TTIME_KEY_LEFT;
-    case IBUS_KEY_Right:
+    case TTIME_KEYVAL_Right:
         return TTIME_KEY_RIGHT;
     default:
         break;
@@ -140,9 +141,9 @@ static int map_key(uint32_t keyval, uint32_t modifiers, char *utf8, int utf8_cap
 
     /* Shortcuts belong to the application. Ctrl+Alt together is AltGr on some
      * layouts, which types characters, so it is judged by the keysym. */
-    const bool ctrl = (modifiers & IBUS_CONTROL_MASK) != 0;
-    const bool alt = (modifiers & IBUS_MOD1_MASK) != 0;
-    if (modifiers & (IBUS_MOD4_MASK | IBUS_SUPER_MASK | IBUS_META_MASK)) return TTIME_KEY_OTHER;
+    const bool ctrl = (modifiers & TTIME_MOD_CONTROL) != 0;
+    const bool alt = (modifiers & TTIME_MOD_MOD1) != 0;
+    if (modifiers & (TTIME_MOD_MOD4 | TTIME_MOD_SUPER | TTIME_MOD_META)) return TTIME_KEY_OTHER;
     if ((ctrl || alt) && !(ctrl && alt)) return TTIME_KEY_OTHER;
 
     /* EWTS is ASCII, and an ASCII keysym is its own code point. Anything else (other
@@ -272,7 +273,7 @@ static bool handle_shift(ComposerHost *h, bool left, bool is_key_down, uint32_t 
 bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifiers,
                               ttime_outcome *out) {
     *out = (ttime_outcome){0};
-    const bool is_key_down = (modifiers & IBUS_RELEASE_MASK) == 0;
+    const bool is_key_down = (modifiers & TTIME_MOD_RELEASE) == 0;
 
     /* Attach the lexicon once the background load finishes. */
     if (h->sanskrit_on && !ttime_composer_has_suggester(h->composer)) {
@@ -280,8 +281,8 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifie
         if (lex) ttime_composer_set_lexicon(h->composer, lex);
     }
 
-    if (keyval == IBUS_KEY_Shift_L || keyval == IBUS_KEY_Shift_R) {
-        return handle_shift(h, keyval == IBUS_KEY_Shift_L, is_key_down, modifiers, out);
+    if (keyval == TTIME_KEYVAL_Shift_L || keyval == TTIME_KEYVAL_Shift_R) {
+        return handle_shift(h, keyval == TTIME_KEYVAL_Shift_L, is_key_down, modifiers, out);
     }
     if (!is_key_down) {
         /* Held letter released while the accent strip is open: pick the highlight
@@ -301,8 +302,9 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifie
     ttime_shift_tap_key_down(h->shift_tap);
     if (is_modifier_only(keyval)) return false;
 
-    /* IBus has no repeat flag: a press of the key already held, with no release in
-     * between, is an auto-repeat (a long press, which opens the accent palette). */
+    /* No reliable repeat flag on every frontend: a press of the key already held,
+     * with no release in between, is an auto-repeat (a long press, which opens the
+     * accent palette). */
     const bool repeat = keyval == h->held_keyval;
     h->held_keyval = keyval;
 

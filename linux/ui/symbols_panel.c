@@ -49,12 +49,12 @@ static struct {
     SymEntry *entries;
     int n_entries;
     int selected;
-    int cols;           /* how many tiles fit on the current line */
-    IBusEngine *engine; /* strong ref while open */
+    int cols;        /* how many tiles fit on the current line */
+    TTimeHost *host; /* strong ref while open */
     int caret_x;
     int caret_y;
-    char *queued_insert;       /* handed to the engine on next focus_in */
-    IBusEngine *queued_engine; /* the field the queued text belongs to */
+    char *queued_insert;    /* handed to the engine on next focus_in */
+    TTimeHost *queued_host; /* the field the queued text belongs to */
 } g;
 
 static int column_count(void) { return g.cols > 0 ? g.cols : columns_for_width(480); }
@@ -70,10 +70,10 @@ static void free_entries(void) {
     g.n_entries = 0;
 }
 
-static void clear_engine_ref(void) {
-    if (g.engine) {
-        g_object_unref(g.engine);
-        g.engine = NULL;
+static void clear_host_ref(void) {
+    if (g.host) {
+        ttime_host_unref(g.host);
+        g.host = NULL;
     }
 }
 
@@ -84,8 +84,14 @@ static void queue_insert(const char *utf8) {
     g_free(g.queued_insert);
     g.queued_insert = g_strdup(utf8);
     /* Remember which field the panel was opened from: only that one gets the text. */
-    g_clear_object(&g.queued_engine);
-    if (g.engine) g.queued_engine = g_object_ref(g.engine);
+    if (g.queued_host) {
+        ttime_host_unref(g.queued_host);
+        g.queued_host = NULL;
+    }
+    if (g.host) {
+        ttime_host_ref(g.host);
+        g.queued_host = g.host;
+    }
     /* Hide so focus returns to the document; engine focus_in commits the queue.
      * (Immediate commit_text after FocusOut is dropped on GNOME Wayland.) */
     symbols_panel_hide();
@@ -276,7 +282,7 @@ void symbols_panel_restyle(void) {
     reflow_symbols();
 }
 
-static void page_hidden(void) { clear_engine_ref(); }
+static void page_hidden(void) { clear_host_ref(); }
 
 #define SYMBOLS_HINT \
     "←→↑↓ move · Page Down: category · Enter / click insert · Tab: next tab · Esc close"
@@ -318,14 +324,17 @@ bool symbols_panel_is_visible(void) { return navigator_is_showing(NAV_SYMBOLS); 
 
 void symbols_panel_hide(void) {
     if (symbols_panel_is_visible()) navigator_hide();
-    clear_engine_ref();
+    clear_host_ref();
 }
 
-char *symbols_panel_take_queued_insert(IBusEngine *engine) {
+char *symbols_panel_take_queued_insert(TTimeHost *host) {
     char *s = g.queued_insert;
-    const gboolean same_field = g.queued_engine && g.queued_engine == engine;
+    const gboolean same_field = g.queued_host && g.queued_host == host;
     g.queued_insert = NULL;
-    g_clear_object(&g.queued_engine);
+    if (g.queued_host) {
+        ttime_host_unref(g.queued_host);
+        g.queued_host = NULL;
+    }
     if (!same_field) {
         /* Focus went somewhere else first: drop the text rather than type it there. */
         g_free(s);
@@ -334,10 +343,13 @@ char *symbols_panel_take_queued_insert(IBusEngine *engine) {
     return s;
 }
 
-static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
+static void show_near(TTimeHost *host, int caret_x, int caret_y) {
     symbols_panel_ensure();
-    clear_engine_ref();
-    g.engine = g_object_ref(engine);
+    clear_host_ref();
+    if (host) {
+        ttime_host_ref(host);
+        g.host = host;
+    }
     g.caret_x = caret_x;
     g.caret_y = caret_y;
     (void)g.caret_x;
@@ -348,12 +360,12 @@ static void show_near(IBusEngine *engine, int caret_x, int caret_y) {
     ttime_symbols_model_select(g.model, 0);
     ttime_symbols_model_set_hint(g.model, SYMBOLS_HINT);
     reload_state();
-    navigator_show(NAV_SYMBOLS, engine);
+    navigator_show(NAV_SYMBOLS, host);
 }
 
-void symbols_panel_toggle(IBusEngine *engine, int caret_x, int caret_y) {
+void symbols_panel_toggle(TTimeHost *host, int caret_x, int caret_y) {
     if (symbols_panel_is_visible())
         symbols_panel_hide();
     else
-        show_near(engine, caret_x, caret_y);
+        show_near(host, caret_x, caret_y);
 }

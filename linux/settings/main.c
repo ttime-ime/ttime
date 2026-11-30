@@ -422,7 +422,10 @@ static GtkWidget *build_about_content(int art_width, GtkWidget **art_out) {
                           "(Debian, Ubuntu) or sudo pacman -R ibus-ttime (Arch), and log out and "
                           "back in. A copy in ~/.local is removed by deleting "
                           "~/.local/libexec/ibus-engine-ttime, ttime-settings and "
-                          "~/.local/share/ibus/component/ttime.xml.",
+                          "~/.local/share/ibus/component/ttime.xml. For Fcitx5, remove "
+                          "ttime.so from ~/.local/lib/fcitx5 and "
+                          "ttime.conf from the addon and inputmethod folders under "
+                          "~/.local/share/fcitx5.",
                           "ttime-muted", 0.85),
                16);
 

@@ -696,14 +696,14 @@ void dictionary_panel_hide(void) {
     if (dictionary_panel_is_visible()) navigator_hide();
 }
 
-void dictionary_panel_toggle(IBusEngine *engine, const char *selection, const char *before,
+void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char *before,
                              const char *after) {
     if (dictionary_panel_is_visible()) {
         dictionary_panel_hide();
         return;
     }
     ensure();
-    navigator_show(NAV_DICTIONARY, engine);
+    navigator_show(NAV_DICTIONARY, host);
     const gboolean nothing =
         !(selection && selection[0]) && !(before && before[0]) && !(after && after[0]);
     if (nothing && g.showed_something) return;

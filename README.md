@@ -6,11 +6,11 @@ then Linux). See `docs/` for the plan, the EWTS specification and decision recor
 
 macOS has a working InputMethodKit shell (`macos/`). Windows has a TSF text service
 with toolbar, Symbols, Stacker, and Dictionary (`windows/tsf/`, Settings app, and WiX
-MSI via `scripts/build-windows-msi.ps1`; see `windows/README.md`). Linux has a
-composer-only IBus engine with a mode toolbar, Symbols, Stacker, long-press accents,
-and settings in the input menu (`linux/ibus/`, `linux/ui/`, build with
-`scripts/build-linux-ibus.sh`; see `linux/README.md`); Fcitx5 is not included yet. The
-shared C ABI is also exercised by `ffi-smoke/` (`scripts/build-ffi-smoke.sh` / `.ps1`).
+MSI via `scripts/build-windows-msi.ps1`; see `windows/README.md`). Linux has a full IBus frontend (mode toolbar, Symbols, Stacker,
+long-press accents, settings; `linux/ibus/`, `linux/ui/`, `scripts/build-linux-ibus.sh`) and a
+composer-only Fcitx5 addon (`linux/fcitx5/`, `scripts/build-linux-fcitx5.sh`). See
+`linux/README.md`. The shared C ABI is also exercised by `ffi-smoke/`
+(`scripts/build-ffi-smoke.sh` / `.ps1`).
 
 ## Licence
 

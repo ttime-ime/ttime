@@ -1,23 +1,26 @@
-# Linux IBus engine
+# Linux engines (IBus + Fcitx5)
 
-T-Time input method for IBus (GNOME and other IBus desktops). It links
-`ttime-ffi` and supports EWTS composition (underlined preedit, commit on
-Space/Return, Backspace/Escape, Tibetan/Latin via left-Shift tap), a floating
-**toolbar** in the macOS bubblegum style (pink bar, logo with the paw below it,
-Tibetan/Latin pill, lock, Symbols, Stacker, Dictionary), custom GTK4 **Symbols** /
-**Stacker** palettes, and Latin
-**accents** plus **Sanskrit suggestions** via the native IBus candidate panel
-(so they follow the caret on Wayland), and a **Dictionary** panel with entries from
-Christian Steinert’s Tibetan–English dictionary (needs network).
-**Fcitx5 is not included** in this MVP.
+T-Time on Linux links `ttime-ffi` through shared hosts in `linux/common/`.
+**IBus** (GNOME and other IBus desktops) is the full frontend: EWTS composition
+(underlined preedit, commit on Space/Return, Backspace/Escape, Tibetan/Latin via
+left-Shift tap), a floating **toolbar**, custom GTK4 **Symbols** / **Stacker** /
+**Dictionary** panels, and Latin **accents** plus **Sanskrit suggestions** via the
+native IBus candidate panel. **Fcitx5** has a composer-only MVP (preedit, commit,
+Shift mode) — no toolbar or candidate UI yet.
+
+Floating UI talks to the IME through `TTimeHost` (`linux/common/host.h`), not
+through IBus types, so both frontends can share the GTK panels later.
 
 | Path | Role |
 |---|---|
 | `linux/ibus/` | IBus engine (`ibus-engine-ttime`) |
-| `linux/ui/` | Floating toolbar, and the navigator window whose tabs are Symbols, Stacker and Dictionary (GTK4) |
-| `linux/common/` | Shared prefs (`~/.config/t-time/ibus.ini`) |
-| `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + engine |
-| `scripts/install-linux-ibus.sh` | Install into `~/.local` for the current user |
+| `linux/fcitx5/` | Fcitx5 addon (`ttime.so`, composer MVP) |
+| `linux/ui/` | Floating toolbar and navigator (GTK4; IBus-wired today) |
+| `linux/common/` | Prefs, `composer_host`, `lexicon_host`, `TTimeHost`, keynorm |
+| `scripts/build-linux-ibus.sh` | Build `ttime-ffi` + IBus engine |
+| `scripts/install-linux-ibus.sh` | Install IBus into `~/.local` |
+| `scripts/build-linux-fcitx5.sh` | Build `ttime-ffi` + Fcitx5 addon |
+| `scripts/install-linux-fcitx5.sh` | Install Fcitx5 addon into `~/.local` |
 
 Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS uses Latin
 letters as keysyms (`b`, `k`, `r`, `a`, …). The component uses
@@ -242,8 +245,55 @@ scripts/build-ffi-smoke.sh
 ./build/ffi-smoke
 ```
 
+## Fcitx5 (composer MVP)
+
+For KDE Plasma and other Fcitx5 sessions. Same EWTS rules and Shift mode as IBus;
+prefs file is still `~/.config/t-time/ibus.ini`. No floating toolbar, Symbols,
+Stacker, Dictionary, or accent/Sanskrit candidate panel yet.
+
+### Prerequisites
+
+- Fcitx5 with development packages, e.g. Debian/Ubuntu:
+
+```sh
+sudo apt install build-essential cmake pkg-config libfcitx5core-dev \
+  libglib2.0-dev
+```
+
+Arch: `fcitx5` plus its headers (often `fcitx5` / base-devel). Also need Rust as
+for the IBus build.
+
+### Build and install
+
+```sh
+scripts/build-linux-fcitx5.sh
+scripts/install-linux-fcitx5.sh
+```
+
+That puts `ttime.so` in `~/.local/lib/fcitx5` and the conf files under
+`~/.local/share/fcitx5/`. Restart with `fcitx5 -r`, then add **T-Time** in
+fcitx5-configtool (or your desktop’s input settings).
+
+The per-user install needs the user lib dir in Fcitx5's addon search path: set, in the
+session environment before Fcitx5 starts, `FCITX_ADDON_DIRS=$HOME/.local/lib/fcitx5:/usr/lib/fcitx5` (adjust the
+system path for multiarch, e.g. `/usr/lib/x86_64-linux-gnu/fcitx5`). Or install
+system-wide with `sudo scripts/install-linux-fcitx5.sh --system`.
+
+### Composer test checklist
+
+| Action | Expected |
+|---|---|
+| Type `bkra` | Tibetan preedit (underlined) |
+| Space | Commits `བཀྲ་` |
+| Backspace / Escape | Edit / cancel preedit |
+| Left Shift tap | Tibetan ↔ Latin |
+| Double tap | Mode lock persists across fields |
+| Ctrl+S etc. | Reach the application |
+| Latin mode | ASCII pass-through |
+
 ## Desktop notes
 
-- Primary target: **GNOME + IBus**.
-- Other sessions that use IBus should work for composer-only typing.
-- Fcitx5 users need a later addon; this tree does not provide one yet.
+- Primary full-UI target: **GNOME + IBus**.
+- Other sessions that use IBus should work for the full IBus frontend.
+- **Fcitx5**: composer MVP above; toolbar and panels come later via the shared
+  `TTimeHost` UI.

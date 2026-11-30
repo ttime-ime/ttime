@@ -1,7 +1,7 @@
-/* Owns the Rust composer and Shift-tap state for one IBus engine (one per input
- * context). The mode lock is shared by every engine in the process, so a lock or the
- * last mode chosen carries over to other windows and applications, as on macOS. The
- * typing rules themselves live in ttime-core. */
+/* Owns the Rust composer and Shift-tap state for one input context.
+ * The mode lock is shared by every context in the process, so a lock or the
+ * last mode chosen carries over to other windows and applications, as on macOS.
+ * The typing rules themselves live in ttime-core. */
 #ifndef TTIME_COMPOSER_HOST_H
 #define TTIME_COMPOSER_HOST_H
 
@@ -9,6 +9,10 @@
 #include <stdint.h>
 
 #include "ttime.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef struct ComposerHost {
     ttime_composer *composer;
@@ -24,7 +28,7 @@ typedef struct ComposerHost {
     bool accents_pref;
     bool sanskrit_pref;
     bool debug_keys;
-    /* Whether the application can delete text before the caret (IBus surrounding
+    /* Whether the application can delete text before the caret (surrounding
      * text); accents and suggestions need it. sanskrit_on is the result for both. */
     bool can_replace;
     bool sanskrit_on;
@@ -73,14 +77,18 @@ char *composer_host_suggestion_json(const ComposerHost *h);
 ttime_outcome composer_host_choose_suggestion(ComposerHost *h, int index);
 
 /*
- * Maps one IBus key event (press or release) into a ttime_outcome.
- * `keyval` is an IBus keysym; `modifiers` uses IBUS_*_MASK bits, including
- * IBUS_RELEASE_MASK for a release. Returns whether T-Time takes the key; Shift is
- * never taken. The caller applies out->insert / out->marked even when the key is
- * not taken (Return commits, then the application gets it), and frees `out` with
- * ttime_outcome_free.
+ * Maps one key event (press or release) into a ttime_outcome.
+ * `keyval` and `modifiers` use linux/common/keynorm.h (XKB keysyms + TTIME_MOD_*).
+ * Include TTIME_MOD_RELEASE for a release. Returns whether T-Time takes the key;
+ * Shift is never taken. The caller applies out->insert / out->marked even when the
+ * key is not taken (Return commits, then the application gets it), and frees `out`
+ * with ttime_outcome_free.
  */
 bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t modifiers,
                               ttime_outcome *out);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

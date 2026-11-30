@@ -1,4 +1,7 @@
+#define _GNU_SOURCE /* dladdr */
 #include "lexicon_host.h"
+
+#include <dlfcn.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -10,7 +13,7 @@ static ttime_lexicon *g_lex = NULL;
 static gboolean g_started = FALSE;
 
 static gchar *find_lexicon_path(void) {
-    /* 1) Next to the engine binary (dev build tree). */
+    /* 1) Next to the engine binary (IBus dev build tree). */
     char *exe = g_file_read_link("/proc/self/exe", NULL);
     if (exe) {
         char *dir = g_path_get_dirname(exe);
@@ -19,6 +22,18 @@ static gchar *find_lexicon_path(void) {
         g_free(exe);
         if (g_file_test(cand, G_FILE_TEST_IS_REGULAR)) return cand;
         g_free(cand);
+    }
+    /* 1b) Next to the loaded module (the Fcitx5 addon lives in ttime.so, so the
+     * executable above is fcitx5 itself). */
+    {
+        Dl_info info;
+        if (dladdr((void *)find_lexicon_path, &info) && info.dli_fname) {
+            char *dir = g_path_get_dirname(info.dli_fname);
+            char *cand = g_build_filename(dir, "iast-lexicon.tsv", NULL);
+            g_free(dir);
+            if (g_file_test(cand, G_FILE_TEST_IS_REGULAR)) return cand;
+            g_free(cand);
+        }
     }
     /* 2) User install: ~/.local/share/ttime/iast-lexicon.tsv */
     {

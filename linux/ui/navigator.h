@@ -6,8 +6,9 @@
 #ifndef TTIME_NAVIGATOR_H
 #define TTIME_NAVIGATOR_H
 
+#include "host.h"
+
 #include <gtk/gtk.h>
-#include <ibus.h>
 #include <stdbool.h>
 
 #ifdef __cplusplus
@@ -24,8 +25,8 @@ typedef void (*NavHiddenFn)(void);
 /* Registers a tab's page once; the navigator owns it from then on. */
 void navigator_add_page(NavTab tab, GtkWidget *page, NavKeyFn key, NavHiddenFn hidden);
 
-/* Shows `tab` for the field `engine` (opening the window, or switching to it). */
-void navigator_show(NavTab tab, IBusEngine *engine);
+/* Shows `tab` for the field `host` (opening the window, or switching to it). */
+void navigator_show(NavTab tab, TTimeHost *host);
 
 void navigator_hide(void);
 
@@ -35,8 +36,9 @@ void navigator_restyle(void);
 bool navigator_is_visible(void);
 bool navigator_is_showing(NavTab tab);
 
-/* Keys from IBus while the window is open and the document still has focus: Tab
- * moves to the next tab, the rest go to the page. TRUE when taken. */
+/* Keys from the IME while the window is open and the document still has focus: Tab
+ * moves to the next tab, the rest go to the page. TRUE when taken.
+ * `keyval` / `modifiers` use linux/common/keynorm.h. */
 gboolean navigator_handle_key(guint keyval, guint modifiers);
 
 #ifdef __cplusplus

@@ -1,0 +1,7 @@
+[InputMethod]
+Name=T-Time
+Icon=fcitx-keyboard
+Label=TT
+LangCode=bo
+Addon=ttime
+Configurable=False

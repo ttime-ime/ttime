@@ -16,13 +16,6 @@
 #include <X11/Xutil.h>
 #endif
 
-/* Bound from engine.c so the toolbar can flip mode / open panels. */
-extern void ttime_engine_toolbar_set_latin(IBusEngine *engine, bool latin);
-extern void ttime_engine_toolbar_toggle_lock(IBusEngine *engine);
-extern void ttime_engine_toolbar_open_symbols(IBusEngine *engine);
-extern void ttime_engine_toolbar_open_stacker(IBusEngine *engine);
-extern void ttime_engine_toolbar_open_dictionary(IBusEngine *engine);
-
 /*
  * Sizes match macOS Toolbar.swift / Windows ToolbarHost: a 34 px pink bar with
  * 22 px controls centred on it. The bubblegum logo is taller (39 px) so the cat
@@ -69,7 +62,7 @@ static struct {
     GtkWidget *dictionary;
     GtkWidget *lock;
     GtkWidget *lock_icon;
-    IBusEngine *engine; /* strong ref while shown */
+    TTimeHost *host; /* strong ref while shown */
     guint hide_timeout_id;
     gboolean positioned;
     gboolean locked;
@@ -464,10 +457,10 @@ static void ttime_lock_icon_init(TTimeLockIcon *self) {
     never_focus(GTK_WIDGET(self));
 }
 
-static void clear_engine_ref(void) {
-    if (g.engine) {
-        g_object_unref(g.engine);
-        g.engine = NULL;
+static void clear_host_ref(void) {
+    if (g.host) {
+        ttime_host_unref(g.host);
+        g.host = NULL;
     }
 }
 
@@ -757,46 +750,46 @@ static void on_map(GtkWidget *widget, gpointer user_data) {
 static void on_tibetan(GtkButton *btn, gpointer user_data) {
     (void)btn;
     (void)user_data;
-    if (!g.engine) return;
-    ttime_engine_toolbar_set_latin(g.engine, false);
+    if (!g.host) return;
+    ttime_host_set_latin(g.host, false);
 }
 
 static void on_latin(GtkButton *btn, gpointer user_data) {
     (void)btn;
     (void)user_data;
-    if (!g.engine) return;
-    ttime_engine_toolbar_set_latin(g.engine, true);
+    if (!g.host) return;
+    ttime_host_set_latin(g.host, true);
 }
 
 static void on_lock(GtkButton *btn, gpointer user_data) {
     (void)btn;
     (void)user_data;
-    if (!g.engine) return;
-    ttime_engine_toolbar_toggle_lock(g.engine);
+    if (!g.host) return;
+    ttime_host_toggle_lock(g.host);
 }
 
 static void on_symbols(GtkButton *btn, gpointer user_data) {
     (void)btn;
     (void)user_data;
-    if (!g.engine) return;
+    if (!g.host) return;
     cancel_pending_hide();
-    ttime_engine_toolbar_open_symbols(g.engine);
+    ttime_host_open_symbols(g.host);
 }
 
 static void on_stacker(GtkButton *btn, gpointer user_data) {
     (void)btn;
     (void)user_data;
-    if (!g.engine) return;
+    if (!g.host) return;
     cancel_pending_hide();
-    ttime_engine_toolbar_open_stacker(g.engine);
+    ttime_host_open_stacker(g.host);
 }
 
 static void on_dictionary(GtkButton *btn, gpointer user_data) {
     (void)btn;
     (void)user_data;
-    if (!g.engine) return;
+    if (!g.host) return;
     cancel_pending_hide();
-    ttime_engine_toolbar_open_dictionary(g.engine);
+    ttime_host_open_dictionary(g.host);
 }
 
 static GtkWidget *make_button(const char *label, const char *css, int width, GCallback cb,
@@ -1218,7 +1211,7 @@ void mode_toolbar_hide(void) {
         }
 #endif
     }
-    clear_engine_ref();
+    clear_host_ref();
     g.positioned = FALSE;
 }
 
@@ -1239,15 +1232,18 @@ void mode_toolbar_on_focus_out(void) {
     g.hide_timeout_id = g_timeout_add(kHideDelayMs, pending_hide_cb, NULL);
 }
 
-void mode_toolbar_sync(IBusEngine *engine, bool latin, bool locked) {
+void mode_toolbar_sync(TTimeHost *host, bool latin, bool locked) {
     mode_toolbar_ensure();
     cancel_pending_hide();
     if (!ttime_prefs_show_toolbar()) {
         mode_toolbar_hide();
         return;
     }
-    clear_engine_ref();
-    if (engine) g.engine = g_object_ref(engine);
+    clear_host_ref();
+    if (host) {
+        ttime_host_ref(host);
+        g.host = host;
+    }
     refresh_chrome(latin, locked);
 
     const gboolean was_visible = gtk_widget_get_visible(g.win);

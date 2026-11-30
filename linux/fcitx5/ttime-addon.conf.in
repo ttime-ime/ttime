@@ -1,0 +1,8 @@
+[Addon]
+Name=T-Time
+Category=InputMethod
+Version=@PROJECT_VERSION@
+Library=ttime
+Type=SharedLibrary
+OnDemand=True
+Configurable=False

@@ -2,6 +2,8 @@
 
 #include "composer_host.h"
 #include "dictionary_panel.h"
+#include "host.h"
+#include "keynorm.h"
 #include "lexicon_host.h"
 #include "mode_toolbar.h"
 #include "navigator.h"
@@ -9,6 +11,7 @@
 #include "stacker_panel.h"
 #include "symbols_panel.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include <json-glib/json-glib.h>
@@ -21,6 +24,8 @@ typedef enum {
 
 struct _TTimeEngine {
     IBusEngine parent;
+    /* First field after parent so UI can hold TTimeHost* without seeing IBus. */
+    TTimeHost ui_host;
     ComposerHost host;
     gboolean composing;
     /* Last caret from set_cursor_location (used by Symbols / Stacker only). */
@@ -36,6 +41,12 @@ struct _TTimeEngine {
     IBusProperty *preferences;
     IBusProperty *show_toolbar;
 };
+
+static TTimeEngine *engine_from_host(TTimeHost *host) {
+    return (TTimeEngine *)((char *)host - offsetof(TTimeEngine, ui_host));
+}
+
+static IBusEngine *ibus_from_host(TTimeHost *host) { return IBUS_ENGINE(engine_from_host(host)); }
 
 static const char kPropPreferences[] = "ttime-preferences";
 static const char kPropToolbar[] = "ttime-toolbar";
@@ -251,14 +262,14 @@ static void toggle_symbols(IBusEngine *engine, TTimeEngine *self) {
     if (!ui_available) return;
     hide_lookup(engine, self);
     if (!symbols_panel_is_visible()) commit_pending(engine, self);
-    symbols_panel_toggle(engine, self->caret_x, self->caret_y);
+    symbols_panel_toggle(&self->ui_host, self->caret_x, self->caret_y);
 }
 
 static void toggle_stacker(IBusEngine *engine, TTimeEngine *self) {
     if (!ui_available) return;
     hide_lookup(engine, self);
     if (!stacker_panel_is_visible()) commit_pending(engine, self);
-    stacker_panel_toggle(engine, self->caret_x, self->caret_y);
+    stacker_panel_toggle(&self->ui_host, self->caret_x, self->caret_y);
 }
 
 static gboolean can_replace(IBusEngine *engine);
@@ -296,15 +307,20 @@ static void toggle_dictionary(IBusEngine *engine, TTimeEngine *self) {
             after = utf8_slice(t, hi, hi + 40);
         }
     }
-    dictionary_panel_toggle(engine, selection, before, after);
+    dictionary_panel_toggle(&self->ui_host, selection, before, after);
     g_free(selection);
     g_free(before);
     g_free(after);
 }
 
-/* Called from mode_toolbar.c (extern). */
-void ttime_engine_toolbar_set_latin(IBusEngine *engine, bool latin) {
-    TTimeEngine *self = TTIME_ENGINE(engine);
+/* TTimeHost vtable — floating UI calls these instead of IBusEngine APIs. */
+static void host_ref(TTimeHost *host) { g_object_ref(ibus_from_host(host)); }
+
+static void host_unref(TTimeHost *host) { g_object_unref(ibus_from_host(host)); }
+
+static void host_set_latin(TTimeHost *host, bool latin) {
+    TTimeEngine *self = engine_from_host(host);
+    IBusEngine *engine = IBUS_ENGINE(self);
     ttime_outcome out = composer_host_set_latin(&self->host, latin);
     apply_outcome(engine, self, &out);
     ttime_outcome_free(&out);
@@ -312,23 +328,36 @@ void ttime_engine_toolbar_set_latin(IBusEngine *engine, bool latin) {
     refresh_lookup(engine, self);
 }
 
-void ttime_engine_toolbar_toggle_lock(IBusEngine *engine) {
-    TTimeEngine *self = TTIME_ENGINE(engine);
+static void host_toggle_lock(TTimeHost *host) {
+    TTimeEngine *self = engine_from_host(host);
     composer_host_toggle_lock(&self->host);
     mode_toolbar_set_state(composer_host_is_latin(&self->host), composer_host_is_locked());
 }
 
-void ttime_engine_toolbar_open_symbols(IBusEngine *engine) {
-    toggle_symbols(engine, TTIME_ENGINE(engine));
+static void host_open_symbols(TTimeHost *host) {
+    TTimeEngine *self = engine_from_host(host);
+    toggle_symbols(IBUS_ENGINE(self), self);
 }
 
-void ttime_engine_toolbar_open_stacker(IBusEngine *engine) {
-    toggle_stacker(engine, TTIME_ENGINE(engine));
+static void host_open_stacker(TTimeHost *host) {
+    TTimeEngine *self = engine_from_host(host);
+    toggle_stacker(IBUS_ENGINE(self), self);
 }
 
-void ttime_engine_toolbar_open_dictionary(IBusEngine *engine) {
-    toggle_dictionary(engine, TTIME_ENGINE(engine));
+static void host_open_dictionary(TTimeHost *host) {
+    TTimeEngine *self = engine_from_host(host);
+    toggle_dictionary(IBUS_ENGINE(self), self);
 }
+
+static const TTimeHostClass kHostClass = {
+    .ref = host_ref,
+    .unref = host_unref,
+    .set_latin = host_set_latin,
+    .toggle_lock = host_toggle_lock,
+    .open_symbols = host_open_symbols,
+    .open_stacker = host_open_stacker,
+    .open_dictionary = host_open_dictionary,
+};
 
 static IBusPropState prop_state(bool on) { return on ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED; }
 
@@ -347,25 +376,26 @@ static void ttime_engine_property_activate(IBusEngine *engine, const gchar *name
     ttime_prefs_set_show_toolbar(state == PROP_STATE_CHECKED);
     composer_host_reload_prefs(&self->host);
     if (ui_available)
-        mode_toolbar_sync(engine, composer_host_is_latin(&self->host), composer_host_is_locked());
+        mode_toolbar_sync(&self->ui_host, composer_host_is_latin(&self->host),
+                          composer_host_is_locked());
     sync_props(engine, self, TRUE);
 }
 
 /* Alt+Shift+` — same chord as Windows/macOS Stacker (no Ctrl). */
 static gboolean is_stacker_shortcut(guint keyval, guint modifiers) {
-    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
-    if (keyval != IBUS_KEY_grave) return FALSE;
-    if (!(modifiers & IBUS_MOD1_MASK) || !(modifiers & IBUS_SHIFT_MASK)) return FALSE;
-    if (modifiers & (IBUS_CONTROL_MASK | IBUS_SUPER_MASK | IBUS_META_MASK)) return FALSE;
+    if (modifiers & TTIME_MOD_RELEASE) return FALSE;
+    if (keyval != TTIME_KEYVAL_grave) return FALSE;
+    if (!(modifiers & TTIME_MOD_MOD1) || !(modifiers & TTIME_MOD_SHIFT)) return FALSE;
+    if (modifiers & (TTIME_MOD_CONTROL | TTIME_MOD_SUPER | TTIME_MOD_META)) return FALSE;
     return TRUE;
 }
 
 /* Control+Shift+F — the Dictionary, as on macOS and Windows. */
 static gboolean is_dictionary_shortcut(guint keyval, guint modifiers) {
-    if (modifiers & IBUS_RELEASE_MASK) return FALSE;
-    if (keyval != IBUS_KEY_f && keyval != IBUS_KEY_F) return FALSE;
-    if (!(modifiers & IBUS_CONTROL_MASK) || !(modifiers & IBUS_SHIFT_MASK)) return FALSE;
-    if (modifiers & (IBUS_MOD1_MASK | IBUS_SUPER_MASK | IBUS_META_MASK)) return FALSE;
+    if (modifiers & TTIME_MOD_RELEASE) return FALSE;
+    if (keyval != TTIME_KEYVAL_f && keyval != TTIME_KEYVAL_F) return FALSE;
+    if (!(modifiers & TTIME_MOD_CONTROL) || !(modifiers & TTIME_MOD_SHIFT)) return FALSE;
+    if (modifiers & (TTIME_MOD_MOD1 | TTIME_MOD_SUPER | TTIME_MOD_META)) return FALSE;
     return TRUE;
 }
 
@@ -376,7 +406,7 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     if (self->host.debug_keys) {
         g_message("T-Time key: keyval 0x%04x (%s) keycode %u modifiers 0x%x%s", keyval,
                   ibus_keyval_name(keyval) ? ibus_keyval_name(keyval) : "?", keycode, modifiers,
-                  (modifiers & IBUS_RELEASE_MASK) ? " release" : "");
+                  (modifiers & TTIME_MOD_RELEASE) ? " release" : "");
     }
 
     if (is_stacker_shortcut(keyval, modifiers)) {
@@ -391,7 +421,7 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
      * through to EWTS composition (that recurses when Dictionary's WebView uses
      * IBus as its input method, and crashes). */
     if (navigator_is_visible()) {
-        if (!(modifiers & IBUS_RELEASE_MASK)) navigator_handle_key(keyval, modifiers);
+        if (!(modifiers & TTIME_MOD_RELEASE)) navigator_handle_key(keyval, modifiers);
         return TRUE;
     }
 
@@ -448,14 +478,14 @@ static void ttime_engine_cursor_up(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     if (self->lookup_kind == LOOKUP_NONE) return;
     /* Accents: horizontal strip — left; suggestions: previous row. */
-    const guint kv = self->lookup_kind == LOOKUP_ACCENT ? IBUS_KEY_Left : IBUS_KEY_Up;
+    const guint kv = self->lookup_kind == LOOKUP_ACCENT ? TTIME_KEYVAL_Left : TTIME_KEYVAL_Up;
     feed_nav_key(engine, self, kv);
 }
 
 static void ttime_engine_cursor_down(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     if (self->lookup_kind == LOOKUP_NONE) return;
-    const guint kv = self->lookup_kind == LOOKUP_ACCENT ? IBUS_KEY_Right : IBUS_KEY_Down;
+    const guint kv = self->lookup_kind == LOOKUP_ACCENT ? TTIME_KEYVAL_Right : TTIME_KEYVAL_Down;
     feed_nav_key(engine, self, kv);
 }
 
@@ -475,8 +505,9 @@ static void ttime_engine_set_cursor_location(IBusEngine *engine, gint x, gint y,
 }
 
 static void flush_queued_inserts(IBusEngine *engine) {
-    char *queued = symbols_panel_take_queued_insert(engine);
-    if (!queued) queued = stacker_panel_take_queued_insert(engine);
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    char *queued = symbols_panel_take_queued_insert(&self->ui_host);
+    if (!queued) queued = stacker_panel_take_queued_insert(&self->ui_host);
     if (queued) {
         commit_utf8(engine, queued);
         g_free(queued);
@@ -502,7 +533,8 @@ static void ttime_engine_focus_in(IBusEngine *engine) {
     self->composing = FALSE;
     hide_lookup(engine, self);
     if (ui_available)
-        mode_toolbar_sync(engine, composer_host_is_latin(&self->host), composer_host_is_locked());
+        mode_toolbar_sync(&self->ui_host, composer_host_is_latin(&self->host),
+                          composer_host_is_locked());
     /* IBus wants the menu registered on every focus_in; another field's menu may
      * have changed a setting meanwhile. */
     sync_props(engine, self, FALSE);
@@ -538,6 +570,7 @@ static void ttime_engine_disable(IBusEngine *engine) {
 }
 
 static void ttime_engine_init(TTimeEngine *self) {
+    self->ui_host.klass = &kHostClass;
     lexicon_host_ensure_loading();
     composer_host_init(&self->host);
     self->composing = FALSE;

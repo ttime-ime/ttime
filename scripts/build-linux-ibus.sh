@@ -66,8 +66,8 @@ fi
 cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   linux/ibus/src/main.c \
   linux/ibus/src/engine.c \
-  linux/ibus/src/composer_host.c \
-  linux/ibus/src/lexicon_host.c \
+  linux/common/composer_host.c \
+  linux/common/lexicon_host.c \
   linux/common/prefs.c \
   linux/ui/mode_toolbar.c \
   linux/ui/symbols_panel.c \
