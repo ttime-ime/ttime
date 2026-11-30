@@ -5,6 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 export PATH="${HOME}/.cargo/bin:${PATH}"
 TARGET_DIR=${CARGO_TARGET_DIR:-target}
+case "$TARGET_DIR" in /*) ;; *) TARGET_DIR="$(pwd)/$TARGET_DIR" ;; esac # CMake needs a full path
 
 mkdir -p build/linux/fcitx5
 cargo build --release -p ttime-ffi

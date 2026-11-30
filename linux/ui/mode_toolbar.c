@@ -1167,8 +1167,8 @@ void mode_toolbar_ensure(void) {
     never_focus(g.lock);
     g_signal_connect(g.lock, "clicked", G_CALLBACK(on_lock), NULL);
 
-    g.symbols = make_button("༄", "ttime-tool", kToolWidth, G_CALLBACK(on_symbols),
-                            "Symbols", TRUE, 13);
+    g.symbols =
+        make_button("༄", "ttime-tool", kToolWidth, G_CALLBACK(on_symbols), "Symbols", TRUE, 13);
     g.stacker =
         make_button("ཀྵ", "ttime-tool", kToolWidth, G_CALLBACK(on_stacker), "Stacker", TRUE, 12);
     g.dictionary = make_button("ཚིག", "ttime-tool", kToolWidth, G_CALLBACK(on_dictionary),
