@@ -321,8 +321,17 @@ bool composer_host_handle_key(ComposerHost *h, uint32_t keyval, uint32_t keycode
     const bool repeat = keyval == h->held_keyval;
     h->held_keyval = keyval;
 
-    /* Positional layouts read the hardware key. EWTS keeps using the keysym. */
-    if (ttime_composer_scheme(h->composer) != 0) {
+    /* Positional layouts read the hardware key. EWTS keeps using the keysym.
+     * A left-Shift tap means Latin from the user's own keyboard, so the key
+     * falls through to the text path. Caps Lock on QWERTY and Otani stays a
+     * table lookup: that layer is US Latin, and the core adds accents and
+     * Sanskrit suggestions. */
+    const int scheme = ttime_composer_scheme(h->composer);
+    const bool latin = ttime_composer_is_latin(h->composer);
+    const bool caps = (modifiers & TTIME_MOD_LOCK) != 0;
+    const bool option = (modifiers & (TTIME_MOD_MOD1 | TTIME_MOD_MOD5)) != 0;
+    const bool caps_latin = (scheme == 1 || scheme == 2) && caps && !option;
+    if (scheme != 0 && (!latin || caps_latin)) {
         const int hw = ttime_hardware_key_from_x((int)keycode);
         const bool ctrl = (modifiers & TTIME_MOD_CONTROL) != 0;
         const bool super = (modifiers & (TTIME_MOD_MOD4 | TTIME_MOD_SUPER | TTIME_MOD_META)) != 0;

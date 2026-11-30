@@ -57,6 +57,9 @@ public:
     // VK / UTF-8 of the letter currently held for accent timing (0 / empty if none).
     WPARAM AccentHoldVk() const { return textDownVk_; }
     const char *AccentHoldUtf8() const { return textDownUtf8_; }
+    // Caps Lock Latin on QWERTY / Otani: the accent timer may run though the
+    // Shift-tap mode is still Tibetan.
+    bool CapsLatinHold() const { return capsLatinHold_; }
 
 private:
     ttime_composer *composer_ = nullptr;
@@ -71,6 +74,7 @@ private:
     // on auto-repeat; seeing the same VK again means a real hold-repeat.
     WPARAM textDownVk_ = 0;
     char textDownUtf8_[16] = {};
+    bool capsLatinHold_ = false;
 
     bool HandleShift(bool left, bool isKeyDown, double timeSec, ttime_outcome *out);
     // The lock and the last mode are shared by every application (each loads its own

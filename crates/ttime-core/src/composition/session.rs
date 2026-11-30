@@ -105,6 +105,27 @@ impl Session {
         self.diplomatic
     }
 
+    /// Types `text` with the Latin rules (plain letters, and IAST dead keys when
+    /// those are on) without changing whether the session is in Latin mode.
+    /// Caps Lock on the Apple layouts uses this: the letters are Latin, but the
+    /// Shift-tap mode stays Tibetan.
+    pub fn insert_latin_passthrough(&mut self, text: &str) {
+        let saved = self.latin;
+        self.latin = true;
+        self.insert_text(text);
+        self.latin = saved;
+    }
+
+    /// Writes out a dead-key trigger that was still waiting (`;` with no letter
+    /// after it) and returns it. Does nothing when no trigger is waiting.
+    pub fn take_dead_trigger(&mut self) -> String {
+        if self.pending.is_none() {
+            return String::new();
+        }
+        self.flush_pending();
+        self.take_committed()
+    }
+
     /// Feeds typed characters one at a time, committing at spaces and newlines.
     /// In Latin mode the text is appended as it is.
     pub fn insert_text(&mut self, text: &str) {

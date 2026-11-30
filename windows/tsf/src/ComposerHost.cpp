@@ -156,8 +156,10 @@ bool ComposerHost::ChooseHighlightedAccent(ttime_outcome *out) {
 bool ComposerHost::HoldAccentRepeat(const char *utf8, ttime_outcome *out) {
     if (!out) return false;
     *out = EmptyOutcome();
-    if (!utf8 || !utf8[0] || !ttime_composer_accents(composer_) ||
-        !ttime_composer_is_latin(composer_) || AccentOpen()) {
+    if (!utf8 || !utf8[0] || !ttime_composer_accents(composer_) || AccentOpen()) {
+        return false;
+    }
+    if (!ttime_composer_is_latin(composer_) && !capsLatinHold_) {
         return false;
     }
     *out = ttime_composer_handle(composer_, TTIME_KEY_TEXT, utf8, true);
@@ -268,26 +270,50 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     else if (_wcsicmp(scheme.c_str(), L"prc-ascii") == 0 ||
              _wcsicmp(scheme.c_str(), L"tibetan-prc-ascii") == 0)
         schemeId = 5;
+    const bool capsLock = (GetKeyState(VK_CAPITAL) & 1) != 0;
+    const bool option = Down(VK_MENU);
+    const bool capsLatin = (schemeId == 1 || schemeId == 2) && capsLock && !option;
+    const bool latin = ttime_composer_is_latin(composer_);
     if (schemeId != 0 && !Down(VK_CONTROL) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
         ttime_composer_set_scheme(composer_, schemeId);
-        const int hw = ttime_hardware_key_from_at_scan(static_cast<int>((lParam >> 16) & 0xFF));
-        if (hw >= 0 && wParam != VK_BACK && wParam != VK_ESCAPE && wParam != VK_RETURN &&
-            wParam != VK_TAB && wParam != VK_UP && wParam != VK_DOWN && wParam != VK_LEFT &&
-            wParam != VK_RIGHT) {
-            const bool shift = Down(VK_SHIFT);
-            const bool option = Down(VK_MENU);
-            const bool caps = (GetKeyState(VK_CAPITAL) & 1) != 0;
-            int layer = TTIME_LAYER_BASE;
-            if (option && shift) layer = TTIME_LAYER_OPTION_SHIFT;
-            else if (option) layer = TTIME_LAYER_OPTION;
-            else if (caps && shift) layer = TTIME_LAYER_CAPS_SHIFT;
-            else if (caps) layer = TTIME_LAYER_CAPS;
-            else if (shift) layer = TTIME_LAYER_SHIFT;
-            *out = ttime_composer_handle_physical(composer_, hw, layer, repeat);
-            return out->handled;
+        // Left-Shift Latin uses the user's own keyboard (the text path below).
+        // Caps Lock on QWERTY and Otani stays in the table.
+        if (!latin || capsLatin) {
+            const int hw = ttime_hardware_key_from_at_scan(static_cast<int>((lParam >> 16) & 0xFF));
+            if (hw >= 0 && wParam != VK_BACK && wParam != VK_ESCAPE && wParam != VK_RETURN &&
+                wParam != VK_TAB && wParam != VK_UP && wParam != VK_DOWN && wParam != VK_LEFT &&
+                wParam != VK_RIGHT) {
+                const bool shift = Down(VK_SHIFT);
+                int layer = TTIME_LAYER_BASE;
+                if (option && shift) layer = TTIME_LAYER_OPTION_SHIFT;
+                else if (option) layer = TTIME_LAYER_OPTION;
+                else if (capsLock && shift) layer = TTIME_LAYER_CAPS_SHIFT;
+                else if (capsLock) layer = TTIME_LAYER_CAPS;
+                else if (shift) layer = TTIME_LAYER_SHIFT;
+                *out = ttime_composer_handle_physical(composer_, hw, layer, repeat);
+                const bool capsLayer =
+                    layer == TTIME_LAYER_CAPS || layer == TTIME_LAYER_CAPS_SHIFT;
+                const char *ins = out->insert;
+                const bool letter = ins && ins[0] && !ins[1] &&
+                                    ((ins[0] >= 'a' && ins[0] <= 'z') ||
+                                     (ins[0] >= 'A' && ins[0] <= 'Z'));
+                if (capsLayer && letter) {
+                    if (!repeat) {
+                        textDownVk_ = wParam;
+                        strncpy_s(textDownUtf8_, ins, _TRUNCATE);
+                    }
+                    capsLatinHold_ = true;
+                } else {
+                    capsLatinHold_ = false;
+                    textDownVk_ = 0;
+                    textDownUtf8_[0] = 0;
+                }
+                return out->handled;
+            }
         }
     } else {
         ttime_composer_set_scheme(composer_, 0);
+        capsLatinHold_ = false;
     }
     char utf8[16] = {};
     const int kind = MapKeyLive(wParam, lParam, latinHkl_, utf8, sizeof(utf8));

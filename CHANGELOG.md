@@ -18,6 +18,11 @@
   (Alt+Shift+` on Windows and Linux) now reaches the keyboard table, which is
   where Dzongkha puts §. Open the Stacker from the toolbar, or by double-tapping
   right Shift when the Stacker was the panel you used last.
+- A left-Shift tap switches Dzongkha and both PRC layouts to ordinary Latin
+  letters, with the same held-letter accents and Sanskrit suggestions as EWTS.
+  Tap again to return to Tibetan. On Tibetan – QWERTY and Tibetan – Otani, Caps
+  Lock was already Latin; holding a letter there now opens the accents, and the
+  Sanskrit list appears as you type.
 - C ABI: `TTIME_ABI_VERSION` / `ttime_abi_version()`; Linux `libttime_ffi.so`
   exports only `ttime_*` (linker version script); CI checks symbols against
   `ttime.h` (`scripts/check-ffi-symbols.sh`).

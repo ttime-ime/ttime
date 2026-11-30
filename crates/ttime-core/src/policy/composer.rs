@@ -22,6 +22,10 @@ pub struct Composer {
     scheme: InputScheme,
     /// PRC only: M was pressed, so the next key uses the subjoined layer.
     prc_latch: bool,
+    /// QWERTY / Otani: the key being handled is on the Caps Lock Latin layer.
+    /// Stays set until the next key that is not on that layer, so a long press
+    /// and the Sanskrit list still see Latin after the key has been handled.
+    caps_latin: bool,
 }
 
 impl Composer {
@@ -37,6 +41,7 @@ impl Composer {
             pending: String::new(),
             scheme: InputScheme::Ewts,
             prc_latch: false,
+            caps_latin: false,
         }
     }
 
@@ -90,7 +95,7 @@ impl Composer {
 
     pub fn suggestion_list(&self) -> Option<(Vec<String>, usize)> {
         let s = self.suggester.as_ref()?;
-        if !self.is_latin() || s.shown().is_empty() {
+        if !self.typing_latin() || s.shown().is_empty() {
             return None;
         }
         Some((s.shown(), s.selected()))
@@ -136,7 +141,7 @@ impl Composer {
     }
 
     pub fn choose_suggestion(&mut self, index: usize) -> Outcome {
-        if !self.is_latin() {
+        if !self.typing_latin() {
             return Outcome::default();
         }
         let Some(s) = self.suggester.as_mut() else {
@@ -204,7 +209,7 @@ impl Composer {
     }
 
     fn handle_accent(&mut self, key: &KeyInput, is_repeat: bool) -> Option<Outcome> {
-        if !self.accents || !self.is_latin() {
+        if !self.accents || !self.typing_latin() {
             return None;
         }
         if !is_repeat {
@@ -314,7 +319,7 @@ impl Composer {
             if before.is_empty() {
                 return None;
             }
-            self.session.insert_text(s);
+            self.insert_typed(s);
             return Some(Outcome {
                 insert: before + &self.session.take_committed(),
                 marked: String::new(),
@@ -348,7 +353,7 @@ impl Composer {
     }
 
     fn handle_suggesting(&mut self, key: &KeyInput) -> Option<Outcome> {
-        if !self.is_latin() || self.suggester.is_none() {
+        if !self.typing_latin() || self.suggester.is_none() {
             return None;
         }
         match key {
@@ -362,7 +367,7 @@ impl Composer {
             }
             KeyInput::Text(s) => {
                 self.suggester.as_mut().unwrap().clear();
-                self.session.insert_text(s);
+                self.insert_typed(s);
                 return Some(Outcome {
                     insert: self.session.take_committed(),
                     handled: true,
@@ -457,13 +462,77 @@ impl Composer {
         }
     }
 
+    /// Shift-tap Latin, or the Caps Lock Latin layer of QWERTY and Otani.
+    fn typing_latin(&self) -> bool {
+        self.is_latin() || self.caps_latin
+    }
+
+    /// Inserts text. Caps Lock Latin uses the Latin rules without turning on
+    /// the Shift-tap mode, so the toolbar stays on Tibetan.
+    fn insert_typed(&mut self, text: &str) {
+        if self.caps_latin && !self.session.latin() {
+            self.session.insert_latin_passthrough(text);
+        } else {
+            self.session.insert_text(text);
+        }
+    }
+
+    /// Ends Caps Lock Latin. A letter still waiting for an accent, and a dead-key
+    /// trigger with no second key, are returned so the next key can write them.
+    fn leave_caps_latin(&mut self) -> String {
+        if !self.caps_latin {
+            return String::new();
+        }
+        self.caps_latin = false;
+        let pending = self.flush_suggestion();
+        if self.session.latin() {
+            return pending;
+        }
+        pending + &self.session.take_dead_trigger()
+    }
+
+    /// A Caps Lock key on QWERTY or Otani. The table says which US letter it is;
+    /// accents and Sanskrit suggestions then work as they do in Latin mode.
+    fn handle_caps_latin(&mut self, key: HardwareKey, layer: KeyLayer, is_repeat: bool) -> Outcome {
+        self.prc_latch = false;
+        self.caps_latin = true;
+        let Some(text) = direct_lookup(self.scheme, key, layer) else {
+            return Outcome::handled_only();
+        };
+        self.handle(KeyInput::Text(text.to_string()), is_repeat)
+    }
+
     /// `is_repeat` is true for the repeats of a held key (a long press).
     pub fn handle(&mut self, key: KeyInput, is_repeat: bool) -> Outcome {
         if self.scheme.is_direct() {
             if let KeyInput::Hardware { key, layer } = key {
-                return self.handle_direct(key, layer);
+                if self.scheme.caps_is_latin()
+                    && matches!(layer, KeyLayer::Caps | KeyLayer::CapsShift)
+                {
+                    return self.handle_caps_latin(key, layer, is_repeat);
+                }
+                let flushed = self.leave_caps_latin();
+                // Left-Shift Latin is typed by the host as text, from the user's
+                // own keyboard. A hardware key that still arrives here is not a
+                // Tibetan letter.
+                if self.session.latin() {
+                    self.prc_latch = false;
+                    return Outcome {
+                        insert: flushed,
+                        handled: false,
+                        ..Outcome::default()
+                    };
+                }
+                let mut out = self.handle_direct(key, layer);
+                if !flushed.is_empty() {
+                    out.insert = flushed + &out.insert;
+                }
+                return out;
             }
             self.prc_latch = false;
+            if self.caps_latin && self.session.latin() {
+                self.caps_latin = false;
+            }
         }
         if let Some(out) = self.handle_accent(&key, is_repeat) {
             return out;
@@ -473,7 +542,7 @@ impl Composer {
         }
         match &key {
             KeyInput::Text(s) => {
-                self.session.insert_text(s);
+                self.insert_typed(s);
                 Outcome {
                     insert: self.session.take_committed(),
                     marked: self.session.provisional(),
@@ -542,6 +611,7 @@ impl Composer {
         }
         self.pending.clear();
         self.prc_latch = false;
+        self.caps_latin = false;
         self.palette.close();
         self.session.cancel();
         let _ = self.session.take_committed();

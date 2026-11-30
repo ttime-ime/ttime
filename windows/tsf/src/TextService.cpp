@@ -616,7 +616,8 @@ LRESULT CALLBACK TextService::AccentTimerWndProc(HWND hwnd, UINT msg, WPARAM wPa
 }
 
 void TextService::StartAccentHoldTimer(ITfContext *pic) {
-    if (!host_.IsLatin() || host_.AccentOpen()) return;
+    if (host_.AccentOpen()) return;
+    if (!host_.IsLatin() && !host_.CapsLatinHold()) return;
     const char *utf8 = host_.AccentHoldUtf8();
     const WPARAM vk = host_.AccentHoldVk();
     if (!utf8 || !vk || !ttime_accent_has_variants(utf8)) return;

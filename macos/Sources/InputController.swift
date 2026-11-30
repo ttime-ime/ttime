@@ -435,7 +435,15 @@ final class TTimeInputController: IMKInputController {
         case 124: return .right
         default: break
         }
-        if composer.scheme != 0 {
+        // Caps Lock on QWERTY and Otani is their Latin layer, so it stays a
+        // table lookup (the US letters, then the accent and Sanskrit helpers).
+        // A left-Shift tap is Latin from the user's own keyboard, on every
+        // direct layout, so that key is text rather than a Tibetan cell.
+        let scheme = composer.scheme
+        let capsLatin = (scheme == 1 || scheme == 2)
+            && event.modifierFlags.contains(.capsLock)
+            && !event.modifierFlags.contains(.option)
+        if scheme != 0 && (!composer.isLatin || capsLatin) {
             let hw = ttime_hardware_key_from_mac(Int32(event.keyCode))
             if hw >= 0 { return .hardware(hw, keyLayer(for: event)) }
         }

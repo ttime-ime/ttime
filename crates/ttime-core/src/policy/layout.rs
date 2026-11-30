@@ -48,6 +48,12 @@ impl InputScheme {
         matches!(self, Self::TibetanPrc | Self::TibetanPrcAscii)
     }
 
+    /// Caps Lock on the Apple layouts is a US Latin layer. Dzongkha and PRC keep
+    /// Caps Lock in Tibetan; Latin there is the left-Shift tap.
+    pub fn caps_is_latin(self) -> bool {
+        matches!(self, Self::TibetanQwerty | Self::TibetanOtani)
+    }
+
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "ewts" => Some(Self::Ewts),
