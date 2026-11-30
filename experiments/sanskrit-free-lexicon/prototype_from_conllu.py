@@ -21,7 +21,6 @@ from __future__ import annotations
 import collections
 import hashlib
 import json
-import os
 import sys
 import time
 import unicodedata
@@ -58,9 +57,7 @@ NORMALIZATION = {
 
 
 def letters(w: str) -> str:
-    return "".join(
-        c for c in unicodedata.normalize("NFD", w) if not unicodedata.combining(c)
-    )
+    return "".join(c for c in unicodedata.normalize("NFD", w) if not unicodedata.combining(c))
 
 
 def keep(w: str) -> bool:
@@ -173,9 +170,7 @@ def main() -> None:
         },
     }
     man_path = out_dir / "MANIFEST.json"
-    man_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    man_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{len(rows):,} lemmas → {tsv_path}")
     print(f"manifest → {man_path} ({len(paths)} input files)")
 
