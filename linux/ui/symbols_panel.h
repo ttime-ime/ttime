@@ -29,6 +29,16 @@ void symbols_panel_restyle(void);
  */
 char *symbols_panel_take_queued_insert(TTimeHost *host);
 
+/*
+ * Out-of-process helper variant (multiple hosts live in one process): take any
+ * queued insert along with a strong reference to its owning host (release with
+ * `ttime_host_unref`). Returns NULL when nothing is queued.
+ */
+char *symbols_panel_take_queued_any(TTimeHost **out_host);
+
+/* Drop a queued insert only when it belongs to `host` (e.g. host teardown). */
+void symbols_panel_drop_queued_for(TTimeHost *host);
+
 #ifdef __cplusplus
 }
 #endif

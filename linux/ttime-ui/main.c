@@ -105,25 +105,24 @@ static void send_msg(TTimeUiMsg *msg) {
     g_free(line);
 }
 
+static CtxHost *host_from_base(TTimeHost *base) { return (CtxHost *)base; }
+
 /* Hand queued Symbols/Stacker text to the engine as soon as the panel hides.
  * The engine defers commitString until the document IC has focus (Wayland). */
 static void flush_queued_inserts(void) {
-    if (!g_hosts) return;
-    GHashTableIter it;
-    gpointer key, value;
-    g_hash_table_iter_init(&it, g_hosts);
-    while (g_hash_table_iter_next(&it, &key, &value)) {
-        CtxHost *h = value;
-        char *queued = symbols_panel_take_queued_insert(&h->base);
-        if (!queued) queued = stacker_panel_take_queued_insert(&h->base);
-        if (!queued) continue;
+    TTimeHost *host = NULL;
+    char *queued = symbols_panel_take_queued_any(&host);
+    if (!queued) queued = stacker_panel_take_queued_any(&host);
+    if (!queued) return;
+    if (host) {
+        CtxHost *h = host_from_base(host);
         TTimeUiMsg *out = ttime_ui_msg_new("insert");
         ttime_ui_msg_set_str(out, "ctx", h->id);
         ttime_ui_msg_set_str(out, "text", queued);
         send_msg(out);
-        g_free(queued);
-        return; /* at most one queued insert at a time */
+        ttime_host_unref(host);
     }
+    g_free(queued);
 }
 
 static void on_panel_visibility(bool visible) {
@@ -132,8 +131,6 @@ static void on_panel_visibility(bool visible) {
     ttime_ui_msg_set_bool(msg, "visible", visible);
     send_msg(msg);
 }
-
-static CtxHost *host_from_base(TTimeHost *base) { return (CtxHost *)base; }
 
 static void host_ref(TTimeHost *base) {
     CtxHost *h = host_from_base(base);
@@ -238,10 +235,8 @@ static CtxHost *ensure_host(const char *id) {
  * still point at this host (closing another app's IC must not tear ours down). */
 static void free_host(CtxHost *h, gboolean hide_owned) {
     if (!h) return;
-    char *queued = symbols_panel_take_queued_insert(&h->base);
-    g_free(queued);
-    queued = stacker_panel_take_queued_insert(&h->base);
-    g_free(queued);
+    symbols_panel_drop_queued_for(&h->base);
+    stacker_panel_drop_queued_for(&h->base);
     if (hide_owned) {
         if (navigator_owns_host(&h->base)) navigator_hide();
         if (mode_toolbar_owns_host(&h->base)) mode_toolbar_hide();

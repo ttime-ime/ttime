@@ -344,6 +344,33 @@ char *symbols_panel_take_queued_insert(TTimeHost *host) {
     return s;
 }
 
+char *symbols_panel_take_queued_any(TTimeHost **out_host) {
+    if (out_host) *out_host = NULL;
+    if (!g.queued_insert || !g.queued_host) {
+        g_clear_pointer(&g.queued_insert, g_free);
+        if (g.queued_host) {
+            ttime_host_unref(g.queued_host);
+            g.queued_host = NULL;
+        }
+        return NULL;
+    }
+    char *s = g.queued_insert;
+    g.queued_insert = NULL;
+    if (out_host)
+        *out_host = g.queued_host;
+    else
+        ttime_host_unref(g.queued_host);
+    g.queued_host = NULL;
+    return s;
+}
+
+void symbols_panel_drop_queued_for(TTimeHost *host) {
+    if (!host || g.queued_host != host) return;
+    g_clear_pointer(&g.queued_insert, g_free);
+    ttime_host_unref(g.queued_host);
+    g.queued_host = NULL;
+}
+
 static void show_near(TTimeHost *host, int caret_x, int caret_y) {
     symbols_panel_ensure();
     clear_host_ref();

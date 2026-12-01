@@ -133,9 +133,19 @@ TTimeEngine::TTimeEngine(fcitx::Instance *instance)
     /* A helper that goes away with a panel open must not leave the keyboard captured. */
     ui_->setDisconnectHandler([this] { panelOpen_ = false; });
     instance_->inputContextManager().registerProperty("ttimeState", &factory_);
+    surroundingEvent_ = instance_->watchEvent(
+        fcitx::EventType::InputContextSurroundingTextUpdated, fcitx::EventWatcherPhase::Default,
+        [this](fcitx::Event &event) {
+            auto &icEvent = static_cast<fcitx::InputContextEvent &>(event);
+            auto *ic = icEvent.inputContext();
+            if (!ic) return;
+            auto *state = ic->propertyFor(&factory_);
+            if (state) cacheSurroundingText(ic, state);
+        });
 }
 
 TTimeEngine::~TTimeEngine() {
+    surroundingEvent_.reset();
     for (auto &entry : statesByCtx_) {
         if (entry.second) entry.second->engine = nullptr;
     }
@@ -205,9 +215,20 @@ void TTimeEngine::applyOutcome(fcitx::InputContext *ic, TTimeState *state,
 void TTimeEngine::commitPending(fcitx::InputContext *ic, TTimeState *state) {
     char *pending = composer_host_commit_all(&state->host);
     hideLookup(ic, state);
-    clearPreedit(ic, state);
+    if (state->composing) clearPreedit(ic, state);
     if (pending && pending[0]) ic->commitString(pending);
     ttime_string_free(pending);
+}
+
+void TTimeEngine::cacheSurroundingText(fcitx::InputContext *ic, TTimeState *state) {
+    if (!ic || !state) return;
+    if (!ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) return;
+    const auto &st = ic->surroundingText();
+    if (!st.isValid()) return;
+    state->hasCachedSurrounding = true;
+    state->cachedSurroundingText = st.text();
+    state->cachedSurroundingCursor = st.cursor();
+    state->cachedSurroundingAnchor = st.anchor();
 }
 
 void TTimeEngine::syncCanReplace(fcitx::InputContext *ic, TTimeState *state) {
@@ -382,25 +403,35 @@ void TTimeEngine::uiToggleLastTab(TTimeState *state) {
 
 void TTimeEngine::addDictionaryContext(TTimeUiMsg *msg, TTimeState *state) {
     ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    const std::string *text = nullptr;
+    unsigned int cursor = 0;
+    unsigned int anchor = 0;
     if (state->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
         state->ic->surroundingText().isValid()) {
+        cacheSurroundingText(state->ic, state);
         const auto &st = state->ic->surroundingText();
-        const std::string &t = st.text();
-        if (!t.empty()) {
-            const long lo = static_cast<long>(std::min(st.cursor(), st.anchor()));
-            const long hi = static_cast<long>(std::max(st.cursor(), st.anchor()));
-            if (hi > lo) {
-                char *selection = utf8Slice(t, lo, hi);
-                ttime_ui_msg_set_str(msg, "selection", selection);
-                g_free(selection);
-            }
-            char *before = utf8Slice(t, lo - 40, lo);
-            char *after = utf8Slice(t, hi, hi + 40);
-            ttime_ui_msg_set_str(msg, "before", before);
-            ttime_ui_msg_set_str(msg, "after", after);
-            g_free(before);
-            g_free(after);
+        text = &st.text();
+        cursor = st.cursor();
+        anchor = st.anchor();
+    } else if (state->hasCachedSurrounding) {
+        text = &state->cachedSurroundingText;
+        cursor = state->cachedSurroundingCursor;
+        anchor = state->cachedSurroundingAnchor;
+    }
+    if (text && !text->empty()) {
+        const long lo = static_cast<long>(std::min(cursor, anchor));
+        const long hi = static_cast<long>(std::max(cursor, anchor));
+        if (hi > lo) {
+            char *selection = utf8Slice(*text, lo, hi);
+            ttime_ui_msg_set_str(msg, "selection", selection);
+            g_free(selection);
         }
+        char *before = utf8Slice(*text, lo - 40, lo);
+        char *after = utf8Slice(*text, hi, hi + 40);
+        ttime_ui_msg_set_str(msg, "before", before);
+        ttime_ui_msg_set_str(msg, "after", after);
+        g_free(before);
+        g_free(after);
     }
 }
 
@@ -492,6 +523,7 @@ void TTimeEngine::onUiMessage(TTimeUiMsg *msg) {
         /* Wayland clients often ignore commitString on an unfocused IC (panel
          * just closed). Keep the text and flush in activate / when focused. */
         state->pendingInsert = text;
+        state->pendingInsertAtUs = g_get_monotonic_time();
         flushPendingInsert(state);
         return;
     }
@@ -500,22 +532,41 @@ void TTimeEngine::onUiMessage(TTimeUiMsg *msg) {
 void TTimeEngine::flushPendingInsert(TTimeState *state) {
     if (!state || !state->ic || state->pendingInsert.empty()) return;
     if (!state->ic->hasFocus()) return;
+    constexpr int64_t kPendingInsertMaxAgeUs = 5LL * 1000 * 1000;
+    if (state->pendingInsertAtUs > 0 &&
+        g_get_monotonic_time() - state->pendingInsertAtUs > kPendingInsertMaxAgeUs) {
+        state->pendingInsert.clear();
+        state->pendingInsertAtUs = 0;
+        return;
+    }
     state->ic->commitString(state->pendingInsert);
     state->pendingInsert.clear();
+    state->pendingInsertAtUs = 0;
 }
 
 void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
     syncCanReplace(ic, state);
+    cacheSurroundingText(ic, state);
     composer_host_on_activate(&state->host);
+    const bool wasComposing = state->composing;
     state->composing = false;
     hideLookup(ic, state);
-    clearPreedit(ic, state);
+    if (wasComposing) clearPreedit(ic, state);
     /* Panel text belongs to the field it was opened from (as in IBus): drop it
-     * if a different field got focus first. */
+     * if a different named application got focus first. Ignore unnamed Wayland
+     * fallback ICs that can briefly activate before plasma window tracking
+     * identifies the returning window. */
+    const bool namedApp = !ic->program().empty();
+    const int64_t nowUs = g_get_monotonic_time();
+    constexpr int64_t kFallbackGraceUs = 2LL * 1000 * 1000;
     for (auto &entry : statesByCtx_) {
-        if (entry.second != state) entry.second->pendingInsert.clear();
+        if (entry.second == state || entry.second->pendingInsert.empty()) continue;
+        if (namedApp || nowUs - entry.second->pendingInsertAtUs > kFallbackGraceUs) {
+            entry.second->pendingInsert.clear();
+            entry.second->pendingInsertAtUs = 0;
+        }
     }
     flushPendingInsert(state);
     if (ic->hasFocus()) {
@@ -527,6 +578,7 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextE
 void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
+    cacheSurroundingText(ic, state);
     /* Only tear down chrome when leaving T-Time, not on every field focus-out
      * (clicking a panel moves focus off the document). */
     if (event.type() == fcitx::EventType::InputContextSwitchInputMethod) {

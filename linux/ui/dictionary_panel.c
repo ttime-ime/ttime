@@ -25,6 +25,7 @@ static struct {
     char *pending_message;
     SoupSession *session;
     GCancellable *cancel;
+    GCancellable *primary_cancel;
     guint generation;
     gboolean showed_something;
     char *last_key;
@@ -397,7 +398,16 @@ static void on_check_answer(GObject *source, GAsyncResult *res, gpointer data) {
     picked(l, index);
 }
 
+static void cancel_primary_read(void) {
+    if (g.primary_cancel) {
+        g_cancellable_cancel(g.primary_cancel);
+        g_object_unref(g.primary_cancel);
+        g.primary_cancel = NULL;
+    }
+}
+
 static void look_up(const char *selection, const char *before, const char *after) {
+    cancel_primary_read();
     g.generation++;
     if (g.cancel) {
         g_cancellable_cancel(g.cancel);
@@ -456,28 +466,56 @@ static void look_up_wylie(const char *wylie) {
     g_free(tib);
 }
 
+static gboolean has_tibetan(const char *s) {
+    if (!s) return FALSE;
+    for (const char *p = s; *p; p = g_utf8_next_char(p)) {
+        const gunichar c = g_utf8_get_char(p);
+        if (c >= 0x0F00 && c <= 0x0FFF) return TRUE;
+    }
+    return FALSE;
+}
+
+static gboolean has_tibetan_letter(const char *s) {
+    if (!s) return FALSE;
+    for (const char *p = s; *p; p = g_utf8_next_char(p)) {
+        const gunichar c = g_utf8_get_char(p);
+        if (c >= 0x0F40 && c <= 0x0FBC) return TRUE;
+    }
+    return FALSE;
+}
+
+/* Decide whether Linux PRIMARY selection belongs to the current caret rather
+ * than a stale selection left over from another window or earlier edit. */
+static gboolean primary_matches_caret(const char *primary, const char *before, const char *after) {
+    if (!primary || !primary[0]) return FALSE;
+    if (before && before[0]) {
+        if (g_str_has_suffix(before, primary)) return TRUE;
+        if (has_tibetan_letter(before) && g_str_has_suffix(primary, before)) return TRUE;
+    }
+    if (after && after[0]) {
+        if (g_str_has_prefix(after, primary)) return TRUE;
+        if (has_tibetan_letter(after) && g_str_has_prefix(primary, after)) return TRUE;
+    }
+    return FALSE;
+}
+
+static void flush_pending_message(void) {
+    if (!g.pending_message) return;
+    char *m = g.pending_message;
+    g.pending_message = NULL;
+    post_to_page(m);
+    g_free(m);
+}
+
 static void handle_page_object(JsonObject *o) {
     if (json_object_has_member(o, "ready")) {
         g.page_ready = TRUE;
-        if (g.pending_message) {
-            char *m = g.pending_message;
-            g.pending_message = NULL;
-            post_to_page(m);
-            g_free(m);
-        }
+        flush_pending_message();
         return;
     }
     if (json_object_has_member(o, "search")) {
         const char *s = json_object_get_string_member(o, "search");
-        gboolean tibetan = FALSE;
-        for (const char *p = s; *p; p = g_utf8_next_char(p)) {
-            gunichar c = g_utf8_get_char(p);
-            if (c >= 0x0F00 && c <= 0x0FFF) {
-                tibetan = TRUE;
-                break;
-            }
-        }
-        if (tibetan)
+        if (has_tibetan(s))
             look_up(s, NULL, NULL);
         else
             look_up_wylie(s);
@@ -558,7 +596,10 @@ static void on_script_message(WebKitUserContentManager *mgr, JSCValue *value, gp
 static void on_load_changed(WebKitWebView *web, WebKitLoadEvent event, gpointer data) {
     (void)web;
     (void)data;
-    if (event == WEBKIT_LOAD_FINISHED) g.page_ready = TRUE;
+    if (event == WEBKIT_LOAD_FINISHED) {
+        g.page_ready = TRUE;
+        flush_pending_message();
+    }
 }
 
 /* Inject into the page's search field. WebKit's IM is off (recursion); keys are
@@ -735,7 +776,54 @@ static void ensure(void) {
 bool dictionary_panel_is_visible(void) { return navigator_is_showing(NAV_DICTIONARY); }
 
 void dictionary_panel_hide(void) {
+    cancel_primary_read();
     if (dictionary_panel_is_visible()) navigator_hide();
+}
+
+typedef struct {
+    guint generation;
+    char *before;
+    char *after;
+} PrimaryFallback;
+
+static void primary_fallback_free(PrimaryFallback *pf) {
+    if (!pf) return;
+    g_free(pf->before);
+    g_free(pf->after);
+    g_free(pf);
+}
+
+static void finish_without_selection(const char *before, const char *after) {
+    const gboolean nothing = !(before && before[0]) && !(after && after[0]);
+    if (nothing && g.showed_something) return;
+    look_up(NULL, before, after);
+}
+
+static void on_primary_read(GObject *src, GAsyncResult *res, gpointer data) {
+    PrimaryFallback *pf = data;
+    GError *err = NULL;
+    char *primary = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(src), res, &err);
+    const gboolean cancelled = g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
+    g_clear_error(&err);
+    if (cancelled || pf->generation != g.generation || !dictionary_panel_is_visible()) {
+        g_free(primary);
+        primary_fallback_free(pf);
+        return;
+    }
+
+    const gboolean has_caret_ctx = (pf->before && pf->before[0]) || (pf->after && pf->after[0]);
+    const gboolean valid_primary =
+        primary && primary[0] && strlen(primary) <= 1024 && has_tibetan(primary);
+    const gboolean use_primary =
+        valid_primary && (!has_caret_ctx || primary_matches_caret(primary, pf->before, pf->after));
+
+    if (use_primary)
+        look_up(primary, pf->before, pf->after);
+    else
+        finish_without_selection(pf->before, pf->after);
+
+    g_free(primary);
+    primary_fallback_free(pf);
 }
 
 void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char *before,
@@ -747,8 +835,26 @@ void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char 
     ensure();
     if (g.committed) g_string_assign(g.committed, "");
     navigator_show(NAV_DICTIONARY, host);
-    const gboolean nothing =
-        !(selection && selection[0]) && !(before && before[0]) && !(after && after[0]);
-    if (nothing && g.showed_something) return;
-    look_up(selection, before, after);
+    if (selection && selection[0]) {
+        look_up(selection, before, after);
+        return;
+    }
+
+    /* Fall back to Linux PRIMARY selection for apps without SurroundingText
+     * (XWayland/Electron, read-only views) and multi-line selections where
+     * SurroundingText cannot span lines. */
+    GdkDisplay *display = gdk_display_get_default();
+    GdkClipboard *primary = display ? gdk_display_get_primary_clipboard(display) : NULL;
+    if (!primary) {
+        finish_without_selection(before, after);
+        return;
+    }
+    cancel_primary_read();
+    g.generation++;
+    g.primary_cancel = g_cancellable_new();
+    PrimaryFallback *pf = g_new0(PrimaryFallback, 1);
+    pf->generation = g.generation;
+    pf->before = g_strdup(before);
+    pf->after = g_strdup(after);
+    gdk_clipboard_read_text_async(primary, g.primary_cancel, on_primary_read, pf);
 }

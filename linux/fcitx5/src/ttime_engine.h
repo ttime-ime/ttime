@@ -14,6 +14,7 @@
 #include "ui_bridge.h"
 #include "ui_ipc.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -45,6 +46,15 @@ public:
     bool lastLocked = false;
     /* Symbols/Stacker text from the helper; commit once the IC has focus. */
     std::string pendingInsert;
+    int64_t pendingInsertAtUs = 0;
+    /* Last valid surrounding text seen while this IC was focused. Wayland's
+     * libwaylandim invalidates ic->surroundingText() immediately on deactivate,
+     * which otherwise loses the selection when opening Dictionary from a panel
+     * tab or after focus briefly leaves the document. */
+    bool hasCachedSurrounding = false;
+    std::string cachedSurroundingText;
+    unsigned int cachedSurroundingCursor = 0;
+    unsigned int cachedSurroundingAnchor = 0;
 };
 
 class TTimeEngine : public fcitx::InputMethodEngineV2 {
@@ -88,10 +98,12 @@ private:
     void uiFocusOut();
     void uiFocusIn(TTimeState *state);
     void flushPendingInsert(TTimeState *state);
+    void cacheSurroundingText(fcitx::InputContext *ic, TTimeState *state);
 
     fcitx::Instance *instance_;
     std::unique_ptr<UiBridge> ui_;
     fcitx::FactoryFor<TTimeState> factory_;
+    std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> surroundingEvent_;
     std::unordered_map<std::string, TTimeState *> statesByCtx_;
     bool panelOpen_ = false;
     /* Read at focus-in, never per key (it is a file read). */
