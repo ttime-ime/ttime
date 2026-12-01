@@ -22,7 +22,13 @@ extension Prefs {
     /// The style chosen in the installer, which leaves its name in this file.
     static var installedDefault: StyleID {
         let text = try? String(contentsOfFile: "/Library/Application Support/T-Time/default-style", encoding: .utf8)
-        return StyleID(rawValue: text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? .bubblegum
+        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let id = StyleID(rawValue: trimmed) { return id }
+        let fallback = "style".withCString { cname -> String? in
+            guard let p = ttime_settings_default(cname) else { return nil }
+            return String(cString: p)
+        }
+        return StyleID(rawValue: fallback ?? "") ?? .bubblegum
     }
 
     /// The style of the toolbar, the Symbols window and the Stacker.
