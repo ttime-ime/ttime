@@ -233,7 +233,7 @@ final class SymbolsPanel: NSObject, NavigatorPage {
         case .tab:
             Navigator.shared.cycle()
             return true
-        case .backspace, .text, .other:
+        case .backspace, .text, .other, .hardware:
             return false
         }
         refresh()
