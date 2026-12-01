@@ -30,6 +30,13 @@
 @font-face { font-family: Nunito; font-weight: 600; src: url(fonts/Nunito-SemiBold.ttf); }
 @font-face { font-family: Nunito; font-weight: 700; src: url(fonts/Nunito-Bold.ttf); }
 @font-face { font-family: "Noto Serif Tibetan"; src: url(fonts/NotoSerifTibetan.ttf); }
+/* Tibetan-only face for #q so Latin placeholder/Wylie stays in --ui while
+ * Tibetan avoids falling back through sans-serif to Jomolhari on Linux. */
+@font-face {
+  font-family: "TTime Tibetan";
+  src: url(fonts/NotoSerifTibetan.ttf), local("Noto Serif Tibetan");
+  unicode-range: U+0F00-0FFF;
+}
 
 :root {
   --paper: #FBE8EC; --surface: #FFF8F6; --tile: #FFF0E2; --ink: #773047;
@@ -101,7 +108,10 @@ body {
 }
 #bar { padding: 2px 0 8px; display: flex; align-items: center; gap: 8px; }
 #q {
-  flex: 1; min-width: 0; height: 32px; padding: 0 10px; font: 15px var(--ui); color: var(--ink);
+  flex: 1; min-width: 0; height: 36px; padding: 0 10px;
+  font: 15px/1.4 var(--ui);
+  font-family: "TTime Tibetan", var(--ui);
+  color: var(--ink);
   background: var(--tile); border: 1px solid var(--border); border-radius: var(--field-radius);
   outline: none;
 }

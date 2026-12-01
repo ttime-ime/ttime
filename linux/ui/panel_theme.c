@@ -93,7 +93,10 @@ static GtkWidget *make_banner(GdkPixbuf *src, int scaled_w, int scaled_h, gboole
     gtk_widget_set_halign(picture, GTK_ALIGN_START);
     gtk_widget_set_valign(picture, GTK_ALIGN_START);
     gtk_widget_add_css_class(picture, "ttime-banner");
-    if (round_corners) gtk_widget_add_css_class(picture, "ttime-banner-round");
+    if (round_corners) {
+        gtk_widget_add_css_class(picture, "ttime-banner-round");
+        gtk_widget_set_overflow(picture, GTK_OVERFLOW_HIDDEN);
+    }
     return picture;
 }
 
@@ -286,10 +289,22 @@ static void apply_css(void) {
     if (!provider) return;
     const Palette p = panel_palette_current();
     char *css = g_strdup_printf(
-        "window.ttime-nav {"
+        "window.ttime-nav, window.ttime-nav:backdrop {"
+        "  background-color: transparent;"
+        "  background-image: none;"
+        "  box-shadow: none;"
+        "  border: none;"
+        "  border-radius: 0;"
+        "  outline: none;"
+        "  margin: 0;"
+        "  padding: 0;"
+        "}"
+        ".ttime-frame {"
         "  background-color: %s;"
         "  color: %s;"
         "  border-radius: %dpx;"
+        "  border: 1px solid %s;"
+        "  box-shadow: none;"
         "}"
         ".ttime-sheet, .ttime-page, .ttime-page viewport { background-color: transparent; }"
         "button.ttime-tab, button.ttime-close, button.ttime-cell, button.ttime-action, "
@@ -335,13 +350,30 @@ static void apply_css(void) {
         "  letter-spacing: %s;"
         "}"
         "label.ttime-hint { color: %s; font-size: 11px; }"
-        "label.ttime-preview {"
-        "  color: %s;"
+        ".ttime-preview-card {"
         "  background-color: %s;"
         "  border-radius: %dpx;"
+        "  padding: 8px 12px;"
+        "}"
+        "label.ttime-preview {"
+        "  color: %s;"
+        "  background-color: transparent;"
         "  font-family: \"Noto Serif Tibetan\", serif;"
-        "  font-size: 28px;"
-        "  padding: 6px 12px;"
+        "  font-size: 36px;"
+        "}"
+        "label.ttime-preview-meta {"
+        "  color: %s;"
+        "  background-color: transparent;"
+        "  font-family: monospace;"
+        "  font-size: 13px;"
+        "  font-weight: 600;"
+        "}"
+        "label.ttime-preview-error {"
+        "  color: %s;"
+        "  background-color: transparent;"
+        "  font-family: sans-serif;"
+        "  font-size: 13px;"
+        "  font-weight: 500;"
         "}"
         "button.ttime-cell {"
         "  background-color: %s;"
@@ -382,12 +414,13 @@ static void apply_css(void) {
         "  border-radius: %dpx;"
         "  border: 1px solid %s;"
         "}",
-        p.paper, p.ink, p.window_radius, p.ink, p.cell_radius, p.tab_size, p.tab_weight,
-        p.selection, p.selected_ink, p.secondary, p.cell_radius, p.tile, p.ink, p.border,
-        p.secondary, p.tab_weight, ttime_prefs_brutal() ? "1.5px" : "0px", p.muted, p.ink,
-        p.surface, p.banner_radius, p.tile, p.ink, p.border, p.cell_radius, p.selection,
-        p.selected_ink, p.selection, p.unavailable, p.muted, p.tile, p.ink, p.border, p.cell_radius,
-        p.selection, p.selected_ink, p.cell_radius, p.banner_radius, p.border);
+        p.paper, p.ink, p.window_radius, p.panel_border, p.ink, p.cell_radius, p.tab_size,
+        p.tab_weight, p.selection, p.selected_ink, p.secondary, p.cell_radius, p.tile, p.ink,
+        p.border, p.secondary, p.tab_weight, ttime_prefs_brutal() ? "1.5px" : "0px", p.muted,
+        p.surface, p.banner_radius, p.ink, p.secondary, p.secondary, p.tile, p.ink, p.border,
+        p.cell_radius, p.selection, p.selected_ink, p.selection, p.unavailable, p.muted, p.tile,
+        p.ink, p.border, p.cell_radius, p.selection, p.selected_ink, p.cell_radius, p.banner_radius,
+        p.border);
     gtk_css_provider_load_from_string(provider, css);
     g_free(css);
 }

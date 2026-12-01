@@ -19,10 +19,12 @@ typedef struct {
 static struct {
     gboolean inited;
     GtkWidget *page;
-    GtkWidget *top_row; /* art | compose, like macOS */
-    GtkWidget *compose; /* preview + actions + hint */
+    GtkWidget *top_row;      /* art | compose, like macOS */
+    GtkWidget *compose;      /* preview card + actions + hint */
     GtkWidget *banner;
-    GtkWidget *preview;
+    GtkWidget *preview_card; /* rounded bubble holding Tibetan stack + EWTS caption */
+    GtkWidget *preview;      /* large Tibetan stack glyph only */
+    GtkWidget *preview_meta; /* normal-sized English EWTS shortest or error */
     GtkWidget *hint;
     GtkWidget *cons_label;
     GtkWidget *vowel_label;
@@ -166,20 +168,39 @@ static void reload_ui(void) {
 
     g_free(g.built_text);
     g.built_text = NULL;
-    if (json_object_has_member(obj, "result") && g.preview) {
+    if (json_object_has_member(obj, "result") && g.preview && g.preview_meta) {
         JsonObject *res = json_object_get_object_member(obj, "result");
         const char *kind = json_object_get_string_member_with_default(res, "kind", "");
         if (g_strcmp0(kind, "built") == 0) {
             g.built_text = g_strdup(json_object_get_string_member_with_default(res, "text", ""));
             const char *shortest = json_object_get_string_member_with_default(res, "shortest", "");
-            char *line = g_strdup_printf("%s   (%s)", g.built_text ? g.built_text : "", shortest);
-            gtk_label_set_text(GTK_LABEL(g.preview), line);
-            g_free(line);
+            gtk_label_set_text(GTK_LABEL(g.preview), g.built_text ? g.built_text : "");
+            gtk_widget_set_visible(g.preview, TRUE);
+            gtk_widget_remove_css_class(g.preview_meta, "ttime-preview-error");
+            gtk_widget_add_css_class(g.preview_meta, "ttime-preview-meta");
+            if (shortest && shortest[0]) {
+                char *caption = g_strdup_printf("type: %s", shortest);
+                gtk_label_set_text(GTK_LABEL(g.preview_meta), caption);
+                g_free(caption);
+                gtk_widget_set_visible(g.preview_meta, TRUE);
+            } else {
+                gtk_label_set_text(GTK_LABEL(g.preview_meta), "");
+                gtk_widget_set_visible(g.preview_meta, FALSE);
+            }
         } else if (g_strcmp0(kind, "failed") == 0) {
-            gtk_label_set_text(GTK_LABEL(g.preview), json_object_get_string_member_with_default(
-                                                         res, "error", "(invalid)"));
+            gtk_label_set_text(GTK_LABEL(g.preview), "");
+            gtk_widget_set_visible(g.preview, FALSE);
+            gtk_widget_remove_css_class(g.preview_meta, "ttime-preview-meta");
+            gtk_widget_add_css_class(g.preview_meta, "ttime-preview-error");
+            gtk_label_set_text(GTK_LABEL(g.preview_meta),
+                               json_object_get_string_member_with_default(res, "error",
+                                                                          "(invalid)"));
+            gtk_widget_set_visible(g.preview_meta, TRUE);
         } else {
             gtk_label_set_text(GTK_LABEL(g.preview), "—");
+            gtk_widget_set_visible(g.preview, TRUE);
+            gtk_label_set_text(GTK_LABEL(g.preview_meta), "");
+            gtk_widget_set_visible(g.preview_meta, FALSE);
         }
     }
 
@@ -333,12 +354,14 @@ static int letters_for_width(int width) {
 static void scale_preview(int column_width) {
     if (!g.preview || column_width < 2) return;
     int px = column_width / 6;
-    if (px < 22) px = 22;
-    if (px > 64) px = 64;
+    if (px < 28) px = 28;
+    if (px > 48) px = 48;
     if (px == g.preview_px) return;
     g.preview_px = px;
     PangoAttrList *attrs = pango_attr_list_new();
-    pango_attr_list_insert(attrs, pango_attr_size_new(px * PANGO_SCALE));
+    /* Absolute size = device pixels (pango_attr_size_new takes points, which
+     * inflated the preview by 1.33x–2x on HiDPI/96+ DPI displays). */
+    pango_attr_list_insert(attrs, pango_attr_size_new_absolute(px * PANGO_SCALE));
     pango_attr_list_insert(attrs, pango_attr_family_new("Noto Serif Tibetan"));
     gtk_label_set_attributes(GTK_LABEL(g.preview), attrs);
     pango_attr_list_unref(attrs);
@@ -435,15 +458,37 @@ void stacker_panel_ensure(void) {
     gtk_widget_set_valign(g.compose, GTK_ALIGN_FILL);
     gtk_box_append(GTK_BOX(g.top_row), g.compose);
 
+    g.preview_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(g.preview_card, "ttime-preview-card");
+    gtk_widget_set_halign(g.preview_card, GTK_ALIGN_FILL);
+    gtk_widget_set_valign(g.preview_card, GTK_ALIGN_FILL);
+    gtk_widget_set_hexpand(g.preview_card, TRUE);
+    gtk_widget_set_vexpand(g.preview_card, TRUE);
+
+    GtkWidget *preview_inner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_halign(preview_inner, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(preview_inner, GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand(preview_inner, TRUE);
+    gtk_widget_set_vexpand(preview_inner, TRUE);
+
     g.preview = gtk_label_new("—");
     gtk_widget_add_css_class(g.preview, "ttime-preview");
     gtk_widget_set_halign(g.preview, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(g.preview, GTK_ALIGN_CENTER);
-    gtk_widget_set_hexpand(g.preview, TRUE);
-    gtk_widget_set_vexpand(g.preview, TRUE);
-    gtk_label_set_wrap(GTK_LABEL(g.preview), TRUE);
-    gtk_label_set_wrap_mode(GTK_LABEL(g.preview), PANGO_WRAP_WORD_CHAR);
-    gtk_box_append(GTK_BOX(g.compose), g.preview);
+    gtk_box_append(GTK_BOX(preview_inner), g.preview);
+
+    g.preview_meta = gtk_label_new("");
+    gtk_widget_add_css_class(g.preview_meta, "ttime-preview-meta");
+    gtk_widget_set_halign(g.preview_meta, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(g.preview_meta, GTK_ALIGN_CENTER);
+    gtk_label_set_wrap(GTK_LABEL(g.preview_meta), TRUE);
+    gtk_label_set_wrap_mode(GTK_LABEL(g.preview_meta), PANGO_WRAP_WORD_CHAR);
+    gtk_label_set_justify(GTK_LABEL(g.preview_meta), GTK_JUSTIFY_CENTER);
+    gtk_widget_set_visible(g.preview_meta, FALSE);
+    gtk_box_append(GTK_BOX(preview_inner), g.preview_meta);
+
+    gtk_box_append(GTK_BOX(g.preview_card), preview_inner);
+    gtk_box_append(GTK_BOX(g.compose), g.preview_card);
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(actions, GTK_ALIGN_CENTER);

@@ -324,10 +324,22 @@ static void ensure(void) {
     g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), NULL);
     gtk_widget_add_controller(g.win, keys);
 
+    /* Transparent outer window + clipped inner rounded frame (matching macOS
+     * NavigatorWindow + frameView), so desktop themes like Breeze cannot paint
+     * dark window box-shadows into the corners outside border-radius. */
+    GtkWidget *frame = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(frame, "ttime-frame");
+    gtk_widget_set_overflow(frame, GTK_OVERFLOW_HIDDEN);
+    gtk_widget_set_hexpand(frame, TRUE);
+    gtk_widget_set_vexpand(frame, TRUE);
+    gtk_window_set_child(GTK_WINDOW(g.win), frame);
+
     /* WindowHandle = drag the undecorated window (macOS DraggableView). Buttons
      * and the resize grip still get their own events. */
     GtkWidget *handle = gtk_window_handle_new();
-    gtk_window_set_child(GTK_WINDOW(g.win), handle);
+    gtk_widget_set_hexpand(handle, TRUE);
+    gtk_widget_set_vexpand(handle, TRUE);
+    gtk_box_append(GTK_BOX(frame), handle);
 
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(outer, "ttime-sheet");

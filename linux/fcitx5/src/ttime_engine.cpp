@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ctime>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -29,6 +30,12 @@ namespace ttime {
 namespace {
 
 constexpr int kPageSize = 9;
+/* Wait past Qt6's zwp_text_input_v2 enter/reset wl_display_sync callback
+ * before committing panel text (otherwise QWaylandTextInputv2 discards
+ * commit_string with "reset not confirmed"). */
+constexpr uint64_t kPendingInsertDelayUs = 80 * 1000;
+constexpr int64_t kPendingInsertMaxAgeUs = 5LL * 1000 * 1000;
+constexpr int kMaxPendingInsertResetDeferrals = 4;
 
 const fcitx::KeyList &accentKeys() {
     static const fcitx::KeyList keys{
@@ -84,6 +91,41 @@ char *utf8Slice(const std::string &text, long from, long to) {
     const char *a = g_utf8_offset_to_pointer(text.c_str(), from);
     const char *b = g_utf8_offset_to_pointer(text.c_str(), to);
     return g_strndup(a, static_cast<gsize>(b - a));
+}
+
+/* Advance past any shared UTF-8 codepoint prefix between what is already in
+ * the document (`replacing`) and what replaces it (`insert`), so prefix
+ * completions like "ann" -> "annāda" only commit "āda" without deleting. */
+void trimCommonUtf8Prefix(const char *&replacing, const char *&insert) {
+    while (*replacing && *insert) {
+        const char *rn = g_utf8_next_char(replacing);
+        const char *in = g_utf8_next_char(insert);
+        const auto rl = static_cast<size_t>(rn - replacing);
+        const auto il = static_cast<size_t>(in - insert);
+        if (rl != il || std::memcmp(replacing, insert, rl) != 0) break;
+        replacing = rn;
+        insert = in;
+    }
+}
+
+/* WaylandIMInputContextV1 silently drops deleteSurroundingText() when
+ * surroundingText is invalid or cursor < n (e.g. Firefox GTK3 im-wayland,
+ * which does not push surrounding text during plain ASCII typing). Confirm
+ * that the cached surrounding text actually ends with `needle` at the caret
+ * before relying on deleteSurroundingText(). */
+bool surroundingEndsWith(fcitx::InputContext *ic, const char *needle, unsigned int n) {
+    if (!ic || !needle || n == 0) return false;
+    if (!ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) return false;
+    const auto &st = ic->surroundingText();
+    if (!st.isValid()) return false;
+    const unsigned int cursor = st.cursor();
+    if (cursor < n) return false;
+    const std::string &text = st.text();
+    if (fcitx::utf8::length(text) < cursor) return false;
+    char *tail = utf8Slice(text, static_cast<long>(cursor - n), static_cast<long>(cursor));
+    const bool matches = tail && std::strcmp(tail, needle) == 0;
+    g_free(tail);
+    return matches;
 }
 
 std::string uuidToHex(const fcitx::ICUUID &uuid) {
@@ -149,6 +191,8 @@ TTimeEngine::TTimeEngine(fcitx::Instance *instance)
 }
 
 TTimeEngine::~TTimeEngine() {
+    cancelPendingInsertTimer();
+    pendingInsertTimer_.reset();
     surroundingEvent_.reset();
     for (auto &entry : statesByCtx_) {
         if (entry.second) entry.second->engine = nullptr;
@@ -164,6 +208,7 @@ void TTimeEngine::registerState(TTimeState *state) {
 
 void TTimeEngine::unregisterState(TTimeState *state) {
     if (!state) return;
+    cancelPendingInsertTimer(state);
     auto it = statesByCtx_.find(state->ctxId);
     if (it != statesByCtx_.end() && it->second == state) statesByCtx_.erase(it);
 }
@@ -199,15 +244,28 @@ void TTimeEngine::applyOutcome(fcitx::InputContext *ic, TTimeState *state,
                                const ttime_outcome *out) {
     if (!out) return;
     if (out->insert && out->insert[0]) {
-        clearPreedit(ic, state);
-        if (out->replacing && out->replacing[0]) {
+        if (state->composing) clearPreedit(ic, state);
+        const char *replacing = (out->replacing && out->replacing[0]) ? out->replacing : "";
+        const char *insert = out->insert;
+        if (replacing[0]) {
+            trimCommonUtf8Prefix(replacing, insert);
+        }
+        if (replacing[0]) {
             const auto n =
-                static_cast<unsigned int>(fcitx::utf8::length(std::string(out->replacing)));
+                static_cast<unsigned int>(fcitx::utf8::length(std::string(replacing)));
             if (n > 0) {
-                ic->deleteSurroundingText(-static_cast<int>(n), static_cast<unsigned int>(n));
+                if (surroundingEndsWith(ic, replacing, n)) {
+                    ic->deleteSurroundingText(-static_cast<int>(n), n);
+                } else {
+                    const fcitx::Key bs(FcitxKey_BackSpace);
+                    for (unsigned int i = 0; i < n; ++i) {
+                        ic->forwardKey(bs, false);
+                        ic->forwardKey(bs, true);
+                    }
+                }
             }
         }
-        ic->commitString(out->insert);
+        if (insert[0]) ic->commitString(insert);
     }
     if (out->marked && out->marked[0]) {
         setPreedit(ic, state, out->marked);
@@ -489,6 +547,14 @@ void TTimeEngine::onUiMessage(TTimeUiMsg *msg) {
                 TTimeState *state = entry.second;
                 if (state && state->ic) hideLookup(state->ic, state);
             }
+        } else if (pendingInsertCtx_.empty()) {
+            for (auto &entry : statesByCtx_) {
+                TTimeState *state = entry.second;
+                if (state && state->ic && state->ic->hasFocus() && !state->pendingInsert.empty()) {
+                    schedulePendingInsertFlush(state);
+                    break;
+                }
+            }
         }
         return;
     }
@@ -533,28 +599,74 @@ void TTimeEngine::onUiMessage(TTimeUiMsg *msg) {
     if (g_strcmp0(op, "insert") == 0) {
         const char *text = ttime_ui_msg_get_str(msg, "text");
         if (!text || !text[0]) return;
-        /* Wayland clients often ignore commitString on an unfocused IC (panel
-         * just closed). Keep the text and flush in activate / when focused. */
+        /* Defer even when hasFocus() is already true: ttime-ui sends "insert"
+         * right as it hides, before XWayland unmap and Wayland text-input
+         * enter/reset sync round-trips finish. */
         state->pendingInsert = text;
         state->pendingInsertAtUs = g_get_monotonic_time();
-        flushPendingInsert(state);
+        state->pendingInsertResetDeferrals = 0;
+        schedulePendingInsertFlush(state);
         return;
     }
 }
 
-void TTimeEngine::flushPendingInsert(TTimeState *state) {
-    if (!state || !state->ic || state->pendingInsert.empty()) return;
-    if (!state->ic->hasFocus()) return;
-    constexpr int64_t kPendingInsertMaxAgeUs = 5LL * 1000 * 1000;
-    if (state->pendingInsertAtUs > 0 &&
-        g_get_monotonic_time() - state->pendingInsertAtUs > kPendingInsertMaxAgeUs) {
-        state->pendingInsert.clear();
-        state->pendingInsertAtUs = 0;
-        return;
-    }
-    state->ic->commitString(state->pendingInsert);
+void TTimeEngine::clearPendingInsert(TTimeState *state) {
+    if (!state) return;
     state->pendingInsert.clear();
     state->pendingInsertAtUs = 0;
+    state->pendingInsertResetDeferrals = 0;
+    cancelPendingInsertTimer(state);
+}
+
+void TTimeEngine::cancelPendingInsertTimer(const TTimeState *state) {
+    if (state && pendingInsertCtx_ != state->ctxId) return;
+    pendingInsertCtx_.clear();
+    if (pendingInsertTimer_) pendingInsertTimer_->setEnabled(false);
+}
+
+void TTimeEngine::schedulePendingInsertFlush(TTimeState *state) {
+    if (!state || !state->ic || state->pendingInsert.empty()) return;
+    if (!state->ic->hasFocus()) return;
+    if (state->pendingInsertAtUs > 0 &&
+        g_get_monotonic_time() - state->pendingInsertAtUs > kPendingInsertMaxAgeUs) {
+        clearPendingInsert(state);
+        return;
+    }
+    const uint64_t targetUs = fcitx::now(CLOCK_MONOTONIC) + kPendingInsertDelayUs;
+    pendingInsertCtx_ = state->ctxId;
+    if (!pendingInsertTimer_) {
+        pendingInsertTimer_ = instance_->eventLoop().addTimeEvent(
+            CLOCK_MONOTONIC, targetUs, 1000, [this](fcitx::EventSourceTime *, uint64_t) {
+                onPendingInsertTimer();
+                return true;
+            });
+        pendingInsertTimer_->setOneShot();
+    } else {
+        pendingInsertTimer_->setTime(targetUs);
+        pendingInsertTimer_->setOneShot();
+    }
+}
+
+void TTimeEngine::onPendingInsertTimer() {
+    const std::string ctx = std::move(pendingInsertCtx_);
+    pendingInsertCtx_.clear();
+    if (ctx.empty()) return;
+    TTimeState *state = stateForCtx(ctx.c_str());
+    if (!state) return;
+    flushPendingInsertNow(state);
+}
+
+void TTimeEngine::flushPendingInsertNow(TTimeState *state) {
+    if (!state || !state->ic || state->pendingInsert.empty()) return;
+    if (!state->ic->hasFocus() || panelOpen_) return;
+    if (state->pendingInsertAtUs > 0 &&
+        g_get_monotonic_time() - state->pendingInsertAtUs > kPendingInsertMaxAgeUs) {
+        clearPendingInsert(state);
+        return;
+    }
+    const std::string text = std::move(state->pendingInsert);
+    clearPendingInsert(state);
+    state->ic->commitString(text);
 }
 
 void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
@@ -571,17 +683,18 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextE
      * if a different named application got focus first. Ignore unnamed Wayland
      * fallback ICs that can briefly activate before plasma window tracking
      * identifies the returning window. */
-    const bool namedApp = !ic->program().empty();
+    const bool namedApp = !ic->program().empty() && ic->program() != "ttime-ui";
     const int64_t nowUs = g_get_monotonic_time();
     constexpr int64_t kFallbackGraceUs = 2LL * 1000 * 1000;
     for (auto &entry : statesByCtx_) {
         if (entry.second == state || entry.second->pendingInsert.empty()) continue;
         if (namedApp || nowUs - entry.second->pendingInsertAtUs > kFallbackGraceUs) {
-            entry.second->pendingInsert.clear();
-            entry.second->pendingInsertAtUs = 0;
+            clearPendingInsert(entry.second);
         }
     }
-    flushPendingInsert(state);
+    if (!state->pendingInsert.empty()) {
+        schedulePendingInsertFlush(state);
+    }
     if (ic->hasFocus()) {
         uiFocusIn(state);
         uiShowToolbar(state);
@@ -594,9 +707,11 @@ void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContex
     /* Only tear down chrome when leaving T-Time, not on every field focus-out
      * (clicking a panel moves focus off the document). */
     if (event.type() == fcitx::EventType::InputContextSwitchInputMethod) {
+        clearPendingInsert(state);
         uiHideAll();
         commitPending(ic, state);
     } else {
+        cancelPendingInsertTimer(state);
         hideLookup(ic, state);
         commitPending(ic, state);
         uiFocusOut();
@@ -610,7 +725,13 @@ void TTimeEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEven
     commitPending(ic, state);
     composer_host_reset(&state->host);
     /* Do not uiFocusOut here: fcitx5 calls reset on in-field clicks / caret
-     * moves, and that would hide the toolbar after the debounce. */
+     * moves, and that would hide the toolbar after the debounce. If a panel
+     * insert is waiting on focus settling, push it past this reset too. */
+    if (!state->pendingInsert.empty() && ic->hasFocus() &&
+        state->pendingInsertResetDeferrals < kMaxPendingInsertResetDeferrals) {
+        state->pendingInsertResetDeferrals++;
+        schedulePendingInsertFlush(state);
+    }
 }
 
 void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &keyEvent) {
@@ -640,6 +761,15 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
             uiForwardKey(keyval, static_cast<uint32_t>(keyEvent.rawKey().code()), modifiers);
         keyEvent.filterAndAccept();
         return;
+    }
+
+    /* If the user starts typing in the document before the short focus-settle
+     * timer expires, flush the queued panel text first so keystroke order is
+     * preserved. Ignore releases and bare modifiers (e.g. Return release after
+     * confirming a symbol with Enter). */
+    if (!state->pendingInsert.empty() && !(modifiers & TTIME_MOD_RELEASE) &&
+        !keyEvent.rawKey().isModifier()) {
+        flushPendingInsertNow(state);
     }
 
     ttime_outcome out = {};

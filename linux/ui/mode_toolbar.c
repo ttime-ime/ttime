@@ -536,6 +536,16 @@ static void style_controls(void) {
         use_class(tools[i], "ttime-tool-ink", brutal && !dark);
         use_class(tools[i], "ttime-tool-dark", dark);
     }
+
+    /* TTimeGlyphFace reads picked/filled from its parent GtkButton during snapshot;
+     * toggling classes on the button alone does not invalidate the child's cached
+     * render node in GTK4. */
+    GtkWidget *faces[] = {g.tibetan, g.latin, g.symbols, g.stacker, g.dictionary};
+    for (guint i = 0; i < G_N_ELEMENTS(faces); i++) {
+        if (!faces[i]) continue;
+        GtkWidget *face = gtk_button_get_child(GTK_BUTTON(faces[i]));
+        if (face) gtk_widget_queue_draw(face);
+    }
 }
 
 static void refresh_chrome(bool latin, bool locked) {
@@ -979,11 +989,17 @@ static void ensure_css(void) {
     if (loaded) return;
     loaded = TRUE;
     GtkCssProvider *provider = gtk_css_provider_new();
-    /* Buttons are drawn ourselves so the desktop theme (Yaru, Adwaita) cannot
-     * turn the selected mode blue or make the bar a tall titlebar. */
-    gtk_css_provider_load_from_string(provider,
-                                      "window.ttime-toolbar-window { background: transparent; }"
-                                      ".ttime-toolbar { background: transparent; }"
+    /* Buttons are drawn ourselves so the desktop theme (Yaru, Adwaita, Breeze)
+     * cannot turn the selected mode blue, make the bar a tall titlebar, or paint
+     * a window box-shadow behind the transparent rounded bar and hanging paw. */
+    gtk_css_provider_load_from_string(
+        provider,
+        "window.ttime-toolbar-window, window.ttime-toolbar-window:backdrop {"
+        "  background-color: transparent; background-image: none;"
+        "  box-shadow: none; border: none; border-radius: 0; outline: none;"
+        "  margin: 0; padding: 0;"
+        "}"
+        ".ttime-toolbar { background: transparent; }"
                                       ".ttime-toolbar button {"
                                       "  border: none; box-shadow: none; outline: none;"
                                       "  padding: 0; margin: 0;"

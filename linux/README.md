@@ -8,7 +8,8 @@ left-Shift tap), a floating **toolbar**, custom GTK4 **Symbols** / **Stacker** /
 native IBus candidate panel. **Fcitx5** has the same composition, candidates, floating chrome, and
 Preferences app — but the GTK chrome runs in a separate **`ttime-ui` helper**
 process (Unix-socket NDJSON), so a panel crash cannot take down fcitx5 and the
-addon does not need a GLib main loop. Live Fcitx5 testing is still pending.
+addon does not need a GLib main loop. Live Fcitx5 testing on KDE Plasma Wayland
+is underway (see `docs/linux_compatibility_matrix.md`).
 
 Floating UI talks to the IME through `TTimeHost` (`linux/common/host.h`), not
 through IBus types. IBus hosts the panels in-process; Fcitx5 hosts them in
@@ -270,8 +271,10 @@ Leaving T-Time (SwitchInputMethod) sends `hide_all`; ordinary focus-out only
 debounces the toolbar so clicking a panel does not tear chrome down. While a
 panel is open the helper reports `panel_visible` and the engine forwards keys
 to it (Tab / arrows / Enter / Dictionary typing). If the helper exits with a panel
-open, the engine releases the keyboard at once. Symbols/Stacker inserts are held until
-the document field has focus again (Wayland often drops commit on an unfocused IC).
+open, the engine releases the keyboard at once. Symbols/Stacker inserts are held
+until the document field has focus again and settles briefly (~80 ms, past Qt6's
+`zwp_text_input_v2` enter/reset sync callback, which otherwise discards immediate
+commits on focus-in).
 The Show Toolbar setting is read when a field gains focus, so a change in Settings
 applies from the next focus-in.
 
@@ -340,7 +343,9 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 | Latin mode: hold `a` / `i` / … | Horizontal accent candidates; arrows / Tab / 1–9 / click |
 | Latin mode: type a Sanskrit stem (e.g. `dhar`) | Vertical suggestion list; arrows / Tab / click |
 | Right Shift double tap | Last-used navigator tab (via `ttime-ui`) |
-| Ctrl+Shift+F | Dictionary |
+| Ctrl+Shift+F | Dictionary (on the selected word or word at caret when surrounding text is available) |
+| Symbols: arrows / Page Down / Enter / click | Move, change category, insert |
+| Stacker: click letters / type EWTS / Enter | Build a stack and insert |
 | Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary |
 | Click a panel, then the document | Panels stay; toolbar does not vanish |
 | Switch away from T-Time | Chrome hides |
@@ -352,4 +357,28 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
   runs in `ttime-ui`. On Wayland (GNOME, KDE, etc.) when XWayland (`DISPLAY`) is
   available, the helper prefers the X11/XWayland GDK backend (falling back to
   Wayland if X11 cannot connect, and forcing `GTK_IM_MODULE=gtk-im-context-simple`
-  so it cannot recurse into an IME).
+  so it cannot recurse into an IME). On Wayland sessions, `dictionary_panel.c`
+  tries `wl-paste --primary --no-newline` (when installed) before GTK4's
+  `GdkClipboard` fallback when an app provides no surrounding-text selection.
+  **Known limits (Fedora 45 KDE Wayland, 2026-12-01 Europe/Paris):** in Firefox,
+  selected-word Dictionary pickup still does not trigger automatically, and
+  Sanskrit autosuggest still appends rather than replacing at the very start of
+  the Google search box (later words in the field replace normally).
+- **X11 / XWayland apps under KDE Plasma Wayland**: KDE Plasma deliberately leaves
+  `QT_IM_MODULE` and `XMODIFIERS` unset so native Wayland apps talk through KWin's
+  Wayland `text-input` protocol. Forcing a Qt app onto X11 (e.g.
+  `QT_QPA_PLATFORM=xcb kate`) without `QT_IM_MODULE=fcitx` bypasses Wayland
+  `text-input` and falls back to Qt's built-in `compose` plugin (no Fcitx5 / no
+  T-Time — an environment/Qt routing limit, not a T-Time addon bug). Run native
+  Wayland, launch that app with `QT_IM_MODULE=fcitx` (verified working with
+  `QT_QPA_PLATFORM=xcb QT_IM_MODULE=fcitx kate`; requires `fcitx5-qt6`), or set
+  `QT_IM_MODULES="wayland;fcitx;ibus"` (Qt 6.7+) and `XMODIFIERS=@im=fcitx` for
+  XWayland/XIM apps without overriding native Wayland `text-input`.
+- **Tibetan baseline / font fallback on Linux**: Some distributions (including
+  Fedora) ship `Jomolhari` as the default fontconfig fallback for Tibetan. In
+  `Jomolhari`, short-bodied syllables with upper vowels such as `བོ` sit well above
+  the Latin baseline (`+27%` of an em), making them appear high on the line across
+  applications. T-Time's Dictionary search box (`#q`) pins bundled `Noto Serif
+  Tibetan` for Tibetan code points (`U+0F00–0FFF`) for its own UI only; other apps
+  follow system fontconfig unless a user adds a fontconfig rule preferring
+  `Noto Serif Tibetan` over `Jomolhari` in `~/.config/fontconfig/conf.d/`.

@@ -26,6 +26,10 @@ static struct {
     SoupSession *session;
     GCancellable *cancel;
     GCancellable *primary_cancel;
+    GdkClipboard *primary_wait_clip;
+    gulong primary_changed_id;
+    guint primary_timeout_id;
+    gpointer primary_wait_pf;
     guint generation;
     gboolean showed_something;
     char *last_key;
@@ -398,7 +402,30 @@ static void on_check_answer(GObject *source, GAsyncResult *res, gpointer data) {
     picked(l, index);
 }
 
+typedef struct PrimaryFallback PrimaryFallback;
+static void primary_fallback_free(PrimaryFallback *pf);
+
+static void clear_primary_wait(void) {
+    if (g.primary_timeout_id) {
+        g_source_remove(g.primary_timeout_id);
+        g.primary_timeout_id = 0;
+    }
+    if (g.primary_wait_clip && g.primary_changed_id) {
+        g_signal_handler_disconnect(g.primary_wait_clip, g.primary_changed_id);
+        g.primary_changed_id = 0;
+    }
+    if (g.primary_wait_clip) {
+        g_object_unref(g.primary_wait_clip);
+        g.primary_wait_clip = NULL;
+    }
+    if (g.primary_wait_pf) {
+        primary_fallback_free(g.primary_wait_pf);
+        g.primary_wait_pf = NULL;
+    }
+}
+
 static void cancel_primary_read(void) {
+    clear_primary_wait();
     if (g.primary_cancel) {
         g_cancellable_cancel(g.primary_cancel);
         g_object_unref(g.primary_cancel);
@@ -491,10 +518,18 @@ static gboolean primary_matches_caret(const char *primary, const char *before, c
     if (before && before[0]) {
         if (g_str_has_suffix(before, primary)) return TRUE;
         if (has_tibetan_letter(before) && g_str_has_suffix(primary, before)) return TRUE;
+        if (strstr(before, primary)) return TRUE;
     }
     if (after && after[0]) {
         if (g_str_has_prefix(after, primary)) return TRUE;
         if (has_tibetan_letter(after) && g_str_has_prefix(primary, after)) return TRUE;
+        if (strstr(after, primary)) return TRUE;
+    }
+    if (before && before[0] && after && after[0]) {
+        char *joined = g_strconcat(before, after, NULL);
+        const gboolean hit = strstr(joined, primary) != NULL;
+        g_free(joined);
+        if (hit) return TRUE;
     }
     return FALSE;
 }
@@ -780,11 +815,12 @@ void dictionary_panel_hide(void) {
     if (dictionary_panel_is_visible()) navigator_hide();
 }
 
-typedef struct {
+struct PrimaryFallback {
     guint generation;
     char *before;
     char *after;
-} PrimaryFallback;
+    gboolean timed_out;
+};
 
 static void primary_fallback_free(PrimaryFallback *pf) {
     if (!pf) return;
@@ -799,18 +835,8 @@ static void finish_without_selection(const char *before, const char *after) {
     look_up(NULL, before, after);
 }
 
-static void on_primary_read(GObject *src, GAsyncResult *res, gpointer data) {
-    PrimaryFallback *pf = data;
-    GError *err = NULL;
-    char *primary = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(src), res, &err);
-    const gboolean cancelled = g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-    g_clear_error(&err);
-    if (cancelled || pf->generation != g.generation || !dictionary_panel_is_visible()) {
-        g_free(primary);
-        primary_fallback_free(pf);
-        return;
-    }
-
+static void apply_primary_result(PrimaryFallback *pf, const char *raw_primary) {
+    char *primary = raw_primary ? g_strstrip(g_strdup(raw_primary)) : NULL;
     const gboolean has_caret_ctx = (pf->before && pf->before[0]) || (pf->after && pf->after[0]);
     const gboolean valid_primary =
         primary && primary[0] && strlen(primary) <= 1024 && has_tibetan(primary);
@@ -829,6 +855,120 @@ static void on_primary_read(GObject *src, GAsyncResult *res, gpointer data) {
     }
 
     g_free(primary);
+}
+
+static void on_primary_read(GObject *src, GAsyncResult *res, gpointer data) {
+    PrimaryFallback *pf = data;
+    GError *err = NULL;
+    char *primary = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(src), res, &err);
+    const gboolean cancelled = g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
+    g_clear_error(&err);
+    if (cancelled || pf->generation != g.generation || !dictionary_panel_is_visible()) {
+        g_free(primary);
+        primary_fallback_free(pf);
+        return;
+    }
+    apply_primary_result(pf, primary);
+    g_free(primary);
+    primary_fallback_free(pf);
+}
+
+static gboolean on_primary_wait_timeout(gpointer data) {
+    (void)data;
+    g.primary_timeout_id = 0;
+    PrimaryFallback *pf = g.primary_wait_pf;
+    g.primary_wait_pf = NULL;
+    clear_primary_wait();
+    if (pf) {
+        if (pf->generation == g.generation && dictionary_panel_is_visible())
+            finish_without_selection(pf->before, pf->after);
+        primary_fallback_free(pf);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void on_primary_changed(GdkClipboard *clip, gpointer data) {
+    (void)data;
+    if (gdk_content_formats_is_empty(gdk_clipboard_get_formats(clip))) return;
+    PrimaryFallback *pf = g.primary_wait_pf;
+    g.primary_wait_pf = NULL;
+    clear_primary_wait();
+    if (!pf) return;
+    if (pf->generation != g.generation || !dictionary_panel_is_visible() || !g.primary_cancel) {
+        primary_fallback_free(pf);
+        return;
+    }
+    gdk_clipboard_read_text_async(clip, g.primary_cancel, on_primary_read, pf);
+}
+
+static void start_gdk_primary_read(GdkClipboard *primary, PrimaryFallback *pf) {
+    if (!primary) {
+        finish_without_selection(pf->before, pf->after);
+        primary_fallback_free(pf);
+        return;
+    }
+    if (!gdk_content_formats_is_empty(gdk_clipboard_get_formats(primary))) {
+        gdk_clipboard_read_text_async(primary, g.primary_cancel, on_primary_read, pf);
+        return;
+    }
+    /* On Wayland, zwp_primary_selection_device_v1 only delivers an offer after
+     * the newly presented window receives wl_keyboard.enter. Wait briefly for
+     * GdkClipboard::changed instead of failing synchronously on an empty offer. */
+    g.primary_wait_clip = g_object_ref(primary);
+    g.primary_wait_pf = pf;
+    g.primary_changed_id =
+        g_signal_connect(primary, "changed", G_CALLBACK(on_primary_changed), NULL);
+    g.primary_timeout_id = g_timeout_add(200, on_primary_wait_timeout, NULL);
+}
+
+static gboolean on_wl_paste_timeout(gpointer data) {
+    PrimaryFallback *pf = data;
+    g.primary_timeout_id = 0;
+    pf->timed_out = TRUE;
+    if (g.primary_cancel) g_cancellable_cancel(g.primary_cancel);
+    return G_SOURCE_REMOVE;
+}
+
+static void on_wl_paste_done(GObject *src, GAsyncResult *res, gpointer data) {
+    PrimaryFallback *pf = data;
+    if (g.primary_timeout_id) {
+        g_source_remove(g.primary_timeout_id);
+        g.primary_timeout_id = 0;
+    }
+    GSubprocess *proc = G_SUBPROCESS(src);
+    char *stdout_buf = NULL;
+    GError *err = NULL;
+    const gboolean ok =
+        g_subprocess_communicate_utf8_finish(proc, res, &stdout_buf, NULL, &err);
+    const gboolean cancelled = g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
+    g_clear_error(&err);
+
+    if ((cancelled && !pf->timed_out) || pf->generation != g.generation ||
+        !dictionary_panel_is_visible()) {
+        g_free(stdout_buf);
+        primary_fallback_free(pf);
+        return;
+    }
+
+    if (ok && g_subprocess_get_successful(proc) && stdout_buf && stdout_buf[0]) {
+        apply_primary_result(pf, stdout_buf);
+        g_free(stdout_buf);
+        primary_fallback_free(pf);
+        return;
+    }
+    g_free(stdout_buf);
+
+    /* If wl-paste failed (for example on a compositor without wlr-data-control)
+     * and did not time out, still try GTK4's primary clipboard. */
+    if (!pf->timed_out) {
+        GdkDisplay *display = gdk_display_get_default();
+        GdkClipboard *primary = display ? gdk_display_get_primary_clipboard(display) : NULL;
+        if (primary) {
+            start_gdk_primary_read(primary, pf);
+            return;
+        }
+    }
+    finish_without_selection(pf->before, pf->after);
     primary_fallback_free(pf);
 }
 
@@ -847,14 +987,10 @@ void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char 
     }
 
     /* Fall back to Linux PRIMARY selection for apps without SurroundingText
-     * (XWayland/Electron, read-only views) and multi-line selections where
-     * SurroundingText cannot span lines. */
+     * (Firefox GTK3 im-wayland, XWayland/Electron, read-only views) and
+     * multi-line selections where SurroundingText cannot span lines. */
     GdkDisplay *display = gdk_display_get_default();
     GdkClipboard *primary = display ? gdk_display_get_primary_clipboard(display) : NULL;
-    if (!primary) {
-        finish_without_selection(before, after);
-        return;
-    }
     cancel_primary_read();
     g.generation++;
     g.primary_cancel = g_cancellable_new();
@@ -862,5 +998,31 @@ void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char 
     pf->generation = g.generation;
     pf->before = g_strdup(before);
     pf->after = g_strdup(after);
-    gdk_clipboard_read_text_async(primary, g.primary_cancel, on_primary_read, pf);
+
+    /* On Wayland, ttime-ui often does not hold Wayland keyboard focus when
+     * opened via Ctrl+Shift+F (the engine forwards keys over IPC), so KWin
+     * never sends zwp_primary_selection_v1 offers to GTK4. Prefer wl-paste on
+     * Wayland to read the live compositor PRIMARY selection without requiring
+     * focus, falling back to GTK4's primary clipboard when unavailable. */
+    if (g_getenv("WAYLAND_DISPLAY") != NULL) {
+        char *wl_paste = g_find_program_in_path("wl-paste");
+        if (wl_paste) {
+            GError *spawn_err = NULL;
+            const char *argv[] = {wl_paste, "--primary", "--no-newline", NULL};
+            GSubprocess *proc = g_subprocess_newv(
+                argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                &spawn_err);
+            g_free(wl_paste);
+            if (proc) {
+                g.primary_timeout_id = g_timeout_add(400, on_wl_paste_timeout, pf);
+                g_subprocess_communicate_utf8_async(proc, NULL, g.primary_cancel, on_wl_paste_done,
+                                                    pf);
+                g_object_unref(proc);
+                return;
+            }
+            g_clear_error(&spawn_err);
+        }
+    }
+
+    start_gdk_primary_read(primary, pf);
 }

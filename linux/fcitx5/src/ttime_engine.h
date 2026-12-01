@@ -2,6 +2,7 @@
 #ifndef TTIME_FCITX5_ENGINE_H
 #define TTIME_FCITX5_ENGINE_H
 
+#include <fcitx-utils/event.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addoninstance.h>
 #include <fcitx/addonmanager.h>
@@ -44,9 +45,10 @@ public:
     bool modeSynced = false;
     bool lastLatin = false;
     bool lastLocked = false;
-    /* Symbols/Stacker text from the helper; commit once the IC has focus. */
+    /* Symbols/Stacker text from the helper; commit once the IC has settled focus. */
     std::string pendingInsert;
     int64_t pendingInsertAtUs = 0;
+    int pendingInsertResetDeferrals = 0;
     /* Last valid surrounding text seen while this IC was focused. Wayland's
      * libwaylandim invalidates ic->surroundingText() immediately on deactivate,
      * which otherwise loses the selection when opening Dictionary from a panel
@@ -97,13 +99,19 @@ private:
     void uiHideAll();
     void uiFocusOut();
     void uiFocusIn(TTimeState *state);
-    void flushPendingInsert(TTimeState *state);
+    void clearPendingInsert(TTimeState *state);
+    void cancelPendingInsertTimer(const TTimeState *state = nullptr);
+    void schedulePendingInsertFlush(TTimeState *state);
+    void flushPendingInsertNow(TTimeState *state);
+    void onPendingInsertTimer();
     void cacheSurroundingText(fcitx::InputContext *ic, TTimeState *state);
 
     fcitx::Instance *instance_;
     std::unique_ptr<UiBridge> ui_;
     fcitx::FactoryFor<TTimeState> factory_;
     std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> surroundingEvent_;
+    std::unique_ptr<fcitx::EventSourceTime> pendingInsertTimer_;
+    std::string pendingInsertCtx_;
     std::unordered_map<std::string, TTimeState *> statesByCtx_;
     bool panelOpen_ = false;
     /* Read at focus-in, never per key (it is a file read). */
