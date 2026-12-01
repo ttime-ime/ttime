@@ -868,5 +868,55 @@ do {
     t(!ClientText.showsOnlyRawKeys(nil), "an unnamed client is not treated as Spotlight")
 }
 
+// Preferences: the key names in UserDefaults are part of every installed Mac's
+// saved settings, and a key that was never saved reads as the core's default.
+do {
+    func t(_ ok: Bool, _ label: String) {
+        if !ok {
+            failures += 1
+            print("FAIL \(label)")
+        }
+    }
+    let d = UserDefaults.standard
+    let keys = [
+        "OutputPrecomposed", "StartInLatin", "SanskritSuggestions", "AccentPalette", "DebugKeys",
+        "InputScheme",
+    ]
+    func clear() { for k in keys { d.removeObject(forKey: k) } }
+    defer { clear() }
+
+    // Nothing saved: every value is the schema's default.
+    clear()
+    t(!Prefs.precomposed, "prefs: precomposed defaults to off")
+    t(!Prefs.startLatin, "prefs: start mode defaults to Tibetan")
+    t(Prefs.sanskritSuggestions, "prefs: Sanskrit suggestions default to on")
+    t(Prefs.accentPalette, "prefs: accents default to on")
+    t(!Prefs.debugKeys, "prefs: the key log defaults to off")
+    t(Prefs.scheme == 0, "prefs: the keyboard defaults to EWTS")
+
+    // A file saved by an earlier version: the same keys, read as before.
+    d.set(true, forKey: "OutputPrecomposed")
+    d.set(true, forKey: "StartInLatin")
+    d.set(false, forKey: "SanskritSuggestions")
+    d.set(false, forKey: "AccentPalette")
+    d.set(true, forKey: "DebugKeys")
+    d.set(3, forKey: "InputScheme")
+    t(Prefs.precomposed, "prefs: a saved precomposed is read")
+    t(Prefs.startLatin, "prefs: a saved start mode is read")
+    t(!Prefs.sanskritSuggestions, "prefs: a saved Sanskrit off beats the default on")
+    t(!Prefs.accentPalette, "prefs: a saved accents off beats the default on")
+    t(Prefs.debugKeys, "prefs: a saved key log is read")
+    t(Prefs.scheme == 3, "prefs: a saved keyboard is read")
+
+    // Writing uses the same key names, so the next launch and an older build agree.
+    clear()
+    Prefs.precomposed = true
+    Prefs.scheme = 4
+    Prefs.sanskritSuggestions = false
+    t(d.bool(forKey: "OutputPrecomposed"), "prefs: precomposed is saved as OutputPrecomposed")
+    t(d.integer(forKey: "InputScheme") == 4, "prefs: the keyboard is saved as InputScheme")
+    t(d.object(forKey: "SanskritSuggestions") as? Bool == false, "prefs: a saved false stays false")
+}
+
 print(failures == 0 ? "ComposerTests: all passed" : "ComposerTests: \(failures) failed")
 exit(failures == 0 ? 0 : 1)
