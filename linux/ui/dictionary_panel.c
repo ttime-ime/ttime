@@ -817,10 +817,16 @@ static void on_primary_read(GObject *src, GAsyncResult *res, gpointer data) {
     const gboolean use_primary =
         valid_primary && (!has_caret_ctx || primary_matches_caret(primary, pf->before, pf->after));
 
-    if (use_primary)
+    if (use_primary) {
+        /* Show what is about to be looked up, so a stale selection is noticed
+         * (and can be edited) rather than being sent silently. */
+        if (!g.committed) g.committed = g_string_new(NULL);
+        g_string_assign(g.committed, primary);
+        sync_search_field("");
         look_up(primary, pf->before, pf->after);
-    else
+    } else {
         finish_without_selection(pf->before, pf->after);
+    }
 
     g_free(primary);
     primary_fallback_free(pf);
