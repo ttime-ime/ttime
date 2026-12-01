@@ -56,13 +56,14 @@ BuildRequires:  pkgconfig(x11)
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gio-2.0)
 
-Requires:       fcitx5
+Requires:       fcitx5%{?_isa}
 # Both the Fcitx5 and the IBus package install /usr/share/ttime; install one frontend.
 Conflicts:      ibus-ttime
 # The Sanskrit (IAST) suggestion list is split out because its licence is
 # CC BY-NC-SA 3.0. T-Time works without it (it logs a warning and skips Sanskrit
-# suggestions); users who accept the licence install the subpackage.
-Recommends:     ttime-data-sanskrit = %{version}-%{release}
+# suggestions); users who accept the licence install the subpackage. Only
+# Suggests: dnf installs Recommends: by default, which would opt everyone in.
+Suggests:       ttime-data-sanskrit = %{version}-%{release}
 
 # Bundled dependency declarations (Fedora requires these for vendored sources).
 # Regenerate with: cargo tree -p ttime-ffi --prefix none -e normal --format '{p}'
@@ -95,7 +96,6 @@ BuildArch:      noarch
 License:        CC-BY-NC-SA-3.0
 # Own the shared directory too, so this package is self-consistent whichever
 # frontend (Fcitx5 or, later, IBus) is installed.
-Supplements:    fcitx5-ttime
 
 %description -n ttime-data-sanskrit
 Word list (headwords and frequency counts, no definitions) used by T-Time for

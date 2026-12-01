@@ -1,7 +1,6 @@
 # Fedora packaging (DRAFT)
 
-Draft RPM packaging for the Fcitx5 frontend. Nothing here is committed or published
-yet. Files:
+Draft RPM packaging for the Fcitx5 frontend. Not yet published to COPR or Fedora. Files:
 
 | File | What it is |
 | --- | --- |
@@ -83,7 +82,7 @@ For COPR (can proceed now, with the caveats):
   distributing artwork nobody has licensed is a decision for the maintainer.
   Resolve by licensing the art (or leaving it out of the RPM).
 - **Sanskrit word list is non-commercial** (CC BY-NC-SA 3.0). It is split into
-  `ttime-data-sanskrit` and only *recommended*, so a user can opt out. COPR is
+  `ttime-data-sanskrit` and only *suggested* (dnf installs Recommends by default), so users opt in. COPR is
   acceptable for this; official Fedora is not.
 - **Not tested end to end:** install the RPM, `fcitx5 -r`, type. Also not yet run in
   `mock` or on x86_64.
