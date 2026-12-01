@@ -1,7 +1,6 @@
 # Path A sources and licensing (provisional)
 
-**Status:** awaiting upstream clarification from Oliver Hellwig (and Cologne for
-the separate NC production list). Path A is the provisional preferred
+**Status:** Oliver Hellwig replied on 2026-12-01 (email: "just go ahead"; informal permission, not a licence text, and it does not cover Cologne's rights in MW-derived headwords). Still awaiting Cologne for the separate NC production list. Path A is the provisional preferred
 DFSG-compatible design. Production `data/sanskrit/iast-lexicon.tsv` is unchanged.
 
 ## Primary input (required)

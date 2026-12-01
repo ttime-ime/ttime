@@ -431,6 +431,18 @@ Emails to Hellwig and Cologne are sent. Tracked topics for Hellwig:
 4. BY vs BY-SA expectations for kosha-style frequency exports.
 5. Preferred attribution wording.
 
+**Reply received 2026-12-01 (email, Oliver Hellwig).** Short and informal: "just go
+ahead, I don't mind how the data is used"; the dictionary "is derived from the Cologne
+digitization project, so there should be no issues with them". Effect:
+
+- Clears Path A (CoNLL-U lemmas and counts) in practice, but is permission by email,
+  not a licence text. Keep the email with the project records.
+- Confirms the Monier-Williams/Cologne origin of `dictionary.csv`. Hellwig cannot waive
+  Cologne's CC BY-NC-SA 3.0 terms, so Path B (headwords from `dictionary.csv`) still
+  waits for Cologne.
+- Does not answer questions 1 (BY 3.0 vs 4.0), 4 (kosha) or 5 (attribution wording).
+  Ask again if the exact terms matter; otherwise keep the draft attribution.
+
 ## What this spike does not settle
 
 - Final licence string until Hellwig/Cologne reply.

@@ -15,7 +15,7 @@ GRETIL (CC BY-NC-SA) and other restricted sources?
 |---|---|
 | Record licence **CC BY 4.0** | Zenodo `10.5281/zenodo.15739330` (and sibling versions) |
 | Thanks to GRETIL et al. for permission to include automatically processed editions | Zenodo description acknowledgments |
-| Contact | Ligeia Lugli — `ligeia.lugli@kcl.ac.uk` |
+| Contact | Ligeia Lugli, Mangalam Research Center (Berkeley), per the Zenodo record. The address `ligeia.lugli@kcl.ac.uk` **bounced** on 2026-11-30 (550 5.4.1, recipient rejected), so she has presumably left King's College London. Institutional contact listed at `mangalamresearch.org/contact/`: `inquiries@mangalamresearch.org`. No current personal address verified. |
 | Per-text `permission` column in metadata CSV | `LugliGalasakQuinones2024_SanskritCorpusMetadata.csv` (same Zenodo family) |
 
 Observed SHA-256 of the lemmatized Buddhist zip used in the spike:
@@ -65,7 +65,7 @@ Mehner/GRETIL derivative permission; **48** still say permission must be asked.
 
 ## Draft questions for Ligeia Lugli / Mangalam
 
-To: `ligeia.lugli@kcl.ac.uk`
+To: `inquiries@mangalamresearch.org`, for Ligeia Lugli (the earlier `ligeia.lugli@kcl.ac.uk` bounced on 2026-11-30; replace with a verified personal address if one is found)
 
 Subject: Licence clarification — lemma-only extract from Mangalam Buddhist Sanskrit Corpus
 
