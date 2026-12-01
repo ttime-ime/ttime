@@ -122,8 +122,7 @@ char *ttime_unicode_to_ewts(const char *utf8);
  * Writes the direction actually used (1 or 2) to *used_out when non-NULL.
  * Auto: any Tibetan-block character → unicode→ewts; otherwise ewts→unicode.
  * `precomposed` applies only when the resolved direction is ewts→unicode. */
-char *ttime_convert_directed(const char *utf8, bool precomposed, int direction,
-                             int *used_out);
+char *ttime_convert_directed(const char *utf8, bool precomposed, int direction, int *used_out);
 
 /* True if utf8 contains any character in U+0F00–U+0FFF. */
 bool ttime_contains_tibetan_script(const char *utf8);
