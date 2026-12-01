@@ -6,8 +6,8 @@
 # Pre-release tags: upstream "1.2.0-rc.3" becomes RPM "1.2.0~rc.3" (the "~" sorts
 # BEFORE 1.2.0, just as "-rc" does upstream). packaging/fedora/make-srpm.sh passes
 # upstream_version in with --define (read from Cargo.toml); the default below is
-# only used when the spec is read by hand.
-%{!?upstream_version: %global upstream_version 0.1.0}
+# a 0.0.0 placeholder (scripts/check-version.sh forbids a hand-written version).
+%{!?upstream_version: %global upstream_version 0.0.0}
 %global rpm_version %(echo '%{upstream_version}' | sed 's/-/~/')
 # CMake wants plain digits (x.y.z); strip any "-rc.N" for it.
 %global base_version %(echo '%{upstream_version}' | sed 's/-.*//')
@@ -190,5 +190,5 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/ttime-settings.deskto
 %{_datadir}/ttime/iast-lexicon.tsv
 
 %changelog
-* Tue Dec 01 2026 T-Time contributors <noreply@ttime-ime.github.io> - 0.1.0-1
+* Tue Dec 01 2026 T-Time contributors <noreply@ttime-ime.github.io> - %{version}-1
 - Initial DRAFT spec (COPR): Fcitx5 addon, ttime-ui helper, ttime-settings

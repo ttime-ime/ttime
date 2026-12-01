@@ -403,6 +403,15 @@ static void on_check_answer(GObject *source, GAsyncResult *res, gpointer data) {
     picked(l, index);
 }
 
+struct PrimaryFallback {
+    guint generation;
+    char *before;
+    char *after;
+    gboolean timed_out;
+    guint wl_timeout_id; /* this request's own wl-paste timeout */
+    GSubprocess *proc;   /* this request's wl-paste, killed if it is abandoned */
+};
+
 typedef struct PrimaryFallback PrimaryFallback;
 static void primary_fallback_free(PrimaryFallback *pf);
 
@@ -829,15 +838,6 @@ void dictionary_panel_hide(void) {
     cancel_primary_read();
     if (dictionary_panel_is_visible()) navigator_hide();
 }
-
-struct PrimaryFallback {
-    guint generation;
-    char *before;
-    char *after;
-    gboolean timed_out;
-    guint wl_timeout_id; /* this request's own wl-paste timeout */
-    GSubprocess *proc;   /* this request's wl-paste, killed if it is abandoned */
-};
 
 static void primary_fallback_free(PrimaryFallback *pf) {
     if (!pf) return;
