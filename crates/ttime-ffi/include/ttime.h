@@ -181,7 +181,8 @@ enum {
 ttime_composer *ttime_composer_new(bool precomposed);
 void ttime_composer_free(ttime_composer *c);
 
-/* Input scheme: 0 EWTS (default), 1 Tibetan QWERTY, 2 Tibetan Otani.
+/* Input scheme: 0 EWTS (default), 1 Tibetan QWERTY, 2 Tibetan Otani,
+ * 3 Dzongkha, 4 Tibetan PRC, 5 Tibetan PRC with ASCII numerals.
  * Direct schemes commit one character per physical key (see
  * ttime_composer_handle_physical). Switching drops any provisional EWTS text. */
 void ttime_composer_set_scheme(ttime_composer *c, int scheme);

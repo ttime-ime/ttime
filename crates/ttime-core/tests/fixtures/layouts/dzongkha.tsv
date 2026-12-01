@@ -1,0 +1,10 @@
+# Spot checks for Dzongkha (October 2009). Columns: key, layer, expected.
+D01	base	ཀ
+D01	shift	ྐ
+D01	caps	ཀ
+A03	base	་
+E00	base	§
+E00	shift	±
+E00	option-shift	§
+E09	option-shift	[
+D05	option-shift	ྋྙ

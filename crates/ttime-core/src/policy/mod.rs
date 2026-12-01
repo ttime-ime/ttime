@@ -36,7 +36,7 @@ pub use dictionary_entry::{
 pub use key::{KeyInput, Outcome};
 pub use layout::{
     direct_lookup, from_at_scan, from_mac_keycode, from_x_keycode, HardwareKey, InputScheme,
-    KeyLayer,
+    KeyLayer, LayoutTable, LayoutTableError,
 };
 pub use mode_lock::ModeLock;
 pub use sanskrit::{SanskritLexicon, SanskritSuggester};

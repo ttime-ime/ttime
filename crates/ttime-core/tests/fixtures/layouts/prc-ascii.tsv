@@ -1,0 +1,5 @@
+# Spot checks for Tibetan – PRC with ASCII numerals.
+E01	base	1
+E10	base	0
+E01	shift	༡
+D01	base	ཅ

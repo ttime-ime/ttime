@@ -2,7 +2,7 @@
 
 use super::accent::AccentPalette;
 use super::key::{KeyInput, Outcome};
-use super::layout::{direct_lookup, HardwareKey, InputScheme, KeyLayer};
+use super::layout::{direct_lookup, HardwareKey, InputScheme, KeyLayer, LayoutTable};
 use super::sanskrit::{SanskritLexicon, SanskritSuggester};
 use crate::composition::Session;
 use std::sync::Arc;
@@ -20,6 +20,9 @@ pub struct Composer {
     /// With no suggester, a letter that has variants waits as marked text.
     pending: String,
     scheme: InputScheme,
+    /// Optional unsigned custom table (`user:…`). When set, hardware keys use
+    /// this table instead of a shipped scheme table.
+    custom_layout: Option<LayoutTable>,
     /// PRC only: M was pressed, so the next key uses the subjoined layer.
     prc_latch: bool,
     /// QWERTY / Otani: the key being handled is on the Caps Lock Latin layer.
@@ -40,6 +43,7 @@ impl Composer {
             ignore_repeats: None,
             pending: String::new(),
             scheme: InputScheme::Ewts,
+            custom_layout: None,
             prc_latch: false,
             caps_latin: false,
         }
@@ -49,13 +53,37 @@ impl Composer {
         self.scheme
     }
 
-    /// Switches keyboard. Pending EWTS text is dropped.
+    /// Switches keyboard. Pending EWTS text is dropped. Clears a custom table.
     pub fn set_scheme(&mut self, scheme: InputScheme) {
-        if scheme == self.scheme {
+        if scheme == self.scheme && self.custom_layout.is_none() {
             return;
         }
         self.reset();
         self.scheme = scheme;
+        self.custom_layout = None;
+    }
+
+    /// Unsigned custom layout (same TSV as shipped tables). Hardware keys use
+    /// this table; layer remapping still follows `scheme` (Dzongkha/PRC Caps).
+    pub fn set_custom_layout(&mut self, table: Option<LayoutTable>) {
+        self.reset();
+        self.custom_layout = table;
+    }
+
+    pub fn custom_layout(&self) -> Option<&LayoutTable> {
+        self.custom_layout.as_ref()
+    }
+
+    fn using_direct(&self) -> bool {
+        self.custom_layout.is_some() || self.scheme.is_direct()
+    }
+
+    fn lookup_direct(&self, key: HardwareKey, layer: KeyLayer) -> Option<String> {
+        if let Some(table) = &self.custom_layout {
+            let layer = super::layout::remap_layer(self.scheme, layer);
+            return table.lookup(key, layer).map(|s| s.to_string());
+        }
+        direct_lookup(self.scheme, key, layer)
     }
 
     pub fn precomposed(&self) -> bool {
@@ -451,9 +479,9 @@ impl Composer {
             return Outcome::handled_only();
         }
         let key = key_id;
-        match direct_lookup(self.scheme, key, layer) {
+        match self.lookup_direct(key, layer) {
             Some(text) => Outcome {
-                insert: text.to_string(),
+                insert: text,
                 handled: true,
                 ..Outcome::default()
             },
@@ -496,15 +524,15 @@ impl Composer {
     fn handle_caps_latin(&mut self, key: HardwareKey, layer: KeyLayer, is_repeat: bool) -> Outcome {
         self.prc_latch = false;
         self.caps_latin = true;
-        let Some(text) = direct_lookup(self.scheme, key, layer) else {
+        let Some(text) = self.lookup_direct(key, layer) else {
             return Outcome::handled_only();
         };
-        self.handle(KeyInput::Text(text.to_string()), is_repeat)
+        self.handle(KeyInput::Text(text), is_repeat)
     }
 
     /// `is_repeat` is true for the repeats of a held key (a long press).
     pub fn handle(&mut self, key: KeyInput, is_repeat: bool) -> Outcome {
-        if self.scheme.is_direct() {
+        if self.using_direct() {
             if let KeyInput::Hardware { key, layer } = key {
                 if self.scheme.caps_is_latin()
                     && matches!(layer, KeyLayer::Caps | KeyLayer::CapsShift)
