@@ -117,6 +117,17 @@ char *ttime_convert(const char *utf8, bool precomposed);
 /* Whole-string Unicode → EWTS (lossy where the engine cannot round-trip). */
 char *ttime_unicode_to_ewts(const char *utf8);
 
+/* Directed conversion. direction: 0=auto, 1=ewts→unicode, 2=unicode→ewts
+ * (any other value is treated as auto).
+ * Writes the direction actually used (1 or 2) to *used_out when non-NULL.
+ * Auto: any Tibetan-block character → unicode→ewts; otherwise ewts→unicode.
+ * `precomposed` applies only when the resolved direction is ewts→unicode. */
+char *ttime_convert_directed(const char *utf8, bool precomposed, int direction,
+                             int *used_out);
+
+/* True if utf8 contains any character in U+0F00–U+0FFF. */
+bool ttime_contains_tibetan_script(const char *utf8);
+
 /* ------------------------------------------------------------------------
  * IME policy shared by every platform shell (macOS, Windows, Linux). Shells
  * decode OS events, call these, and draw; behaviour lives here. Each object is

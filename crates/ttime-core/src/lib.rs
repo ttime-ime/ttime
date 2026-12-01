@@ -16,8 +16,9 @@ pub mod symbols;
 
 pub use composition::{Engine, Session};
 pub use ewts::{
-    build_stack, build_stack_json, convert, ewts_to_unicode, ewts_to_unicode_with, stack_alphabet,
-    stack_alphabet_json, unicode_to_ewts, Alphabet, Category, Code, Conversion, Diagnostic,
+    build_stack, build_stack_json, contains_tibetan_script, convert, convert_directed,
+    ewts_to_unicode, ewts_to_unicode_with, stack_alphabet, stack_alphabet_json, unicode_to_ewts,
+    Alphabet, Category, Code, Conversion, ConvertDirection, Diagnostic, DirectedConversion,
     Fidelity, Letter, Options, Reverse, Severity, Stack, StackError,
 };
 pub use policy::{

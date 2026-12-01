@@ -6,10 +6,14 @@
 //! basic punctuation. A space is a tsheg and `_` is a real space.
 
 mod diagnostics;
+mod directed;
 mod reverse;
 mod stack;
 
 pub use diagnostics::{Category, Code, Conversion, Diagnostic, Severity};
+pub use directed::{
+    contains_tibetan_script, convert_directed, ConvertDirection, DirectedConversion,
+};
 pub use reverse::{unicode_to_ewts, Fidelity, Reverse};
 pub use stack::{
     build_stack, build_stack_json, stack_alphabet, stack_alphabet_json, Alphabet, Letter, Stack,

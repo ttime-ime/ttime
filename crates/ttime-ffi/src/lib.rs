@@ -12,7 +12,10 @@ use ttime_core::policy::{
     SanskritLexicon, SettingKind, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel,
     UserLexicon, DICTIONARY_SITE, SETTINGS, SETTINGS_VERSION,
 };
-use ttime_core::{convert, unicode_to_ewts, Options, Session};
+use ttime_core::{
+    contains_tibetan_script, convert, convert_directed, unicode_to_ewts, ConvertDirection, Options,
+    Session,
+};
 
 fn lexicon_slot() -> &'static Mutex<Option<UserLexicon>> {
     static SLOT: OnceLock<Mutex<Option<UserLexicon>>> = OnceLock::new();
@@ -348,6 +351,47 @@ pub unsafe extern "C" fn ttime_unicode_to_ewts(utf8: *const c_char) -> *mut c_ch
         CStr::from_ptr(utf8).to_string_lossy().into_owned()
     };
     to_c(unicode_to_ewts(&input).text)
+}
+
+/// # Safety
+/// `utf8` must be null (treated as empty) or a NUL-terminated string.
+/// `used_out` may be null.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_convert_directed(
+    utf8: *const c_char,
+    precomposed: bool,
+    direction: c_int,
+    used_out: *mut c_int,
+) -> *mut c_char {
+    let input = if utf8.is_null() {
+        String::new()
+    } else {
+        CStr::from_ptr(utf8).to_string_lossy().into_owned()
+    };
+    let dir = ConvertDirection::from_i32(direction).unwrap_or(ConvertDirection::Auto);
+    let result = convert_directed(
+        &input,
+        dir,
+        Options {
+            precomposed,
+            diplomatic: false,
+        },
+    );
+    if !used_out.is_null() {
+        *used_out = result.used as c_int;
+    }
+    to_c(result.text)
+}
+
+/// # Safety
+/// `utf8` must be null (treated as empty) or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_contains_tibetan_script(utf8: *const c_char) -> bool {
+    if utf8.is_null() {
+        return false;
+    }
+    let input = CStr::from_ptr(utf8).to_string_lossy();
+    contains_tibetan_script(&input)
 }
 
 // --- IME policy shared by every shell ---------------------------------------
@@ -1556,6 +1600,25 @@ mod tests {
             let q = CString::new("shad").unwrap();
             assert!(take(ttime_symbols_json(q.as_ptr())).contains("\"id\":\"shad\""));
             assert!(take(ttime_symbol_categories_json()).starts_with("[\""));
+        }
+    }
+
+    #[test]
+    fn convert_directed_auto_through_the_c_api() {
+        unsafe {
+            let ewts = CString::new("bkra").unwrap();
+            let mut used: c_int = -1;
+            let tib = take(ttime_convert_directed(ewts.as_ptr(), false, 0, &mut used));
+            assert_eq!(used, 1);
+            assert!(!tib.is_empty());
+            assert!(ttime_contains_tibetan_script(
+                CString::new(tib.as_str()).unwrap().as_ptr()
+            ));
+            let tib_c = CString::new(tib).unwrap();
+            used = -1;
+            let back = take(ttime_convert_directed(tib_c.as_ptr(), false, 0, &mut used));
+            assert_eq!(used, 2);
+            assert!(back.contains("bkra"), "{back}");
         }
     }
 
