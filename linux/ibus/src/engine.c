@@ -549,8 +549,8 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
         self->pending_keyval = keyval;
         self->pending_keycode = keycode;
         self->pending_modifiers = modifiers;
-        self->pending_release_id = g_timeout_add(kRepeatGapMs, pending_release_timeout,
-                                                 g_object_ref(self));
+        self->pending_release_id =
+            g_timeout_add(kRepeatGapMs, pending_release_timeout, g_object_ref(self));
         return self->host.accent_hold_keyval == keyval;
     }
     return process_key_now(engine, keyval, keycode, modifiers);
@@ -656,7 +656,8 @@ static void flush_queued_inserts(IBusEngine *engine) {
     }
     if (self->deferred_text) {
         cancel_deferred_timer(self);
-        self->deferred_id = g_timeout_add(kInsertDelayMs, deferred_insert_timeout, g_object_ref(self));
+        self->deferred_id =
+            g_timeout_add(kInsertDelayMs, deferred_insert_timeout, g_object_ref(self));
     }
 }
 
