@@ -88,12 +88,6 @@ final class TTimeInputController: IMKInputController {
             "keyDown keyCode=\(event.keyCode) repeat=\(event.isARepeat) t=\(event.timestamp) flags=0x\(String(event.modifierFlags.rawValue, radix: 16))"
         )
         shiftTap.keyDown()
-        // Control+Shift+F (the F key) opens and closes the dictionary.
-        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if event.keyCode == 3, mods == [.control, .shift] {
-            toggleDictionary()
-            return true
-        }
         // Spotlight never shows text we insert. Hand the key back so the
         // letter the keyboard produced appears in the search field. Tibetan
         // conversion needs that insertion, so a search is typed in Latin.

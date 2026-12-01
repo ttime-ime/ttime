@@ -292,15 +292,6 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
         return S_OK;
     }
 
-    // Ctrl+Shift+F toggles the Dictionary — same shortcut as macOS.
-    if (isDown && (wParam == 'F' || wParam == 'f') && (GetKeyState(VK_CONTROL) & 0x8000) &&
-        (GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) {
-        ToggleDictionary(pic);
-        *pfEaten = TRUE;
-        if (fromTest) lastTest_ = {true, wParam, lParam, isDown, TRUE};
-        return S_OK;
-    }
-
     // The navigator takes keys while open (before the composer): the tab on show says
     // which (Tab moves to the next tab, Esc closes; the Dictionary takes only those).
     if (isDown && navigator_.IsVisible() && navigator_.HandleKey(wParam, lParam)) {
