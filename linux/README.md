@@ -208,10 +208,10 @@ Accents and Sanskrit suggestions use IBus’s built-in candidate panel (the same
 popup Mozc and pinyin use), which GNOME positions from relative caret
 coordinates that custom engine windows never see on Wayland.
 
-On GNOME Wayland the engine prefers the X11 (XWayland) GDK backend for the
-floating toolbar / Symbols / Stacker—same idea as marinaMoji—so those can stay
-above apps without grabbing keyboard focus. You can override with
-`GDK_BACKEND=wayland` if needed.
+On Wayland (GNOME, KDE, etc.) when XWayland (`DISPLAY`) is available, the engine
+prefers the X11 (XWayland) GDK backend for the floating toolbar / Symbols /
+Stacker—same idea as marinaMoji—so those can stay above apps without grabbing
+keyboard focus, falling back to Wayland if X11 cannot connect.
 
 ## Mode memory and prefs file
 
@@ -349,6 +349,7 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 
 - Primary GNOME target: **IBus** (GTK in-process, shares the IBus GLib loop).
 - **Fcitx5**: full typing UI for KDE and other fcitx5 sessions; floating chrome
-  runs in `ttime-ui`. On GNOME Wayland the helper still prefers the X11/XWayland
-  GDK backend (and forces `GTK_IM_MODULE=gtk-im-context-simple` so it cannot
-  recurse into an IME).
+  runs in `ttime-ui`. On Wayland (GNOME, KDE, etc.) when XWayland (`DISPLAY`) is
+  available, the helper prefers the X11/XWayland GDK backend (falling back to
+  Wayland if X11 cannot connect, and forcing `GTK_IM_MODULE=gtk-im-context-simple`
+  so it cannot recurse into an IME).

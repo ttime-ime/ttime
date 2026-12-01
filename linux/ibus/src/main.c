@@ -17,22 +17,25 @@ static IBusBus *bus = NULL;
 static IBusFactory *factory = NULL;
 
 /*
- * marinaMoji / mozc toolbar pattern: on GNOME Wayland, prefer the X11
- * (XWayland) GDK backend so floating chrome can use DOCK / skip-taskbar
- * hints and avoid stealing keyboard focus. Must run before gtk_init.
- * Overwrite an existing GDK_BACKEND=wayland — a session-wide Wayland
- * preference would otherwise keep the strip invisible / focus-stealing.
+ * marinaMoji / mozc toolbar pattern: on Wayland (GNOME, KDE, ...), prefer the
+ * X11 (XWayland) GDK backend when DISPLAY is set so floating chrome can use
+ * override-redirect + InputHint=False without stealing keyboard focus (an
+ * ordinary Wayland xdg_toplevel steals focus on show, triggers focus-out and
+ * hides after the debounce, then repeats in a loop). Overwrite a session-wide
+ * GDK_BACKEND=wayland, falling back to Wayland if X11 cannot connect. Must run
+ * before gtk_init.
  */
-static void maybe_force_x11_on_gnome_wayland(void) {
+static void maybe_prefer_x11_on_wayland(void) {
     const char *session = g_getenv("XDG_SESSION_TYPE");
-    if (!session || g_ascii_strcasecmp(session, "wayland") != 0) return;
-    const char *desktop = g_getenv("XDG_CURRENT_DESKTOP");
-    if (!desktop || !strstr(desktop, "GNOME")) return;
-    const char *backend = g_getenv("GDK_BACKEND");
-    if (backend && g_ascii_strcasecmp(backend, "x11") == 0) return;
-    g_setenv("GDK_BACKEND", "x11", TRUE);
+    const char *wayland = g_getenv("WAYLAND_DISPLAY");
+    const gboolean on_wayland =
+        (session && g_ascii_strcasecmp(session, "wayland") == 0) || (wayland && wayland[0]);
+    if (!on_wayland) return;
+    const char *display = g_getenv("DISPLAY");
+    if (!display || !display[0]) return;
+    g_setenv("GDK_BACKEND", "x11,wayland", TRUE);
 #ifdef GDK_WINDOWING_X11
-    gdk_set_allowed_backends("x11");
+    gdk_set_allowed_backends("x11,wayland");
 #endif
 }
 
@@ -47,7 +50,7 @@ static void ibus_disconnected_cb(IBusBus *b, gpointer user_data) {
 }
 
 static void start_component(void) {
-    maybe_force_x11_on_gnome_wayland();
+    maybe_prefer_x11_on_wayland();
     /* GTK shares the GLib loop with IBus (toolbar + Symbols / Stacker). Without a
      * display (ibus-daemon started before the session's, or on a console) gtk_init
      * would abort the engine; carry on without the toolbar and palettes instead. */

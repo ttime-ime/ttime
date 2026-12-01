@@ -518,8 +518,10 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextE
         if (entry.second != state) entry.second->pendingInsert.clear();
     }
     flushPendingInsert(state);
-    uiFocusIn(state);
-    uiShowToolbar(state);
+    if (ic->hasFocus()) {
+        uiFocusIn(state);
+        uiShowToolbar(state);
+    }
 }
 
 void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
