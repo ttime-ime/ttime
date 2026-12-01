@@ -23,6 +23,13 @@
   (Alt+Shift+` on Windows and Linux) now reaches the keyboard table, which is
   where Dzongkha puts §. Open the Stacker from the toolbar, or by double-tapping
   right Shift when the Stacker was the panel you used last.
+- One settings list in the shared core: names, allowed values and defaults for
+  start mode, output form, toolbar, style, accents, Sanskrit suggestions, the
+  debug log and the keyboard. Mac, Windows and Linux ask that list instead of
+  each keeping a copy. The C library exposes that list as `ttime_settings_*`;
+  the ABI version stays 1. Existing settings files load as before. The Linux file
+  gains a `version` key the first time it is saved; keys the program does not
+  know are left in place.
 - A left-Shift tap switches Dzongkha and both PRC layouts to ordinary Latin
   letters, with the same held-letter accents and Sanskrit suggestions as EWTS.
   Tap again to return to Tibetan. On Tibetan – QWERTY and Tibetan – Otani, Caps
