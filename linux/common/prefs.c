@@ -6,6 +6,19 @@
 #include <gio/gio.h>
 #include <glib.h>
 
+#include "ttime.h"
+
+/* The shared schema's name for a missing boolean. */
+static bool default_is_true(const char *name) {
+    const char *d = ttime_settings_default(name);
+    return d && strcmp(d, "true") == 0;
+}
+
+/* Writes the schema's canonical spelling. False if the value is not allowed. */
+static bool canonical(const char *name, const char *value, char *buf, size_t n) {
+    return value && ttime_settings_canonical(name, value, buf, (int)n) == 1;
+}
+
 char *ttime_prefs_path(void) {
     return g_build_filename(g_get_user_config_dir(), "t-time", "ibus.ini", NULL);
 }
@@ -24,6 +37,11 @@ static bool save_keyfile(GKeyFile *kf) {
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     GError *err = NULL;
+    /* Stamp the schema version the first time we save. An older file has no
+     * version key and still loads. Keys this program does not know stay put,
+     * because the whole file is loaded and written back. */
+    if (!g_key_file_has_key(kf, "meta", "version", NULL))
+        g_key_file_set_integer(kf, "meta", "version", ttime_settings_version());
     const bool ok = g_key_file_save_to_file(kf, path, &err);
     if (!ok) {
         g_warning("T-Time: could not save %s: %s", path, err ? err->message : "");
@@ -41,7 +59,8 @@ bool ttime_prefs_start_latin(void) {
     g_key_file_unref(kf);
     if (err) {
         g_error_free(err);
-        return false;
+        const char *d = ttime_settings_default("start");
+        return d && strcmp(d, "latin") == 0;
     }
     return start == 1;
 }
@@ -53,7 +72,7 @@ bool ttime_prefs_precomposed(void) {
     g_key_file_unref(kf);
     if (err) {
         g_error_free(err);
-        return false;
+        return default_is_true("precomposed");
     }
     return on;
 }
@@ -65,7 +84,7 @@ bool ttime_prefs_show_toolbar(void) {
     g_key_file_unref(kf);
     if (err) {
         g_error_free(err);
-        return true; /* default on, like Windows */
+        return default_is_true("show_toolbar");
     }
     return on;
 }
@@ -77,7 +96,7 @@ bool ttime_prefs_accents(void) {
     g_key_file_unref(kf);
     if (err) {
         g_error_free(err);
-        return true; /* default on, like macOS */
+        return default_is_true("accents");
     }
     return on;
 }
@@ -89,7 +108,7 @@ bool ttime_prefs_sanskrit(void) {
     g_key_file_unref(kf);
     if (err) {
         g_error_free(err);
-        return true; /* default on, like macOS */
+        return default_is_true("sanskrit");
     }
     return on;
 }
@@ -99,42 +118,23 @@ int ttime_prefs_scheme(void) {
     GError *err = NULL;
     char *s = g_key_file_get_string(kf, "input", "scheme", &err);
     g_key_file_unref(kf);
-    if (err) {
-        g_error_free(err);
-        return 0;
+    if (err || !s) {
+        g_clear_error(&err);
+        g_free(s);
+        const char *d = ttime_settings_default("scheme");
+        const int i = d ? ttime_settings_index("scheme", d) : 0;
+        return i < 0 ? 0 : i;
     }
-    int scheme = 0;
-    if (s && (g_ascii_strcasecmp(s, "qwerty") == 0 || g_ascii_strcasecmp(s, "tibetan-qwerty") == 0))
-        scheme = 1;
-    else if (s &&
-             (g_ascii_strcasecmp(s, "otani") == 0 || g_ascii_strcasecmp(s, "tibetan-otani") == 0))
-        scheme = 2;
-    else if (s && g_ascii_strcasecmp(s, "dzongkha") == 0)
-        scheme = 3;
-    else if (s && (g_ascii_strcasecmp(s, "prc") == 0 || g_ascii_strcasecmp(s, "tibetan-prc") == 0))
-        scheme = 4;
-    else if (s && (g_ascii_strcasecmp(s, "prc-ascii") == 0 ||
-                   g_ascii_strcasecmp(s, "tibetan-prc-ascii") == 0))
-        scheme = 5;
+    char canon[32];
+    const int scheme =
+        canonical("scheme", s, canon, sizeof canon) ? ttime_settings_index("scheme", canon) : 0;
     g_free(s);
-    return scheme;
+    return scheme < 0 ? 0 : scheme;
 }
 
 static const char *scheme_name(int scheme) {
-    switch (scheme) {
-    case 1:
-        return "qwerty";
-    case 2:
-        return "otani";
-    case 3:
-        return "dzongkha";
-    case 4:
-        return "prc";
-    case 5:
-        return "prc-ascii";
-    default:
-        return "ewts";
-    }
+    const char *name = ttime_settings_value("scheme", scheme);
+    return name ? name : "ewts";
 }
 
 void ttime_prefs_set_scheme(int scheme) {
@@ -152,7 +152,7 @@ bool ttime_prefs_debug_keys(void) {
     g_key_file_unref(kf);
     if (err) {
         g_error_free(err);
-        return false;
+        return default_is_true("debug_keys");
     }
     return on;
 }
@@ -176,14 +176,15 @@ int ttime_prefs_style(void) {
     char *style = g_key_file_get_string(kf, "ui", "style", NULL);
     g_key_file_unref(kf);
     int result = 0;
-    if (style &&
-        (g_ascii_strcasecmp(style, "brutal") == 0 || g_ascii_strcasecmp(style, "brutalist") == 0))
-        result = 1;
-    else if (style && (g_ascii_strcasecmp(style, "greentea") == 0 ||
-                       g_ascii_strcasecmp(style, "green") == 0))
-        result = 2;
-    else if (style && g_ascii_strcasecmp(style, "vessel") == 0)
-        result = 3;
+    char canon[32];
+    if (style && canonical("style", style, canon, sizeof canon)) {
+        const int i = ttime_settings_index("style", canon);
+        if (i >= 0) result = i;
+    } else {
+        const char *d = ttime_settings_default("style");
+        const int i = d ? ttime_settings_index("style", d) : 0;
+        if (i >= 0) result = i;
+    }
     g_free(style);
     return result;
 }
@@ -200,7 +201,10 @@ bool ttime_prefs_consumer(void) {
 }
 
 const char *ttime_prefs_style_name(int style) {
-    return style == 1 ? "brutal" : style == 2 ? "greentea" : style == 3 ? "vessel" : "bubblegum";
+    const char *name = ttime_settings_value("style", style);
+    if (name) return name;
+    const char *d = ttime_settings_default("style");
+    return d ? d : "bubblegum";
 }
 
 void ttime_prefs_set_style(int style) {
@@ -346,19 +350,11 @@ void ttime_prefs_set_debug_keys(bool on) {
     g_key_file_unref(kf);
 }
 
-static int parse_bool(const char *value, bool *out) {
-    if (!value || !out) return 0;
-    if (strcmp(value, "1") == 0 || g_ascii_strcasecmp(value, "true") == 0 ||
-        g_ascii_strcasecmp(value, "on") == 0) {
-        *out = true;
-        return 1;
-    }
-    if (strcmp(value, "0") == 0 || g_ascii_strcasecmp(value, "false") == 0 ||
-        g_ascii_strcasecmp(value, "off") == 0) {
-        *out = false;
-        return 1;
-    }
-    return 0;
+static int parse_bool(const char *name, const char *value, bool *out) {
+    char canon[16];
+    if (!out || !canonical(name, value, canon, sizeof canon)) return 0;
+    *out = strcmp(canon, "true") == 0;
+    return 1;
 }
 
 bool ttime_prefs_get_text(const char *name, char **out_owned) {
@@ -415,91 +411,53 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
     }
     bool on = false;
     if (strcmp(name, "precomposed") == 0) {
-        if (!parse_bool(value, &on)) return false;
+        if (!parse_bool("precomposed", value, &on)) return false;
         ttime_prefs_set_precomposed(on);
         return true;
     }
     if (strcmp(name, "show_toolbar") == 0) {
-        if (!parse_bool(value, &on)) return false;
+        if (!parse_bool("show_toolbar", value, &on)) return false;
         ttime_prefs_set_show_toolbar(on);
         return true;
     }
     if (strcmp(name, "style") == 0) {
-        if (g_ascii_strcasecmp(value, "brutal") == 0 ||
-            g_ascii_strcasecmp(value, "brutalist") == 0) {
-            ttime_prefs_set_brutal(true);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "greentea") == 0 || g_ascii_strcasecmp(value, "green") == 0) {
-            ttime_prefs_set_style(2);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "vessel") == 0) {
-            ttime_prefs_set_style(3);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "bubblegum") == 0 || g_ascii_strcasecmp(value, "pink") == 0) {
-            ttime_prefs_set_brutal(false);
-            return true;
-        }
-        return false;
+        char canon[32];
+        if (!canonical("style", value, canon, sizeof canon)) return false;
+        const int i = ttime_settings_index("style", canon);
+        if (i < 0) return false;
+        ttime_prefs_set_style(i);
+        return true;
     }
     if (strcmp(name, "accents") == 0) {
-        if (!parse_bool(value, &on)) return false;
+        if (!parse_bool("accents", value, &on)) return false;
         ttime_prefs_set_accents(on);
         return true;
     }
     if (strcmp(name, "sanskrit") == 0) {
-        if (!parse_bool(value, &on)) return false;
+        if (!parse_bool("sanskrit", value, &on)) return false;
         ttime_prefs_set_sanskrit(on);
         return true;
     }
     if (strcmp(name, "debug_keys") == 0) {
-        if (!parse_bool(value, &on)) return false;
+        if (!parse_bool("debug_keys", value, &on)) return false;
         ttime_prefs_set_debug_keys(on);
         return true;
     }
     if (strcmp(name, "scheme") == 0) {
-        if (g_ascii_strcasecmp(value, "ewts") == 0) {
-            ttime_prefs_set_scheme(0);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "qwerty") == 0 ||
-            g_ascii_strcasecmp(value, "tibetan-qwerty") == 0) {
-            ttime_prefs_set_scheme(1);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "otani") == 0 ||
-            g_ascii_strcasecmp(value, "tibetan-otani") == 0) {
-            ttime_prefs_set_scheme(2);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "dzongkha") == 0) {
-            ttime_prefs_set_scheme(3);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "prc") == 0 ||
-            g_ascii_strcasecmp(value, "tibetan-prc") == 0) {
-            ttime_prefs_set_scheme(4);
-            return true;
-        }
-        if (g_ascii_strcasecmp(value, "prc-ascii") == 0 ||
-            g_ascii_strcasecmp(value, "tibetan-prc-ascii") == 0) {
-            ttime_prefs_set_scheme(5);
-            return true;
-        }
-        return false;
+        char canon[32];
+        if (!canonical("scheme", value, canon, sizeof canon)) return false;
+        const int i = ttime_settings_index("scheme", canon);
+        if (i < 0) return false;
+        ttime_prefs_set_scheme(i);
+        return true;
     }
     return false;
 }
 
 void ttime_prefs_list_names(void) {
-    puts("start");
-    puts("precomposed");
-    puts("show_toolbar");
-    puts("style");
-    puts("accents");
-    puts("sanskrit");
-    puts("debug_keys");
-    puts("scheme");
+    const int n = ttime_settings_count();
+    for (int i = 0; i < n; i++) {
+        const char *name = ttime_settings_name(i);
+        if (name) puts(name);
+    }
 }

@@ -13,8 +13,8 @@ extern "C" {
 /* Heap path; free with g_free. */
 char *ttime_prefs_path(void);
 
-/* Defaults: start Tibetan, precomposed off, show toolbar on, accents on,
- * Sanskrit suggestions on, debug keys off. */
+/* Defaults and the allowed values come from the shared schema
+ * (ttime_settings_* in ttime.h). */
 bool ttime_prefs_start_latin(void);
 bool ttime_prefs_precomposed(void);
 bool ttime_prefs_show_toolbar(void);
