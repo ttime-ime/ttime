@@ -3,6 +3,7 @@
 // scripts/build-windows-tsf.ps1. Does not touch HKCU\Software\T-Time.
 
 #include "ComposerHost.h"
+#include "ConvertLogic.h"
 #include "Json.h"
 #include "KeyMap.h"
 #include "Settings.h"
@@ -290,6 +291,16 @@ static void TestJson() {
     ttime_lexicon_free(lex);
 }
 
+static void TestConvertLogic() {
+    Check(!ttime_convert_logic::ContainsTibetan(L"bkra shis"), "ewts is not tibetan script");
+    Check(ttime_convert_logic::ContainsTibetan(L"\x0F56"), "ba is tibetan script");
+    auto a = ttime_convert_logic::Convert(L"bkra", ttime_convert_logic::Direction::Auto, false);
+    Check(a.used == ttime_convert_logic::Direction::ToTibetan, "auto ewts -> tibetan");
+    Check(!a.text.empty(), "auto ewts yields text");
+    auto b = ttime_convert_logic::Convert(L"\x0F56", ttime_convert_logic::Direction::Auto, false);
+    Check(b.used == ttime_convert_logic::Direction::ToWylie, "auto tibetan -> wylie");
+}
+
 int main() {
     TestKeyMapping();
     TestShiftSide();
@@ -297,6 +308,7 @@ int main() {
     TestSettings();
     TestShiftTapModeLock();
     TestJson();
+    TestConvertLogic();
 
     // Always restore production registry root.
     ttime_settings::SetRootForTesting(nullptr);

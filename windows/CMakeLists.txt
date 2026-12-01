@@ -31,6 +31,7 @@ add_library(ttime_win_common STATIC
   common/Json.cpp
   common/UpdateLogic.cpp
   common/PanelChrome.cpp
+  common/ConvertLogic.cpp
 )
 target_include_directories(ttime_win_common PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/common

@@ -1,3 +1,4 @@
+#include "ConvertHost.h"
 #include "DictionaryHost.h"
 #include "Settings.h"
 #include "SettingsWindow.h"
@@ -37,6 +38,10 @@ void PrintUsage() {
              L"  TTime.exe              open the settings window\n"
              L"  TTime.exe --toolbar    floating IME toolbar host (started by the TIP)\n"
              L"  TTime.exe --dictionary dictionary panel host (WebView2; started by the TIP)\n"
+             L"  TTime.exe --convert [--seed PATH]\n"
+             L"                         converter window (Auto / Wylie ↔ Tibetan)\n"
+             L"  TTime.exe --convert [--to-tibetan|--to-wylie] < input > output\n"
+             L"                         convert stdin to stdout (default: Auto)\n"
              L"  TTime.exe --get NAME   print a setting\n"
              L"  TTime.exe --set NAME=VALUE\n"
              L"  TTime.exe --list       list setting names\n"
@@ -60,6 +65,33 @@ int RunCli(int argc, wchar_t **argv) {
     // Dictionary panel host (out of process WebView2).
     if (_wcsicmp(argv[1], L"--dictionary") == 0) {
         return ttime_dictionary::RunDictionaryHost(GetModuleHandleW(nullptr));
+    }
+
+    // Converter: window unless stdin is redirected (or an explicit direction flag).
+    if (_wcsicmp(argv[1], L"--convert") == 0) {
+        int direction = 0;  // Auto
+        std::wstring seed;
+        bool forceCli = false;
+        for (int i = 2; i < argc; ++i) {
+            if (_wcsicmp(argv[i], L"--to-tibetan") == 0) {
+                direction = 1;
+                forceCli = true;
+            } else if (_wcsicmp(argv[i], L"--to-wylie") == 0) {
+                direction = 2;
+                forceCli = true;
+            } else if (_wcsicmp(argv[i], L"--seed") == 0 && i + 1 < argc) {
+                seed = argv[++i];
+            }
+        }
+        HANDLE hin = GetStdHandle(STD_INPUT_HANDLE);
+        const DWORD fileType =
+            (hin && hin != INVALID_HANDLE_VALUE) ? GetFileType(hin) : FILE_TYPE_UNKNOWN;
+        const bool stdinRedirected = fileType == FILE_TYPE_PIPE || fileType == FILE_TYPE_DISK;
+        if (forceCli || stdinRedirected) {
+            EnsureConsole();
+            return ttime_convert::RunConvertCli(direction);
+        }
+        return ttime_convert::RunConvertWindow(GetModuleHandleW(nullptr), seed);
     }
 
     // The updater (Updater.h): run by the scheduled task, Settings and the MSI. Silent:
