@@ -31,10 +31,13 @@ through IBus types. IBus hosts the panels in-process; Fcitx5 hosts them in
 | `scripts/package-linux-fcitx5-arch.sh` | Build `fcitx5-ttime-*.pkg.tar.zst` |
 
 Engine name: `ttime` (bus name `org.freedesktop.IBus.TTime`). EWTS uses Latin
-letters as keysyms (`b`, `k`, `r`, `a`, …). The component uses
+letters as keysyms (`b`, `k`, `r`, `a`, …). Direct schemes (Dzongkha, PRC, Otani,
+Tibetan QWERTY) use **physical** keys. The component uses
 `<layout>default</layout>` so it keeps whatever XKB layout you switched from
 (QWERTY, Dvorak, …)—same idea as Mozc/Rime. Switch to T-Time from the layout
-you want to type those letters on.
+you want for EWTS letters; for Dzongkha/PRC/Otani the key *positions* matter, not
+the Latin labels. On many US keyboards, enable **Right Alt as AltGr**
+(`lv3:ralt_switch`) before testing Dzongkha option layers.
 
 ## Prerequisites
 
@@ -391,6 +394,24 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
     context never offers surrounding text. Symbols and Stacker inserts are committed
     40 ms after the field regains focus (kept for up to 600 ms if focus flips first),
     because Chromium ignores a commit sent in the middle of its focus switching.
+- **Direct layouts and Latin keyboard (IBus, Debian 13 arm64 GNOME on Xorg,
+  2026-12-01 America/New_York):** With the system layout set to **US Dvorak**,
+  positional schemes still follow **physical** keys (ISO positions), not the
+  Dvorak letter labels — same seam as issue #16.
+  - **Dzongkha:** first letter row `ཀཁགངིེོུཅཆཇཉ`; Left Shift tap toggles Latin;
+    Space → tsheg; key left of `1` → `§` / Shift `±`; Ctrl shortcuts reach the app.
+  - **AltGr on US/ANSI boards:** stock US Dvorak maps Right Alt as ordinary Alt
+    (menus), not AltGr. For Dzongkha option / option-shift layers, enable Right Alt
+    as AltGr, e.g.
+    `gsettings set org.gnome.desktop.input-sources xkb-options "['lv3:ralt_switch']"`.
+    After that, option and option-shift rows matched the table (blank cells produce
+    nothing).
+  - **Tibetan – PRC:** full base-row sweep matched; pressing **M** then a letter
+    latches the subjoined form (seen live when M then `,` produced `ྠ` instead of
+    `ཐ`).
+  - **Tibetan – Otani:** base E/D/C/B rows and shift samples matched (Caps→Latin not
+    tried). Tibetan – QWERTY and PRC-ASCII were not re-checked live.
+  - EWTS still types by the letters your Latin layout produces (Dvorak Wylie).
 - **GNOME on Xorg (Fcitx5, Debian 13 arm64, 2026-12-01 Europe/Paris):** GNOME starts
   IBus via `org.freedesktop.IBus.session.GNOME.service`, so `im-config -n fcitx5` alone
   is not enough. For a temporary test session: put `GTK_IM_MODULE` / `QT_IM_MODULE` /

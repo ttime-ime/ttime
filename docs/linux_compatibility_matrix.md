@@ -66,6 +66,20 @@ under Fedora's default `Jomolhari` Tibetan fallback, `བོ` sits noticeably hi
 on the line across applications (T-Time's Dictionary `#q` pins bundled `Noto
 Serif Tibetan` for its own UI only; system fontconfig was not modified).
 
+## 2b. Direct schemes × Latin layout (spot check)
+
+Not an application matrix cell: this checks issue #16 (physical key + modifiers)
+on one IBus host. Empty = not tried.
+
+| Scheme | Latin XKB | Host | Result |
+|---|---|---|---|
+| Dzongkha | US Dvorak | Debian 13 arm64 GNOME Xorg, IBus, 2026-12-01 America/New_York | **pass** — physical first row; Shift tap; §/±; Ctrl passthrough; AltGr option / option-shift after `lv3:ralt_switch` |
+| Tibetan – PRC | US Dvorak | same | **pass** — base-row sweep; M-prefix latch (M then `,` → `ྠ`) |
+| Tibetan – PRC (ASCII numbers) | | | not tested live |
+| Tibetan – Otani | US Dvorak | same | **pass** — base E/D/C/B rows; shift samples (number row, T/P, bottom row `ཞཛྷཆཚབྷ༏`); minor double-taps only. Caps→Latin not tried |
+| Tibetan – QWERTY | | | not tested live (table shares much with Otani; optional) |
+| EWTS | US Dvorak | same | **pass** — types by Dvorak letter labels (expected) |
+
 ## 3. Distribution × arch
 
 | Distribution | amd64 | arm64 | Packages tested |
