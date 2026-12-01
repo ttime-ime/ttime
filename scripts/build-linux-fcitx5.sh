@@ -107,9 +107,10 @@ cc -std=c11 -Wall -Wextra -O2 -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "
   linux/settings/main.c \
   linux/common/prefs.c \
   linux/ui/panel_palette.c \
-  -I linux/common -I linux/ui \
+  -I "$INC" -I linux/common -I linux/ui \
   $GTK_CFLAGS \
-  $GTK_LIBS
+  $GTK_LIBS \
+  "$LIB" $NATIVE -ldl
 SETTINGS_PATH=$(cd build/linux && pwd)/ttime-settings
 sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
   linux/settings/ttime-settings.desktop.in > build/linux/fcitx5/ttime-settings.desktop

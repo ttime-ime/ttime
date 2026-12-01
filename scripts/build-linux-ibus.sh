@@ -81,14 +81,16 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
   "$LIB" $NATIVE $IBUS_LIBS $GTK_LIBS $JSON_LIBS $SOUP_LIBS $WEBKIT_LIBS $X11_LIBS
 
 # Preferences window (GTK4 + shared prefs.c). Also supports --get / --set / --list.
+# prefs.c asks the shared settings schema, so this links ttime-ffi too.
 # shellcheck disable=SC2086
 cc -std=c11 -Wall -Wextra -O2 -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
   linux/settings/main.c \
   linux/common/prefs.c \
   linux/ui/panel_palette.c \
-  -I linux/common -I linux/ui \
+  -I "$INC" -I linux/common -I linux/ui \
   $GTK_CFLAGS \
-  $GTK_LIBS
+  $GTK_LIBS \
+  "$LIB" $NATIVE -ldl
 
 # Absolute paths so a user-local component can find the binaries without install.
 VERSION=$(./scripts/version.sh)
