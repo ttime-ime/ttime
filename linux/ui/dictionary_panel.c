@@ -909,9 +909,22 @@ static gboolean on_primary_wait_timeout(gpointer data) {
     return G_SOURCE_REMOVE;
 }
 
+/* GTK4 has no gdk_content_formats_is_empty(): the clipboard offers something
+ * when it lists at least one MIME type or GType. */
+static gboolean clipboard_has_formats(GdkClipboard *clip) {
+    GdkContentFormats *formats = gdk_clipboard_get_formats(clip);
+    if (!formats) return FALSE;
+    gsize n = 0;
+    gdk_content_formats_get_mime_types(formats, &n);
+    if (n > 0) return TRUE;
+    n = 0;
+    gdk_content_formats_get_gtypes(formats, &n);
+    return n > 0;
+}
+
 static void on_primary_changed(GdkClipboard *clip, gpointer data) {
     (void)data;
-    if (gdk_content_formats_is_empty(gdk_clipboard_get_formats(clip))) return;
+    if (!clipboard_has_formats(clip)) return;
     PrimaryFallback *pf = g.primary_wait_pf;
     g.primary_wait_pf = NULL;
     clear_primary_wait();
@@ -929,7 +942,7 @@ static void start_gdk_primary_read(GdkClipboard *primary, PrimaryFallback *pf) {
         primary_fallback_free(pf);
         return;
     }
-    if (!gdk_content_formats_is_empty(gdk_clipboard_get_formats(primary))) {
+    if (clipboard_has_formats(primary)) {
         gdk_clipboard_read_text_async(primary, g.primary_cancel, on_primary_read, pf);
         return;
     }
