@@ -40,6 +40,29 @@ int main(void) {
     }
     printf("ttime_abi_version=%u\n", (unsigned)ttime_abi_version());
 
+    if (ttime_settings_version() != TTIME_SETTINGS_VERSION) {
+        return fail("ttime_settings_version does not match TTIME_SETTINGS_VERSION");
+    }
+    if (ttime_settings_count() < 8) {
+        return fail("settings schema is missing entries");
+    }
+    const char *toolbar = ttime_settings_default("show_toolbar");
+    if (toolbar == NULL || strcmp(toolbar, "true") != 0) {
+        return fail("show_toolbar default is not true");
+    }
+    char canon[32];
+    if (ttime_settings_canonical("scheme", "tibetan-qwerty", canon, (int)sizeof canon) != 1 ||
+        strcmp(canon, "qwerty") != 0) {
+        return fail("scheme alias did not canonicalise");
+    }
+    if (ttime_settings_canonical("style", "nope", canon, (int)sizeof canon) != 0) {
+        return fail("unknown style was accepted");
+    }
+    if (ttime_settings_index("style", "vessel") != 3) {
+        return fail("style index");
+    }
+    printf("ttime_settings=%d\n", ttime_settings_count());
+
     ttime_composer *c = ttime_composer_new(false);
     if (c == NULL) {
         return fail("ttime_composer_new returned NULL");

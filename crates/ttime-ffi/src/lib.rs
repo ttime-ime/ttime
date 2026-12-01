@@ -7,9 +7,10 @@ use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 use ttime_core::policy::{
     dictionary_entry_json, dictionary_entry_url, dictionary_lookup_json, dictionary_pick,
-    dictionary_term, dictionary_url, AccentPalette, Composer, HardwareKey, InputScheme, KeyInput,
-    KeyLayer, ModeLock, Outcome, SanskritLexicon, ShiftSide, ShiftTap, ShiftTapKind, StackerModel,
-    SymbolsModel, UserLexicon, DICTIONARY_SITE,
+    dictionary_term, dictionary_url, setting_canonical, setting_index, setting_value_at,
+    AccentPalette, Composer, HardwareKey, InputScheme, KeyInput, KeyLayer, ModeLock, Outcome,
+    SanskritLexicon, SettingKind, ShiftSide, ShiftTap, ShiftTapKind, StackerModel, SymbolsModel,
+    UserLexicon, DICTIONARY_SITE, SETTINGS, SETTINGS_VERSION,
 };
 use ttime_core::{convert, unicode_to_ewts, Options, Session};
 
@@ -40,6 +41,122 @@ pub extern "C" fn ttime_version() -> *mut c_char {
 #[no_mangle]
 pub extern "C" fn ttime_abi_version() -> u32 {
     TTIME_ABI_VERSION
+}
+
+fn static_c(s: &str) -> *const c_char {
+    // The settings table is a handful of fixed words. Keep one C string for each
+    // so a caller can hold the pointer, and so asking twice does not allocate again.
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<String, CString>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(c) = cache.get(s) {
+        return c.as_ptr();
+    }
+    let c = CString::new(s).unwrap_or_else(|_| CString::new("").unwrap());
+    let p = c.as_ptr();
+    cache.insert(s.to_string(), c);
+    p
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_settings_version() -> c_int {
+    SETTINGS_VERSION
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_settings_count() -> c_int {
+    SETTINGS.len() as c_int
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_settings_name(index: c_int) -> *const c_char {
+    if index < 0 {
+        return std::ptr::null();
+    }
+    SETTINGS
+        .get(index as usize)
+        .map(|s| static_c(s.name))
+        .unwrap_or(std::ptr::null())
+}
+
+#[no_mangle]
+pub extern "C" fn ttime_settings_kind(index: c_int) -> c_int {
+    if index < 0 {
+        return -1;
+    }
+    match SETTINGS.get(index as usize).map(|s| s.kind) {
+        Some(SettingKind::Bool) => 0,
+        Some(SettingKind::Choice) => 1,
+        None => -1,
+    }
+}
+
+/// # Safety
+/// `name` must be null or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_settings_default(name: *const c_char) -> *const c_char {
+    if name.is_null() {
+        return std::ptr::null();
+    }
+    let name = CStr::from_ptr(name).to_string_lossy();
+    ttime_core::policy::find_setting(&name)
+        .map(|s| static_c(s.default))
+        .unwrap_or(std::ptr::null())
+}
+
+/// # Safety
+/// `name` and `value` must be null or NUL-terminated strings. When `cap` is at
+/// least 2, `buf` must point at `cap` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_settings_canonical(
+    name: *const c_char,
+    value: *const c_char,
+    buf: *mut c_char,
+    cap: c_int,
+) -> c_int {
+    if name.is_null() || value.is_null() || buf.is_null() || cap < 2 {
+        return 0;
+    }
+    let name = CStr::from_ptr(name).to_string_lossy();
+    let value = CStr::from_ptr(value).to_string_lossy();
+    let Some(canon) = setting_canonical(&name, &value) else {
+        return 0;
+    };
+    let bytes = canon.as_bytes();
+    if bytes.len() + 1 > cap as usize {
+        return 0;
+    }
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), buf as *mut u8, bytes.len());
+    *buf.add(bytes.len()) = 0;
+    1
+}
+
+/// # Safety
+/// `name` and `canonical` must be null or NUL-terminated strings.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_settings_index(
+    name: *const c_char,
+    canonical: *const c_char,
+) -> c_int {
+    if name.is_null() || canonical.is_null() {
+        return -1;
+    }
+    let name = CStr::from_ptr(name).to_string_lossy();
+    let canonical = CStr::from_ptr(canonical).to_string_lossy();
+    setting_index(&name, &canonical).unwrap_or(-1)
+}
+
+/// # Safety
+/// `name` must be null or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_settings_value(name: *const c_char, index: c_int) -> *const c_char {
+    if name.is_null() || index < 0 {
+        return std::ptr::null();
+    }
+    let name = CStr::from_ptr(name).to_string_lossy();
+    setting_value_at(&name, index)
+        .map(static_c)
+        .unwrap_or(std::ptr::null())
 }
 
 #[no_mangle]

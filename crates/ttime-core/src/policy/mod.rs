@@ -12,6 +12,7 @@ mod key;
 mod layout;
 mod mode_lock;
 mod sanskrit;
+mod settings;
 mod shift_tap;
 mod stacker;
 mod symbols_model;
@@ -39,6 +40,10 @@ pub use layout::{
 };
 pub use mode_lock::ModeLock;
 pub use sanskrit::{SanskritLexicon, SanskritSuggester};
+pub use settings::{
+    canonical as setting_canonical, find as find_setting, index as setting_index,
+    value_at as setting_value_at, Setting, SettingKind, SETTINGS, VERSION as SETTINGS_VERSION,
+};
 pub use shift_tap::{ShiftSide, ShiftTap, ShiftTapEvent, ShiftTapKind};
 pub use stacker::{BuiltStack, StackLetter, StackResult, StackerModel};
 pub use symbols_model::{SymbolEntry, SymbolsModel};

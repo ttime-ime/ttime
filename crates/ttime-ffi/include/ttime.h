@@ -25,6 +25,32 @@ char *ttime_version(void);
 /* Same value as TTIME_ABI_VERSION (for hosts that only link the library). */
 uint32_t ttime_abi_version(void);
 
+/* Shared settings: names, kinds and defaults. Shells still read and write their
+ * own files. A value the schema does not know is refused; a file that has extra
+ * keys is the shell's concern and must be left intact.
+ *
+ * kind is 0 for a boolean (canonical "true" / "false") and 1 for a choice.
+ * Pointers from these functions are stable for the life of the process. */
+#define TTIME_SETTINGS_VERSION 1
+#define TTIME_SETTING_BOOL 0
+#define TTIME_SETTING_CHOICE 1
+
+int ttime_settings_version(void);
+int ttime_settings_count(void);
+/* NULL when index is out of range. */
+const char *ttime_settings_name(int index);
+/* TTIME_SETTING_BOOL, TTIME_SETTING_CHOICE, or -1. */
+int ttime_settings_kind(int index);
+/* NULL when name is not a shared setting. */
+const char *ttime_settings_default(const char *name);
+/* Writes the canonical value into buf. Returns 1 on success, 0 if the name or
+ * the value is not allowed, or buf is too small. */
+int ttime_settings_canonical(const char *name, const char *value, char *buf, int cap);
+/* Index of a canonical choice ("vessel" is 3). -1 if it is not a choice. */
+int ttime_settings_index(const char *name, const char *canonical);
+/* Canonical name at that index, or NULL. */
+const char *ttime_settings_value(const char *name, int index);
+
 ttime_session *ttime_session_new(bool precomposed);
 void ttime_session_free(ttime_session *s);
 
