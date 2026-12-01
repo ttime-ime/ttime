@@ -76,14 +76,6 @@ bool parseStringArray(JsonObject *obj, const char *key, std::vector<std::string>
     return true;
 }
 
-bool isDictionaryShortcut(uint32_t keyval, uint32_t modifiers) {
-    if (modifiers & TTIME_MOD_RELEASE) return false;
-    if (keyval != TTIME_KEYVAL_f && keyval != TTIME_KEYVAL_F) return false;
-    if (!(modifiers & TTIME_MOD_CONTROL) || !(modifiers & TTIME_MOD_SHIFT)) return false;
-    if (modifiers & (TTIME_MOD_MOD1 | TTIME_MOD_SUPER | TTIME_MOD_META)) return false;
-    return true;
-}
-
 char *utf8Slice(const std::string &text, long from, long to) {
     const glong len = g_utf8_strlen(text.c_str(), -1);
     from = CLAMP(from, 0, len);
@@ -745,14 +737,6 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
 
     const uint32_t keyval = mapKeyval(keyEvent);
     const uint32_t modifiers = mapModifiers(keyEvent);
-
-    if (isDictionaryShortcut(keyval, modifiers)) {
-        hideLookup(ic, state);
-        commitPending(ic, state);
-        uiToggleDictionary(state);
-        keyEvent.filterAndAccept();
-        return;
-    }
 
     /* Symbols / Stacker / Dictionary own the keyboard while open. */
     if (panelOpen_) {

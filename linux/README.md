@@ -178,8 +178,7 @@ in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from a packag
 | Backspace | Edits the preedit |
 | Escape | Cancels the preedit |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
-| Right Shift double tap | Opens / closes the tab you used last (Symbols, Stacker or Dictionary) |
-| Ctrl+Shift+F | Opens / closes the Dictionary on the word at the caret (or the selection) |
+| Right Shift double tap | Opens / closes the tab you used last (Symbols, Stacker or Dictionary); the Dictionary looks up the word at the caret (or the selection) |
 | Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary (if Show Toolbar is on) |
 | Input menu: Show Toolbar off / on | Toolbar hides / reappears at once |
 | Input menu: Start In ▸ Latin, then focus another field | Starts in Latin (no mode locked) |
@@ -343,7 +342,6 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 | Latin mode: hold `a` / `i` / … | Horizontal accent candidates; arrows / Tab / 1–9 / click |
 | Latin mode: type a Sanskrit stem (e.g. `dhar`) | Vertical suggestion list; arrows / Tab / click |
 | Right Shift double tap | Last-used navigator tab (via `ttime-ui`) |
-| Ctrl+Shift+F | Dictionary (on the selected word or word at caret when surrounding text is available) |
 | Symbols: arrows / Page Down / Enter / click | Move, change category, insert |
 | Stacker: click letters / type EWTS / Enter | Build a stack and insert |
 | Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary |

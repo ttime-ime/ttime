@@ -419,15 +419,6 @@ static void ttime_engine_property_activate(IBusEngine *engine, const gchar *name
     sync_props(engine, self, TRUE);
 }
 
-/* Control+Shift+F — the Dictionary, as on macOS and Windows. */
-static gboolean is_dictionary_shortcut(guint keyval, guint modifiers) {
-    if (modifiers & TTIME_MOD_RELEASE) return FALSE;
-    if (keyval != TTIME_KEYVAL_f && keyval != TTIME_KEYVAL_F) return FALSE;
-    if (!(modifiers & TTIME_MOD_CONTROL) || !(modifiers & TTIME_MOD_SHIFT)) return FALSE;
-    if (modifiers & (TTIME_MOD_MOD1 | TTIME_MOD_SUPER | TTIME_MOD_META)) return FALSE;
-    return TRUE;
-}
-
 static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
                                                guint modifiers) {
     TTimeEngine *self = TTIME_ENGINE(engine);
@@ -444,11 +435,6 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
     }
 
     gboolean result = FALSE;
-    if (is_dictionary_shortcut(keyval, modifiers)) {
-        toggle_dictionary(engine, self);
-        result = TRUE;
-        goto done;
-    }
     /* Symbols, Stacker or Dictionary on show: they own the keyboard. Do not fall
      * through to EWTS composition into the document. */
     if (navigator_is_visible()) {

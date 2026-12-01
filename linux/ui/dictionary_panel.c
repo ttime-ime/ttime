@@ -1037,7 +1037,7 @@ void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char 
     pf->after = g_strdup(after);
 
     /* On Wayland, ttime-ui often does not hold Wayland keyboard focus when
-     * opened via Ctrl+Shift+F (the engine forwards keys over IPC), so KWin
+     * opened via the right-Shift double tap (the engine forwards keys over IPC), so KWin
      * never sends zwp_primary_selection_v1 offers to GTK4. Prefer wl-paste on
      * Wayland to read the live compositor PRIMARY selection without requiring
      * focus, falling back to GTK4's primary clipboard when unavailable. */

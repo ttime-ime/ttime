@@ -60,9 +60,7 @@ enum {
     TTIME_KEYVAL_ISO_Level3_Shift = 0xfe03,
     TTIME_KEYVAL_Num_Lock = 0xff7f,
     TTIME_KEYVAL_Scroll_Lock = 0xff14,
-    TTIME_KEYVAL_grave = 0x0060,
-    TTIME_KEYVAL_f = 0x0066,
-    TTIME_KEYVAL_F = 0x0046
+    TTIME_KEYVAL_grave = 0x0060
 };
 
 #ifdef __cplusplus

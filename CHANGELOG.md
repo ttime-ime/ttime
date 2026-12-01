@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Linux: the Dictionary no longer has a keyboard shortcut (Ctrl+Shift+F is gone).
+  Open it from the toolbar, or by double-tapping right Shift when the Dictionary
+  was the panel you used last.
 - Linux Dictionary: focusing the search field no longer crashes the IBus engine
   (WebKitGTK IM disabled). EWTS / Tibetan composition still works in that box:
   T-Time composes the keys itself and writes into the field over JavaScript.

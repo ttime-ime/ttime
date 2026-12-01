@@ -1192,7 +1192,7 @@ void mode_toolbar_ensure(void) {
     g.stacker =
         make_button("ཀྵ", "ttime-tool", kToolWidth, G_CALLBACK(on_stacker), "Stacker", TRUE, 12);
     g.dictionary = make_button("ཚིག", "ttime-tool", kToolWidth, G_CALLBACK(on_dictionary),
-                               "Dictionary (Ctrl+Shift+F)", TRUE, 11);
+                               "Dictionary", TRUE, 11);
 
     g.controls = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, kGap);
     gtk_widget_set_valign(g.controls, GTK_ALIGN_CENTER);
