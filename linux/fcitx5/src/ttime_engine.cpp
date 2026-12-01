@@ -251,8 +251,7 @@ void TTimeEngine::applyOutcome(fcitx::InputContext *ic, TTimeState *state,
             trimCommonUtf8Prefix(replacing, insert);
         }
         if (replacing[0]) {
-            const auto n =
-                static_cast<unsigned int>(fcitx::utf8::length(std::string(replacing)));
+            const auto n = static_cast<unsigned int>(fcitx::utf8::length(std::string(replacing)));
             if (n > 0) {
                 if (surroundingEndsWith(ic, replacing, n)) {
                     ic->deleteSurroundingText(-static_cast<int>(n), n);

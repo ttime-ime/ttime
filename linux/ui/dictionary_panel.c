@@ -938,8 +938,7 @@ static void on_wl_paste_done(GObject *src, GAsyncResult *res, gpointer data) {
     GSubprocess *proc = G_SUBPROCESS(src);
     char *stdout_buf = NULL;
     GError *err = NULL;
-    const gboolean ok =
-        g_subprocess_communicate_utf8_finish(proc, res, &stdout_buf, NULL, &err);
+    const gboolean ok = g_subprocess_communicate_utf8_finish(proc, res, &stdout_buf, NULL, &err);
     const gboolean cancelled = g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
     g_clear_error(&err);
 

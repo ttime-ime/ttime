@@ -19,8 +19,8 @@ typedef struct {
 static struct {
     gboolean inited;
     GtkWidget *page;
-    GtkWidget *top_row;      /* art | compose, like macOS */
-    GtkWidget *compose;      /* preview card + actions + hint */
+    GtkWidget *top_row; /* art | compose, like macOS */
+    GtkWidget *compose; /* preview card + actions + hint */
     GtkWidget *banner;
     GtkWidget *preview_card; /* rounded bubble holding Tibetan stack + EWTS caption */
     GtkWidget *preview;      /* large Tibetan stack glyph only */
@@ -192,9 +192,9 @@ static void reload_ui(void) {
             gtk_widget_set_visible(g.preview, FALSE);
             gtk_widget_remove_css_class(g.preview_meta, "ttime-preview-meta");
             gtk_widget_add_css_class(g.preview_meta, "ttime-preview-error");
-            gtk_label_set_text(GTK_LABEL(g.preview_meta),
-                               json_object_get_string_member_with_default(res, "error",
-                                                                          "(invalid)"));
+            gtk_label_set_text(
+                GTK_LABEL(g.preview_meta),
+                json_object_get_string_member_with_default(res, "error", "(invalid)"));
             gtk_widget_set_visible(g.preview_meta, TRUE);
         } else {
             gtk_label_set_text(GTK_LABEL(g.preview), "—");
