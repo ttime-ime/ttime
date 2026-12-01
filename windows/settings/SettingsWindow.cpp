@@ -383,21 +383,8 @@ int yNext(int &y, int step = kRow + kGap) {
 
 void LoadIntoUi() {
     SendMessageW(g.output, CB_SETCURSEL, ttime_settings::OutputPrecomposed() ? 1 : 0, 0);
-    const wchar_t *schemeNames[] = {L"ewts",     L"qwerty", L"otani",
-                                    L"dzongkha", L"prc",    L"prc-ascii"};
-    std::wstring scheme = ttime_settings::GetString(ttime_settings::kScheme, L"ewts");
-    int schemeSel = 0;
-    if (_wcsicmp(scheme.c_str(), L"tibetan-qwerty") == 0)
-        scheme = L"qwerty";
-    else if (_wcsicmp(scheme.c_str(), L"tibetan-otani") == 0)
-        scheme = L"otani";
-    else if (_wcsicmp(scheme.c_str(), L"tibetan-prc") == 0)
-        scheme = L"prc";
-    else if (_wcsicmp(scheme.c_str(), L"tibetan-prc-ascii") == 0)
-        scheme = L"prc-ascii";
-    for (int i = 0; i < 6; i++) {
-        if (_wcsicmp(scheme.c_str(), schemeNames[i]) == 0) schemeSel = i;
-    }
+    int schemeSel = ttime_settings::SchemeId();
+    if (schemeSel < 0) schemeSel = 0;
     SendMessageW(g.scheme, CB_SETCURSEL, schemeSel, 0);
     SendMessageW(g.start, CB_SETCURSEL, ttime_settings::StartLatin() ? 1 : 0, 0);
     std::wstring layout = ttime_settings::LatinLayout();

@@ -257,21 +257,7 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     // Bit 30: previous key-state (auto-repeat). TSF often leaves it clear, so also
     // treat a second down of the same text VK with no key-up as a repeat.
     bool repeat = (lParam & (1 << 30)) != 0;
-    const std::wstring scheme = ttime_settings::GetString(ttime_settings::kScheme, L"ewts");
-    int schemeId = 0;
-    if (_wcsicmp(scheme.c_str(), L"qwerty") == 0 ||
-        _wcsicmp(scheme.c_str(), L"tibetan-qwerty") == 0)
-        schemeId = 1;
-    else if (_wcsicmp(scheme.c_str(), L"otani") == 0 ||
-             _wcsicmp(scheme.c_str(), L"tibetan-otani") == 0)
-        schemeId = 2;
-    else if (_wcsicmp(scheme.c_str(), L"dzongkha") == 0)
-        schemeId = 3;
-    else if (_wcsicmp(scheme.c_str(), L"prc") == 0 || _wcsicmp(scheme.c_str(), L"tibetan-prc") == 0)
-        schemeId = 4;
-    else if (_wcsicmp(scheme.c_str(), L"prc-ascii") == 0 ||
-             _wcsicmp(scheme.c_str(), L"tibetan-prc-ascii") == 0)
-        schemeId = 5;
+    const int schemeId = ttime_settings::SchemeId();
     const bool capsLock = (GetKeyState(VK_CAPITAL) & 1) != 0;
     ttime_keymap::ModKeys held;
     held.lctrl = Down(VK_LCONTROL);

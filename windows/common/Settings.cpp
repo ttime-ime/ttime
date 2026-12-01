@@ -1,5 +1,8 @@
 #include "Settings.h"
 
+#include "ttime.h"
+
+#include <cstring>
 #include <cwctype>
 
 namespace ttime_settings {
@@ -15,6 +18,42 @@ DWORD ReadDwordRaw(const wchar_t *name, bool *found) {
         RegGetValueW(HKEY_CURRENT_USER, ActiveRoot(), name, RRF_RT_REG_DWORD, nullptr, &v, &size);
     if (found) *found = (err == ERROR_SUCCESS);
     return err == ERROR_SUCCESS ? v : 0;
+}
+
+bool CoreDefaultTrue(const char *id, bool fallback) {
+    const char *d = ttime_settings_default(id);
+    if (!d) return fallback;
+    return std::strcmp(d, "true") == 0;
+}
+
+std::wstring WidenAscii(const char *s) {
+    std::wstring out;
+    if (!s) return out;
+    for (; *s; ++s) out.push_back(static_cast<wchar_t>(static_cast<unsigned char>(*s)));
+    return out;
+}
+
+bool Canon(const char *id, const wchar_t *value, char *buf, int n) {
+    if (!id || !value || !buf || n < 2) return false;
+    char utf[64];
+    int i = 0;
+    for (; value[i] && i < 63; ++i) {
+        if (value[i] > 127) return false;
+        utf[i] = static_cast<char>(value[i]);
+    }
+    if (value[i]) return false;
+    utf[i] = 0;
+    return ttime_settings_canonical(id, utf, buf, n) == 1;
+}
+
+const char *SharedBoolId(const wchar_t *name) {
+    if (!name) return nullptr;
+    if (_wcsicmp(name, kOutputPrecomposed) == 0) return "precomposed";
+    if (_wcsicmp(name, kSanskritSuggestions) == 0) return "sanskrit";
+    if (_wcsicmp(name, kAccentPalette) == 0) return "accents";
+    if (_wcsicmp(name, kShowToolbar) == 0) return "show_toolbar";
+    if (_wcsicmp(name, kDebugKeys) == 0) return "debug_keys";
+    return nullptr;
 }
 
 }  // namespace
@@ -76,20 +115,40 @@ bool GetBool(const wchar_t *name, bool defaultValue) {
 void SetBool(const wchar_t *name, bool value) { SetDword(name, value ? 1u : 0u); }
 
 bool StartLatin() { return GetTri(kStartMode) == 1; }
-bool OutputPrecomposed() { return GetBool(kOutputPrecomposed, false); }
-bool SanskritSuggestions() { return GetBool(kSanskritSuggestions, true); }
-bool AccentPalette() { return GetBool(kAccentPalette, true); }
-bool ShowToolbar() { return GetBool(kShowToolbar, true); }
+bool OutputPrecomposed() {
+    return GetBool(kOutputPrecomposed, CoreDefaultTrue("precomposed", false));
+}
+bool SanskritSuggestions() {
+    return GetBool(kSanskritSuggestions, CoreDefaultTrue("sanskrit", true));
+}
+bool AccentPalette() { return GetBool(kAccentPalette, CoreDefaultTrue("accents", true)); }
+bool ShowToolbar() { return GetBool(kShowToolbar, CoreDefaultTrue("show_toolbar", true)); }
 bool DictionaryWebsite() { return GetBool(kDictionaryWebsite, false); }
-bool DebugKeys() { return GetBool(kDebugKeys, false); }
+bool DebugKeys() { return GetBool(kDebugKeys, CoreDefaultTrue("debug_keys", false)); }
 bool UpdateInBackground() { return GetBool(kUpdateInBackground, true); }
 bool UpdateAutoCheck() { return GetBool(kUpdateAutoCheck, true); }
 bool UpdatePrereleases() { return GetBool(kUpdatePrereleases, false); }
 
 std::wstring Style() {
-    std::wstring s = GetString(kStyle, kStyleBubblegum);
-    if (s != kStyleBrutal && s != kStyleGreenTea && s != kStyleVessel) s = kStyleBubblegum;
-    return s;
+    const char *d = ttime_settings_default("style");
+    std::wstring fallback = WidenAscii(d ? d : "bubblegum");
+    std::wstring s = GetString(kStyle, fallback.c_str());
+    char buf[32];
+    if (Canon("style", s.c_str(), buf, sizeof buf)) return WidenAscii(buf);
+    return fallback;
+}
+
+int SchemeId() {
+    std::wstring s = GetString(kScheme, L"");
+    char buf[32];
+    if (s.empty()) {
+        const char *d = ttime_settings_default("scheme");
+        const int i = d ? ttime_settings_index("scheme", d) : 0;
+        return i < 0 ? 0 : i;
+    }
+    if (!Canon("scheme", s.c_str(), buf, sizeof buf)) return 0;
+    const int i = ttime_settings_index("scheme", buf);
+    return i < 0 ? 0 : i;
 }
 
 std::wstring LatinLayout() {
@@ -109,13 +168,13 @@ void SetUpdateInBackground(bool on) { SetBool(kUpdateInBackground, on); }
 void SetUpdateAutoCheck(bool on) { SetBool(kUpdateAutoCheck, on); }
 void SetUpdatePrereleases(bool on) { SetBool(kUpdatePrereleases, on); }
 void SetStyle(const wchar_t *style) {
-    SetString(kStyle,
-              style && _wcsicmp(style, kStyleBrutal) == 0
-                  ? kStyleBrutal
-                  : (style && _wcsicmp(style, kStyleGreenTea) == 0
-                         ? kStyleGreenTea
-                         : (style && _wcsicmp(style, kStyleVessel) == 0 ? kStyleVessel
-                                                                        : kStyleBubblegum)));
+    char buf[32];
+    if (style && Canon("style", style, buf, sizeof buf)) {
+        SetString(kStyle, WidenAscii(buf).c_str());
+        return;
+    }
+    const char *d = ttime_settings_default("style");
+    SetString(kStyle, WidenAscii(d ? d : "bubblegum").c_str());
 }
 void SetLatinLayout(const wchar_t *klidOrAuto) {
     if (!klidOrAuto || !*klidOrAuto || _wcsicmp(klidOrAuto, kLatinLayoutAuto) == 0) {
@@ -189,10 +248,10 @@ bool GetSettingText(const wchar_t *name, std::wstring *out) {
     switch (s->kind) {
     case NamedSetting::Kind::Bool: {
         bool def = true;
-        if (_wcsicmp(name, kOutputPrecomposed) == 0 || _wcsicmp(name, kDebugKeys) == 0 ||
-            _wcsicmp(name, kUpdatePrereleases) == 0) {
+        if (const char *id = SharedBoolId(name))
+            def = CoreDefaultTrue(id, def);
+        else if (_wcsicmp(name, kUpdatePrereleases) == 0 || _wcsicmp(name, kDictionaryWebsite) == 0)
             def = false;
-        }
         *out = GetBool(name, def) ? L"1" : L"0";
         return true;
     }
@@ -209,7 +268,17 @@ bool GetSettingText(const wchar_t *name, std::wstring *out) {
             *out = Style();
         else if (_wcsicmp(name, kLatinLayout) == 0)
             *out = LatinLayout();
-        else
+        else if (_wcsicmp(name, kScheme) == 0) {
+            const char *d = ttime_settings_default("scheme");
+            std::wstring s = GetString(name, L"");
+            char buf[32];
+            if (s.empty())
+                *out = WidenAscii(d ? d : "ewts");
+            else if (Canon("scheme", s.c_str(), buf, sizeof buf))
+                *out = WidenAscii(buf);
+            else
+                *out = s;
+        } else
             *out = GetString(name, L"");
         return true;
     }
@@ -222,12 +291,24 @@ bool SetSettingText(const wchar_t *name, const wchar_t *value) {
     switch (s->kind) {
     case NamedSetting::Kind::Bool: {
         bool on = false;
+        if (const char *id = SharedBoolId(name)) {
+            char buf[16];
+            if (!Canon(id, value, buf, sizeof buf)) return false;
+            SetBool(name, std::strcmp(buf, "true") == 0);
+            return true;
+        }
         if (!ParseBool(value, &on)) return false;
         SetBool(name, on);
         return true;
     }
     case NamedSetting::Kind::Tri: {
-        // Accept 0/none, 1/tibetan, 2/latin, or the words.
+        char buf[16];
+        if (Canon("start", value, buf, sizeof buf)) {
+            SetTri(name, std::strcmp(buf, "latin") == 0 ? 1 : 0);
+            return true;
+        }
+        // Accept 0/none, 1/tibetan, 2/latin. The digits are Windows's own
+        // encoding; the shared schema only names the words.
         if (_wcsicmp(value, L"0") == 0 || _wcsicmp(value, L"none") == 0) {
             SetTri(name, -1);
             return true;
@@ -244,10 +325,9 @@ bool SetSettingText(const wchar_t *name, const wchar_t *value) {
     }
     case NamedSetting::Kind::String:
         if (_wcsicmp(name, kStyle) == 0) {
-            if (_wcsicmp(value, kStyleBubblegum) != 0 && _wcsicmp(value, kStyleBrutal) != 0 &&
-                _wcsicmp(value, kStyleGreenTea) != 0 && _wcsicmp(value, kStyleVessel) != 0)
-                return false;
-            SetStyle(value);
+            char buf[32];
+            if (!Canon("style", value, buf, sizeof buf)) return false;
+            SetString(kStyle, WidenAscii(buf).c_str());
             return true;
         }
         if (_wcsicmp(name, kLatinLayout) == 0) {
@@ -256,13 +336,9 @@ bool SetSettingText(const wchar_t *name, const wchar_t *value) {
             return true;
         }
         if (_wcsicmp(name, kScheme) == 0) {
-            if (_wcsicmp(value, L"ewts") != 0 && _wcsicmp(value, L"qwerty") != 0 &&
-                _wcsicmp(value, L"tibetan-qwerty") != 0 && _wcsicmp(value, L"otani") != 0 &&
-                _wcsicmp(value, L"tibetan-otani") != 0 && _wcsicmp(value, L"dzongkha") != 0 &&
-                _wcsicmp(value, L"prc") != 0 && _wcsicmp(value, L"tibetan-prc") != 0 &&
-                _wcsicmp(value, L"prc-ascii") != 0 && _wcsicmp(value, L"tibetan-prc-ascii") != 0)
-                return false;
-            SetString(kScheme, value);
+            char buf[32];
+            if (!Canon("scheme", value, buf, sizeof buf)) return false;
+            SetString(kScheme, WidenAscii(buf).c_str());
             return true;
         }
         SetString(name, value);

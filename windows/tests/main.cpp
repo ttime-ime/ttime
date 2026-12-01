@@ -162,6 +162,10 @@ static void TestSettings() {
     DeleteTestRoot();
     ttime_settings::SetRootForTesting(L"Software\\T-Time-Test");
 
+    Check(std::strcmp(ttime_settings_default("precomposed"), "false") == 0, "core precomposed");
+    Check(!ttime_settings::OutputPrecomposed(), "missing precomposed is the core default");
+    Check(ttime_settings::SanskritSuggestions(), "missing sanskrit is on");
+
     // Bool round-trip and spellings.
     Check(ttime_settings::SetSettingText(L"OutputPrecomposed", L"on"), "set bool on");
     std::wstring got;
@@ -188,6 +192,12 @@ static void TestSettings() {
     Check(!ttime_settings::SetSettingText(L"LatinLayout", L"notahex8"), "reject non-hex KLID");
 
     Check(!ttime_settings::SetSettingText(L"NotASetting", L"1"), "reject unknown name");
+
+    Check(ttime_settings::SetSettingText(L"Style", L"brutalist"), "style alias");
+    Check(ttime_settings::Style() == L"brutal", "style stored as brutal");
+    Check(ttime_settings::SetSettingText(L"Scheme", L"tibetan-otani"), "scheme alias");
+    Check(ttime_settings::SchemeId() == 2, "scheme id from the core");
+    Check(!ttime_settings::SetSettingText(L"Scheme", L"sambhota"), "reject unknown scheme");
 
     DeleteTestRoot();
     ttime_settings::SetRootForTesting(nullptr);

@@ -68,6 +68,8 @@ bool UpdatePrereleases();    // default false
 // The Dictionary tab shows the website instead of drawing entries from its API.
 bool DictionaryWebsite();  // default false
 std::wstring Style();      // "bubblegum", "brutal", "greentea" or "vessel"
+// 0 EWTS … 5 PRC with ASCII digits. Unknown or missing text is EWTS.
+int SchemeId();
 // Empty or "auto" means pick from the language list; otherwise an 8-digit KLID.
 std::wstring LatinLayout();
 
