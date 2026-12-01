@@ -40,6 +40,15 @@ struct _TTimeEngine {
     IBusPropList *props;
     IBusProperty *preferences;
     IBusProperty *show_toolbar;
+    /* True once the client has sent set_surrounding_text for this focus: some
+     * clients (VTE through ibus-gtk3 on X11) claim IBUS_CAP_SURROUNDING_TEXT but
+     * never supply or edit the text. */
+    gboolean surrounding_seen;
+    /* A key release held back briefly; see ttime_engine_process_key_event. */
+    guint pending_release_id;
+    guint pending_keyval;
+    guint pending_keycode;
+    guint pending_modifiers;
 };
 
 static TTimeEngine *engine_from_host(TTimeHost *host) {
@@ -419,8 +428,7 @@ static void ttime_engine_property_activate(IBusEngine *engine, const gchar *name
     sync_props(engine, self, TRUE);
 }
 
-static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
-                                               guint modifiers) {
+static gboolean process_key_now(IBusEngine *engine, guint keyval, guint keycode, guint modifiers) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     /* Belt and braces: a nested call (e.g. old WebKit IM → IBus → here) must not
      * compose again. Dictionary disables its IM context; this still catches others. */
@@ -480,6 +488,67 @@ static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval,
 done:
     in_key = FALSE;
     return result;
+}
+
+/* Qt on X11 (xcb) reports a held key's auto-repeat as release, press, release, press…
+ * (the X server's repeat is not "detectable" to the IBus plugin). The composer tells
+ * a long press by a press of the key that is already down, so a release immediately
+ * followed by a press of the same key would never look like a hold, and the accent
+ * strip (and the hold-to-pick release) would not work. Hold a plain key's release
+ * back for a few milliseconds: if the same key is pressed again first, the release was
+ * a repeat artefact and is dropped. */
+enum { kRepeatGapMs = 25 };
+
+static gboolean is_plain_key_release(guint keyval, guint modifiers) {
+    return (modifiers & TTIME_MOD_RELEASE) && keyval >= 0x20 && keyval < 0xff00;
+}
+
+static void cancel_pending_release(TTimeEngine *self) {
+    if (!self->pending_release_id) return;
+    g_source_remove(self->pending_release_id);
+    self->pending_release_id = 0;
+    g_object_unref(self);
+}
+
+static void flush_pending_release(TTimeEngine *self) {
+    if (!self->pending_release_id) return;
+    const guint kv = self->pending_keyval, kc = self->pending_keycode;
+    const guint mods = self->pending_modifiers;
+    cancel_pending_release(self);
+    g_object_ref(self);
+    process_key_now(IBUS_ENGINE(self), kv, kc, mods);
+    g_object_unref(self);
+}
+
+static gboolean pending_release_timeout(gpointer data) {
+    TTimeEngine *self = data;
+    self->pending_release_id = 0;
+    const guint kv = self->pending_keyval, kc = self->pending_keycode;
+    const guint mods = self->pending_modifiers;
+    process_key_now(IBUS_ENGINE(self), kv, kc, mods);
+    g_object_unref(self);
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean ttime_engine_process_key_event(IBusEngine *engine, guint keyval, guint keycode,
+                                               guint modifiers) {
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    if (self->pending_release_id) {
+        if (!(modifiers & TTIME_MOD_RELEASE) && keyval == self->pending_keyval) {
+            cancel_pending_release(self);
+        } else {
+            flush_pending_release(self);
+        }
+    }
+    if (is_plain_key_release(keyval, modifiers) && !navigator_is_visible()) {
+        self->pending_keyval = keyval;
+        self->pending_keycode = keycode;
+        self->pending_modifiers = modifiers;
+        self->pending_release_id = g_timeout_add(kRepeatGapMs, pending_release_timeout,
+                                                 g_object_ref(self));
+        return self->host.accent_hold_keyval == keyval;
+    }
+    return process_key_now(engine, keyval, keycode, modifiers);
 }
 
 static void feed_nav_key(IBusEngine *engine, TTimeEngine *self, guint keyval) {
@@ -551,7 +620,8 @@ static void flush_queued_inserts(IBusEngine *engine) {
 }
 
 static gboolean can_replace(IBusEngine *engine) {
-    return (engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0;
+    return (engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) != 0 &&
+           TTIME_ENGINE(engine)->surrounding_seen;
 }
 
 static void ttime_engine_set_capabilities(IBusEngine *engine, guint caps) {
@@ -561,9 +631,28 @@ static void ttime_engine_set_capabilities(IBusEngine *engine, guint caps) {
     refresh_lookup(engine, self);
 }
 
+static void ttime_engine_set_surrounding_text(IBusEngine *engine, IBusText *text, guint cursor_pos,
+                                              guint anchor_pos) {
+    IBUS_ENGINE_CLASS(ttime_engine_parent_class)
+        ->set_surrounding_text(engine, text, cursor_pos, anchor_pos);
+    TTimeEngine *self = TTIME_ENGINE(engine);
+    if (!self->surrounding_seen) {
+        self->surrounding_seen = TRUE;
+        composer_host_set_can_replace(&self->host, can_replace(engine));
+        refresh_lookup(engine, self);
+    }
+}
+
 static void ttime_engine_focus_in(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     flush_queued_inserts(engine);
+    self->surrounding_seen = FALSE;
+    {
+        /* Asks the client to send its surrounding text (clients only do after this). */
+        IBusText *probe = NULL;
+        guint c = 0, a = 0;
+        ibus_engine_get_surrounding_text(engine, &probe, &c, &a);
+    }
     composer_host_set_can_replace(&self->host, can_replace(engine));
     composer_host_on_activate(&self->host);
     self->composing = FALSE;
@@ -580,6 +669,7 @@ static void ttime_engine_focus_in(IBusEngine *engine) {
 
 static void ttime_engine_focus_out(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    flush_pending_release(self);
     hide_lookup(engine, self);
     commit_pending(engine, self);
     mode_toolbar_on_focus_out();
@@ -588,6 +678,7 @@ static void ttime_engine_focus_out(IBusEngine *engine) {
 
 static void ttime_engine_reset(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    cancel_pending_release(self);
     hide_lookup(engine, self);
     commit_pending(engine, self);
     composer_host_reset(&self->host);
@@ -596,6 +687,7 @@ static void ttime_engine_reset(IBusEngine *engine) {
 
 static void ttime_engine_disable(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    cancel_pending_release(self);
     symbols_panel_hide();
     stacker_panel_hide();
     dictionary_panel_hide();
@@ -646,6 +738,7 @@ static void ttime_engine_class_init(TTimeEngineClass *klass) {
     engine_class->process_key_event = ttime_engine_process_key_event;
     engine_class->set_cursor_location = ttime_engine_set_cursor_location;
     engine_class->set_capabilities = ttime_engine_set_capabilities;
+    engine_class->set_surrounding_text = ttime_engine_set_surrounding_text;
     engine_class->focus_in = ttime_engine_focus_in;
     engine_class->focus_out = ttime_engine_focus_out;
     engine_class->reset = ttime_engine_reset;

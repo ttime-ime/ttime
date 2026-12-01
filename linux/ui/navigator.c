@@ -293,6 +293,38 @@ static void on_grip_drag_end(GtkGestureDrag *gesture, double offset_x, double of
     g.resizing = FALSE;
 }
 
+#ifdef GDK_WINDOWING_X11
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+/* The engine process shows this window from an IBus key event, so it has no user
+ * timestamp. Mutter's focus-stealing prevention then maps it behind the focused
+ * application (seen over LibreOffice on GNOME Xorg). Present with a fresh server
+ * time, ask for _NET_WM_STATE_ABOVE (what the toolbar already has), and raise. */
+static gboolean present_x11(void) {
+    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(g.win));
+    if (!surface || !GDK_IS_X11_SURFACE(surface)) return FALSE;
+    GdkDisplay *display = gdk_surface_get_display(surface);
+    Display *dpy = gdk_x11_display_get_xdisplay(display);
+    Window xid = gdk_x11_surface_get_xid(surface);
+
+    gtk_window_present_with_time(GTK_WINDOW(g.win), gdk_x11_get_server_time(surface));
+
+    XEvent ev = {0};
+    ev.xclient.type = ClientMessage;
+    ev.xclient.window = xid;
+    ev.xclient.message_type = XInternAtom(dpy, "_NET_WM_STATE", False);
+    ev.xclient.format = 32;
+    ev.xclient.data.l[0] = 1; /* _NET_WM_STATE_ADD */
+    ev.xclient.data.l[1] = (long)XInternAtom(dpy, "_NET_WM_STATE_ABOVE", False);
+    ev.xclient.data.l[3] = 1; /* source: normal application */
+    XSendEvent(dpy, DefaultRootWindow(dpy), False,
+               SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+    XRaiseWindow(dpy, xid);
+    XFlush(dpy);
+    return TRUE;
+}
+G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
+
 static void ensure(void) {
     if (g.inited) return;
     g.inited = TRUE;
@@ -461,7 +493,10 @@ void navigator_show(NavTab tab, TTimeHost *host) {
     sync_tabs();
     const gboolean was_visible = gtk_widget_get_visible(g.win);
     gtk_widget_set_visible(g.win, TRUE);
-    gtk_window_present(GTK_WINDOW(g.win));
+#ifdef GDK_WINDOWING_X11
+    if (!present_x11())
+#endif
+        gtk_window_present(GTK_WINDOW(g.win));
     gtk_widget_grab_focus(g.win);
     if (!was_visible && g.visibility_notify) g.visibility_notify(TRUE);
 }

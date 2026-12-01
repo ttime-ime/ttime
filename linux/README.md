@@ -78,6 +78,24 @@ shows nothing, point IBus at the user component dir with `IBUS_COMPONENT_PATH`
 `/usr/share/ibus/component:$HOME/.local/share/ibus/component`), or use a system
 package below.
 
+On GNOME (tested on Debian 13, GNOME on Xorg) IBus is a systemd **user service**
+(`org.freedesktop.IBus.session.GNOME.service`), so a variable exported in a shell
+never reaches it, and IBus also keeps a registry cache (`~/.cache/ibus/bus/registry`)
+that predates your install. Set the variable where the session reads it, rebuild the
+cache, then log out and in:
+
+```sh
+mkdir -p ~/.config/environment.d
+echo 'IBUS_COMPONENT_PATH=/usr/share/ibus/component:%h/.local/share/ibus/component' \
+  > ~/.config/environment.d/ibus-ttime.conf
+IBUS_COMPONENT_PATH=/usr/share/ibus/component:$HOME/.local/share/ibus/component ibus write-cache
+```
+
+Without logging out, you can start a daemon yourself with the same variable set
+(`ibus-daemon -drx --replace --cache=refresh`). Avoid running `ibus restart` and a
+manual `ibus-daemon` together: the service refuses to start when another daemon owns
+the session. A system package avoids all of this.
+
 Then add the input source:
 
 1. Settings → Keyboard → **Input Sources** → Add → look for **T-Time** / Tibetan
@@ -351,6 +369,24 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 ## Desktop notes
 
 - Primary GNOME target: **IBus** (GTK in-process, shares the IBus GLib loop).
+- **GNOME on Xorg (IBus, Debian 13 arm64, 2026-12-01 Europe/Paris):** GNOME Text
+  Editor, Kate (Qt6), Firefox and LibreOffice Writer work, including accents and
+  Sanskrit suggestions. Behaviour specific to X11, with the code that handles it:
+  - **Panel stacking** (`linux/ui/navigator.c`): the engine shows Symbols / Stacker /
+    Dictionary from a key event, which carries no user timestamp, so Mutter's
+    focus-stealing prevention opened the panel *behind* the focused application
+    (seen over LibreOffice). On X11 the panel is now presented with a fresh server
+    time, marked `_NET_WM_STATE_ABOVE` and raised.
+  - **Held keys in Qt apps** (`linux/ibus/src/engine.c`): Qt on X11 reports a held
+    key as release / press / release / press, so the long press that opens the
+    accent strip was never seen (Kate). A plain key's release is held back 25 ms and
+    dropped if the same key is pressed again.
+  - **Terminals (known limit):** accents and the Sanskrit helper are off in GNOME
+    Terminal. ibus-gtk3 advertises surrounding-text support on X11, but VTE never
+    sends the text or deletes it, so replacing the typed stem failed and the whole
+    word was appended after it (`ananānanda`). The engine now asks each client for
+    its surrounding text on focus-in and turns accents and Sanskrit replacement on
+    only after the client sends it; EWTS typing is unaffected.
 - **Fcitx5**: full typing UI for KDE and other fcitx5 sessions; floating chrome
   runs in `ttime-ui`. On Wayland (GNOME, KDE, etc.) when XWayland (`DISPLAY`) is
   available, the helper prefers the X11/XWayland GDK backend (falling back to
