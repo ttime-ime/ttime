@@ -6,10 +6,36 @@ n/a) and a note or link to the evidence.
 
 ## 1. Framework × session
 
-| | GNOME Wayland | GNOME X11 | KDE Wayland | KDE X11 | XFCE (X11) | Cinnamon (X11) | LXQt | Sway / Hyprland |
-|---|---|---|---|---|---|---|---|---|
-| IBus engine | 2026-11-30 partial (Ubuntu 26.04 VM; see apps below) | | | | | | | experimental |
-| Fcitx5 addon | | | 2026-12-01 partial (official target; Fedora 45 arm64, see apps below) | | | | | |
+| | GNOME Wayland | GNOME X11 | KDE Wayland | KDE X11 | XFCE / Cinnamon / LXQt (X11) | Sway / Hyprland |
+|---|---|---|---|---|---|---|
+| IBus engine | 2026-11-30 partial (Ubuntu 26.04 VM; see apps below) | planned (Ubuntu "on Xorg" session) | n/a (not targeted; Fcitx5 is the KDE path) | n/a (not targeted) | not tested by design | experimental |
+| Fcitx5 addon | planned (Ubuntu 26.04 VM) | planned (Ubuntu "on Xorg" session) | 2026-12-01 partial (Fedora 45 arm64; see apps below) | planned, if a Plasma X11 session is available | not tested by design | experimental |
+
+### Test scope
+
+Distributions × desktops × compositors is too many combinations to test, and
+they are not independent. What changes T-Time's behaviour is:
+
+- the **compositor or window manager** (Mutter, KWin, an X11 window manager):
+  which text-input protocol version applications see, and how the `ttime-ui`
+  windows behave (focus, dock hints, XWayland);
+- the **toolkit** (GTK 3/4, Qt 5/6, Chromium, Firefox): surrounding text,
+  preedit and replacement.
+
+The distribution mostly changes library versions and packaging, and a desktop
+environment matters only through its compositor. So the plan is:
+
+1. Run the full script (section 2) once per framework and session type in two
+   applications, one GTK and one Qt or Chromium. Use the short smoke script
+   (type `bkra`, Space, Stacker insert, Dictionary) in the others.
+2. Test X11 under Mutter and KWin only. XFCE, Cinnamon and LXQt are plain X11
+   with a different window manager; they are listed as not tested by design
+   and are expected to follow the X11 results.
+3. Test one Debian stable amd64 install of the `.deb` with the smoke script.
+   That checks packaging and library versions, not the desktop.
+4. Sway and Hyprland stay experimental.
+
+Anything outside this scope is a community report, not a release gate.
 
 ## 2. Application × protocol
 
@@ -68,3 +94,12 @@ applications. The checklists in `linux/README.md` are the starting scripts.
 A configuration moves from experimental to community when two people have
 tested it in two applications with dated evidence; to official when CI or a
 maintainer can reproduce it on demand.
+
+Primary targets (the two combinations the tests above were run on):
+
+- IBus on GNOME Wayland (Ubuntu 26.04)
+- Fcitx5 on KDE Wayland (Fedora 45)
+
+Each has been run by one tester, so under this rule they remain experimental
+until a second person confirms them. Everything else is untested or planned
+as in section 1.
