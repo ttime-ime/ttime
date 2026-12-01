@@ -1,6 +1,8 @@
 #include "TextService.h"
 
 #include "AccentPanel.h"
+#include "ConvertFn.h"
+#include "ConvertLogic.h"
 #include "DebugLog.h"
 #include "DisplayAttribute.h"
 #include "EditSessions.h"
@@ -9,6 +11,8 @@
 #include "Json.h"
 #include "Settings.h"
 #include "SuggestionPanel.h"
+
+#include <shellapi.h>
 
 #include <cstdlib>
 #include <cstring>
@@ -63,7 +67,7 @@ TextService::TextService() {
                             &TextService::OnNavigatorInsert, this);
     toolbar_.SetCallbacks(&TextService::OnToolbarMode, &TextService::OnToolbarLock,
                           &TextService::OnToolbarSymbols, &TextService::OnToolbarStacker,
-                          &TextService::OnToolbarDictionary, this);
+                          &TextService::OnToolbarDictionary, &TextService::OnToolbarConvert, this);
 }
 
 TextService::~TextService() {
@@ -105,6 +109,8 @@ STDMETHODIMP TextService::QueryInterface(REFIID riid, void **ppvObj) {
         *ppvObj = static_cast<ITfCompositionSink *>(this);
     } else if (IsEqualIID(riid, IID_ITfDisplayAttributeProvider)) {
         *ppvObj = static_cast<ITfDisplayAttributeProvider *>(this);
+    } else if (IsEqualIID(riid, IID_ITfFunctionProvider)) {
+        *ppvObj = static_cast<ITfFunctionProvider *>(this);
     } else {
         return E_NOINTERFACE;
     }
@@ -137,6 +143,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClie
         Deactivate();
         return E_FAIL;
     }
+    InitFunctionProvider();
     InitDisplayAttributeAtom();
     host_.OnActivate();
     activated_ = true;
@@ -183,6 +190,7 @@ STDMETHODIMP TextService::Deactivate() {
     }
     host_.Reset();
 
+    UninitFunctionProvider();
     UninitKeyEventSink();
     UninitThreadMgrEventSink();
     if (threadMgr_) {
@@ -209,6 +217,31 @@ void TextService::UninitKeyEventSink() {
         ksm->UnadviseKeyEventSink(clientId_);
         ksm->Release();
     }
+}
+
+bool TextService::InitFunctionProvider() {
+    ITfSourceSingle *source = nullptr;
+    if (FAILED(threadMgr_->QueryInterface(IID_ITfSourceSingle, (void **)&source)) || !source) {
+        return false;
+    }
+    HRESULT hr = source->AdviseSingleSink(clientId_, IID_ITfFunctionProvider,
+                                          static_cast<ITfFunctionProvider *>(this));
+    source->Release();
+    functionProviderAdvised_ = SUCCEEDED(hr);
+    if (!functionProviderAdvised_) {
+        ttime_settings::DebugLogA("convert: AdviseSingleSink(ITfFunctionProvider) failed");
+    }
+    return functionProviderAdvised_;
+}
+
+void TextService::UninitFunctionProvider() {
+    if (!threadMgr_ || !functionProviderAdvised_) return;
+    ITfSourceSingle *source = nullptr;
+    if (SUCCEEDED(threadMgr_->QueryInterface(IID_ITfSourceSingle, (void **)&source)) && source) {
+        source->UnadviseSingleSink(clientId_, IID_ITfFunctionProvider);
+        source->Release();
+    }
+    functionProviderAdvised_ = false;
 }
 
 bool TextService::InitThreadMgrEventSink() {
@@ -276,6 +309,34 @@ STDMETHODIMP TextService::OnKeyUp(ITfContext *pic, WPARAM wParam, LPARAM lParam,
 STDMETHODIMP TextService::OnPreservedKey(ITfContext * /*pic*/, REFGUID /*rguid*/, BOOL *pfEaten) {
     if (pfEaten) *pfEaten = FALSE;
     return S_OK;
+}
+
+STDMETHODIMP TextService::GetDescription(BSTR *pbstrDesc) {
+    if (!pbstrDesc) return E_INVALIDARG;
+    *pbstrDesc = SysAllocString(L"T-Time");
+    return *pbstrDesc ? S_OK : E_OUTOFMEMORY;
+}
+
+STDMETHODIMP TextService::GetType(GUID *pguid) {
+    if (!pguid) return E_INVALIDARG;
+    // Sample IME / Mozc return the tip CLSID here.
+    *pguid = CLSID_TTimeTextService;
+    return S_OK;
+}
+
+STDMETHODIMP TextService::GetFunction(REFGUID rguid, REFIID riid, IUnknown **ppunk) {
+    if (!ppunk) return E_INVALIDARG;
+    *ppunk = nullptr;
+    // Apps typically pass GUID_NULL for the group; reject other groups.
+    if (!IsEqualGUID(rguid, GUID_NULL)) return E_NOINTERFACE;
+    if (IsEqualIID(riid, IID_ITfFnReconversion)) {
+        ITfFnReconversion *fn = nullptr;
+        HRESULT hr = CreateConvertFnReconversion(this, &fn);
+        if (FAILED(hr)) return hr;
+        *ppunk = fn;
+        return S_OK;
+    }
+    return E_NOINTERFACE;
 }
 
 HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BOOL isDown,
@@ -771,6 +832,21 @@ void TextService::OnToolbarStacker(void *user) {
     if (pic) pic->Release();
 }
 
+void TextService::OnToolbarConvert(void *user) {
+    auto *self = static_cast<TextService *>(user);
+    if (!self) return;
+    ITfContext *pic = nullptr;
+    if (self->threadMgr_) {
+        ITfDocumentMgr *doc = nullptr;
+        if (SUCCEEDED(self->threadMgr_->GetFocus(&doc)) && doc) {
+            doc->GetTop(&pic);
+            doc->Release();
+        }
+    }
+    self->ConvertSelectionInPlace(pic);
+    if (pic) pic->Release();
+}
+
 void TextService::OnNavigatorInsert(uint32_t kind, const wchar_t *utf16, void *user) {
     auto *self = static_cast<TextService *>(user);
     if (!self) return;
@@ -988,6 +1064,54 @@ bool TextService::ReadDictionaryContext(ITfContext *pic, std::wstring *selection
     return SUCCEEDED(hr) && SUCCEEDED(hrSession);
 }
 
+bool TextService::ReadSelectionText(ITfContext *pic, std::wstring *selection) {
+    if (!pic || !selection) return false;
+    selection->clear();
+
+    class Reader : public EditSessionBase {
+    public:
+        Reader(TextService *service, ITfContext *context, std::wstring *sel)
+            : EditSessionBase(service, context), sel_(sel) {}
+        STDMETHODIMP DoEditSession(TfEditCookie ec) override {
+            TF_SELECTION sel = {};
+            ULONG fetched = 0;
+            if (FAILED(context_->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) ||
+                fetched != 1 || !sel.range) {
+                return S_OK;
+            }
+            // Grow until GetText returns fewer chars than requested (full span).
+            ULONG capacity = 256;
+            for (;;) {
+                std::wstring buf(capacity, L'\0');
+                ULONG got = 0;
+                HRESULT hr = sel.range->GetText(ec, 0, buf.data(), capacity, &got);
+                if (FAILED(hr)) break;
+                if (got < capacity) {
+                    sel_->assign(buf.data(), got);
+                    break;
+                }
+                if (capacity >= 1024 * 1024) {
+                    sel_->assign(buf.data(), got);
+                    break;
+                }
+                capacity *= 2;
+            }
+            sel.range->Release();
+            return S_OK;
+        }
+
+    private:
+        std::wstring *sel_;
+    };
+
+    auto *session = new (std::nothrow) Reader(this, pic, selection);
+    if (!session) return false;
+    HRESULT hrSession = S_OK;
+    HRESULT hr = pic->RequestEditSession(clientId_, session, TF_ES_SYNC | TF_ES_READ, &hrSession);
+    session->Release();
+    return SUCCEEDED(hr) && SUCCEEDED(hrSession);
+}
+
 ttime_dictionary::Request TextService::DictionaryRequest(ITfContext *pic) {
     ttime_dictionary::Request r;
     if (pic) ReadDictionaryContext(pic, &r.selection, &r.before, &r.after);
@@ -1085,6 +1209,26 @@ HRESULT TextService::RequestSetComposition(ITfContext *pic, std::wstring text) {
 HRESULT TextService::RequestCancelComposition(ITfContext *pic) {
     auto *s = new (std::nothrow) CancelCompositionEditSession(this, pic);
     return s ? Request(clientId_, pic, s) : E_OUTOFMEMORY;
+}
+
+HRESULT TextService::RequestReplaceSelection(ITfContext *pic, std::wstring text) {
+    auto *s = new (std::nothrow) ReplaceSelectionEditSession(this, pic, std::move(text));
+    return s ? Request(clientId_, pic, s) : E_OUTOFMEMORY;
+}
+
+HRESULT TextService::ReplaceSelectionAt(TfEditCookie ec, ITfContext *pic,
+                                        const std::wstring &text) {
+    if (!pic) return E_INVALIDARG;
+    TF_SELECTION sel = {};
+    ULONG fetched = 0;
+    if (FAILED(pic->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) || fetched != 1 ||
+        !sel.range) {
+        return E_FAIL;
+    }
+    HRESULT hr = sel.range->SetText(ec, 0, text.c_str(), static_cast<LONG>(text.size()));
+    if (SUCCEEDED(hr)) SelectEnd(ec, pic, sel.range);
+    sel.range->Release();
+    return hr;
 }
 
 void TextService::SelectEnd(TfEditCookie ec, ITfContext *pic, ITfRange *range) {
@@ -1309,6 +1453,270 @@ STDMETHODIMP TextService::GetDisplayAttributeInfo(REFGUID guid, ITfDisplayAttrib
     if (!IsEqualGUID(guid, GUID_TTimeDisplayAttribute)) return E_INVALIDARG;
     *ppInfo = new (std::nothrow) DisplayAttributeInfo();
     return *ppInfo ? S_OK : E_OUTOFMEMORY;
+}
+
+// --- Converter ----------------------------------------------------------------
+
+void TextService::ConvertSelectionInPlace(ITfContext *pic) {
+    if (!pic) {
+        pic = FocusedDocumentContext();
+        if (!pic) {
+            // No document context and no selection we can read — open the window.
+            OpenConverterWindow(L"");
+            return;
+        }
+        ConvertSelectionInPlace(pic);
+        pic->Release();
+        return;
+    }
+
+    CommitPendingInto(pic);
+    std::wstring selection;
+    if (!ReadSelectionText(pic, &selection) || selection.empty()) {
+        // Empty selection: never invent text from the clipboard.
+        OpenConverterWindow(L"");
+        return;
+    }
+
+    const bool pre = ttime_settings::OutputPrecomposed();
+    auto result =
+        ttime_convert_logic::Convert(selection, ttime_convert_logic::Direction::Auto, pre);
+    HRESULT hr = RequestReplaceSelection(pic, result.text);
+    if (FAILED(hr)) {
+        // We already have the converted text — paste it; never synthesize Ctrl+C.
+        if (!ClipboardPasteConverted(result.text)) OpenConverterWindow(selection);
+    }
+}
+
+std::wstring TextService::ReadRangeTextSync(ITfRange *range) {
+    if (!range) return {};
+    ITfContext *pic = nullptr;
+    if (FAILED(range->GetContext(&pic)) || !pic) return {};
+
+    std::wstring out;
+    class Reader : public EditSessionBase {
+    public:
+        Reader(TextService *service, ITfContext *context, ITfRange *range, std::wstring *out)
+            : EditSessionBase(service, context), range_(range), out_(out) {
+            if (range_) range_->AddRef();
+        }
+        ~Reader() override {
+            if (range_) range_->Release();
+        }
+        STDMETHODIMP DoEditSession(TfEditCookie ec) override {
+            if (!range_) return E_FAIL;
+            ULONG capacity = 256;
+            for (;;) {
+                std::wstring buf(capacity, L'\0');
+                ULONG got = 0;
+                HRESULT hr = range_->GetText(ec, 0, buf.data(), capacity, &got);
+                if (FAILED(hr)) break;
+                if (got < capacity || capacity >= 1024 * 1024) {
+                    out_->assign(buf.data(), got);
+                    break;
+                }
+                capacity *= 2;
+            }
+            return S_OK;
+        }
+
+    private:
+        ITfRange *range_ = nullptr;
+        std::wstring *out_;
+    };
+
+    auto *session = new (std::nothrow) Reader(this, pic, range, &out);
+    if (!session) {
+        pic->Release();
+        return {};
+    }
+    HRESULT hrSession = S_OK;
+    pic->RequestEditSession(clientId_, session, TF_ES_SYNC | TF_ES_READ, &hrSession);
+    session->Release();
+    pic->Release();
+    return out;
+}
+
+HRESULT TextService::ApplyConvertToRange(ITfRange *range, int direction) {
+    if (!range) return E_INVALIDARG;
+    std::wstring text = ReadRangeTextSync(range);
+    if (text.empty()) return E_FAIL;
+
+    const bool pre = ttime_settings::OutputPrecomposed();
+    auto result = ttime_convert_logic::Convert(
+        text, static_cast<ttime_convert_logic::Direction>(direction), pre);
+
+    ITfContext *pic = nullptr;
+    if (FAILED(range->GetContext(&pic)) || !pic) return E_FAIL;
+
+    class Writer : public EditSessionBase {
+    public:
+        Writer(TextService *service, ITfContext *context, ITfRange *range, std::wstring text)
+            : EditSessionBase(service, context), range_(range), text_(std::move(text)) {
+            if (range_) range_->AddRef();
+        }
+        ~Writer() override {
+            if (range_) range_->Release();
+        }
+        STDMETHODIMP DoEditSession(TfEditCookie ec) override {
+            if (!range_) return E_FAIL;
+            HRESULT hr = range_->SetText(ec, 0, text_.c_str(), static_cast<LONG>(text_.size()));
+            if (SUCCEEDED(hr) && context_) {
+                range_->Collapse(ec, TF_ANCHOR_END);
+                TF_SELECTION sel = {};
+                sel.range = range_;
+                sel.style.ase = TF_AE_NONE;
+                sel.style.fInterimChar = FALSE;
+                context_->SetSelection(ec, 1, &sel);
+            }
+            return hr;
+        }
+
+    private:
+        ITfRange *range_ = nullptr;
+        std::wstring text_;
+    };
+
+    CommitPendingInto(pic);
+    auto *session = new (std::nothrow) Writer(this, pic, range, std::move(result.text));
+    HRESULT hr = session ? Request(clientId_, pic, session) : E_OUTOFMEMORY;
+    pic->Release();
+    return hr;
+}
+
+namespace {
+
+UINT ExcludeClipboardFormat() {
+    static const UINT fmt =
+        RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    return fmt;
+}
+
+bool IsConsoleLikeForeground() {
+    HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    wchar_t cls[128] = {};
+    if (!GetClassNameW(fg, cls, 128)) return false;
+    // Console hosts and common terminals — never SendInput Ctrl+V into these.
+    return _wcsicmp(cls, L"ConsoleWindowClass") == 0 ||
+           _wcsicmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") == 0 ||
+           _wcsicmp(cls, L"VirtualConsoleClass") == 0 ||
+           _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0;
+}
+
+bool SetClipboardUnicodeOnly(const std::wstring &text) {
+    if (!OpenClipboard(nullptr)) return false;
+    EmptyClipboard();
+    // Keep Win+V / cloud clipboard from indexing this transient paste.
+    if (UINT fmt = ExcludeClipboardFormat()) {
+        HGLOBAL marker = GlobalAlloc(GMEM_MOVEABLE, 1);
+        if (marker) {
+            void *m = GlobalLock(marker);
+            if (m) {
+                *static_cast<char *>(m) = 0;
+                GlobalUnlock(marker);
+                SetClipboardData(fmt, marker);
+            } else {
+                GlobalFree(marker);
+            }
+        }
+    }
+    const size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+    HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!h) {
+        CloseClipboard();
+        return false;
+    }
+    void *p = GlobalLock(h);
+    if (!p) {
+        GlobalFree(h);
+        CloseClipboard();
+        return false;
+    }
+    memcpy(p, text.c_str(), bytes);
+    GlobalUnlock(h);
+    SetClipboardData(CF_UNICODETEXT, h);
+    CloseClipboard();
+    return true;
+}
+
+void ReleaseModifiersAndSendCtrlV() {
+    // Release only modifiers that are physically down, so we don't send Ctrl+Shift+V
+    // while a chord is held.
+    INPUT ups[6] = {};
+    UINT n = 0;
+    for (WORD vk : {VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN}) {
+        if ((GetAsyncKeyState(vk) & 0x8000) == 0) continue;
+        ups[n].type = INPUT_KEYBOARD;
+        ups[n].ki.wVk = vk;
+        ups[n].ki.dwFlags = KEYEVENTF_KEYUP;
+        ++n;
+    }
+    if (n) SendInput(n, ups, sizeof(INPUT));
+
+    INPUT keys[4] = {};
+    keys[0].type = INPUT_KEYBOARD;
+    keys[0].ki.wVk = VK_CONTROL;
+    keys[1].type = INPUT_KEYBOARD;
+    keys[1].ki.wVk = 'V';
+    keys[2].type = INPUT_KEYBOARD;
+    keys[2].ki.wVk = 'V';
+    keys[2].ki.dwFlags = KEYEVENTF_KEYUP;
+    keys[3].type = INPUT_KEYBOARD;
+    keys[3].ki.wVk = VK_CONTROL;
+    keys[3].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(4, keys, sizeof(INPUT));
+}
+
+}  // namespace
+
+bool TextService::ClipboardPasteConverted(const std::wstring &converted) {
+    if (converted.empty()) return false;
+    if (IsConsoleLikeForeground()) return false;
+    if (!SetClipboardUnicodeOnly(converted)) return false;
+
+    ReleaseModifiersAndSendCtrlV();
+    // The converted text stays on the clipboard: restoring the old contents after a
+    // fixed delay can race a slow host (Word) and paste the old text instead. The
+    // clipboard is flagged to stay out of Win+V history and cloud sync.
+    return true;
+}
+
+void TextService::OpenConverterWindow(const std::wstring &seed) {
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleFileNameW(g_hInst, path, MAX_PATH)) return;
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"TTime.exe");
+
+    std::wstring params = L"--convert";
+    std::wstring seedFile;
+    if (!seed.empty()) {
+        wchar_t tempDir[MAX_PATH] = {};
+        wchar_t seedPath[MAX_PATH] = {};
+        if (GetTempPathW(MAX_PATH, tempDir) && GetTempFileNameW(tempDir, L"ttc", 0, seedPath)) {
+            HANDLE f = CreateFileW(seedPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_TEMPORARY, nullptr);
+            if (f != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                const std::string utf8 = WideToUtf8(seed);
+                WriteFile(f, utf8.data(), static_cast<DWORD>(utf8.size()), &written, nullptr);
+                CloseHandle(f);
+                params += L" --seed \"";
+                params += seedPath;
+                params += L"\"";
+                seedFile = seedPath;
+            } else {
+                DeleteFileW(seedPath);
+            }
+        }
+    }
+
+    HINSTANCE launched =
+        ShellExecuteW(nullptr, L"open", path, params.c_str(), nullptr, SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(launched) <= 32 && !seedFile.empty()) {
+        DeleteFileW(seedFile.c_str());
+    }
 }
 
 HRESULT CreateTextService(IUnknown **ppunk) {

@@ -37,7 +37,8 @@ enum HitId {
     kHitSymbols = 3,
     kHitStacker = 4,
     kHitDictionary = 5,
-    kHitCount = 6,
+    kHitConvert = 6,
+    kHitCount = 7,
 };
 
 struct PngBits {
@@ -572,7 +573,7 @@ void LayoutAndPaint() {
         }
     }
 
-    const int controlsW = modeW * 2 + S(4) + lockW + toolW * 3 + gap * 4;
+    const int controlsW = modeW * 2 + S(4) + lockW + toolW * 4 + gap * 5;
     const int winW = pad + logoDrawW + gap + controlsW + pad;
     const int winH = brutal ? barH : std::max(barH, logoDrawH);
 
@@ -699,6 +700,7 @@ void LayoutAndPaint() {
     paintTool(kHitSymbols, L"\x0F04");
     paintTool(kHitStacker, L"\x0F40\x0FB5");
     paintTool(kHitDictionary, L"\x0F5A\x0F72\x0F42");
+    paintTool(kHitConvert, L"A\x0F0B");
 
     if (!logo) {
         HFONT f = MakeUiFont(S(brutal ? 14 : 18), true);
@@ -857,6 +859,9 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             break;
         case kHitDictionary:
             SendAction(kActionDictionary);
+            break;
+        case kHitConvert:
+            SendAction(kActionConvert);
             break;
         default:
             break;

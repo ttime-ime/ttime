@@ -95,12 +95,14 @@ ToolbarClient::~ToolbarClient() {
 }
 
 void ToolbarClient::SetCallbacks(ModeFn onMode, LockFn onLock, SymbolsFn onSymbols,
-                                 StackerFn onStacker, DictionaryFn onDictionary, void *user) {
+                                 StackerFn onStacker, DictionaryFn onDictionary,
+                                 ConvertFn onConvert, void *user) {
     onMode_ = onMode;
     onLock_ = onLock;
     onSymbols_ = onSymbols;
     onStacker_ = onStacker;
     onDictionary_ = onDictionary;
+    onConvert_ = onConvert;
     user_ = user;
 }
 
@@ -239,6 +241,9 @@ LRESULT CALLBACK ToolbarClient::CallbackWndProc(HWND hwnd, UINT msg, WPARAM wPar
             break;
         case ttime_toolbar::kActionDictionary:
             if (self->onDictionary_) self->onDictionary_(self->user_);
+            break;
+        case ttime_toolbar::kActionConvert:
+            if (self->onConvert_) self->onConvert_(self->user_);
             break;
         }
         return 0;

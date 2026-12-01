@@ -9,20 +9,53 @@ Steinert’s dictionary, drawn by T-Time in WebView2 (out of process).
 
 The **T-Time** companion app (`TTime.exe`) is a normal Windows program in the
 Start menu. It edits shared preferences, hosts the floating toolbar
-(`TTime.exe --toolbar`) and dictionary (`TTime.exe --dictionary`), and is the
-executable you can later package for Microsoft Store sideload testing (the TIP DLL
-stays a separate component). Dictionary needs the [WebView2 Evergreen
-Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already on most
-Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
+(`TTime.exe --toolbar`), dictionary (`TTime.exe --dictionary`), and converter
+(`TTime.exe --convert`), and is the executable you can later package for Microsoft
+Store sideload testing (the TIP DLL stays a separate component). Dictionary needs
+the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+(already on most Windows 10/11 PCs) and ships `WebView2Loader.dll` next to `TTime.exe`.
+
+### Convert selection (Wylie ↔ Tibetan)
+
+Select text, then convert **in place** when the host app cooperates with TSF:
+
+- **Toolbar** Convert button (labelled `A་`)
+- **Right-click reconversion** in apps that ask the text service (notably Word)
+
+There is no global convert shortcut (Ctrl+Shift+Y would collide with Firefox,
+VS Code, and others). Use the toolbar or reconversion.
+
+Auto picks Tibetan→Wylie when the selection contains any character in U+0F00–U+0FFF,
+otherwise Wylie→Tibetan (same rule as macOS T-Time Tools; implemented in `ttime-core`).
+
+If TSF read a selection but could not replace it, T-Time pastes the already-converted
+text via the clipboard (no Ctrl+C — that would be unsafe in consoles and some editors).
+This **replaces the clipboard** (any image or file on it is lost; the converted text is
+kept out of Win+V history). Consoles are skipped; the converter window opens instead.
+
+Reconversion is offered for Tibetan or pure-ASCII selections (T-Time cannot tell Wylie
+from English, so ASCII prose is offered too). It reads the range with a synchronous
+edit session, which some hosts refuse while they hold their own; this is untested in
+Word.
+An empty selection opens the converter window instead of touching the clipboard.
+
+`TTime.exe --convert` is the paste/convert/copy window. For scripts:
+`echo bkra | TTime.exe --convert --to-tibetan`.
+
+**CLI encoding:** `--convert` reads stdin as UTF-8. Windows PowerShell 5 often pipes
+native command output as the legacy ANSI code page, so Tibetan→Wylie through a pipe
+can arrive mangled. Prefer Wylie→Tibetan on the pipe, or use PowerShell 7 /
+`[Console]::InputEncoding = [Text.UTF8Encoding]::new()` when feeding Tibetan.
 
 | Path | Role |
 |---|---|
 | `windows/tsf/` | C++ TSF DLL, one per architecture (`TTimeTSF32.dll`, `TTimeTSF.dll`, `TTimeTSFArm64.dll`) |
-| `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` / `--dictionary` hosts, and `--get` / `--set` CLI |
+| `windows/settings/` | Companion app (`TTime.exe`) — Start Menu GUI, `--toolbar` / `--dictionary` / `--convert` hosts, and `--get` / `--set` CLI |
 | `windows/toolbar/` | Out-of-process floating toolbar (linked into `TTime.exe`) |
+| `windows/converter/` | Converter window and stdin CLI (linked into `TTime.exe`) |
 | `windows/navigator/` | The Symbols and Stacker tabs: child windows of the navigator window in `TTime.exe --dictionary` |
 | `windows/dictionary/` | The navigator window (Symbols, Stacker and Dictionary as tabs of one window, out of process) and the Dictionary's WebView2 page (linked into `TTime.exe`). `DictionaryLookup.cpp` sends Steinert HTTPS (WinHTTP) and composes with the personal SQLite lexicon; the shared `dictionary.html` draws entries and the in-place editor (`https://ttime.assets/`) |
-| `windows/common/` | Shared HKCU settings, Latin-layout helpers, panel chrome, toolbar/dictionary IPC, debug log |
+| `windows/common/` | Shared HKCU settings, Latin-layout helpers, panel chrome, toolbar/dictionary IPC, convert helpers, debug log |
 | `windows/tests/` | Console shell tests (`TTimeShellTests.exe`): key mapping, Shift side, settings, mode lock, JSON |
 | `windows/installer/` | WiX MSI sources |
 | `windows/msix/` | AppxManifest for sideload / Store-shaped packaging |

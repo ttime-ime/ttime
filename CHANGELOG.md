@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Windows converter (issue #12): Auto direction lives in `ttime-core`
+  (`ttime_convert_directed`). Convert the selection in place from the toolbar or
+  reconversion in Word-class apps; if TSF cannot rewrite, paste the converted
+  text (no Ctrl+C); empty selection opens `TTime.exe --convert`. Stdin CLI
+  assumes UTF-8.
 - Direct-layout tables live as TSV under `crates/ttime-core/data/layouts/` (one
   file per scheme). They are built into the core and read on first use. The core
   can also load a custom layout in the same format (`LayoutTable` /

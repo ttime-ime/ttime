@@ -11,6 +11,7 @@ public:
     using SymbolsFn = void (*)(void *user);
     using StackerFn = void (*)(void *user);
     using DictionaryFn = void (*)(void *user);
+    using ConvertFn = void (*)(void *user);
 
     ToolbarClient() = default;
     ~ToolbarClient();
@@ -19,7 +20,7 @@ public:
     ToolbarClient &operator=(const ToolbarClient &) = delete;
 
     void SetCallbacks(ModeFn onMode, LockFn onLock, SymbolsFn onSymbols, StackerFn onStacker,
-                      DictionaryFn onDictionary, void *user);
+                      DictionaryFn onDictionary, ConvertFn onConvert, void *user);
 
     // Show or refresh when visible; hide otherwise.
     void Sync(bool visible, bool latin, bool locked, bool brutal);
@@ -36,6 +37,7 @@ private:
     SymbolsFn onSymbols_ = nullptr;
     StackerFn onStacker_ = nullptr;
     DictionaryFn onDictionary_ = nullptr;
+    ConvertFn onConvert_ = nullptr;
     void *user_ = nullptr;
     bool latin_ = false;
     bool locked_ = false;

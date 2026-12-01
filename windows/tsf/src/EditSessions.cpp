@@ -69,3 +69,11 @@ STDMETHODIMP CancelCompositionEditSession::DoEditSession(TfEditCookie ec) {
     service_->CancelCompositionAt(ec);
     return S_OK;
 }
+
+ReplaceSelectionEditSession::ReplaceSelectionEditSession(TextService *service, ITfContext *context,
+                                                         std::wstring text)
+    : EditSessionBase(service, context), text_(std::move(text)) {}
+
+STDMETHODIMP ReplaceSelectionEditSession::DoEditSession(TfEditCookie ec) {
+    return service_->ReplaceSelectionAt(ec, context_, text_);
+}

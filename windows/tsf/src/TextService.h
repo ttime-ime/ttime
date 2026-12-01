@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ctffunc.h>
 #include <msctf.h>
 #include <windows.h>
 
@@ -14,7 +15,8 @@ class TextService : public ITfTextInputProcessorEx,
                     public ITfKeyEventSink,
                     public ITfThreadMgrEventSink,
                     public ITfCompositionSink,
-                    public ITfDisplayAttributeProvider {
+                    public ITfDisplayAttributeProvider,
+                    public ITfFunctionProvider {
 public:
     TextService();
     ~TextService();
@@ -56,6 +58,11 @@ public:
     STDMETHODIMP EnumDisplayAttributeInfo(IEnumTfDisplayAttributeInfo **ppEnum) override;
     STDMETHODIMP GetDisplayAttributeInfo(REFGUID guid, ITfDisplayAttributeInfo **ppInfo) override;
 
+    // ITfFunctionProvider (reconversion for Word-class context menus)
+    STDMETHODIMP GetType(GUID *pguid) override;
+    STDMETHODIMP GetDescription(BSTR *pbstrDesc) override;
+    STDMETHODIMP GetFunction(REFGUID rguid, REFIID riid, IUnknown **ppunk) override;
+
     TfClientId GetClientId() const { return clientId_; }
     bool IsComposing() const { return composition_ != nullptr; }
 
@@ -64,12 +71,21 @@ public:
                      const std::wstring &replacing, ITfComposition *composition);
     HRESULT SetCompositionAt(TfEditCookie ec, ITfContext *pic, const std::wstring &text);
     void CancelCompositionAt(TfEditCookie ec);
+    HRESULT ReplaceSelectionAt(TfEditCookie ec, ITfContext *pic, const std::wstring &text);
+
+    // Converter (toolbar Convert + reconversion). No global shortcut: Ctrl+Shift+Y
+    // collides with common apps; use the toolbar or Word's reconversion menu.
+    void ConvertSelectionInPlace(ITfContext *pic);
+    std::wstring ReadRangeTextSync(ITfRange *range);
+    HRESULT ApplyConvertToRange(ITfRange *range, int direction /* ConvertLogic::Direction */);
+    void OpenConverterWindow(const std::wstring &seed);
 
 private:
     LONG ref_ = 1;
     ITfThreadMgr *threadMgr_ = nullptr;
     TfClientId clientId_ = TF_CLIENTID_NULL;
     DWORD threadMgrCookie_ = TF_INVALID_COOKIE;
+    bool functionProviderAdvised_ = false;
     ITfComposition *composition_ = nullptr;
     TfGuidAtom displayAtom_ = TF_INVALID_GUIDATOM;
     ComposerHost host_;
@@ -92,6 +108,8 @@ private:
     void UninitKeyEventSink();
     bool InitThreadMgrEventSink();
     void UninitThreadMgrEventSink();
+    bool InitFunctionProvider();
+    void UninitFunctionProvider();
     void InitDisplayAttributeAtom();
 
     HRESULT HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BOOL isDown, BOOL *pfEaten,
@@ -104,6 +122,7 @@ private:
                           ITfComposition *composition);
     HRESULT RequestSetComposition(ITfContext *pic, std::wstring text);
     HRESULT RequestCancelComposition(ITfContext *pic);
+    HRESULT RequestReplaceSelection(ITfContext *pic, std::wstring text);
 
     HRESULT StartCompositionAt(TfEditCookie ec, ITfContext *pic);
     void SetDisplayAttribute(TfEditCookie ec, ITfContext *pic, ITfRange *range, bool on);
@@ -134,6 +153,8 @@ private:
     // Selection text and up to `beforeMax` chars before the caret (for dictionary).
     bool ReadDictionaryContext(ITfContext *pic, std::wstring *selection, std::wstring *before,
                                std::wstring *after);
+    // Full selection text (grows past the dictionary's 255-char peek).
+    bool ReadSelectionText(ITfContext *pic, std::wstring *selection);
     ttime_dictionary::Request DictionaryRequest(ITfContext *pic);
     // Symbols or Stacker on show (their keys and clicks come from the document).
     bool PaletteOpen() const;
@@ -141,11 +162,17 @@ private:
     // Gives the keyboard back to the document the navigator was opened from; `keep`
     // remembers it still (the navigator stays open on another tab).
     void RestoreHostFocus(bool keep = false);
+
+    // Paste already-converted Unicode via the clipboard when TSF SetText failed.
+    // Never synthesizes Ctrl+C (that can interrupt consoles or copy a whole line).
+    bool ClipboardPasteConverted(const std::wstring &converted);
+
     static void OnToolbarMode(bool latin, void *user);
     static void OnToolbarLock(void *user);
     static void OnToolbarSymbols(void *user);
     static void OnToolbarStacker(void *user);
     static void OnToolbarDictionary(void *user);
+    static void OnToolbarConvert(void *user);
     static void OnNavigatorInsert(uint32_t kind, const wchar_t *utf16, void *user);
     static void OnNavigatorClosed(void *user);
     static void OnNavigatorSelectTab(ttime_panel::PanelTab tab, void *user);

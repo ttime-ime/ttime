@@ -33,6 +33,7 @@ enum Action : WPARAM {
     kActionSymbols = 4,
     kActionStacker = 5,
     kActionDictionary = 6,
+    kActionConvert = 7,
 };
 
 inline UINT MsgShow() {

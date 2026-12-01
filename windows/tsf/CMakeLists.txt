@@ -17,6 +17,7 @@ add_library(TTimeTSF SHARED
   src/AccentPanel.cpp
   src/ToolbarClient.cpp
   src/NavigatorClient.cpp
+  src/ConvertFn.cpp
   TTimeTSF.def
 )
 

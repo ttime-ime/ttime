@@ -55,3 +55,14 @@ public:
     CancelCompositionEditSession(TextService *service, ITfContext *context);
     STDMETHODIMP DoEditSession(TfEditCookie ec) override;
 };
+
+// Replaces the current non-empty selection with `text`, then collapses the caret
+// to the end of the inserted run.
+class ReplaceSelectionEditSession : public EditSessionBase {
+public:
+    ReplaceSelectionEditSession(TextService *service, ITfContext *context, std::wstring text);
+    STDMETHODIMP DoEditSession(TfEditCookie ec) override;
+
+private:
+    std::wstring text_;
+};
