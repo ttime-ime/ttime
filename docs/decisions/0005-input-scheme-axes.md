@@ -1,6 +1,8 @@
 # 0005: Language, input scheme and writing profile as separate axes
 
-**Status:** Proposed, 30 November 2026. Nothing implemented.
+**Status:** Proposed, 30 November 2026. Partial: direct layouts and the
+physical-key seam are in the core (issue #16 / #41); language and writing
+profile axes are not.
 
 ## Context
 
@@ -33,8 +35,10 @@ Rules:
   inserts Unicode.
 - Settings store the three values separately. A change in one never resets
   another.
-- Direct layouts need the physical-key seam (issue #16) and are not implemented
-  by translating keys to Wylie.
+- Direct layouts use the physical-key seam (issue #16) and are not implemented
+  by translating keys to Wylie. Table files: `crates/ttime-core/data/layouts/`.
+  Custom layouts: same TSV, `user:<path>` / `Composer::set_custom_layout`
+  (unsigned).
 
 ## Alternatives
 

@@ -121,18 +121,20 @@ box (the site does its own EWTS conversion), and the Wylie captions on symbols.
   Output usually commits at once; a pending state is needed only for a stacking
   or dead key. It sits beside the EWTS engine, not on top of it: translating keys
   to Wylie and running `ewts_to_unicode` would rewrite characters the layout
-  names directly. Both produce an `Outcome`.
-- Hosts must pass a physical key identity (macOS `keyCode`, Windows scan code,
-  Linux evdev code, mapped to one numbering) and the modifier state. Today they
-  reduce a key to ASCII (macOS discards non-ASCII; Windows runs the scan code
-  through the user's Latin layout, so a Dvorak typist types EWTS in Dvorak).
+  names directly. Both produce an `Outcome`. Shipped tables are TSV files in
+  `crates/ttime-core/data/layouts/`; a custom layout is the same format
+  (unsigned for now).
+- Hosts pass a physical key identity (macOS `keyCode`, Windows scan code,
+  Linux X keycode, mapped to one numbering) and the modifier layer. EWTS still
+  uses the character the key produced.
 - Option/AltGr cannot stay a shortcut modifier. On the Dzongkha layout the four
   layers (plain, Shift, AltGr, Shift+AltGr) include the subjoined consonants, so
   swallowing Option deletes half the keyboard. The old stacker chord,
   Option+Shift on the key left of 1, was removed so that key can type §. Panels
   open from the toolbar, or from a right-Shift double tap.
-- The Latin escape cannot rely on capitals: Shift is a whole Tibetan layer in
-  these layouts, as capitals already are in EWTS and Sambhota.
+- The Latin escape cannot rely on capitals: left-Shift tap switches to the
+  user's Latin keyboard (with accents and Sanskrit suggestions). Caps Lock is a
+  Latin layer only on Tibetan – QWERTY and Tibetan – Otani.
 - The table data follows rule 4 above: written from the observed layout, with
   the licence checked before copying anyone's keyboard file. Do not drop Apple's
   layout files or a Keyman `.kmn` into the repository.

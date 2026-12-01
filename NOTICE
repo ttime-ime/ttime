@@ -18,6 +18,14 @@ honestly; "unverified" means not yet checked.
   text copied. Stack inventory agreement was checked by behaviour, not by copying.
 - Botok, Tibetan NLP, TiSpell, OpenPecha, BDRC: unverified; unused.
 
+- Direct keyboard tables (`crates/ttime-core/data/layouts/*.tsv`, built into the core):
+  `qwerty.tsv` and `otani.tsv` are transcribed from Unicode CLDR 43
+  `bo-t-k0-osx-qwerty.xml` and `bo-t-k0-osx.xml` (Unicode License; the exact licence
+  version is unverified). They are not Apple's keyboard files. `dzongkha.tsv` (corrected
+  against a typed Mac chart), `prc.tsv` and `prc-ascii.tsv` are written from
+  xkeyboard-config `symbols/bt` and `symbols/cn` (section `tib`). xkeyboard-config's
+  licence is permissive (MIT-style) but is unverified here.
+
 - Noto Serif Tibetan (SIL Open Font License 1.1): bundled in the macOS app
   (`macos/Resources/NotoSerifTibetan.ttf`, a format conversion of the web
   playground's copy, not subset or renamed) and in the web playground, for T-Time's

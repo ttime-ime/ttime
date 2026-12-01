@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Direct-layout tables live as TSV under `crates/ttime-core/data/layouts/` (one
+  file per scheme). They are built into the core and read on first use. The core
+  can also load a custom layout in the same format (`LayoutTable` /
+  `Composer::set_custom_layout`, unsigned); no setting or shell uses this yet, and
+  the `user:<path>` spelling is reserved. Spot-check fixtures are in
+  `crates/ttime-core/tests/fixtures/layouts/`.
 - The Dictionary no longer has a keyboard shortcut (Ctrl+Shift+F is gone on Mac,
   Windows and Linux). Open it from the toolbar, or by double-tapping right Shift
   when the Dictionary was the panel you used last.
