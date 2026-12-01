@@ -424,16 +424,25 @@ static gboolean on_incoming(GSocketService *service, GSocketConnection *conn, GO
     return TRUE;
 }
 
-static void maybe_force_x11_on_gnome_wayland(void) {
+/*
+ * marinaMoji / mozc toolbar pattern: on Wayland (GNOME, KDE, ...), prefer the
+ * X11 (XWayland) GDK backend when DISPLAY is set so floating chrome can use
+ * override-redirect + InputHint=False without stealing keyboard focus (an
+ * ordinary Wayland xdg_toplevel steals focus on show, triggers focus-out and
+ * hides after the debounce, then repeats in a loop). Fall back to Wayland if
+ * X11 cannot connect. Must run before gtk_init.
+ */
+static void maybe_prefer_x11_on_wayland(void) {
     const char *session = g_getenv("XDG_SESSION_TYPE");
-    if (!session || g_ascii_strcasecmp(session, "wayland") != 0) return;
-    const char *desktop = g_getenv("XDG_CURRENT_DESKTOP");
-    if (!desktop || !strstr(desktop, "GNOME")) return;
-    const char *backend = g_getenv("GDK_BACKEND");
-    if (backend && g_ascii_strcasecmp(backend, "x11") == 0) return;
-    g_setenv("GDK_BACKEND", "x11", TRUE);
+    const char *wayland = g_getenv("WAYLAND_DISPLAY");
+    const gboolean on_wayland =
+        (session && g_ascii_strcasecmp(session, "wayland") == 0) || (wayland && wayland[0]);
+    if (!on_wayland) return;
+    const char *display = g_getenv("DISPLAY");
+    if (!display || !display[0]) return;
+    g_setenv("GDK_BACKEND", "x11,wayland", TRUE);
 #ifdef GDK_WINDOWING_X11
-    gdk_set_allowed_backends("x11");
+    gdk_set_allowed_backends("x11,wayland");
 #endif
 }
 
@@ -478,7 +487,7 @@ int main(int argc, char **argv) {
 
     /* Never load fcitx/ibus IM modules inside the helper (recursion). */
     g_setenv("GTK_IM_MODULE", "gtk-im-context-simple", TRUE);
-    maybe_force_x11_on_gnome_wayland();
+    maybe_prefer_x11_on_wayland();
 
     /* Bind the socket before gtk_init / panel construction so the engine can
      * connect during its short post-spawn poll (gtk_init can exceed 100 ms). */

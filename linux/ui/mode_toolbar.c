@@ -591,8 +591,12 @@ static void apply_x11_dock_hints(GtkWidget *win) {
     XChangeProperty(dpy, xid, wm_type, XA_ATOM, 32, PropModeReplace, (unsigned char *)&utility, 1);
 
     Atom state = XInternAtom(dpy, "_NET_WM_STATE", False);
-    Atom above = XInternAtom(dpy, "_NET_WM_STATE_ABOVE", False);
-    XChangeProperty(dpy, xid, state, XA_ATOM, 32, PropModeReplace, (unsigned char *)&above, 1);
+    Atom states[3] = {
+        XInternAtom(dpy, "_NET_WM_STATE_ABOVE", False),
+        XInternAtom(dpy, "_NET_WM_STATE_SKIP_TASKBAR", False),
+        XInternAtom(dpy, "_NET_WM_STATE_SKIP_PAGER", False),
+    };
+    XChangeProperty(dpy, xid, state, XA_ATOM, 32, PropModeReplace, (unsigned char *)states, 3);
 
     XWMHints *hints = XAllocWMHints();
     if (hints) {
@@ -1274,5 +1278,5 @@ void mode_toolbar_sync(TTimeHost *host, bool latin, bool locked) {
     }
 #endif
     /* Pure Wayland: present is required for the compositor to map the surface. */
-    gtk_window_present(GTK_WINDOW(g.win));
+    if (!was_visible) gtk_window_present(GTK_WINDOW(g.win));
 }
