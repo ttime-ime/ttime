@@ -25,9 +25,9 @@
   right Shift when the Stacker was the panel you used last.
 - One settings list in the shared core: names, allowed values and defaults for
   start mode, output form, toolbar, style, accents, Sanskrit suggestions, the
-  debug log and the keyboard. Windows and Linux take their defaults, spellings
-  (such as `brutalist` for `brutal`) and allowed values from that list; the Mac
-  takes its defaults from it. The C library exposes the list as
+  debug log and the keyboard. Mac, Windows and Linux take their defaults,
+  spellings (such as `brutalist` for `brutal`) and allowed values from that
+  list. The C library exposes the list as
   `ttime_settings_*`; the ABI version stays 1. Existing settings files load as
   before. The Linux file
   gains a `version` key the first time it is saved; keys the program does not

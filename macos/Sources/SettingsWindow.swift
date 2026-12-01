@@ -392,7 +392,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func refresh() {
         output.selectItem(at: Prefs.precomposed ? 1 : 0)
-        schemeMenu.selectItem(at: min(5, max(0, Prefs.scheme)))
+        schemeMenu.selectItem(at: max(0, Prefs.scheme))
         startMode.selectItem(at: Prefs.startLatin ? 1 : 0)
         styleMenu.selectItem(at: StyleID.allCases.firstIndex(of: Prefs.style) ?? 0)
         sanskrit.state = Prefs.sanskritSuggestions ? .on : .off

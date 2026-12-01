@@ -7,11 +7,29 @@ enum Prefs {
     /// The shared schema's default, when this Mac has never saved the key.
     /// The key names in UserDefaults stay as they are, so an existing preferences
     /// file is read unchanged.
-    private static func coreDefault(_ name: String) -> String? {
+    static func coreDefault(_ name: String) -> String? {
         name.withCString { cname in
             guard let p = ttime_settings_default(cname) else { return nil }
             return String(cString: p)
         }
+    }
+
+    /// The stored spelling of a typed value, or nil if the shared schema does not
+    /// allow it for that setting ("Brutalist" is "brutal", "sambhota" is nil).
+    static func canonical(_ setting: String, _ value: String) -> String? {
+        var buf = [CChar](repeating: 0, count: 32)
+        let ok = setting.withCString { name in
+            value.withCString { text in
+                ttime_settings_canonical(name, text, &buf, Int32(buf.count))
+            }
+        }
+        return ok == 1 ? String(cString: buf) : nil
+    }
+
+    /// Whether `index` is one of the keyboards in the shared schema.
+    static func isKnownScheme(_ index: Int) -> Bool {
+        guard index >= 0, index <= Int(Int32.max) else { return false }
+        return "scheme".withCString { ttime_settings_value($0, Int32(index)) } != nil
     }
 
     private static func storedBool(_ key: String, setting: String) -> Bool {
@@ -65,16 +83,20 @@ enum Prefs {
         set { d.set(newValue, forKey: "DebugKeys") }
     }
 
-    /// 0 EWTS, then the direct layouts in the shared schema's order.
+    /// 0 EWTS, then the direct layouts in the shared schema's order. A saved number
+    /// the schema does not know reads as the default keyboard, and is not saved.
     static var scheme: Int {
         get {
-            if d.object(forKey: "InputScheme") == nil {
-                let name = coreDefault("scheme") ?? "ewts"
-                let i = name.withCString { ttime_settings_index("scheme", $0) }
-                return i < 0 ? 0 : Int(i)
+            if d.object(forKey: "InputScheme") != nil, isKnownScheme(d.integer(forKey: "InputScheme")) {
+                return d.integer(forKey: "InputScheme")
             }
-            return d.integer(forKey: "InputScheme")
+            let name = coreDefault("scheme") ?? "ewts"
+            let i = name.withCString { ttime_settings_index("scheme", $0) }
+            return i < 0 ? 0 : Int(i)
         }
-        set { d.set(newValue, forKey: "InputScheme") }
+        set {
+            guard isKnownScheme(newValue) else { return }
+            d.set(newValue, forKey: "InputScheme")
+        }
     }
 }

@@ -52,10 +52,11 @@ Rules:
   document or a C struct: the table is small and fixed, the functions add
   nothing to the ABI that a later setting would break, and a shell asks only for
   the name it needs. Shells still read and write their own files (a Mac
-  preferences entry, a Linux ini file, a Windows registry value). Windows and
-  Linux validate through the core; the Mac takes defaults only, since its values
-  are numbers and booleans in UserDefaults. Language and profile are not in the
-  table yet.
+  preferences entry, a Linux ini file, a Windows registry value). Mac, Windows and
+  Linux take defaults, aliases and allowed values from the core. Two things stay
+  with the shell: Linux `--set start` also takes the digits `0` and `1`, and each
+  shell keeps its own storage keys. Language and profile are not in the table
+  yet.
 - UI: a scheme selector, a profile selector and a language selector, hidden
   unless more than one value is available, so current users see no change.
 

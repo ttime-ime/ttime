@@ -398,15 +398,16 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
 
 bool ttime_prefs_set_text(const char *name, const char *value) {
     if (!name || !value) return false;
-    /* `start` is not run through the core's canonical(): `ttime-settings --set
-     * start 1` has always meant Latin here, and the core's list only has words. */
     if (strcmp(name, "start") == 0) {
-        if (g_ascii_strcasecmp(value, "latin") == 0 || strcmp(value, "1") == 0) {
-            ttime_prefs_set_start_latin(true);
+        char canon[16];
+        if (canonical("start", value, canon, sizeof canon)) {
+            ttime_prefs_set_start_latin(strcmp(canon, "latin") == 0);
             return true;
         }
-        if (g_ascii_strcasecmp(value, "tibetan") == 0 || strcmp(value, "0") == 0) {
-            ttime_prefs_set_start_latin(false);
+        /* The digits are this shell's own: `--set start 1` has always meant Latin,
+         * and the core's list only has the words. */
+        if (strcmp(value, "1") == 0 || strcmp(value, "0") == 0) {
+            ttime_prefs_set_start_latin(value[0] == '1');
             return true;
         }
         return false;

@@ -19,21 +19,21 @@ enum StyleID: String, CaseIterable {
 }
 
 extension Prefs {
+    /// A style from text that may be an alias or in any case ("Brutalist", "pink").
+    static func styleID(from text: String) -> StyleID? {
+        canonical("style", text).flatMap { StyleID(rawValue: $0) }
+    }
+
     /// The style chosen in the installer, which leaves its name in this file.
     static var installedDefault: StyleID {
         let text = try? String(contentsOfFile: "/Library/Application Support/T-Time/default-style", encoding: .utf8)
-        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let id = StyleID(rawValue: trimmed) { return id }
-        let fallback = "style".withCString { cname -> String? in
-            guard let p = ttime_settings_default(cname) else { return nil }
-            return String(cString: p)
-        }
-        return StyleID(rawValue: fallback ?? "") ?? .bubblegum
+        if let id = styleID(from: text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") { return id }
+        return styleID(from: coreDefault("style") ?? "") ?? .bubblegum
     }
 
     /// The style of the toolbar, the Symbols window and the Stacker.
     static var style: StyleID {
-        get { StyleID(rawValue: UserDefaults.standard.string(forKey: "Style") ?? "") ?? installedDefault }
+        get { styleID(from: UserDefaults.standard.string(forKey: "Style") ?? "") ?? installedDefault }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "Style") }
     }
 }

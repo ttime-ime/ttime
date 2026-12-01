@@ -916,6 +916,20 @@ do {
     t(d.bool(forKey: "OutputPrecomposed"), "prefs: precomposed is saved as OutputPrecomposed")
     t(d.integer(forKey: "InputScheme") == 4, "prefs: the keyboard is saved as InputScheme")
     t(d.object(forKey: "SanskritSuggestions") as? Bool == false, "prefs: a saved false stays false")
+
+    // Validation comes from the shared schema.
+    t(Prefs.canonical("style", "Brutalist") == "brutal", "prefs: a style alias becomes its name")
+    t(Prefs.canonical("style", "nope") == nil, "prefs: an unknown style is refused")
+    t(Prefs.canonical("scheme", "tibetan-qwerty") == "qwerty", "prefs: a scheme alias becomes its name")
+    t(Prefs.canonical("scheme", "sambhota") == nil, "prefs: an unknown scheme is refused")
+    clear()
+    d.set(99, forKey: "InputScheme")
+    t(Prefs.scheme == 0, "prefs: a saved keyboard the schema does not know reads as the default")
+    Prefs.scheme = 4
+    Prefs.scheme = 99
+    t(d.integer(forKey: "InputScheme") == 4, "prefs: an unknown keyboard is not saved")
+    Prefs.scheme = -1
+    t(d.integer(forKey: "InputScheme") == 4, "prefs: a negative keyboard is not saved")
 }
 
 print(failures == 0 ? "ComposerTests: all passed" : "ComposerTests: \(failures) failed")

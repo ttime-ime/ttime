@@ -60,6 +60,14 @@ int main(void) {
     if (ttime_prefs_scheme() != 5) return fail("scheme id");
     if (ttime_prefs_set_text("scheme", "sambhota")) return fail("unknown scheme was stored");
 
+    if (!ttime_prefs_set_text("start", "Latin") || !ttime_prefs_start_latin())
+        return fail("start Latin was not stored");
+    if (!ttime_prefs_set_text("start", "tibetan") || ttime_prefs_start_latin())
+        return fail("start tibetan was not stored");
+    if (!ttime_prefs_set_text("start", "1") || !ttime_prefs_start_latin())
+        return fail("the digit 1 no longer means Latin");
+    if (ttime_prefs_set_text("start", "maybe")) return fail("an unknown start was stored");
+
     printf("prefs-roundtrip: ok\n");
     return 0;
 }
