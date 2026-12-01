@@ -391,6 +391,17 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
     context never offers surrounding text. Symbols and Stacker inserts are committed
     40 ms after the field regains focus (kept for up to 600 ms if focus flips first),
     because Chromium ignores a commit sent in the middle of its focus switching.
+- **GNOME on Xorg (Fcitx5, Debian 13 arm64, 2026-12-01 Europe/Paris):** GNOME starts
+  IBus via `org.freedesktop.IBus.session.GNOME.service`, so `im-config -n fcitx5` alone
+  is not enough. For a temporary test session: put `GTK_IM_MODULE` / `QT_IM_MODULE` /
+  `XMODIFIERS` / `FCITX_ADDON_DIRS` in `~/.config/environment.d/`, mask that IBus user
+  service, autostart `fcitx5 -d`, set Fcitx5 **Share input state** to All, and use
+  Control+Space (GNOME has no Fcitx tray icon without an AppIndicator extension).
+  Flatpak apps need `--talk-name=org.freedesktop.portal.Fcitx` (and usually
+  `org.fcitx.Fcitx5`). Reported: Text Editor, Firefox and Flatpak gedit pass; Kate
+  lacks diacritics; Chromium, Cursor and GNOME Terminal+nano lack diacritics and
+  Sanskrit autosuggest. Unmask the IBus service and remove the Fcitx env file to
+  switch back.
 - **Fcitx5**: full typing UI for KDE and other fcitx5 sessions; floating chrome
   runs in `ttime-ui`. On Wayland (GNOME, KDE, etc.) when XWayland (`DISPLAY`) is
   available, the helper prefers the X11/XWayland GDK backend (falling back to
