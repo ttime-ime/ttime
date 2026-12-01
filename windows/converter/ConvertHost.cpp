@@ -15,7 +15,7 @@
 
 #pragma comment(lib, "comctl32.lib")
 
-namespace ttime_convert {
+namespace ttime_converter {
 namespace {
 
 constexpr wchar_t kClassName[] = L"TTimeConvertWindow";
@@ -286,4 +286,4 @@ int RunConvertCli(int direction) {
     return 0;
 }
 
-}  // namespace ttime_convert
+}  // namespace ttime_converter

@@ -89,9 +89,9 @@ int RunCli(int argc, wchar_t **argv) {
         const bool stdinRedirected = fileType == FILE_TYPE_PIPE || fileType == FILE_TYPE_DISK;
         if (forceCli || stdinRedirected) {
             EnsureConsole();
-            return ttime_convert::RunConvertCli(direction);
+            return ttime_converter::RunConvertCli(direction);
         }
-        return ttime_convert::RunConvertWindow(GetModuleHandleW(nullptr), seed);
+        return ttime_converter::RunConvertWindow(GetModuleHandleW(nullptr), seed);
     }
 
     // The updater (Updater.h): run by the scheduled task, Settings and the MSI. Silent:
