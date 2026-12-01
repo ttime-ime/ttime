@@ -49,6 +49,11 @@ struct _TTimeEngine {
     guint pending_keyval;
     guint pending_keycode;
     guint pending_modifiers;
+    /* A Symbols/Stacker insert waiting for the field to settle after focus_in. */
+    char *deferred_text;
+    guint deferred_id;
+    gint64 deferred_expires; /* monotonic µs; the text is dropped after this */
+    gboolean focused;
 };
 
 static TTimeEngine *engine_from_host(TTimeHost *host) {
@@ -609,13 +614,49 @@ static void ttime_engine_set_cursor_location(IBusEngine *engine, gint x, gint y,
     IBUS_ENGINE_CLASS(ttime_engine_parent_class)->set_cursor_location(engine, x, y, w, h);
 }
 
+/* Some clients (Chromium on X11) hand focus back and forth between input contexts for
+ * several milliseconds around a focus_in, and ignore a commit sent in that window. A panel
+ * insert is therefore committed kInsertDelayMs after focus_in, and only if the field still
+ * has focus. If focus is lost first the text is kept and retried on the next focus_in of
+ * this field, until kInsertMaxAgeMs after that first focus_in, so that it is never typed into
+ * another field much later. */
+enum { kInsertDelayMs = 40, kInsertMaxAgeMs = 600 };
+
+static void cancel_deferred_timer(TTimeEngine *self) {
+    if (!self->deferred_id) return;
+    g_source_remove(self->deferred_id);
+    self->deferred_id = 0;
+    g_object_unref(self);
+}
+
+static void clear_deferred(TTimeEngine *self) {
+    cancel_deferred_timer(self);
+    g_clear_pointer(&self->deferred_text, g_free);
+}
+
+static gboolean deferred_insert_timeout(gpointer data) {
+    TTimeEngine *self = data;
+    self->deferred_id = 0;
+    if (self->deferred_text && self->focused && g_get_monotonic_time() < self->deferred_expires) {
+        commit_utf8(IBUS_ENGINE(self), self->deferred_text);
+    }
+    g_clear_pointer(&self->deferred_text, g_free);
+    g_object_unref(self);
+    return G_SOURCE_REMOVE;
+}
+
 static void flush_queued_inserts(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     char *queued = symbols_panel_take_queued_insert(&self->ui_host);
     if (!queued) queued = stacker_panel_take_queued_insert(&self->ui_host);
     if (queued) {
-        commit_utf8(engine, queued);
-        g_free(queued);
+        clear_deferred(self);
+        self->deferred_text = queued;
+        self->deferred_expires = g_get_monotonic_time() + kInsertMaxAgeMs * 1000;
+    }
+    if (self->deferred_text) {
+        cancel_deferred_timer(self);
+        self->deferred_id = g_timeout_add(kInsertDelayMs, deferred_insert_timeout, g_object_ref(self));
     }
 }
 
@@ -645,6 +686,7 @@ static void ttime_engine_set_surrounding_text(IBusEngine *engine, IBusText *text
 
 static void ttime_engine_focus_in(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    self->focused = TRUE;
     flush_queued_inserts(engine);
     self->surrounding_seen = FALSE;
     {
@@ -669,6 +711,8 @@ static void ttime_engine_focus_in(IBusEngine *engine) {
 
 static void ttime_engine_focus_out(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
+    self->focused = FALSE;
+    cancel_deferred_timer(self);
     flush_pending_release(self);
     hide_lookup(engine, self);
     commit_pending(engine, self);
@@ -688,6 +732,7 @@ static void ttime_engine_reset(IBusEngine *engine) {
 static void ttime_engine_disable(IBusEngine *engine) {
     TTimeEngine *self = TTIME_ENGINE(engine);
     cancel_pending_release(self);
+    clear_deferred(self);
     symbols_panel_hide();
     stacker_panel_hide();
     dictionary_panel_hide();
@@ -723,6 +768,7 @@ static void ttime_engine_init(TTimeEngine *self) {
 
 static void ttime_engine_finalize(GObject *object) {
     TTimeEngine *self = TTIME_ENGINE(object);
+    g_clear_pointer(&self->deferred_text, g_free);
     composer_host_destroy(&self->host);
     g_clear_object(&self->preferences);
     g_clear_object(&self->show_toolbar);

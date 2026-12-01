@@ -387,6 +387,10 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
     word was appended after it (`ananānanda`). The engine now asks each client for
     its surrounding text on focus-in and turns accents and Sanskrit replacement on
     only after the client sends it; EWTS typing is unaffected.
+  - **Chromium (known limit):** accents and Sanskrit are off for the same reason: its
+    context never offers surrounding text. Symbols and Stacker inserts are committed
+    40 ms after the field regains focus (kept for up to 600 ms if focus flips first),
+    because Chromium ignores a commit sent in the middle of its focus switching.
 - **Fcitx5**: full typing UI for KDE and other fcitx5 sessions; floating chrome
   runs in `ttime-ui`. On Wayland (GNOME, KDE, etc.) when XWayland (`DISPLAY`) is
   available, the helper prefers the X11/XWayland GDK backend (falling back to
