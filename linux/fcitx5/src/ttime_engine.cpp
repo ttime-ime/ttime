@@ -133,15 +133,19 @@ TTimeEngine::TTimeEngine(fcitx::Instance *instance)
     /* A helper that goes away with a panel open must not leave the keyboard captured. */
     ui_->setDisconnectHandler([this] { panelOpen_ = false; });
     instance_->inputContextManager().registerProperty("ttimeState", &factory_);
-    surroundingEvent_ = instance_->watchEvent(
-        fcitx::EventType::InputContextSurroundingTextUpdated, fcitx::EventWatcherPhase::Default,
-        [this](fcitx::Event &event) {
-            auto &icEvent = static_cast<fcitx::InputContextEvent &>(event);
-            auto *ic = icEvent.inputContext();
-            if (!ic) return;
-            auto *state = ic->propertyFor(&factory_);
-            if (state) cacheSurroundingText(ic, state);
-        });
+    surroundingEvent_ =
+        instance_->watchEvent(fcitx::EventType::InputContextSurroundingTextUpdated,
+                              fcitx::EventWatcherPhase::Default, [this](fcitx::Event &event) {
+                                  auto &icEvent = static_cast<fcitx::InputContextEvent &>(event);
+                                  auto *ic = icEvent.inputContext();
+                                  if (!ic) return;
+                                  /* This fires for every IC. Touching the property creates a
+                                   * TTimeState (and later a drop_ctx that can spawn ttime-ui), so
+                                   * skip ICs that are not using T-Time. */
+                                  if (instance_->inputMethodEngine(ic) != this) return;
+                                  auto *state = ic->propertyFor(&factory_);
+                                  if (state) cacheSurroundingText(ic, state);
+                              });
 }
 
 TTimeEngine::~TTimeEngine() {
@@ -222,9 +226,18 @@ void TTimeEngine::commitPending(fcitx::InputContext *ic, TTimeState *state) {
 
 void TTimeEngine::cacheSurroundingText(fcitx::InputContext *ic, TTimeState *state) {
     if (!ic || !state) return;
-    if (!ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) return;
+    /* While the IC is focused, "no surrounding text" is the app telling us the
+     * text is gone (new field, capability dropped): forget the old copy. When
+     * unfocused it is only Wayland invalidating on deactivate: keep the copy. */
+    const bool supported = ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText);
+    if (!supported || !ic->surroundingText().isValid()) {
+        if (ic->hasFocus()) {
+            state->hasCachedSurrounding = false;
+            state->cachedSurroundingText.clear();
+        }
+        return;
+    }
     const auto &st = ic->surroundingText();
-    if (!st.isValid()) return;
     state->hasCachedSurrounding = true;
     state->cachedSurroundingText = st.text();
     state->cachedSurroundingCursor = st.cursor();
@@ -578,7 +591,6 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextE
 void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
-    cacheSurroundingText(ic, state);
     /* Only tear down chrome when leaving T-Time, not on every field focus-out
      * (clicking a panel moves focus off the document). */
     if (event.type() == fcitx::EventType::InputContextSwitchInputMethod) {
