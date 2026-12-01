@@ -398,6 +398,8 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
 
 bool ttime_prefs_set_text(const char *name, const char *value) {
     if (!name || !value) return false;
+    /* `start` is not run through the core's canonical(): `ttime-settings --set
+     * start 1` has always meant Latin here, and the core's list only has words. */
     if (strcmp(name, "start") == 0) {
         if (g_ascii_strcasecmp(value, "latin") == 0 || strcmp(value, "1") == 0) {
             ttime_prefs_set_start_latin(true);
