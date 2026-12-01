@@ -30,6 +30,7 @@ static struct {
     gulong primary_changed_id;
     guint primary_timeout_id;
     gpointer primary_wait_pf;
+    gpointer wl_pf; /* request running wl-paste (not owned; see on_wl_paste_done) */
     guint generation;
     gboolean showed_something;
     char *last_key;
@@ -424,8 +425,22 @@ static void clear_primary_wait(void) {
     }
 }
 
+static void abandon_wl_paste(void) {
+    PrimaryFallback *pf = g.wl_pf;
+    g.wl_pf = NULL;
+    if (!pf) return;
+    /* pf itself stays owned by on_wl_paste_done, which frees it once the
+     * cancelled read returns. */
+    if (pf->wl_timeout_id) {
+        g_source_remove(pf->wl_timeout_id);
+        pf->wl_timeout_id = 0;
+    }
+    if (pf->proc) g_subprocess_force_exit(pf->proc);
+}
+
 static void cancel_primary_read(void) {
     clear_primary_wait();
+    abandon_wl_paste();
     if (g.primary_cancel) {
         g_cancellable_cancel(g.primary_cancel);
         g_object_unref(g.primary_cancel);
@@ -820,10 +835,17 @@ struct PrimaryFallback {
     char *before;
     char *after;
     gboolean timed_out;
+    guint wl_timeout_id; /* this request's own wl-paste timeout */
+    GSubprocess *proc;   /* this request's wl-paste, killed if it is abandoned */
 };
 
 static void primary_fallback_free(PrimaryFallback *pf) {
     if (!pf) return;
+    if (pf->wl_timeout_id) g_source_remove(pf->wl_timeout_id);
+    if (pf->proc) {
+        g_subprocess_force_exit(pf->proc);
+        g_object_unref(pf->proc);
+    }
     g_free(pf->before);
     g_free(pf->after);
     g_free(pf);
@@ -923,18 +945,21 @@ static void start_gdk_primary_read(GdkClipboard *primary, PrimaryFallback *pf) {
 
 static gboolean on_wl_paste_timeout(gpointer data) {
     PrimaryFallback *pf = data;
-    g.primary_timeout_id = 0;
+    pf->wl_timeout_id = 0;
     pf->timed_out = TRUE;
+    if (pf->proc) g_subprocess_force_exit(pf->proc);
     if (g.primary_cancel) g_cancellable_cancel(g.primary_cancel);
     return G_SOURCE_REMOVE;
 }
 
 static void on_wl_paste_done(GObject *src, GAsyncResult *res, gpointer data) {
     PrimaryFallback *pf = data;
-    if (g.primary_timeout_id) {
-        g_source_remove(g.primary_timeout_id);
-        g.primary_timeout_id = 0;
+    /* Only this request's own timer: a newer request has its own. */
+    if (pf->wl_timeout_id) {
+        g_source_remove(pf->wl_timeout_id);
+        pf->wl_timeout_id = 0;
     }
+    if (g.wl_pf == pf) g.wl_pf = NULL;
     GSubprocess *proc = G_SUBPROCESS(src);
     char *stdout_buf = NULL;
     GError *err = NULL;
@@ -1013,10 +1038,11 @@ void dictionary_panel_toggle(TTimeHost *host, const char *selection, const char 
                 &spawn_err);
             g_free(wl_paste);
             if (proc) {
-                g.primary_timeout_id = g_timeout_add(400, on_wl_paste_timeout, pf);
+                pf->proc = proc; /* pf owns it; freed (and killed if alive) with pf */
+                pf->wl_timeout_id = g_timeout_add(400, on_wl_paste_timeout, pf);
+                g.wl_pf = pf;
                 g_subprocess_communicate_utf8_async(proc, NULL, g.primary_cancel, on_wl_paste_done,
                                                     pf);
-                g_object_unref(proc);
                 return;
             }
             g_clear_error(&spawn_err);
