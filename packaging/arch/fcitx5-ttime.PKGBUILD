@@ -8,8 +8,8 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/ttime-ime/ttime"
 # Code: MIT OR Apache-2.0. Bundled IAST lexicon: CC BY-NC-SA 3.0 (see data/sanskrit/).
 license=('MIT' 'Apache-2.0' 'CC-BY-NC-SA-3.0')
-depends=('fcitx5' 'gtk4' 'json-glib' 'libsoup3' 'webkitgtk-6.0' 'libx11')
-makedepends=('rust' 'cargo' 'cmake' 'pkgconf' 'fcitx5' 'gtk4' 'json-glib' 'libsoup3' 'webkitgtk-6.0' 'libx11')
+depends=('fcitx5>=5.1.12' 'gtk4' 'json-glib' 'libsoup3' 'webkitgtk-6.0' 'libx11')
+makedepends=('rust' 'cargo' 'cmake' 'pkgconf' 'fcitx5>=5.1.12' 'gtk4' 'json-glib' 'libsoup3' 'webkitgtk-6.0' 'libx11')
 # Both this package and ibus-ttime install /usr/share/ttime — install one frontend.
 conflicts=('ibus-ttime')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/ttime-ime/ttime/archive/refs/tags/v$pkgver.tar.gz")

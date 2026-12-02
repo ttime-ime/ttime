@@ -48,12 +48,9 @@ case "$LIBC_MIN" in
 esac
 echo "needs glibc >= $LIBC_MIN"
 
-# Lower bound from the headers we linked against (major.minor).
-FCITX5_MIN=$(pkg-config --modversion Fcitx5Core 2>/dev/null | awk -F. '{print $1"."$2}')
-case "$FCITX5_MIN" in
-  [0-9]*.[0-9]*) ;;
-  *) FCITX5_MIN=5.0 ;;
-esac
+# Supported floor (oldest verified Fcitx5; keep in sync with packaging Depends /
+# linux/README.md / docs/linux_compatibility_matrix.md).
+FCITX5_MIN=5.1.12
 echo "needs fcitx5 >= $FCITX5_MIN"
 
 STAGE=$(mktemp -d)

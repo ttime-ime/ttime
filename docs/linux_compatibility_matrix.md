@@ -1,6 +1,6 @@
 # Linux compatibility matrix and test plan
 
-**Status:** Live, 1 December 2026 (Europe/Paris). Empty cells are still untested; do not read
+**Status:** Live, 2 December 2026 (America/New_York). Empty cells are still untested; do not read
 blanks as passes. Fill each with a date and a result (pass / partial / fail /
 n/a) and a note or link to the evidence.
 
@@ -66,6 +66,37 @@ under Fedora's default `Jomolhari` Tibetan fallback, `བོ` sits noticeably hi
 on the line across applications (T-Time's Dictionary `#q` pins bundled `Noto
 Serif Tibetan` for its own UI only; system fontconfig was not modified).
 
+## 2a. Application versions and Chromium / Electron flags
+
+Collected on the Debian 13 arm64 GNOME on Xorg host (`~/code/ttime`) that ran
+the 2026-12-01 IBus and Fcitx5 X11 sessions; package versions re-checked
+2026-12-02 America/New_York. Framework versions on that host: **IBus 1.5.32**,
+**Fcitx5 5.1.12**, **Qt 6.8.2**.
+
+| Application | Debian 13 arm64 (this host) | Fedora 45 arm64 (KDE Wayland, 2026-12-01) | Ubuntu 26.04 (GNOME Wayland VM, 2026-11-30) |
+|---|---|---|---|
+| GNOME Text Editor | **48.3** (GTK **4.18.6**, GtkSourceView **5.16.0**) | not recorded | not recorded |
+| Kate / KWrite | **25.04.3** (KF6 / Qt **6.8.2**) | not recorded (KWrite + XCB Kate tested) | not recorded |
+| Firefox | **153.8.0esr** (`firefox-esr`) | not recorded | not recorded |
+| Chromium | **156.0.8078.114** (`chromium` Debian package) | not recorded | not recorded |
+| Cursor (Electron) | **3.32.24** (`35373c21b6adbc9abeeaff77fdc78e2c008ba8a0`, arm64) | not tested on that session | not recorded (Cursor used; build id not written down) |
+| LibreOffice Writer | **26.8.3.1** | not recorded (KF6/Qt6 VCL path) | not recorded |
+| GNOME Terminal | **3.56.2** (VTE **0.80.1**) | n/a (Konsole + `nano` used; versions not recorded) | not recorded |
+| nano | **8.4** | not recorded | not recorded |
+| Flatpak org.gnome.gedit | **51.1** (`aarch64/stable`, Flathub) | Flatpak gedit tested; version not recorded | n/a (WPS 365 Flatpak tried instead) |
+
+**Chromium / Electron launch flags (as actually run)**
+
+| App | How it was launched | Flags / env |
+|---|---|---|
+| Chromium (Debian X11, IBus and Fcitx5) | Desktop / `/usr/bin/chromium` (`Exec=/usr/bin/chromium %U`) | **Default** X11 / Ozone. **No** `--gtk-version=4`, **no** `--ozone-platform=…`, **no** other IM-related argv. Accents and Sanskrit stay unavailable on this path (no surrounding text). `--gtk-version=4` under X11 was **not tried**. |
+| Cursor (Debian X11, IBus and Fcitx5) | Desktop / `/usr/share/cursor/cursor` (default `.desktop` `Exec`) | **Default** launch. **No** special Electron argv and **no** IM-related env overrides for the app. Same accent / Sanskrit limits as Chromium on this host. |
+| Kate (Debian X11, IBus) | `kate` with session `QT_IM_MODULE=ibus` | No extra argv. |
+| Kate XWayland (Fedora 45 KDE Wayland, Fcitx5) | `QT_QPA_PLATFORM=xcb QT_IM_MODULE=fcitx kate` | Required for XCB Kate under Plasma Wayland; native Wayland KWrite used the session default (no extra flags). |
+| Flatpak gedit (Debian X11, Fcitx5) | `flatpak run` with portal talk-names | `--talk-name=org.freedesktop.portal.Fcitx` (and usually `org.fcitx.Fcitx5`). |
+
+Ubuntu 26.04 Wayland Chromium / Cursor were also run with stock desktop launches (no special flags recorded). Exact package versions from that VM were not written down at the time.
+
 ## 2b. Direct schemes × Latin layout (spot check)
 
 Not an application matrix cell: this checks issue #16 (physical key + modifiers)
@@ -117,6 +148,11 @@ Primary targets (the two combinations the tests above were run on):
 
 - IBus on GNOME Wayland (Ubuntu 26.04)
 - Fcitx5 on KDE Wayland (Fedora 45)
+
+**Minimum Fcitx5 version:** **5.1.12** (oldest verified; Debian 13 arm64 GNOME
+on Xorg, 2026-12-01 Europe/Paris). Packaging Depends / Arch / Fedora Requires
+and `find_package(Fcitx5Core 5.1.12)` match this floor. Older Fcitx5 is
+unsupported / untested.
 
 IBus on GNOME Xorg (Debian 13 arm64, 2026-12-01 Europe/Paris) has also been run by one tester; it is experimental until a second person confirms it.
 

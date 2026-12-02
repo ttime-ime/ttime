@@ -309,6 +309,9 @@ applies from the next focus-in.
 
 ### Prerequisites
 
+Requires **Fcitx5 ≥ 5.1.12** (oldest version verified in testing; Debian 13
+ships 5.1.12). Package Depends and CMake enforce the same floor.
+
 - Fcitx5 with development packages, e.g. Debian/Ubuntu:
 
 ```sh
@@ -406,6 +409,9 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
     context never offers surrounding text. Symbols and Stacker inserts are committed
     40 ms after the field regains focus (kept for up to 600 ms if focus flips first),
     because Chromium ignores a commit sent in the middle of its focus switching.
+    Debian tests used stock `/usr/bin/chromium` and Cursor’s default `.desktop`
+    Exec (no `--gtk-version=4` or other IM argv); see
+    `docs/linux_compatibility_matrix.md` §2a for versions and flags.
 - **Direct layouts and Latin keyboard (IBus, Debian 13 arm64 GNOME on Xorg,
   2026-12-01 America/New_York):** With the system layout set to **US Dvorak**,
   positional schemes still follow **physical** keys (ISO positions), not the

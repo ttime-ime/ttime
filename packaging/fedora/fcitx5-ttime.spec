@@ -46,7 +46,7 @@ BuildRequires:  cmake
 BuildRequires:  make
 BuildRequires:  pkgconfig
 BuildRequires:  desktop-file-utils
-BuildRequires:  pkgconfig(Fcitx5Core)
+BuildRequires:  pkgconfig(Fcitx5Core) >= 5.1.12
 BuildRequires:  pkgconfig(Fcitx5Utils)
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(json-glib-1.0)
@@ -56,7 +56,7 @@ BuildRequires:  pkgconfig(x11)
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gio-2.0)
 
-Requires:       fcitx5%{?_isa}
+Requires:       fcitx5%{?_isa} >= 5.1.12
 # Both the Fcitx5 and the IBus package install /usr/share/ttime; install one frontend.
 Conflicts:      ibus-ttime
 # The Sanskrit (IAST) suggestion list is split out because its licence is

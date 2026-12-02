@@ -10,7 +10,7 @@ set(CMAKE_C_STANDARD 11)
 
 include(GNUInstallDirs)
 
-find_package(Fcitx5Core REQUIRED)
+find_package(Fcitx5Core 5.1.12 REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0 gio-2.0)
 pkg_check_modules(JSONGLIB REQUIRED IMPORTED_TARGET json-glib-1.0)
