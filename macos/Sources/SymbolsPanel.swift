@@ -17,7 +17,7 @@ private final class BannerView: NSView {
     init(
         image: NSImage?, width: CGFloat, aspect: CGFloat, fixedHeight: CGFloat? = nil,
         aspectFill: Bool = false,
-        accessibilityDescription: String = "A cat-maid icing Tibetan symbol cookies, and a yak sniffing them"
+        accessibilityDescription: String = L("symbols.art.bubblegum.alt")
     ) {
         self.image = image
         self.aspect = aspect
@@ -243,7 +243,7 @@ final class SymbolsPanel: NSObject, NavigatorPage {
     private func insertSelected() {
         guard let e = model.selectedEntry else { return }
         insert?(e.text)
-        model.setHint("Inserted \(e.label.isEmpty ? e.text : e.label).")
+        model.setHint(L("symbols.inserted", ["what": e.label.isEmpty ? e.text : e.label]))
     }
 
     /// An EWTS of just a space would look blank.
@@ -279,12 +279,12 @@ final class SymbolsPanel: NSObject, NavigatorPage {
             fill = false
             artLabel =
                 t0.vessel
-                ? "A crowd marching under red banners with the vessel, a woman at the front raising a fist"
+                ? L("symbols.art.vessel.alt")
                 : t0.consumer
-                    ? "Express yourself. Smiling figures holding up hearts, speech bubbles and smileys beside a phone"
+                    ? L("symbols.art.greentea.alt")
                     : t0.killme
-                        ? "Blocks of colour, monks, a palace, leopard print and brickwork beside the words AESTHETIC OBJECT"
-                        : "A stencil of a Tibetan vessel on weathered concrete panels"
+                        ? L("symbols.art.killme.alt")
+                        : L("symbols.art.brutal.alt")
         } else {
             if let url = Bundle.main.url(forResource: "symbols-art", withExtension: "webp") {
                 art = NSImage(contentsOf: url)
@@ -293,7 +293,7 @@ final class SymbolsPanel: NSObject, NavigatorPage {
             artAspect = art.flatMap { $0.size.width > 0 ? $0.size.height / $0.size.width : nil } ?? 1.0 / 3
             fixed = nil
             fill = false
-            artLabel = "A cat-maid icing Tibetan symbol cookies, and a yak sniffing them"
+            artLabel = L("symbols.art.bubblegum.alt")
         }
         banner = BannerView(
             image: art, width: Self.bannerWide, aspect: artAspect, fixedHeight: fixed,
@@ -465,7 +465,7 @@ final class SymbolsPanel: NSObject, NavigatorPage {
             ])
         text.append(
             NSAttributedString(
-                string: "\nClick or Return inserts · arrows move · Tab: next panel · Esc closes",
+                string: "\n" + L("symbols.hint"),
                 attributes: [
                     .font: metaFont, .foregroundColor: t.secondaryText,
                 ]))

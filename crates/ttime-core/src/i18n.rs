@@ -1,0 +1,472 @@
+//! Interface text.
+//!
+//! Every sentence a person reads in a T-Time window (menus, buttons, hints, settings,
+//! messages) is kept in a catalogue, not in the code of each platform. The source
+//! of truth is the English catalogue `data/i18n/en.po`; the macOS, Windows and Linux
+//! front ends look a string up by key, so a translation is one more file of the same shape
+//! and is the same for every platform.
+//!
+//! # Format
+//!
+//! A catalogue is a gettext PO file used with message keys: `msgid` is the stable key
+//! (`settings.scheme.label`), `msgstr` the text in that language. Keys never change when
+//! the English wording does, so a copy edit does not invalidate a translation.
+//! `#.` comments are notes for translators; `#,` flags are read (an entry flagged
+//! `fuzzy` is ignored outside English, as gettext does); `msgctxt` and plural forms are
+//! not used.
+//!
+//! # Placeholders
+//!
+//! A text may hold named placeholders such as `{count}`. [`tr_args`] fills them in; the
+//! hosts fill them in themselves (a plain replace), so the FFI only hands out the text.
+//!
+//! # Fallback
+//!
+//! Looking up a key tries the current language (its full tag, then its first part:
+//! `zh-Hans` then `zh`), then English, then returns the key itself, so a missing
+//! translation shows English and a missing key shows something recognisable.
+//!
+//! Only English is shipped today. A translation is added by putting `data/i18n/<tag>.po`
+//! in [`CATALOGUES`].
+
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::{OnceLock, RwLock};
+
+/// The English catalogue: the source of truth for every interface string.
+pub const EN_PO: &str = include_str!("../data/i18n/en.po");
+
+/// Shipped translations: (language tag, PO text). English is separate ([`EN_PO`]).
+/// Add a language here when its `.po` file has been reviewed by a speaker.
+pub const CATALOGUES: &[(&str, &str)] = &[];
+
+/// A catalogue: key to text.
+pub type Catalogue = HashMap<String, String>;
+
+/// Why a PO file could not be read.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PoError {
+    /// 1-based line of the problem.
+    pub line: usize,
+    pub message: String,
+}
+
+impl fmt::Display for PoError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: {}", self.line, self.message)
+    }
+}
+
+impl std::error::Error for PoError {}
+
+fn err<T>(line: usize, message: &str) -> Result<T, PoError> {
+    Err(PoError {
+        line,
+        message: message.to_string(),
+    })
+}
+
+/// Reads one quoted PO string (`"..."`) with its escapes.
+fn unquote(s: &str, line: usize) -> Result<String, PoError> {
+    let s = s.trim();
+    let inner = match s.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
+        Some(i) => i,
+        None => return err(line, "expected a quoted string"),
+    };
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('"') => out.push('"'),
+            Some('\\') => out.push('\\'),
+            Some(_) | None => return err(line, "unknown escape in string"),
+        }
+    }
+    Ok(out)
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Field {
+    None,
+    Id,
+    Str,
+}
+
+/// Parses a PO file into a catalogue. `skip_fuzzy` drops entries flagged `#, fuzzy`.
+/// The header entry (empty key) is skipped. A duplicate key is an error.
+pub fn parse(po: &str, skip_fuzzy: bool) -> Result<Catalogue, PoError> {
+    let mut out = Catalogue::new();
+    let mut id = String::new();
+    let mut text = String::new();
+    let mut field = Field::None;
+    let mut have_entry = false;
+    let mut fuzzy = false;
+    let mut entry_line = 0;
+
+    fn flush(
+        out: &mut Catalogue,
+        id: &mut String,
+        text: &mut String,
+        have: &mut bool,
+        fuzzy: &mut bool,
+        skip_fuzzy: bool,
+        line: usize,
+    ) -> Result<(), PoError> {
+        if *have {
+            let key = std::mem::take(id);
+            let value = std::mem::take(text);
+            if !key.is_empty()
+                && !(skip_fuzzy && *fuzzy)
+                && !value.is_empty()
+                && out.insert(key.clone(), value).is_some()
+            {
+                return err(line, &format!("duplicate key {key:?}"));
+            }
+        }
+        *have = false;
+        *fuzzy = false;
+        id.clear();
+        text.clear();
+        Ok(())
+    }
+
+    for (i, raw) in po.lines().enumerate() {
+        let n = i + 1;
+        let line = raw.trim();
+        if line.is_empty() {
+            flush(
+                &mut out,
+                &mut id,
+                &mut text,
+                &mut have_entry,
+                &mut fuzzy,
+                skip_fuzzy,
+                entry_line,
+            )?;
+            field = Field::None;
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("#,") {
+            // A flag line starts the next entry's comments.
+            if have_entry && field == Field::Str {
+                flush(
+                    &mut out,
+                    &mut id,
+                    &mut text,
+                    &mut have_entry,
+                    &mut fuzzy,
+                    skip_fuzzy,
+                    entry_line,
+                )?;
+            }
+            if rest.split([',', ' ']).any(|f| f == "fuzzy") {
+                fuzzy = true;
+            }
+            continue;
+        }
+        if line.starts_with('#') {
+            if have_entry && field == Field::Str {
+                flush(
+                    &mut out,
+                    &mut id,
+                    &mut text,
+                    &mut have_entry,
+                    &mut fuzzy,
+                    skip_fuzzy,
+                    entry_line,
+                )?;
+                field = Field::None;
+            }
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("msgid ") {
+            if have_entry {
+                flush(
+                    &mut out,
+                    &mut id,
+                    &mut text,
+                    &mut have_entry,
+                    &mut fuzzy,
+                    skip_fuzzy,
+                    entry_line,
+                )?;
+            }
+            have_entry = true;
+            entry_line = n;
+            id = unquote(rest, n)?;
+            field = Field::Id;
+        } else if let Some(rest) = line.strip_prefix("msgstr ") {
+            if field != Field::Id {
+                return err(n, "msgstr without a msgid");
+            }
+            text = unquote(rest, n)?;
+            field = Field::Str;
+        } else if line.starts_with("msgctxt")
+            || line.starts_with("msgid_plural")
+            || line.starts_with("msgstr[")
+        {
+            return err(n, "msgctxt and plural forms are not used");
+        } else if line.starts_with('"') {
+            let piece = unquote(line, n)?;
+            match field {
+                Field::Id => id.push_str(&piece),
+                Field::Str => text.push_str(&piece),
+                Field::None => return err(n, "a string with no msgid or msgstr before it"),
+            }
+        } else {
+            return err(n, "unrecognised line");
+        }
+    }
+    flush(
+        &mut out,
+        &mut id,
+        &mut text,
+        &mut have_entry,
+        &mut fuzzy,
+        skip_fuzzy,
+        entry_line,
+    )?;
+    Ok(out)
+}
+
+fn english() -> &'static Catalogue {
+    static EN: OnceLock<Catalogue> = OnceLock::new();
+    // The file is part of the build and checked by tests: a failure here is a bug, not input.
+    EN.get_or_init(|| parse(EN_PO, false).expect("data/i18n/en.po must parse"))
+}
+
+fn translations() -> &'static HashMap<String, Catalogue> {
+    static ALL: OnceLock<HashMap<String, Catalogue>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        CATALOGUES
+            .iter()
+            .filter_map(|(tag, po)| parse(po, true).ok().map(|c| ((*tag).to_string(), c)))
+            .collect()
+    })
+}
+
+fn current() -> &'static RwLock<String> {
+    static LANG: OnceLock<RwLock<String>> = OnceLock::new();
+    LANG.get_or_init(|| RwLock::new("en".to_string()))
+}
+
+/// Normalises a tag: `zh_Hans`, `ZH-hans` become `zh-hans`.
+fn normal(tag: &str) -> String {
+    tag.trim().replace('_', "-").to_ascii_lowercase()
+}
+
+/// Whether text is available in this language (English always is).
+pub fn has_language(tag: &str) -> bool {
+    let tag = normal(tag);
+    if tag == "en" || tag.starts_with("en-") {
+        return true;
+    }
+    let t = translations();
+    t.contains_key(&tag) || tag.split('-').next().is_some_and(|p| t.contains_key(p))
+}
+
+/// Chooses the language used by [`tr`]. Returns false, and keeps the current language,
+/// when there is no catalogue for the tag.
+pub fn set_language(tag: &str) -> bool {
+    if !has_language(tag) {
+        return false;
+    }
+    let tag = normal(tag);
+    let tag = if tag.starts_with("en-") {
+        "en".to_string()
+    } else {
+        tag
+    };
+    *current().write().expect("language lock") = tag;
+    true
+}
+
+/// The language [`tr`] uses now (`en` unless [`set_language`] chose another).
+pub fn language() -> String {
+    current().read().expect("language lock").clone()
+}
+
+fn lookup(tag: &str, key: &str) -> Option<&'static str> {
+    let t = translations();
+    t.get(tag)
+        .or_else(|| tag.split('-').next().and_then(|p| t.get(p)))
+        .and_then(|c| c.get(key))
+        .map(String::as_str)
+}
+
+/// The text for `key` in the current language, else in English, else the key.
+pub fn tr(key: &str) -> String {
+    let tag = language();
+    if tag != "en" {
+        if let Some(s) = lookup(&tag, key) {
+            return s.to_string();
+        }
+    }
+    english()
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| key.to_string())
+}
+
+/// [`tr`] with `{name}` placeholders replaced. A placeholder with no value is left as written.
+pub fn tr_args(key: &str, args: &[(&str, &str)]) -> String {
+    let mut s = tr(key);
+    for (name, value) in args {
+        s = s.replace(&format!("{{{name}}}"), value);
+    }
+    s
+}
+
+/// Every key of the English catalogue, sorted (for tools and tests).
+pub fn keys() -> Vec<&'static str> {
+    let mut k: Vec<&str> = english().keys().map(String::as_str).collect();
+    k.sort_unstable();
+    k
+}
+
+/// The placeholder names in a text: `"{a} and {b}"` gives `["a", "b"]`.
+pub fn placeholders(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find('{') {
+        let after = &rest[start + 1..];
+        match after.find('}') {
+            Some(end) => {
+                out.push(after[..end].to_string());
+                rest = &after[end + 1..];
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_comments_escapes_and_continuations() {
+        let po = r#"
+# translator comment
+#. note for translators
+msgid ""
+msgstr "Language: en\n"
+
+msgid "a.b"
+msgstr "One"
+
+#. note
+msgid "long"
+msgstr ""
+"first line\n"
+"second \"quoted\" \\ end"
+"#;
+        let c = parse(po, false).unwrap();
+        assert_eq!(c.len(), 2);
+        assert_eq!(c["a.b"], "One");
+        assert_eq!(c["long"], "first line\nsecond \"quoted\" \\ end");
+    }
+
+    #[test]
+    fn fuzzy_entries_are_skipped_when_asked() {
+        let po = "#, fuzzy\nmsgid \"k\"\nmsgstr \"maybe\"\n\nmsgid \"j\"\nmsgstr \"sure\"\n";
+        assert_eq!(parse(po, true).unwrap().len(), 1);
+        assert_eq!(parse(po, false).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn empty_translations_are_left_out_so_fallback_applies() {
+        let c = parse("msgid \"k\"\nmsgstr \"\"\n", false).unwrap();
+        assert!(c.is_empty());
+    }
+
+    #[test]
+    fn rejects_duplicates_and_unsupported_syntax() {
+        let dup = "msgid \"k\"\nmsgstr \"a\"\n\nmsgid \"k\"\nmsgstr \"b\"\n";
+        assert!(parse(dup, false).unwrap_err().message.contains("duplicate"));
+        assert!(parse("msgctxt \"x\"\n", false).is_err());
+        assert!(parse("msgid \"a\"\nmsgid_plural \"b\"\n", false).is_err());
+        assert!(parse("garbage\n", false).is_err());
+        assert!(parse("msgid \"bad \\q\"\nmsgstr \"x\"\n", false).is_err());
+    }
+
+    #[test]
+    fn english_catalogue_is_well_formed() {
+        let c = parse(EN_PO, false).expect("en.po parses");
+        assert!(!c.is_empty(), "the English catalogue has no entries");
+        for (key, text) in &c {
+            assert!(
+                key.chars().all(|ch| ch.is_ascii_lowercase()
+                    || ch.is_ascii_digit()
+                    || ch == '.'
+                    || ch == '_'),
+                "key {key:?} must be lower-case words joined by '.' or '_'"
+            );
+            assert!(
+                key.contains('.'),
+                "key {key:?} should start with an area, like settings."
+            );
+            assert!(!key.starts_with('.') && !key.ends_with('.') && !key.contains(".."));
+            assert!(!text.trim().is_empty(), "{key} is empty");
+            // Braces must pair up and hold plain names, so hosts can replace them.
+            let opens = text.matches('{').count();
+            let closes = text.matches('}').count();
+            assert_eq!(opens, closes, "{key}: unbalanced braces");
+            for p in placeholders(text) {
+                assert!(
+                    !p.is_empty() && p.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'),
+                    "{key}: placeholder {{{p}}} must be a lower-case name"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_shipped_translation_parses_and_only_uses_known_keys() {
+        let en = parse(EN_PO, false).unwrap();
+        for (tag, po) in CATALOGUES {
+            let c = parse(po, true).unwrap_or_else(|e| panic!("{tag}.po: {e}"));
+            for (key, text) in &c {
+                let base = en
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{tag}.po has the unknown key {key}"));
+                let mut a = placeholders(base);
+                let mut b = placeholders(text);
+                a.sort();
+                b.sort();
+                assert_eq!(a, b, "{tag}.po {key}: placeholders differ from English");
+            }
+        }
+    }
+
+    #[test]
+    fn lookup_falls_back_to_the_key() {
+        assert_eq!(tr("no.such.key.here"), "no.such.key.here");
+    }
+
+    #[test]
+    fn english_is_always_available_and_unknown_languages_are_refused() {
+        assert!(has_language("en"));
+        assert!(has_language("en_GB"));
+        assert!(has_language("EN-us"));
+        assert!(!has_language("xx"));
+        assert!(!set_language("xx"));
+        assert_eq!(language(), "en");
+    }
+
+    #[test]
+    fn placeholders_are_filled_and_unknown_ones_stay() {
+        assert_eq!(placeholders("{a} and {b} and {a}"), ["a", "b", "a"]);
+        assert_eq!(placeholders("no braces"), Vec::<String>::new());
+        // tr_args on a missing key works on the key text itself.
+        assert_eq!(tr_args("x.{n}.y", &[("n", "3")]), "x.3.y");
+        assert_eq!(tr_args("x.{n}.y", &[("m", "3")]), "x.{n}.y");
+    }
+}

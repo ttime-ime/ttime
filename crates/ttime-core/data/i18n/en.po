@@ -1,0 +1,586 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: T-Time\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+# --- a11y --------------------------------------------------------
+
+msgid "a11y.not_selected"
+msgstr "not selected"
+
+msgid "a11y.selected"
+msgstr "selected"
+
+# --- about -------------------------------------------------------
+
+msgid "about.acknowledgements"
+msgstr "Acknowledgements"
+
+#. Accessibility description of the illustration.
+msgid "about.art.brutal.alt"
+msgstr "A lone figure sitting on a concrete bench in a vast brutalist courtyard under a cloudy sky"
+
+#. Accessibility description of the illustration.
+msgid "about.art.bubblegum.alt"
+msgstr "A cat-maid hugging a yak that carries a stack of books, under cherry blossom, with a Tibetan palace behind"
+
+#. Accessibility description of the illustration.
+msgid "about.art.greentea.alt"
+msgstr "Two large hands in green suit sleeves cupped around five small people working with laptops, coffee, books and plants"
+
+#. Accessibility description of the illustration.
+msgid "about.art.killme.alt"
+msgstr "Flat blocks of colour and photographs beside the words AESTHETIC OBJECT"
+
+#. Accessibility description of the illustration.
+msgid "about.art.vessel.alt"
+msgstr "A vast marble hall with red banners, a giant stone vessel on a stepped plinth, and people climbing the stairs"
+
+msgid "about.credits.font_link"
+msgstr "Font licence"
+
+msgid "about.credits.noto"
+msgstr "Noto Serif Tibetan, SIL Open Font License 1.1."
+
+msgid "about.credits.nunito"
+msgstr "Nunito, SIL Open Font License 1.1."
+
+msgid "about.credits.sanskrit"
+msgstr "Sanskrit word list: headwords from Monier-Williams and Edgerton as digitised by the Cologne Digital Sanskrit Lexicon (CC BY-NC-SA 3.0), with counts from the Digital Corpus of Sanskrit (CC BY 4.0)."
+
+msgid "about.credits.sanskrit_link"
+msgstr "Terms of the word list"
+
+msgid "about.credits.steinert"
+msgstr "Dictionary entries from Christian Steinert’s Tibetan–English dictionary."
+
+msgid "about.greentea.body"
+msgstr "T-Time brings Tibetan and Sanskrit typing together in one seamless experience, wherever life takes you."
+
+msgid "about.greentea.headline"
+msgstr "You’re in good hands."
+
+msgid "about.greentea.subheadline"
+msgstr "Connecting people through language."
+
+msgid "about.heading"
+msgstr "About T-Time"
+
+msgid "about.licence"
+msgstr "T-Time’s code is licensed under MIT or Apache-2.0, at your option. Its illustrations and logos were made for T-Time and are not covered by that licence."
+
+msgid "about.platform.apple_silicon"
+msgstr "{os}, Apple silicon"
+
+msgid "about.platform.intel"
+msgstr "{os}, Intel"
+
+msgid "about.source"
+msgstr "Source code: {address}"
+
+msgid "about.summary"
+msgstr "An input method for Tibetan (EWTS) and Sanskrit (IAST)."
+
+msgid "about.title"
+msgstr "About T-Time"
+
+msgid "about.uninstall.alert_body"
+msgstr "This removes T-Time and T-Time Tools. macOS asks for your password, and you will need to log out and back in to finish."
+
+msgid "about.uninstall.alert_title"
+msgstr "Uninstall T-Time?"
+
+msgid "about.uninstall.button"
+msgstr "Uninstall T-Time…"
+
+msgid "about.uninstall.confirm"
+msgstr "Uninstall"
+
+#. Shown by the uninstall script's final AppleScript dialog; keep plain text with no double quotes.
+msgid "about.uninstall.done"
+msgstr "T-Time was removed. Log out and back in to finish."
+
+msgid "about.uninstall.help"
+msgstr "To uninstall, use the button below (it asks for your password), then log out and back in. Or remove T-Time under System Settings › Keyboard › Input Sources and delete T-Time.app from /Library/Input Methods (and T-Time Tools from Applications)."
+
+msgid "about.version"
+msgstr "Version {version}"
+
+msgid "about.vessel.headline"
+msgstr "Beyond the self."
+
+msgid "about.website"
+msgstr "Website: {address}"
+
+msgid "about.window_label"
+msgstr "About T-Time"
+
+msgid "about.wordmark.alt"
+msgstr "T-Time. Anywhere feels like home."
+
+# --- common ------------------------------------------------------
+
+msgid "common.cancel"
+msgstr "Cancel"
+
+# --- dictionary --------------------------------------------------
+
+msgid "dictionary.status.credit"
+msgstr "Dictionary: Christian Steinert, dictionary.christian-steinert.de"
+
+msgid "dictionary.status.hint"
+msgstr "Click the search box to type. Select Tibetan text, or put the caret after a syllable, to look it up from the document."
+
+msgid "dictionary.status.offline"
+msgstr "The dictionary website could not be reached. It needs an internet connection."
+
+msgid "dictionary.status.reloading"
+msgstr "The page stopped; reloading…"
+
+# --- menu --------------------------------------------------------
+
+msgid "menu.converter"
+msgstr "Open Converter…"
+
+msgid "menu.settings"
+msgstr "Settings…"
+
+msgid "menu.toolbar.hide"
+msgstr "Hide Toolbar"
+
+msgid "menu.toolbar.show"
+msgstr "Show Toolbar"
+
+msgid "menu.updates"
+msgstr "Check for Updates…"
+
+# --- panel -------------------------------------------------------
+
+msgid "panel.close"
+msgstr "Close"
+
+msgid "panel.close.tip"
+msgstr "Close (Esc)"
+
+msgid "panel.logo.alt"
+msgstr "T-Time"
+
+msgid "panel.resize.label"
+msgstr "Resize"
+
+msgid "panel.resize.tip"
+msgstr "Drag to resize"
+
+msgid "panel.tab.label"
+msgstr "{tab} tab"
+
+msgid "panel.tab.tip"
+msgstr "Show {tab} (Tab)"
+
+msgid "panel.window_label"
+msgstr "T-Time {tab}"
+
+# --- settings ----------------------------------------------------
+
+msgid "settings.about.button"
+msgstr "About T-Time…"
+
+msgid "settings.accessibility.label"
+msgstr "Settings"
+
+msgid "settings.dictionary.note"
+msgstr "Entries come from Christian Steinert’s Tibetan–English dictionary, read through its API (dictionary.christian-steinert.de). Turning on the website view shows Steinert’s website itself in the Dictionary tab instead, and hides the personal lexicon."
+
+msgid "settings.dictionary.website"
+msgstr "Show the dictionary website instead of T-Time’s own pages"
+
+msgid "settings.heading.dictionary"
+msgstr "Dictionary"
+
+msgid "settings.heading.other"
+msgstr "Other"
+
+msgid "settings.heading.typing"
+msgstr "Typing"
+
+msgid "settings.heading.updates"
+msgstr "Updates"
+
+msgid "settings.label.keyboard"
+msgstr "Keyboard:"
+
+msgid "settings.label.output_form"
+msgstr "Output form:"
+
+msgid "settings.label.start_in"
+msgstr "T-Time starts in:"
+
+msgid "settings.other.debug"
+msgstr "Record a key log (for troubleshooting)"
+
+msgid "settings.other.show_log"
+msgstr "Show Log"
+
+msgid "settings.other.toolbar"
+msgstr "Show the floating toolbar"
+
+msgid "settings.output.normalised"
+msgstr "Normalised (recommended)"
+
+msgid "settings.output.precomposed"
+msgstr "Precomposed compatibility characters"
+
+msgid "settings.scheme.dzongkha"
+msgstr "Dzongkha"
+
+#. Extended Wylie Transliteration Scheme: leave as is unless your language has an established name.
+msgid "settings.scheme.ewts"
+msgstr "EWTS"
+
+msgid "settings.scheme.otani"
+msgstr "Tibetan – Otani"
+
+msgid "settings.scheme.prc"
+msgstr "Tibetan – PRC"
+
+msgid "settings.scheme.prc_ascii"
+msgstr "Tibetan – PRC (ASCII numbers)"
+
+msgid "settings.scheme.qwerty"
+msgstr "Tibetan – QWERTY"
+
+#. Ordinary Latin typing, as opposed to Tibetan.
+msgid "settings.start.latin"
+msgstr "Latin"
+
+#. The script T-Time starts typing in.
+msgid "settings.start.tibetan"
+msgstr "Tibetan"
+
+msgid "settings.typing.accents"
+msgstr "Hold a letter for accented variants in Latin mode"
+
+msgid "settings.typing.sanskrit"
+msgstr "Suggest Sanskrit (IAST) words in Latin mode"
+
+msgid "settings.updates.auto"
+msgstr "Check for updates automatically"
+
+msgid "settings.updates.available"
+msgstr "Version {tag} is available."
+
+msgid "settings.updates.background"
+msgstr "Install updates in the background"
+
+msgid "settings.updates.check_now"
+msgstr "Check Now"
+
+msgid "settings.updates.checking"
+msgstr "Checking…"
+
+msgid "settings.updates.open_login_items"
+msgstr "Open Login Items…"
+
+msgid "settings.updates.prereleases"
+msgstr "Include release candidates (pre-releases)"
+
+msgid "settings.updates.status_ask"
+msgstr "You will be asked before an update is installed."
+
+msgid "settings.updates.status_enabled"
+msgstr "New versions are installed automatically, without interrupting typing or restarting your Mac."
+
+msgid "settings.updates.status_needs_approval"
+msgstr "macOS needs your approval once: switch on T-Time under Login Items & Extensions. Until then you will be asked before an update is installed."
+
+msgid "settings.updates.status_not_running"
+msgstr "The background updater is not running yet. It starts the next time T-Time is used."
+
+msgid "settings.updates.unreachable"
+msgstr "Could not reach the update server."
+
+msgid "settings.updates.up_to_date"
+msgstr "T-Time is up to date."
+
+msgid "settings.window.title"
+msgstr "T-Time Settings"
+
+# --- stacker -----------------------------------------------------
+
+msgid "stacker.add"
+msgstr "Add {key}"
+
+#. Accessibility description of the illustration.
+msgid "stacker.art.brutal.alt"
+msgstr "A stencil of a Tibetan vessel on weathered concrete panels"
+
+#. Accessibility description of the illustration.
+msgid "stacker.art.bubblegum.alt"
+msgstr "A cat-maid carrying a tower of flatbreads, and a yak with books"
+
+#. Accessibility description of the illustration.
+msgid "stacker.art.greentea.alt"
+msgstr "Life, elevated. Seven people relaxing, working and shopping on green hexagonal pillars"
+
+#. Accessibility description of the illustration.
+msgid "stacker.art.killme.alt"
+msgstr "Blocks of colour and a photograph of a worker reading plans, beside the words AESTHETIC OBJECT"
+
+#. Accessibility description of the illustration.
+msgid "stacker.art.vessel.alt"
+msgstr "Workers raise a colossal marble statue on scaffolding under a red banner with the vessel"
+
+msgid "stacker.clear"
+msgstr "Clear"
+
+msgid "stacker.clear.tip"
+msgstr "Start over"
+
+msgid "stacker.copied"
+msgstr "Copied {text}."
+
+msgid "stacker.copy"
+msgstr "Copy"
+
+msgid "stacker.copy.tip"
+msgstr "Copy the stack"
+
+msgid "stacker.empty_hint"
+msgstr "Click letters below, or type them: top to bottom."
+
+msgid "stacker.empty_hint_short"
+msgstr "Add letters top to bottom: the first goes on top."
+
+msgid "stacker.error.generic"
+msgstr "Cannot build this stack."
+
+msgid "stacker.hint.compose"
+msgstr "Type a letter · Space adds · Return inserts · Esc closes"
+
+msgid "stacker.hint.default"
+msgstr "Type a letter, Space adds it, Return inserts, Esc closes."
+
+msgid "stacker.insert"
+msgstr "Insert"
+
+msgid "stacker.insert.glyph"
+msgstr "Insert  ⏎"
+
+msgid "stacker.insert.tip"
+msgstr "Put it in the document (Return)"
+
+msgid "stacker.mark"
+msgstr "Mark {key}"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.affricates"
+msgstr "Affricates +"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.dental"
+msgstr "Dental"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.labial"
+msgstr "Labial"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.more"
+msgstr "More"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.others"
+msgstr "Others"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.palatal"
+msgstr "Palatal"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.retroflex"
+msgstr "Retroflex"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.special"
+msgstr "Special"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.subjoined"
+msgstr "Subjoined"
+
+#. Row heading in the Stacker letter grid.
+msgid "stacker.rail.velar"
+msgstr "Velar"
+
+msgid "stacker.remove"
+msgstr "Remove {key}, position {n}"
+
+msgid "stacker.remove.tip"
+msgstr "Remove {key}"
+
+msgid "stacker.start_from"
+msgstr "Start from"
+
+msgid "stacker.start_from.item"
+msgstr "Start from {label}"
+
+msgid "stacker.type_caption"
+msgstr "type"
+
+msgid "stacker.vowel"
+msgstr "Vowel {key}"
+
+msgid "stacker.vowel.inherent.tip"
+msgstr "Inherent vowel a (no sign)"
+
+# --- style -------------------------------------------------------
+
+msgid "style.brutal"
+msgstr "Brutalist (black and white)"
+
+msgid "style.bubblegum"
+msgstr "Bubblegum (pink)"
+
+msgid "style.greentea"
+msgstr "GreenTea (white and green)"
+
+msgid "style.killme"
+msgstr "killme (Brutalist, its own art)"
+
+msgid "style.vessel"
+msgstr "Vessel (cream and red)"
+
+# --- symbols -----------------------------------------------------
+
+#. Accessibility description of the illustration.
+msgid "symbols.art.brutal.alt"
+msgstr "A stencil of a Tibetan vessel on weathered concrete panels"
+
+#. Accessibility description of the illustration.
+msgid "symbols.art.bubblegum.alt"
+msgstr "A cat-maid icing Tibetan symbol cookies, and a yak sniffing them"
+
+#. Accessibility description of the illustration.
+msgid "symbols.art.greentea.alt"
+msgstr "Express yourself. Smiling figures holding up hearts, speech bubbles and smileys beside a phone"
+
+#. Accessibility description of the illustration.
+msgid "symbols.art.killme.alt"
+msgstr "Blocks of colour, monks, a palace, leopard print and brickwork beside the words AESTHETIC OBJECT"
+
+#. Accessibility description of the illustration.
+msgid "symbols.art.vessel.alt"
+msgstr "A crowd marching under red banners with the vessel, a woman at the front raising a fist"
+
+msgid "symbols.hint"
+msgstr "Click or Return inserts · arrows move · Tab: next panel · Esc closes"
+
+msgid "symbols.inserted"
+msgstr "Inserted {what}."
+
+# --- tab ---------------------------------------------------------
+
+msgid "tab.dictionary"
+msgstr "Dictionary"
+
+msgid "tab.stacker"
+msgstr "Stacker"
+
+msgid "tab.symbols"
+msgstr "Symbols"
+
+# --- toolbar -----------------------------------------------------
+
+msgid "toolbar.dictionary"
+msgstr "Dictionary"
+
+msgid "toolbar.dictionary.tip"
+msgstr "Dictionary (looks up the selection or the last syllable online)"
+
+msgid "toolbar.lock.label"
+msgstr "Lock the input mode"
+
+msgid "toolbar.lock.tip_locked"
+msgstr "Locked: Shift taps do not switch, and {mode} stays across fields and apps. The mode buttons still work. Click to unlock."
+
+msgid "toolbar.lock.tip_unlocked"
+msgstr "Lock this mode across fields and apps (or double-tap left Shift)"
+
+msgid "toolbar.logo.alt"
+msgstr "T-Time, Tibetan input method"
+
+msgid "toolbar.mode.label"
+msgstr "Input mode"
+
+msgid "toolbar.mode.latin"
+msgstr "Latin"
+
+msgid "toolbar.mode.latin.tip"
+msgstr "Latin: typed text passes through unchanged"
+
+msgid "toolbar.mode.tibetan"
+msgstr "Tibetan"
+
+msgid "toolbar.mode.tibetan.tip"
+msgstr "Tibetan (EWTS)"
+
+msgid "toolbar.stacker"
+msgstr "Stacker"
+
+msgid "toolbar.stacker.tip"
+msgstr "Stacker"
+
+msgid "toolbar.symbols"
+msgstr "Symbols"
+
+msgid "toolbar.symbols.tip"
+msgstr "Symbols"
+
+msgid "toolbar.window_label"
+msgstr "T-Time toolbar"
+
+# --- update ------------------------------------------------------
+
+msgid "update.alert.body"
+msgstr "Version {tag} is available (you have {current})."
+
+msgid "update.alert.install"
+msgstr "Download & Install"
+
+msgid "update.alert.install_prompt"
+msgstr "Install it now? You’ll be asked for your password once. Typing is not interrupted and nothing needs restarting."
+
+msgid "update.alert.later"
+msgstr "Later"
+
+msgid "update.alert.notes"
+msgstr "Release Notes"
+
+msgid "update.alert.title"
+msgstr "T-Time update available"
+
+msgid "update.check_failed.body"
+msgstr "The update server could not be reached."
+
+msgid "update.check_failed.title"
+msgstr "Could not check for updates"
+
+msgid "update.current.body"
+msgstr "You have the latest version ({version})."
+
+msgid "update.current.title"
+msgstr "T-Time is up to date"
+
+msgid "update.error.download"
+msgstr "The update could not be downloaded or verified."
+
+msgid "update.error.installer"
+msgstr "The installer did not finish."
+
+msgid "update.error.retry"
+msgstr "You can try again from the T-Time menu, Settings."
+
+msgid "update.error.title"
+msgstr "Update failed"

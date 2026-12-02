@@ -6,9 +6,9 @@ enum PanelTab: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .symbols: return "Symbols"
-        case .stacker: return "Stacker"
-        case .dictionary: return "Dictionary"
+        case .symbols: return L("tab.symbols")
+        case .stacker: return L("tab.stacker")
+        case .dictionary: return L("tab.dictionary")
         }
     }
 }
@@ -161,7 +161,7 @@ enum PanelTabs {
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
         let closeButton = BubbleButton(
             glyph: "✕", glyphSize: t.bubblegum ? 12 : (t.brutal ? 12 : 13),
-            tip: "Close (Esc)", label: "Close", onClick: close)
+            tip: L("panel.close.tip"), label: L("panel.close"), onClick: close)
         closeButton.quietChrome = t.usesComposeLayout
         closeButton.widthAnchor.constraint(equalToConstant: 28).isActive = true
         closeButton.heightAnchor.constraint(equalToConstant: 28).isActive = true
@@ -193,7 +193,7 @@ enum PanelTabs {
                 forResource: Theme.systemIsDark
                     ? "toolbar-logo-\(t.assetStem)-dark" : "toolbar-logo-\(t.assetStem)")
             logo.imageScaling = .scaleProportionallyUpOrDown
-            logo.setAccessibilityLabel("T-Time")
+            logo.setAccessibilityLabel(L("panel.logo.alt"))
             logo.translatesAutoresizingMaskIntoConstraints = false
             let aspect = logo.image.map { $0.size.width / max($0.size.height, 1) } ?? 3.18
             logo.heightAnchor.constraint(equalToConstant: 22).isActive = true
@@ -233,8 +233,8 @@ enum PanelTabs {
         for tab in PanelTab.allCases {
             let b = BubbleButton(
                 glyph: tab.title, glyphSize: 13,
-                tip: tab == selected ? tab.title : "Show \(tab.title) (Tab)",
-                label: "\(tab.title) tab"
+                tip: tab == selected ? tab.title : L("panel.tab.tip", ["tab": tab.title]),
+                label: L("panel.tab.label", ["tab": tab.title])
             ) {
                 guard tab != selected else { return }
                 Navigator.shared.show(tab)
@@ -355,8 +355,8 @@ final class ResizeGrip: NSView {
         translatesAutoresizingMaskIntoConstraints = false
         widthAnchor.constraint(equalToConstant: 14).isActive = true
         heightAnchor.constraint(equalToConstant: 14).isActive = true
-        toolTip = "Drag to resize"
-        setAccessibilityLabel("Resize")
+        toolTip = L("panel.resize.tip")
+        setAccessibilityLabel(L("panel.resize.label"))
     }
     required init?(coder: NSCoder) { fatalError() }
 

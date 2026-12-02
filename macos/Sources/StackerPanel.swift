@@ -437,7 +437,7 @@ final class BubbleButton: NSButton {
                     .foregroundColor: t.glyphCaption, .paragraphStyle: para,
                 ])
         }
-        setAccessibilityValue(filled ? "selected" : "not selected")
+        setAccessibilityValue(filled ? L("a11y.selected") : L("a11y.not_selected"))
     }
 }
 
@@ -484,7 +484,7 @@ final class StackerPanel: NSObject, NavigatorPage {
     private var vowelButtons: [String: BubbleButton] = [:]
     private var markButtons: [String: BubbleButton] = [:]
     private let layersRow = NSStackView()
-    private let emptyHint = NSTextField(labelWithString: "Click letters below, or type them: top to bottom.")
+    private let emptyHint = NSTextField(labelWithString: L("stacker.empty_hint"))
     private let typedLabel = NSTextField(labelWithString: "")
     private let preview = NSTextField(labelWithString: "")
     /// Brutalist Core Text preview; Bubblegum keeps `preview` (NSTextField).
@@ -675,8 +675,8 @@ final class StackerPanel: NSObject, NavigatorPage {
             art.layer?.masksToBounds = true
             art.setAccessibilityLabel(
                 Theme.current.killme
-                    ? "Blocks of colour and a photograph of a worker reading plans, beside the words AESTHETIC OBJECT"
-                    : "A stencil of a Tibetan vessel on weathered concrete panels")
+                    ? L("stacker.art.killme.alt")
+                    : L("stacker.art.brutal.alt"))
         } else if Theme.current.consumer {
             // The picture carries its own words.
             if let url = Bundle.main.url(forResource: "stacker-art-\(Theme.current.assetStem)", withExtension: "png") {
@@ -688,15 +688,15 @@ final class StackerPanel: NSObject, NavigatorPage {
             art.layer?.masksToBounds = true
             art.setAccessibilityLabel(
                 Theme.current.vessel
-                    ? "Workers raise a colossal marble statue on scaffolding under a red banner with the vessel"
-                    : "Life, elevated. Seven people relaxing, working and shopping on green hexagonal pillars")
+                    ? L("stacker.art.vessel.alt")
+                    : L("stacker.art.greentea.alt"))
         } else if let url = Bundle.main.url(forResource: "stacker-art", withExtension: "webp") {
             art.image = NSImage(contentsOf: url)
             art.imageScaling = .scaleProportionallyUpOrDown
             art.wantsLayer = true
             art.layer?.cornerRadius = Theme.current.artRadius
             art.layer?.masksToBounds = true
-            art.setAccessibilityLabel("A cat-maid carrying a tower of flatbreads, and a yak with books")
+            art.setAccessibilityLabel(L("stacker.art.bubblegum.alt"))
         }
         art.translatesAutoresizingMaskIntoConstraints = false
         artWidth = art.widthAnchor.constraint(equalToConstant: Self.columnWidth)
@@ -714,7 +714,7 @@ final class StackerPanel: NSObject, NavigatorPage {
         layersRow.orientation = Theme.current.usesComposeLayout ? .horizontal : .vertical
         layersRow.spacing = Theme.current.usesComposeLayout ? 4 : 3
         layersRow.alignment = Theme.current.usesComposeLayout ? .centerY : .centerX
-        emptyHint.stringValue = "Add letters top to bottom: the first goes on top."
+        emptyHint.stringValue = L("stacker.empty_hint_short")
         emptyHint.font =
             Theme.current.bubblegum
             ? BubblegumFonts.ui(10, weight: .medium)
@@ -766,13 +766,13 @@ final class StackerPanel: NSObject, NavigatorPage {
         if !rest.isEmpty { rows.append(("More", rest)) }
         rows.append(("Subjoined", alphabet.subjoinedOnly.map(\.key)))
         for (name, keys) in rows where !keys.isEmpty {
-            let label = Theme.current.railLabel(name, width: t.railWidth)
+            let label = Theme.current.railLabel(Self.railTitle(name), width: t.railWidth)
             var cellViews: [NSView] = []
             let isSubjoined = name == "Subjoined"
             for key in keys {
                 let b = BubbleButton(
                     glyph: example[key] ?? key, caption: key, glyphSize: t.stackerGlyphSize,
-                    tip: "Add \(key)", label: "Add \(key)"
+                    tip: L("stacker.add", ["key": key]), label: L("stacker.add", ["key": key])
                 ) { [weak self] in
                     self?.model.addLayer(key)
                     self?.refresh()
@@ -799,7 +799,7 @@ final class StackerPanel: NSObject, NavigatorPage {
         let rank = { (k: String) in vowelOrder.firstIndex(of: k) ?? vowelOrder.count }
         var vowelRow: [NSView] = []
         let inherent = BubbleButton(
-            glyph: "a", glyphSize: t.stackerGlyphSize, tip: "Inherent vowel a (no sign)", label: "Vowel a"
+            glyph: "a", glyphSize: t.stackerGlyphSize, tip: L("stacker.vowel.inherent.tip"), label: L("stacker.vowel", ["key": "a"])
         ) { [weak self] in
             self?.model.setVowel("")
             self?.refresh()
@@ -808,8 +808,8 @@ final class StackerPanel: NSObject, NavigatorPage {
         vowelRow.append(inherent)
         for v in alphabet.vowels.sorted(by: { rank($0.key) < rank($1.key) }) {
             let b = BubbleButton(
-                glyph: v.example, caption: v.key, glyphSize: t.stackerGlyphSize, tip: "Vowel \(v.key)",
-                label: "Vowel \(v.key)"
+                glyph: v.example, caption: v.key, glyphSize: t.stackerGlyphSize, tip: L("stacker.vowel", ["key": v.key]),
+                label: L("stacker.vowel", ["key": v.key])
             ) { [weak self] in
                 self?.model.setVowel(v.key)
                 self?.refresh()
@@ -821,8 +821,8 @@ final class StackerPanel: NSObject, NavigatorPage {
         var markRow: [NSView] = []
         for m in alphabet.marks {
             let b = BubbleButton(
-                glyph: m.example, caption: m.key, glyphSize: t.stackerGlyphSize, tip: "Mark \(m.key)",
-                label: "Mark \(m.key)"
+                glyph: m.example, caption: m.key, glyphSize: t.stackerGlyphSize, tip: L("stacker.mark", ["key": m.key]),
+                label: L("stacker.mark", ["key": m.key])
             ) { [weak self] in
                 self?.model.toggleMark(m.key)
                 self?.refresh()
@@ -914,6 +914,12 @@ final class StackerPanel: NSObject, NavigatorPage {
         return container
     }
 
+    /// The row names stay English identifiers in the code; what the user reads comes from the catalogue.
+    private static func railTitle(_ name: String) -> String {
+        let key = name.lowercased().replacingOccurrences(of: " +", with: "")
+        return L("stacker.rail." + key)
+    }
+
     private static let rows: [(String, [String])] = [
         ("Velar", ["k", "kh", "g", "gh", "ng"]), ("Palatal", ["c", "ch", "j", "dzh", "ny"]),
         ("Retroflex", ["T", "Th", "D", "Dh", "N"]), ("Dental", ["t", "th", "d", "dh", "n"]),
@@ -967,26 +973,26 @@ final class StackerPanel: NSObject, NavigatorPage {
         hintLabel.textColor = meta.mutedText
         hintLabel.preferredMaxLayoutWidth = Self.columnWidth - 24
         if meta.usesComposeLayout {
-            hintLabel.stringValue = "Type a letter · Space adds · Return inserts · Esc closes"
+            hintLabel.stringValue = L("stacker.hint.compose")
         }
 
         let actionSize: CGFloat = meta.usesComposeLayout ? (meta.bubblegum ? 12 : (meta.consumer ? 11 : 10)) : 13
         insertButton = BubbleButton(
-            glyph: "Insert  ⏎", glyphSize: actionSize, tip: "Put it in the document (Return)", label: "Insert"
+            glyph: L("stacker.insert.glyph"), glyphSize: actionSize, tip: L("stacker.insert.tip"), label: L("stacker.insert")
         ) { [weak self] in
             self?.insertBuilt()
             self?.refresh()
         }
         insertButton.filled = true
-        copyButton = BubbleButton(glyph: "Copy", glyphSize: actionSize, tip: "Copy the stack", label: "Copy") {
+        copyButton = BubbleButton(glyph: L("stacker.copy"), glyphSize: actionSize, tip: L("stacker.copy.tip"), label: L("stacker.copy")) {
             [weak self] in
             guard let b = self?.model.built else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(b.text, forType: .string)
-            self?.model.setHint("Copied \(b.text).")
+            self?.model.setHint(L("stacker.copied", ["text": b.text]))
             self?.refresh()
         }
-        clearButton = BubbleButton(glyph: "Clear", glyphSize: actionSize, tip: "Start over", label: "Clear") {
+        clearButton = BubbleButton(glyph: L("stacker.clear"), glyphSize: actionSize, tip: L("stacker.clear.tip"), label: L("stacker.clear")) {
             [weak self] in
             self?.model.clear()
             self?.refresh()
@@ -1007,11 +1013,11 @@ final class StackerPanel: NSObject, NavigatorPage {
         wideOnly.append(buttonsFill)
 
         // "Start from" chips: two lines of four when wide, one line when compact.
-        presetLabel = label("Start from", 10)
+        presetLabel = label(L("stacker.start_from"), 10)
         let presetGlyph: CGFloat = meta.usesComposeLayout ? 11 : 12
         for p in StackerModel.presets {
             let b = BubbleButton(
-                glyph: p.label, glyphSize: presetGlyph, tip: "Start from \(p.label)", label: "Start from \(p.label)"
+                glyph: p.label, glyphSize: presetGlyph, tip: L("stacker.start_from.item", ["label": p.label]), label: L("stacker.start_from.item", ["label": p.label])
             ) { [weak self] in
                 self?.model.usePreset(p.letters)
                 self?.refresh()
@@ -1039,7 +1045,7 @@ final class StackerPanel: NSObject, NavigatorPage {
         presetsCompact.alignment = .centerY
         presetsCompact.spacing = 8
 
-        let typeRow = NSStackView(views: [label("type", 10), shortestLabel])
+        let typeRow = NSStackView(views: [label(L("stacker.type_caption"), 10), shortestLabel])
         typeRow.setContentHuggingPriority(.required, for: .horizontal)
         typeRowView = typeRow
         typeRow.alignment = .lastBaseline
@@ -1503,7 +1509,7 @@ final class StackerPanel: NSObject, NavigatorPage {
         for (i, key) in model.layers.enumerated() {
             let b = BubbleButton(
                 glyph: example[key] ?? key, caption: key, glyphSize: compose ? 12 : (compact ? 15 : 17),
-                tip: "Remove \(key)", label: "Remove \(key), position \(i + 1)"
+                tip: L("stacker.remove.tip", ["key": key]), label: L("stacker.remove", ["key": key, "n": String(i + 1)])
             ) { [weak self] in
                 self?.model.removeLayer(at: i)
                 self?.refresh()
@@ -1576,8 +1582,8 @@ final class StackerPanel: NSObject, NavigatorPage {
         notesLabel.stringValue = notes
         let defaultHint =
             compose
-            ? "Type a letter · Space adds · Return inserts · Esc closes"
-            : "Type a letter, Space adds it, Return inserts, Esc closes."
+            ? L("stacker.hint.compose")
+            : L("stacker.hint.default")
         let hint = model.hint.isEmpty && model.result == .empty ? defaultHint : model.hint
         // Compact has no room for the notes in the card: a warning takes the hint's place.
         hintLabel.stringValue = compact && !notes.isEmpty ? notes.replacingOccurrences(of: "\n", with: " ") : hint

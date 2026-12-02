@@ -290,21 +290,21 @@ final class TTimeInputController: IMKInputController {
     override func menu() -> NSMenu! {
         let menu = NSMenu()
         let item = NSMenuItem(
-            title: Toolbar.isHidden ? "Show Toolbar" : "Hide Toolbar",
+            title: Toolbar.isHidden ? L("menu.toolbar.show") : L("menu.toolbar.hide"),
             action: #selector(toggleToolbar(_:)), keyEquivalent: "")
         item.target = self
         menu.addItem(item)
         menu.addItem(.separator())
         if FileManager.default.fileExists(atPath: "/Applications/T-Time Tools.app") {
             let converter = NSMenuItem(
-                title: "Open Converter…", action: #selector(openConverter(_:)), keyEquivalent: "")
+                title: L("menu.converter"), action: #selector(openConverter(_:)), keyEquivalent: "")
             converter.target = self
             menu.addItem(converter)
         }
-        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings(_:)), keyEquivalent: "")
+        let settings = NSMenuItem(title: L("menu.settings"), action: #selector(openSettings(_:)), keyEquivalent: "")
         settings.target = self
         menu.addItem(settings)
-        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates(_:)), keyEquivalent: "")
+        let updates = NSMenuItem(title: L("menu.updates"), action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         updates.target = self
         menu.addItem(updates)
         return menu
@@ -331,11 +331,11 @@ final class TTimeInputController: IMKInputController {
                 let a = NSAlert()
                 switch result {
                 case .failed:
-                    a.messageText = "Could not check for updates"
-                    a.informativeText = "The update server could not be reached."
+                    a.messageText = L("update.check_failed.title")
+                    a.informativeText = L("update.check_failed.body")
                 default:
-                    a.messageText = "T-Time is up to date"
-                    a.informativeText = "You have the latest version (\(UpdateManager.shared.currentVersion))."
+                    a.messageText = L("update.current.title")
+                    a.informativeText = L("update.current.body", ["version": UpdateManager.shared.currentVersion])
                 }
                 a.runModal()
                 return

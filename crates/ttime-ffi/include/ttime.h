@@ -35,6 +35,18 @@ uint32_t ttime_abi_version(void);
 #define TTIME_SETTING_BOOL 0
 #define TTIME_SETTING_CHOICE 1
 
+/* Interface text. The strings live in the core's English catalogue
+ * (crates/ttime-core/data/i18n/en.po) and are looked up by key, so every platform shows the
+ * same words and a translation is one more file. A text may hold named placeholders such as
+ * {count}; the caller replaces them. */
+/* The text for key in the current language, else English, else the key itself. */
+char *ttime_i18n_get(const char *key);
+/* Chooses the language ("en", or the tag of a shipped catalogue). Returns false and keeps the
+ * current language when there is none for the tag. */
+bool ttime_i18n_set_language(const char *tag);
+/* The current language, e.g. "en". */
+char *ttime_i18n_language(void);
+
 int ttime_settings_version(void);
 int ttime_settings_count(void);
 /* NULL when index is out of range. */

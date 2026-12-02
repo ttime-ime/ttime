@@ -46,6 +46,34 @@ pub extern "C" fn ttime_abi_version() -> u32 {
     TTIME_ABI_VERSION
 }
 
+// --- Interface text -------------------------------------------------------------
+
+/// The text for `key` in the current language: the language's catalogue, else English,
+/// else the key itself. Release with `ttime_string_free`.
+///
+/// # Safety
+/// `key` must be null or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_i18n_get(key: *const c_char) -> *mut c_char {
+    to_c(ttime_core::i18n::tr(&cstr(key)))
+}
+
+/// Chooses the language for `ttime_i18n_get` (`en`, or the tag of a shipped catalogue).
+/// Returns false and keeps the current language when there is none for the tag.
+///
+/// # Safety
+/// `tag` must be null or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_i18n_set_language(tag: *const c_char) -> bool {
+    ttime_core::i18n::set_language(&cstr(tag))
+}
+
+/// The current interface language. Release with `ttime_string_free`.
+#[no_mangle]
+pub extern "C" fn ttime_i18n_language() -> *mut c_char {
+    to_c(ttime_core::i18n::language())
+}
+
 fn static_c(s: &str) -> *const c_char {
     // The settings table is a handful of fixed words. Keep one C string for each
     // so a caller can hold the pointer, and so asking twice does not allocate again.

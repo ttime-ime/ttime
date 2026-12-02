@@ -183,15 +183,15 @@ final class Toolbar: NSObject {
         }
         logo.image = Bundle.main.image(forResource: logoName)
         logo.imageScaling = .scaleProportionallyUpOrDown
-        logo.setAccessibilityLabel("T-Time, Tibetan input method")
+        logo.setAccessibilityLabel(L("toolbar.logo.alt"))
         logo.translatesAutoresizingMaskIntoConstraints = false
 
         tibetanButton = modeButton(
             "བོད", action: #selector(tibetanClicked),
-            tip: "Tibetan (EWTS)", label: "Tibetan")
+            tip: L("toolbar.mode.tibetan.tip"), label: L("toolbar.mode.tibetan"))
         latinButton = modeButton(
             "A", action: #selector(latinClicked),
-            tip: "Latin: typed text passes through unchanged", label: "Latin")
+            tip: L("toolbar.mode.latin.tip"), label: L("toolbar.mode.latin"))
         // A custom pill, not NSSegmentedControl: this panel never becomes key, and
         // native segmented controls draw their selection grey in a non-key window.
         let pill = NSStackView(views: [tibetanButton, latinButton])
@@ -221,25 +221,25 @@ final class Toolbar: NSObject {
             pill.topAnchor.constraint(equalTo: pillBox.topAnchor, constant: 2),
             pill.bottomAnchor.constraint(equalTo: pillBox.bottomAnchor, constant: -2),
         ])
-        pillBox.setAccessibilityLabel("Input mode")
+        pillBox.setAccessibilityLabel(L("toolbar.mode.label"))
 
         lockButton = NSButton()
         lockButton.isBordered = false
         lockButton.imagePosition = .imageOnly
         lockButton.target = self
         lockButton.action = #selector(lockClicked)
-        lockButton.setAccessibilityLabel("Lock the input mode")
+        lockButton.setAccessibilityLabel(L("toolbar.lock.label"))
 
         symbolsButton = toolButton(
             "༄", action: #selector(symbolsClicked),
-            tip: "Symbols", label: "Symbols")
+            tip: L("toolbar.symbols.tip"), label: L("toolbar.symbols"))
         stackerButton = toolButton(
             "ཀྵ", action: #selector(stackerClicked),
-            tip: "Stacker", label: "Stacker")
+            tip: L("toolbar.stacker.tip"), label: L("toolbar.stacker"))
 
         dictionaryButton = toolButton(
             "ཚིག", action: #selector(dictionaryClicked),
-            tip: "Dictionary (looks up the selection or the last syllable online)", label: "Dictionary")
+            tip: L("toolbar.dictionary.tip"), label: L("toolbar.dictionary"))
 
         let controls = NSStackView(views: [pillBox, lockButton, symbolsButton, stackerButton, dictionaryButton])
         controls.orientation = .horizontal
@@ -291,7 +291,7 @@ final class Toolbar: NSObject {
         panel.isMovableByWindowBackground = true
         panel.appearance = t.appearance
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.setAccessibilityLabel("T-Time toolbar")
+        panel.setAccessibilityLabel(L("toolbar.window_label"))
         NotificationCenter.default.addObserver(
             self, selector: #selector(panelMoved),
             name: NSWindow.didMoveNotification, object: panel)
@@ -367,7 +367,7 @@ final class Toolbar: NSObject {
                 .font: NSFont.systemFont(ofSize: 16 * Self.c, weight: .semibold),
                 .foregroundColor: selected ? (t.brutal ? t.paper : NSColor.white) : idle,
             ])
-        b.setAccessibilityValue(selected ? "selected" : "not selected")
+        b.setAccessibilityValue(selected ? L("a11y.selected") : L("a11y.not_selected"))
     }
 
     private func render() {
@@ -380,8 +380,8 @@ final class Toolbar: NSObject {
         lockButton.contentTintColor = state.locked ? tint : tint.withAlphaComponent(0.6)
         lockButton.toolTip =
             state.locked
-            ? "Locked: Shift taps do not switch, and \(state.latin ? "Latin" : "Tibetan") stays across fields and apps. The mode buttons still work. Click to unlock."
-            : "Lock this mode across fields and apps (or double-tap left Shift)"
+            ? L("toolbar.lock.tip_locked", ["mode": state.latin ? L("toolbar.mode.latin") : L("toolbar.mode.tibetan")])
+            : L("toolbar.lock.tip_unlocked")
         symbolsButton.isEnabled = openSymbols != nil
         symbolsButton.alphaValue = openSymbols != nil ? 1 : 0.45
         stackerButton.isEnabled = openStacker != nil

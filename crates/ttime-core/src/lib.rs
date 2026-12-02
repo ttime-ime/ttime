@@ -10,6 +10,7 @@
 
 pub mod composition;
 pub mod ewts;
+pub mod i18n;
 mod json;
 pub mod policy;
 pub mod symbols;

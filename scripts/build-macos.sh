@@ -43,7 +43,7 @@ for arch in $ARCHS; do
   swiftc $SWIFTFLAGS -target "$TARGET" -o "$OUT/composer-tests-$arch" \
     macos/Sources/Composer.swift macos/Sources/SanskritSuggest.swift macos/Sources/ShiftTap.swift macos/Sources/ModeLock.swift macos/Sources/ClientText.swift macos/Sources/Updater.swift \
     macos/Sources/MacHardwareKey.swift \
-    macos/Sources/StackerModel.swift macos/Sources/SymbolsModel.swift macos/Sources/DictionaryModel.swift macos/Sources/Preferences.swift macos/Tests/main.swift "$LIB"
+    macos/Sources/Localisation.swift macos/Sources/StackerModel.swift macos/Sources/SymbolsModel.swift macos/Sources/DictionaryModel.swift macos/Sources/Preferences.swift macos/Tests/main.swift "$LIB"
   if arch -"$arch" /usr/bin/true 2>/dev/null; then
     "$OUT/composer-tests-$arch" || { echo "key-policy tests failed ($arch)" >&2; exit 1; }
   else
@@ -61,7 +61,7 @@ for arch in $ARCHS; do
   fi
 
   swiftc $SWIFTFLAGS -target "$TARGET" -o "$OUT/TTime-$arch" \
-    macos/Sources/Composer.swift macos/Sources/ShiftTap.swift macos/Sources/ModeLock.swift macos/Sources/ClientText.swift \
+    macos/Sources/Localisation.swift macos/Sources/Composer.swift macos/Sources/ShiftTap.swift macos/Sources/ModeLock.swift macos/Sources/ClientText.swift \
     macos/Sources/SanskritSuggest.swift macos/Sources/SuggestionPanel.swift macos/Sources/AccentPanel.swift macos/Sources/Preferences.swift macos/Sources/DebugLog.swift macos/Sources/TibetanFont.swift macos/Sources/BubblegumFonts.swift macos/Sources/StackerModel.swift macos/Sources/SymbolsModel.swift macos/Sources/GlyphCaptionLayout.swift macos/Sources/StackPreviewView.swift macos/Sources/Theme.swift macos/Sources/Toolbar.swift macos/Sources/PanelChrome.swift macos/Sources/Navigator.swift macos/Sources/StackerPanel.swift macos/Sources/SymbolsPanel.swift macos/Sources/DictionaryModel.swift macos/Sources/DictionaryLocal.swift macos/Sources/DictionaryPanel.swift \
     macos/Sources/MacHardwareKey.swift \
     macos/Sources/Updater.swift macos/Sources/UpdateSettings.swift macos/Sources/AboutColumn.swift macos/Sources/SettingsWindow.swift macos/Sources/InputController.swift macos/Sources/main.swift \

@@ -132,7 +132,7 @@ final class Navigator: NSObject {
         let view = page(tab).pageView()
         current = tab
         window?.isMovableByWindowBackground = tab != .dictionary
-        window?.setAccessibilityLabel("T-Time \(tab.title)")
+        window?.setAccessibilityLabel(L("panel.window_label", ["tab": tab.title]))
         guard view !== pageView else { return }
         pageView?.removeFromSuperview()
         pageView = view

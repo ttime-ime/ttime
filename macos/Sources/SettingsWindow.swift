@@ -59,28 +59,28 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var columns: SettingsColumns?
     private var aboutWindow: NSWindow?
-    private let background = NSButton(checkboxWithTitle: "Install updates in the background", target: nil, action: nil)
-    private let auto = NSButton(checkboxWithTitle: "Check for updates automatically", target: nil, action: nil)
-    private let pre = NSButton(checkboxWithTitle: "Include release candidates (pre-releases)", target: nil, action: nil)
+    private let background = NSButton(checkboxWithTitle: L("settings.updates.background"), target: nil, action: nil)
+    private let auto = NSButton(checkboxWithTitle: L("settings.updates.auto"), target: nil, action: nil)
+    private let pre = NSButton(checkboxWithTitle: L("settings.updates.prereleases"), target: nil, action: nil)
     private let status = NSTextField(wrappingLabelWithString: "")
-    private let approval = NSButton(title: "Open Login Items…", target: nil, action: nil)
-    private let checkNow = NSButton(title: "Check Now", target: nil, action: nil)
+    private let approval = NSButton(title: L("settings.updates.open_login_items"), target: nil, action: nil)
+    private let checkNow = NSButton(title: L("settings.updates.check_now"), target: nil, action: nil)
     private let result = NSTextField(labelWithString: "")
-    private let aboutButton = NSButton(title: "About T-Time…", target: nil, action: nil)
+    private let aboutButton = NSButton(title: L("settings.about.button"), target: nil, action: nil)
 
     private let output = NSPopUpButton(frame: .zero, pullsDown: false)
     private let schemeMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let startMode = NSPopUpButton(frame: .zero, pullsDown: false)
     private let styleMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sanskrit = NSButton(
-        checkboxWithTitle: "Suggest Sanskrit (IAST) words in Latin mode", target: nil, action: nil)
+        checkboxWithTitle: L("settings.typing.sanskrit"), target: nil, action: nil)
     private let accents = NSButton(
-        checkboxWithTitle: "Hold a letter for accented variants in Latin mode", target: nil, action: nil)
-    private let toolbarBox = NSButton(checkboxWithTitle: "Show the floating toolbar", target: nil, action: nil)
+        checkboxWithTitle: L("settings.typing.accents"), target: nil, action: nil)
+    private let toolbarBox = NSButton(checkboxWithTitle: L("settings.other.toolbar"), target: nil, action: nil)
     private let dictionaryWebsite = NSButton(
-        checkboxWithTitle: "Show the dictionary website instead of T-Time’s own pages", target: nil, action: nil)
-    private let debug = NSButton(checkboxWithTitle: "Record a key log (for troubleshooting)", target: nil, action: nil)
-    private let showLog = NSButton(title: "Show Log", target: nil, action: nil)
+        checkboxWithTitle: L("settings.dictionary.website"), target: nil, action: nil)
+    private let debug = NSButton(checkboxWithTitle: L("settings.other.debug"), target: nil, action: nil)
+    private let showLog = NSButton(title: L("settings.other.show_log"), target: nil, action: nil)
 
     /// The size the window opens at the first time (afterwards, where the user left it).
     static let defaultSize = NSSize(width: 940, height: 760)
@@ -154,7 +154,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         let w = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        w.title = "T-Time Settings"
+        w.title = L("settings.window.title")
         w.isReleasedWhenClosed = false
         w.contentMinSize = Self.minimumSize
         w.delegate = self
@@ -162,16 +162,16 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         for popup in [output, schemeMenu, startMode, styleMenu] {
             popup.widthAnchor.constraint(greaterThanOrEqualToConstant: 300).isActive = true
         }
-        output.addItems(withTitles: ["Normalised (recommended)", "Precomposed compatibility characters"])
+        output.addItems(withTitles: [L("settings.output.normalised"), L("settings.output.precomposed")])
         output.target = self
         output.action = #selector(outputChanged)
         schemeMenu.addItems(withTitles: [
-            "EWTS", "Tibetan – QWERTY", "Tibetan – Otani", "Dzongkha",
-            "Tibetan – PRC", "Tibetan – PRC (ASCII numbers)",
+            L("settings.scheme.ewts"), L("settings.scheme.qwerty"), L("settings.scheme.otani"),
+            L("settings.scheme.dzongkha"), L("settings.scheme.prc"), L("settings.scheme.prc_ascii"),
         ])
         schemeMenu.target = self
         schemeMenu.action = #selector(schemeChanged)
-        startMode.addItems(withTitles: ["Tibetan", "Latin"])
+        startMode.addItems(withTitles: [L("settings.start.tibetan"), L("settings.start.latin")])
         styleMenu.addItems(withTitles: StyleID.allCases.map(\.title))
         styleMenu.target = self
         styleMenu.action = #selector(styleChanged)
@@ -226,24 +226,22 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         logRow.spacing = 10
 
         let typing: [NSView] = [
-            heading("Typing"),
-            labelled("Output form:", output),
-            labelled("Keyboard:", schemeMenu),
-            labelled("T-Time starts in:", startMode),
+            heading(L("settings.heading.typing")),
+            labelled(L("settings.label.output_form"), output),
+            labelled(L("settings.label.keyboard"), schemeMenu),
+            labelled(L("settings.label.start_in"), startMode),
             // The Look picker is unplugged: killme is the only look for now.
             // labelled("Look of the toolbar and panels:", styleMenu),
             sanskrit,
             accents,
         ]
         let dictionary: [NSView] = [
-            heading("Dictionary"),
+            heading(L("settings.heading.dictionary")),
             dictionaryWebsite,
-            note(
-                "Entries come from Christian Steinert’s Tibetan–English dictionary, read through its API (dictionary.christian-steinert.de). Turning on the website view shows Steinert’s website itself in the Dictionary tab instead, and hides the personal lexicon."
-            ),
+            note(L("settings.dictionary.note")),
         ]
-        let updates: [NSView] = [heading("Updates"), background, status, approval, auto, pre, check]
-        let other: [NSView] = [heading("Other"), toolbarBox, logRow, aboutButton]
+        let updates: [NSView] = [heading(L("settings.heading.updates")), background, status, approval, auto, pre, check]
+        let other: [NSView] = [heading(L("settings.heading.other")), toolbarBox, logRow, aboutButton]
 
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -295,7 +293,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         settings.documentView = doc
         settings.drawsBackground = t.consumer
         settings.backgroundColor = t.paper
-        settings.setAccessibilityLabel("Settings")
+        settings.setAccessibilityLabel(L("settings.accessibility.label"))
         let clip = settings.contentView
         NSLayoutConstraint.activate([
             doc.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
@@ -338,7 +336,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             let a = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 380, height: min(720, (window?.frame.height ?? 720))),
                 styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            a.title = "About T-Time"
+            a.title = L("about.title")
             a.isReleasedWhenClosed = false
             a.contentMinSize = NSSize(width: 340, height: 300)
             a.contentView = AboutColumn.makeScrollView(target: self, open: #selector(openLink(_:)))
@@ -409,15 +407,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if UpdatePrefs.background {
             switch UpdateManager.shared.helperStatus {
             case .enabled:
-                text = "New versions are installed automatically, without interrupting typing or restarting your Mac."
+                text = L("settings.updates.status_enabled")
             case .requiresApproval:
-                text =
-                    "macOS needs your approval once: switch on T-Time under Login Items & Extensions. Until then you will be asked before an update is installed."
+                text = L("settings.updates.status_needs_approval")
                 needsApproval = true
-            default: text = "The background updater is not running yet. It starts the next time T-Time is used."
+            default: text = L("settings.updates.status_not_running")
             }
         } else {
-            text = "You will be asked before an update is installed."
+            text = L("settings.updates.status_ask")
         }
         status.stringValue = text
         approval.isHidden = !needsApproval
@@ -432,12 +429,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     @objc private func toggleAuto() { UpdatePrefs.autoCheck = auto.state == .on }
     @objc private func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
     @objc private func checkTapped() {
-        result.stringValue = "Checking…"
+        result.stringValue = L("settings.updates.checking")
         UpdateManager.shared.check(manual: true) { [weak self] r in
             switch r {
-            case .upToDate: self?.result.stringValue = "T-Time is up to date."
-            case .available(let tag): self?.result.stringValue = "Version \(tag) is available."
-            case .failed: self?.result.stringValue = "Could not reach the update server."
+            case .upToDate: self?.result.stringValue = L("settings.updates.up_to_date")
+            case .available(let tag): self?.result.stringValue = L("settings.updates.available", ["tag": tag])
+            case .failed: self?.result.stringValue = L("settings.updates.unreachable")
             }
         }
     }

@@ -9,19 +9,17 @@ enum AboutFacts {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         let os = "macOS \(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "")
         #if arch(arm64)
-            return os + ", Apple silicon"
+            return L("about.platform.apple_silicon", ["os": os])
         #else
-            return os + ", Intel"
+            return L("about.platform.intel", ["os": os])
         #endif
     }
 
-    static let summary = "An input method for Tibetan (EWTS) and Sanskrit (IAST)."
-    static let uninstall =
-        "To uninstall, use the button below (it asks for your password), then log out and back in. Or remove T-Time under System Settings › Keyboard › Input Sources and delete T-Time.app from /Library/Input Methods (and T-Time Tools from Applications)."
+    static var summary: String { L("about.summary") }
+    static var uninstall: String { L("about.uninstall.help") }
     static let website = URL(string: "https://ttime-ime.github.io/site/")!
     static let repository = URL(string: "https://github.com/ttime-ime/ttime")!
-    static let codeLicence =
-        "T-Time’s code is licensed under MIT or Apache-2.0, at your option. Its illustrations and logos were made for T-Time and are not covered by that licence."
+    static var codeLicence: String { L("about.licence") }
 
     /// Sources and bundled material, with the file or page that carries each one's terms.
     struct Credit {
@@ -32,18 +30,17 @@ enum AboutFacts {
     static var credits: [Credit] {
         let out: [Credit] = [
             Credit(
-                text: "Dictionary entries from Christian Steinert’s Tibetan–English dictionary.",
+                text: L("about.credits.steinert"),
                 link: ("dictionary.christian-steinert.de", URL(string: "https://dictionary.christian-steinert.de")!)),
             Credit(
-                text:
-                    "Sanskrit word list: headwords from Monier-Williams and Edgerton as digitised by the Cologne Digital Sanskrit Lexicon (CC BY-NC-SA 3.0), with counts from the Digital Corpus of Sanskrit (CC BY 4.0).",
-                link: bundled("Terms of the word list", "iast-lexicon-README", "md")),
+                text: L("about.credits.sanskrit"),
+                link: bundled(L("about.credits.sanskrit_link"), "iast-lexicon-README", "md")),
             Credit(
-                text: "Noto Serif Tibetan, SIL Open Font License 1.1.",
-                link: bundled("Font licence", "OFL-NotoSerifTibetan", "txt")),
+                text: L("about.credits.noto"),
+                link: bundled(L("about.credits.font_link"), "OFL-NotoSerifTibetan", "txt")),
             Credit(
-                text: "Nunito, SIL Open Font License 1.1.",
-                link: bundled("Font licence", "Fonts/OFL-Nunito", "txt")),
+                text: L("about.credits.nunito"),
+                link: bundled(L("about.credits.font_link"), "Fonts/OFL-Nunito", "txt")),
         ]
         return out
     }
@@ -81,12 +78,10 @@ struct AboutPresentation {
                     forResource: Theme.systemIsDark ? "greentea-wordmark-dark" : "greentea-wordmark"),
                 wordmarkMaxWidth: 300,
                 illustration: art("about-greentea"),
-                illustrationLabel:
-                    "Two large hands in green suit sleeves cupped around five small people working with laptops, coffee, books and plants",
-                headline: "You’re in good hands.",
-                subheadline: "Connecting people through language.",
-                body:
-                    "T-Time brings Tibetan and Sanskrit typing together in one seamless experience, wherever life takes you.",
+                illustrationLabel: L("about.art.greentea.alt"),
+                headline: L("about.greentea.headline"),
+                subheadline: L("about.greentea.subheadline"),
+                body: L("about.greentea.body"),
                 background: dynamic(light: 0xEAF2ED, dark: 0x1D2A23),
                 heading: Theme.brandInk,
                 text: t.ink, muted: t.secondaryText,
@@ -97,9 +92,8 @@ struct AboutPresentation {
                     forResource: Theme.systemIsDark ? "vessel-wordmark-dark" : "vessel-wordmark"),
                 wordmarkMaxWidth: 300,
                 illustration: art("about-vessel"),
-                illustrationLabel:
-                    "A vast marble hall with red banners, a giant stone vessel on a stepped plinth, and people climbing the stairs",
-                headline: "Beyond the self.",
+                illustrationLabel: L("about.art.vessel.alt"),
+                headline: L("about.vessel.headline"),
                 background: dynamic(light: 0xE6DDCB, dark: 0x221C1B),
                 heading: Theme.brandInk,
                 text: t.ink, muted: t.secondaryText,
@@ -108,8 +102,7 @@ struct AboutPresentation {
             return AboutPresentation(
                 wordmark: Bundle.main.image(forResource: "toolbar-logo"), wordmarkMaxWidth: 180,
                 illustration: art("about-bubblegum"),
-                illustrationLabel:
-                    "A cat-maid hugging a yak that carries a stack of books, under cherry blossom, with a Tibetan palace behind",
+                illustrationLabel: L("about.art.bubblegum.alt"),
                 background: t.paper, heading: t.ink, text: t.ink, muted: t.secondaryText,
                 headlineFont: BubblegumFonts.ui(20, weight: .bold))
         case .brutal, .killme:
@@ -119,8 +112,8 @@ struct AboutPresentation {
                 wordmarkMaxWidth: 180,
                 illustration: art("about-\(t.brutalStem)"),
                 illustrationLabel: t.killme
-                    ? "Flat blocks of colour and photographs beside the words AESTHETIC OBJECT"
-                    : "A lone figure sitting on a concrete bench in a vast brutalist courtyard under a cloudy sky",
+                    ? L("about.art.killme.alt")
+                    : L("about.art.brutal.alt"),
                 background: t.tile, heading: t.ink, text: t.ink, muted: t.secondaryText,
                 headlineFont: t.serif(22))
         }
@@ -159,7 +152,7 @@ enum AboutColumn {
         scroll.borderType = .noBorder
         scroll.drawsBackground = true
         scroll.backgroundColor = p.background
-        scroll.setAccessibilityLabel("About T-Time")
+        scroll.setAccessibilityLabel(L("about.window_label"))
 
         let doc = TopFlippedView()
         doc.translatesAutoresizingMaskIntoConstraints = false
@@ -192,7 +185,7 @@ enum AboutColumn {
             let v = NSImageView(image: mark)
             v.imageScaling = .scaleProportionallyUpOrDown
             v.imageAlignment = .alignLeft
-            v.setAccessibilityLabel("T-Time. Anywhere feels like home.")
+            v.setAccessibilityLabel(L("about.wordmark.alt"))
             v.translatesAutoresizingMaskIntoConstraints = false
             stack.addArrangedSubview(v)
             aspect(v, mark.size, max: p.wordmarkMaxWidth, in: stack)
@@ -242,19 +235,19 @@ enum AboutColumn {
         }
 
         let aboutHeading = label(
-            "About T-Time", font: .systemFont(ofSize: 15, weight: .semibold), color: p.heading)
+            L("about.heading"), font: .systemFont(ofSize: 15, weight: .semibold), color: p.heading)
         stack.addArrangedSubview(aboutHeading)
         stack.setCustomSpacing(8, after: aboutHeading)
-        for line in ["Version \(AboutFacts.version)", AboutFacts.platform, AboutFacts.summary] {
+        for line in [L("about.version", ["version": AboutFacts.version]), AboutFacts.platform, AboutFacts.summary] {
             let l = wrapping(line, font: .systemFont(ofSize: 12), color: p.text)
             stack.addArrangedSubview(l)
             wide(l)
             stack.setCustomSpacing(3, after: l)
         }
-        let repo = link("Source code: github.com/ttime-ime/ttime", AboutFacts.repository, p, target, open)
+        let repo = link(L("about.source", ["address": "github.com/ttime-ime/ttime"]), AboutFacts.repository, p, target, open)
         stack.addArrangedSubview(repo)
         stack.setCustomSpacing(3, after: repo)
-        let site = link("Website: ttime-ime.github.io/site", AboutFacts.website, p, target, open)
+        let site = link(L("about.website", ["address": "ttime-ime.github.io/site"]), AboutFacts.website, p, target, open)
         stack.addArrangedSubview(site)
         stack.setCustomSpacing(8, after: site)
         let licence = wrapping(AboutFacts.codeLicence, font: .systemFont(ofSize: 11), color: p.muted)
@@ -267,7 +260,7 @@ enum AboutColumn {
         wide(un)
         if Uninstaller.isAvailable {
             stack.setCustomSpacing(6, after: un)
-            let b = NSButton(title: "Uninstall T-Time…", target: Uninstaller.shared, action: #selector(Uninstaller.run))
+            let b = NSButton(title: L("about.uninstall.button"), target: Uninstaller.shared, action: #selector(Uninstaller.run))
             b.bezelStyle = .rounded
             b.controlSize = .small
             stack.addArrangedSubview(b)
@@ -276,7 +269,7 @@ enum AboutColumn {
             stack.setCustomSpacing(16, after: un)
         }
 
-        let ack = label("Acknowledgements", font: .systemFont(ofSize: 12, weight: .semibold), color: p.text)
+        let ack = label(L("about.acknowledgements"), font: .systemFont(ofSize: 12, weight: .semibold), color: p.text)
         stack.addArrangedSubview(ack)
         stack.setCustomSpacing(6, after: ack)
         for c in AboutFacts.credits {
@@ -356,20 +349,20 @@ final class Uninstaller: NSObject {
     @objc func run() {
         guard let script = Uninstaller.script else { return }
         let alert = NSAlert()
-        alert.messageText = "Uninstall T-Time?"
-        alert.informativeText =
-            "This removes T-Time and T-Time Tools. macOS asks for your password, and you will need to log out and back in to finish."
-        alert.addButton(withTitle: "Uninstall")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = L("about.uninstall.alert_title")
+        alert.informativeText = L("about.uninstall.alert_body")
+        alert.addButton(withTitle: L("about.uninstall.confirm"))
+        alert.addButton(withTitle: L("common.cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         // The script stops this app, so a separate osascript process runs it, asks for
         // the password, and reports afterwards.
         let path = script.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
+        let done = L("about.uninstall.done").replacingOccurrences(of: "\"", with: "'")
         let source = """
             do shell script "/bin/sh " & quoted form of "\(path)" with administrator privileges
-            display dialog "T-Time was removed. Log out and back in to finish." buttons {"OK"} default button 1 with title "T-Time"
+            display dialog "\(done)" buttons {"OK"} default button 1 with title "T-Time"
             """
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")

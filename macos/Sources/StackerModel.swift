@@ -162,7 +162,7 @@ final class StackerModel {
                     codePoints: r["codePoints"] as? String ?? "",
                     notes: r["notes"] as? [String] ?? []))
         case "failed":
-            result = .failed(r["error"] as? String ?? "Cannot build this stack.")
+            result = .failed(r["error"] as? String ?? L("stacker.error.generic"))
         default:
             result = .empty
         }

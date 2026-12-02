@@ -114,15 +114,15 @@ final class UpdateManager {
     private func offer(_ release: Release) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "T-Time update available"
+        alert.messageText = L("update.alert.title")
         alert.informativeText =
-            "Version \(release.tag) is available (you have \(currentVersion))."
+            L("update.alert.body", ["tag": release.tag, "current": currentVersion])
             + (Updater.installer(of: release) != nil
-                ? "\n\nInstall it now? You'll be asked for your password once. Typing is not interrupted and nothing needs restarting."
+                ? "\n\n" + L("update.alert.install_prompt")
                 : "")
-        if Updater.installer(of: release) != nil { _ = alert.addButton(withTitle: "Download & Install") }
-        _ = alert.addButton(withTitle: "Release Notes")
-        _ = alert.addButton(withTitle: "Later")
+        if Updater.installer(of: release) != nil { _ = alert.addButton(withTitle: L("update.alert.install")) }
+        _ = alert.addButton(withTitle: L("update.alert.notes"))
+        _ = alert.addButton(withTitle: L("update.alert.later"))
         let r = alert.runModal()
         let canInstall = Updater.installer(of: release) != nil
         if canInstall && r == .alertFirstButtonReturn {
@@ -147,16 +147,16 @@ final class UpdateManager {
                 var err: NSDictionary?
                 NSAppleScript(source: script)?.executeAndReturnError(&err)
                 if let err = err {
-                    if (err[NSAppleScript.errorNumber] as? Int) != -128 { message = "The installer did not finish." }
+                    if (err[NSAppleScript.errorNumber] as? Int) != -128 { message = L("update.error.installer") }
                 }
             } catch {
-                message = "The update could not be downloaded or verified."
+                message = L("update.error.download")
             }
             guard let message = message else { return }
             DispatchQueue.main.async {
                 let a = NSAlert()
-                a.messageText = "Update failed"
-                a.informativeText = message + " You can try again from the T-Time menu, Settings."
+                a.messageText = L("update.error.title")
+                a.informativeText = message + " " + L("update.error.retry")
                 a.runModal()
             }
         }

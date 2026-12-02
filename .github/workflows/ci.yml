@@ -45,6 +45,8 @@ jobs:
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
       - name: Version kept only in Cargo.toml
         run: scripts/check-version.sh
+      - name: interface catalogue
+        run: scripts/check-i18n.sh
 
   wasm:
     name: WebAssembly bridge

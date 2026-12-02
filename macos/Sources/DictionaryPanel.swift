@@ -144,8 +144,8 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
         guard let web = web else { return }
         statusLabel.stringValue =
             term.isEmpty
-            ? "Click the search box to type. Select Tibetan text, or put the caret after a syllable, to look it up from the document."
-            : "Dictionary: Christian Steinert, dictionary.christian-steinert.de"
+            ? L("dictionary.status.hint")
+            : L("dictionary.status.credit")
         if term.isEmpty {
             // Keep a warm homepage; avoid tearing down a page the user is reading.
             if web.url == nil, let home = URL(string: DictionaryLookup.site) {
@@ -200,7 +200,7 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         DebugLog.log("dictionary web process terminated")
         pageReady = false
-        statusLabel.stringValue = "The page stopped; reloading…"
+        statusLabel.stringValue = L("dictionary.status.reloading")
         if webView.url != nil {
             webView.reload()
         } else if let url = lastURL ?? URL(string: DictionaryLookup.site) {
@@ -215,7 +215,7 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
     private func failed() {
         loadedTerm = ""  // so the next open tries again
         pageReady = false
-        statusLabel.stringValue = "The dictionary website could not be reached. It needs an internet connection."
+        statusLabel.stringValue = L("dictionary.status.offline")
     }
 
     // MARK: Building

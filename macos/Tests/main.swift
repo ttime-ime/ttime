@@ -89,7 +89,7 @@ do {
 }
 
 // --- Shift taps ---
-let L = ShiftTap.leftKeyCode
+let leftShiftKey = ShiftTap.leftKeyCode
 let R = ShiftTap.rightKeyCode
 let lBit = ShiftTap.leftShiftBit
 let rBit = ShiftTap.rightShiftBit
@@ -105,64 +105,64 @@ func expect(_ got: ShiftTapEvent?, _ want: ShiftTapEvent?, _ label: String) {
 }
 do {
     let t = ShiftTap()
-    expect(tap(t, L, lBit, at: 0), ShiftTapEvent(side: .left, kind: .single), "left tap")
+    expect(tap(t, leftShiftKey, lBit, at: 0), ShiftTapEvent(side: .left, kind: .single), "left tap")
     expect(tap(t, R, rBit, at: 5), ShiftTapEvent(side: .right, kind: .single), "right tap")
 }
 do {
     let t = ShiftTap()
-    _ = t.flagsChanged(keyCode: L, flags: lBit, time: 0)
+    _ = t.flagsChanged(keyCode: leftShiftKey, flags: lBit, time: 0)
     t.keyDown()
-    expect(t.flagsChanged(keyCode: L, flags: 0, time: 0.1), nil, "Shift+letter is not a tap")
-    expect(tap(t, L, lBit, at: 1), ShiftTapEvent(side: .left, kind: .single), "tap after a chord works")
+    expect(t.flagsChanged(keyCode: leftShiftKey, flags: 0, time: 0.1), nil, "Shift+letter is not a tap")
+    expect(tap(t, leftShiftKey, lBit, at: 1), ShiftTapEvent(side: .left, kind: .single), "tap after a chord works")
 }
 do {
     let t = ShiftTap()
-    _ = t.flagsChanged(keyCode: L, flags: lBit | ShiftTap.commandBit, time: 0)
-    expect(t.flagsChanged(keyCode: L, flags: 0, time: 0.1), nil, "Shift+Command is not a tap")
-    _ = t.flagsChanged(keyCode: L, flags: lBit, time: 1)
+    _ = t.flagsChanged(keyCode: leftShiftKey, flags: lBit | ShiftTap.commandBit, time: 0)
+    expect(t.flagsChanged(keyCode: leftShiftKey, flags: 0, time: 0.1), nil, "Shift+Command is not a tap")
+    _ = t.flagsChanged(keyCode: leftShiftKey, flags: lBit, time: 1)
     _ = t.flagsChanged(keyCode: 59, flags: lBit | ShiftTap.controlBit, time: 1.05)  // Control joins
     _ = t.flagsChanged(keyCode: 59, flags: lBit, time: 1.1)
-    expect(t.flagsChanged(keyCode: L, flags: 0, time: 1.2), nil, "Control touched while held spoils the tap")
+    expect(t.flagsChanged(keyCode: leftShiftKey, flags: 0, time: 1.2), nil, "Control touched while held spoils the tap")
 }
 do {
     let t = ShiftTap()
-    expect(tap(t, L, lBit, at: 0, hold: 0.6), nil, "a long press is not a tap")
+    expect(tap(t, leftShiftKey, lBit, at: 0, hold: 0.6), nil, "a long press is not a tap")
 }
 do {
     let t = ShiftTap()
-    _ = t.flagsChanged(keyCode: L, flags: lBit, time: 0)
+    _ = t.flagsChanged(keyCode: leftShiftKey, flags: lBit, time: 0)
     _ = t.flagsChanged(keyCode: R, flags: lBit | rBit, time: 0.05)
-    expect(t.flagsChanged(keyCode: L, flags: rBit, time: 0.1), nil, "both Shifts: left release is no tap")
+    expect(t.flagsChanged(keyCode: leftShiftKey, flags: rBit, time: 0.1), nil, "both Shifts: left release is no tap")
     expect(t.flagsChanged(keyCode: R, flags: 0, time: 0.12), nil, "both Shifts: right release is no tap")
 }
 do {
     let t = ShiftTap()
-    expect(tap(t, L, lBit, at: 0), ShiftTapEvent(side: .left, kind: .single), "first tap of a pair")
-    expect(tap(t, L, lBit, at: 0.3), ShiftTapEvent(side: .left, kind: .double), "second tap is a double")
-    expect(tap(t, L, lBit, at: 0.6), ShiftTapEvent(side: .left, kind: .single), "third tap starts a new pair")
+    expect(tap(t, leftShiftKey, lBit, at: 0), ShiftTapEvent(side: .left, kind: .single), "first tap of a pair")
+    expect(tap(t, leftShiftKey, lBit, at: 0.3), ShiftTapEvent(side: .left, kind: .double), "second tap is a double")
+    expect(tap(t, leftShiftKey, lBit, at: 0.6), ShiftTapEvent(side: .left, kind: .single), "third tap starts a new pair")
 }
 do {
     let t = ShiftTap()
-    _ = tap(t, L, lBit, at: 0)
-    expect(tap(t, L, lBit, at: 0.9), ShiftTapEvent(side: .left, kind: .single), "taps too far apart are two singles")
+    _ = tap(t, leftShiftKey, lBit, at: 0)
+    expect(tap(t, leftShiftKey, lBit, at: 0.9), ShiftTapEvent(side: .left, kind: .single), "taps too far apart are two singles")
 }
 do {
     let t = ShiftTap()
     _ = tap(t, R, rBit, at: 0)
-    expect(tap(t, L, lBit, at: 0.2), ShiftTapEvent(side: .left, kind: .single), "left does not pair with right")
+    expect(tap(t, leftShiftKey, lBit, at: 0.2), ShiftTapEvent(side: .left, kind: .single), "left does not pair with right")
     expect(tap(t, R, rBit, at: 0.4), ShiftTapEvent(side: .right, kind: .double), "pairing is per side")
 }
 do {
     let t = ShiftTap()
-    _ = tap(t, L, lBit, at: 0)
+    _ = tap(t, leftShiftKey, lBit, at: 0)
     t.keyDown()
-    expect(tap(t, L, lBit, at: 0.3), ShiftTapEvent(side: .left, kind: .single), "a key between taps breaks the pair")
+    expect(tap(t, leftShiftKey, lBit, at: 0.3), ShiftTapEvent(side: .left, kind: .single), "a key between taps breaks the pair")
 }
 do {
     let t = ShiftTap()
-    _ = t.flagsChanged(keyCode: L, flags: lBit, time: 0)
+    _ = t.flagsChanged(keyCode: leftShiftKey, flags: lBit, time: 0)
     t.reset()
-    expect(t.flagsChanged(keyCode: L, flags: 0, time: 0.1), nil, "reset forgets a held Shift")
+    expect(t.flagsChanged(keyCode: leftShiftKey, flags: 0, time: 0.1), nil, "reset forgets a held Shift")
 }
 
 // --- Mode lock ---
@@ -441,23 +441,23 @@ do {
     // no per-key device bits (seen in a log from a real run).
     let sh = ShiftTap.shiftMask
     let t = ShiftTap()
-    expect(tap(t, L, sh, at: 0), ShiftTapEvent(side: .left, kind: .single), "generic bits: left tap")
-    expect(tap(t, L, sh, at: 0.3), ShiftTapEvent(side: .left, kind: .double), "generic bits: left double")
+    expect(tap(t, leftShiftKey, sh, at: 0), ShiftTapEvent(side: .left, kind: .single), "generic bits: left tap")
+    expect(tap(t, leftShiftKey, sh, at: 0.3), ShiftTapEvent(side: .left, kind: .double), "generic bits: left double")
     expect(tap(t, R, sh, at: 5), ShiftTapEvent(side: .right, kind: .single), "generic bits: right tap")
     expect(tap(t, R, sh, at: 5.2), ShiftTapEvent(side: .right, kind: .double), "generic bits: right double")
     let c = ShiftTap()
-    _ = c.flagsChanged(keyCode: L, flags: sh, time: 0)
+    _ = c.flagsChanged(keyCode: leftShiftKey, flags: sh, time: 0)
     c.keyDown()
-    expect(c.flagsChanged(keyCode: L, flags: 0, time: 0.1), nil, "generic bits: Shift+letter is not a tap")
+    expect(c.flagsChanged(keyCode: leftShiftKey, flags: 0, time: 0.1), nil, "generic bits: Shift+letter is not a tap")
     let b = ShiftTap()
-    _ = b.flagsChanged(keyCode: L, flags: sh, time: 0)
+    _ = b.flagsChanged(keyCode: leftShiftKey, flags: sh, time: 0)
     _ = b.flagsChanged(keyCode: R, flags: sh, time: 0.05)
-    expect(b.flagsChanged(keyCode: L, flags: sh, time: 0.1), nil, "generic bits: both Shifts, left release")
+    expect(b.flagsChanged(keyCode: leftShiftKey, flags: sh, time: 0.1), nil, "generic bits: both Shifts, left release")
     expect(b.flagsChanged(keyCode: R, flags: 0, time: 0.12), nil, "generic bits: both Shifts, right release")
-    expect(tap(b, L, sh, at: 3), ShiftTapEvent(side: .left, kind: .single), "generic bits: tap after both Shifts")
+    expect(tap(b, leftShiftKey, sh, at: 3), ShiftTapEvent(side: .left, kind: .single), "generic bits: tap after both Shifts")
     let m = ShiftTap()
-    _ = m.flagsChanged(keyCode: L, flags: sh | ShiftTap.commandBit, time: 0)
-    expect(m.flagsChanged(keyCode: L, flags: 0, time: 0.1), nil, "generic bits: Shift+Command is not a tap")
+    _ = m.flagsChanged(keyCode: leftShiftKey, flags: sh | ShiftTap.commandBit, time: 0)
+    expect(m.flagsChanged(keyCode: leftShiftKey, flags: 0, time: 0.1), nil, "generic bits: Shift+Command is not a tap")
 }
 
 // Updater
@@ -951,6 +951,21 @@ do {
     t(e00 == 0, "mac key: ISO left-of-1 reaches E00")
     let b00 = ttime_hardware_key_from_mac(MacHardwareKey.ansiPosition(50, isoKeyboard: true))
     t(b00 >= 0, "mac key: ISO Shift-row extra reaches a hardware key")
+}
+
+// --- Interface catalogue ---
+do {
+    func t(_ ok: Bool, _ label: String) {
+        if !ok {
+            failures += 1
+            print("FAIL \(label)")
+        }
+    }
+    t(L("settings.about.button") == "About T-Time…", "i18n: a key returns its English text")
+    t(L("update.current.body", ["version": "1.2.3"]) == "You have the latest version (1.2.3).", "i18n: placeholders are replaced")
+    t(L("no.such.key") == "no.such.key", "i18n: a missing key shows the key")
+    t(!ttime_i18n_set_language("xx"), "i18n: an unknown language is refused")
+    t(L("settings.about.button") == "About T-Time…", "i18n: and English stays in use")
 }
 
 print(failures == 0 ? "ComposerTests: all passed" : "ComposerTests: \(failures) failed")

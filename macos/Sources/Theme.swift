@@ -11,11 +11,11 @@ enum StyleID: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .bubblegum: return "Bubblegum (pink)"
-        case .brutal: return "Brutalist (black and white)"
-        case .greentea: return "GreenTea (white and green)"
-        case .vessel: return "Vessel (cream and red)"
-        case .killme: return "killme (Brutalist, its own art)"
+        case .bubblegum: return L("style.bubblegum")
+        case .brutal: return L("style.brutal")
+        case .greentea: return L("style.greentea")
+        case .vessel: return L("style.vessel")
+        case .killme: return L("style.killme")
         }
     }
 }

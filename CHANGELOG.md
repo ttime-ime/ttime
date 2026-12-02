@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Interface text now lives in one English catalogue, `crates/ttime-core/data/i18n/en.po`, read
+  through the new `ttime_core::i18n` module and the C functions `ttime_i18n_get`,
+  `ttime_i18n_set_language` and `ttime_i18n_language`. The macOS interface (Settings, About,
+  update dialogs, menus, toolbar, Symbols and Stacker panels, Dictionary status lines) reads every
+  word from it; nothing visible changes. `scripts/check-i18n.sh` keeps code and catalogue in step
+  and runs in CI. This is the foundation for translations (issue #49); see
+  `docs/reference/localisation.md` for the format and what is still to move (Linux, Windows,
+  T-Time Tools, messages from the core).
+
 ## 0.1.0-rc.12
 
 - Fedora and Arch packages (issue #51): releases now carry `ibus-ttime` and `fcitx5-ttime` RPMs
