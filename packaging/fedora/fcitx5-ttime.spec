@@ -137,7 +137,8 @@ mkdir -p build/linux
 %set_build_flags
 gcc $CFLAGS -std=c11 -DTTIME_VERSION='"%{upstream_version}"' \
     -o build/linux/ttime-settings \
-    linux/settings/main.c linux/common/prefs.c linux/ui/panel_palette.c \
+    linux/settings/main.c linux/common/prefs.c linux/common/convert_cli.c \
+    linux/ui/panel_palette.c \
     -I linux/common -I linux/ui -I crates/ttime-ffi/include \
     $(pkg-config --cflags gtk4) \
     $LDFLAGS $(pkg-config --libs gtk4) "$FFI_LIB" $NATIVE -ldl
