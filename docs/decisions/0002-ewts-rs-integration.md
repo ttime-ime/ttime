@@ -48,8 +48,10 @@ Pin `ewts =0.1.4`, keep it out of the production build and out of
 - No change to `ttime-core`'s public interface or dependencies.
 - The web prototype builds its own thin wasm bridge to `ttime-core`; it does
   not use `ewts-wasm`.
-- T-Time's use of ewts-rs's 16 THL-rule examples (`thl_rules.tsv`) carries
-  attribution in NOTICE; this is test data, not shipped code.
+- T-Time first used ewts-rs's 16 THL-rule examples as `thl_rules.tsv`, with
+  attribution in NOTICE. On 2 December 2026 (issue #1) they were replaced with
+  independently written cases covering the same rules; no ewts-rs or THL text
+  remains in the repository's fixtures.
 
 ## Revisit when
 

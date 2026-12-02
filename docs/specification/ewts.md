@@ -17,7 +17,7 @@ Every rule carries one of three labels:
 | THL EWTS specification | **not retrieved** | THL terms | Intended normative base. The THL URLs I tried returned 404, so **no rule below was checked against the THL text**. Normative labels reflect common knowledge of EWTS and agreement of the references, not a verified reading. |
 | m17n-db `bo-ewts.mim` | git.savannah.gnu.org, as fetched in this project | LGPL 2.1+ | Behavioural reference only. No table or text copied. |
 | Keyman `tibetan_ewts` v2.4 | keymanapp/keyboards `release/t/tibetan_ewts`, commit 8072bb2 (2024-05-17) | MIT | Behavioural reference, run through a small interpreter of the `.kmn` rules (`scripts/differential/keyman_diff.py`). The interpreter is incomplete; see 12.4. |
-| ewts-rs / crate `ewts` 0.1.4 | crates.io, `emgyrz/ewts-rs` | MIT OR Apache-2.0 | Third differential oracle, and its `rules_test.rs` transcribes THL rules 1–16 with examples; used as `thl_rules.tsv`. Its dictionary comes from rogerespel/ewts-js, a descendant of the THL converter family, so it is **not independent of pyewts**. The THL page itself is still unchecked. |
+| ewts-rs / crate `ewts` 0.1.4 | crates.io, `emgyrz/ewts-rs` | MIT OR Apache-2.0 | Third differential oracle. (Its `rules_test.rs` transcribes THL rules 1–16; those cases were used as `thl_rules.tsv` until 2 December 2026 and have been replaced with independently written ones.) Its dictionary comes from rogerespel/ewts-js, a descendant of the THL converter family, so it is **not independent of pyewts**. The THL page itself is still unchecked. |
 | pyewts 1.0.0 | PyPI | Apache-2.0 | Differential oracle (`scripts/differential/`). Its stack inventory contributed to `STANDARD_STACKS` (see NOTICE). |
 
 Unverifiable here: behaviour of Keyman on real devices, the original THL text,
@@ -221,9 +221,9 @@ is written `.oM`.
 
 ## 10. Test status
 
-701 curated fixture lines (11 files; target of 500 met), 17 diagnostic tests,
+702 curated fixture lines (11 files; target of 500 met), 17 diagnostic tests,
 14 reverse tests, 15 property tests, 14 unit tests. Three of the files differ in
-authority: `corpus.tsv` (195, agreed by pyewts), `thl_rules.tsv` (16, THL rules as transcribed by ewts-rs), `robustness.tsv` (151 invalid,
+authority: `corpus.tsv` (195, agreed by pyewts), `thl_rules.tsv` (17, written for T-Time to cover the THL rules; two lines differ from pyewts and ewts-rs, see 12.5a), `robustness.tsv` (151 invalid,
 incomplete and degenerate inputs; characterization only) and `deviations.tsv`
 (10 pinned disagreements; not claims of correctness).
 Fuzzing: six `cargo-fuzz` targets in `crates/ttime-core/fuzz` (EWTS→Unicode,
@@ -323,10 +323,12 @@ rules suite has no ༀ case. That makes ཨོཾ the common reading among the t
 other implementations, but T-Time does not follow majorities; the choice stays
 open pending the THL text (ADR 0001).
 
-**THL rules 1–16 as transcribed by ewts-rs:** all 16 reproduced (15 exactly,
-rule 5 after canonical ordering). Rule 5, a plus between vowel signs
-(`bru+e`), was **missing** from T-Time and is now implemented. These cases are
-a third party's transcription, not the THL text.
+**THL rules 1–16:** `thl_rules.tsv` was first a third party's transcription
+(ewts-rs). Since 2 December 2026 it holds independently written cases for the same
+behaviours (17 lines); pyewts and ewts-rs agree on all but two: the `\u` escape,
+which both drop, and the plus between vowel signs (`gru+i`), where they order the
+vowel signs differently (NFC-equal). It is not the THL text. The plus between vowel
+signs was once missing from T-Time and is now implemented.
 
 ### 12.6 Found while expanding fixtures (open ones pinned in `deviations.tsv`)
 

@@ -32,7 +32,7 @@ signal either way).
 | Consequence | The licence is declared in metadata but no licence or copyright text is distributed. MIT and Apache-2.0 both require notices to be carried along. This is a **gap to resolve with the author** before vendoring or redistributing source. Depending on the crate through crates.io leaves T-Time's own code unaffected, but a release bundling the crate should still carry attribution. |
 | Upstream of the dictionary | The README says the dictionary "was taken from" `rogerespel/ewts-js`. That repository shows **no licence** on GitHub (`license: null`, no LICENSE file). A related converter, `buda-base/jsewts`, is Apache-2.0. |
 | Consequence | The licence status of the data inside `ewts` rests on a source with no visible licence. That is a provenance risk for any adoption beyond comparison. |
-| Test data | `rules_test.rs` transcribes THL rule examples. THL's own terms for its examples were not checked. T-Time uses the 16 inputs and expected strings as `thl_rules.tsv` with attribution in NOTICE; it should be revisited if THL terms are found to restrict that. |
+| Test data | `rules_test.rs` transcribes THL rule examples. THL's own terms for its examples were not checked. T-Time used them as `thl_rules.tsv` until 2 December 2026 (issue #1), when they were replaced with independently written cases; nothing from `rules_test.rs` remains in the fixtures. |
 | Transitive dependencies | `ewts` has none (`[dependencies]` is empty). `ewts-wasm` depends on `wasm-bindgen`. Not audited further. |
 
 Conclusion: usable as a **differential oracle** (we run it, we do not copy it).
@@ -72,7 +72,7 @@ Differences from ewts-rs alone (98 of 687):
 | words, stacks | 91, 92 | 0, 0 | |
 | corpus | 200 | 1 | `sa+rba` |
 | syllables | 32 | 1 | `bod/ bod` (tsheg after a shad) |
-| thl_rules | 16 | 1 | rule 5 vowel order, NFC-equal |
+| thl_rules | 17 | 2 | rewritten 2026-12-02; `\uXXXX` (both oracles drop the escape) and `gru+i` (vowel order, NFC-equal) |
 | alphabet | 27 | 3 | `uo ui ue` (m17n extension in T-Time) |
 | punctuation | 30 | 11 | half numbers, `\U`, `\x` |
 | sanskrit | 38 | 9 | `oM` (2), `X`, `~X`, `k+fa`, `k+va`, `k+Za`, mark order |
