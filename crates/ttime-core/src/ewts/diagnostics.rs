@@ -195,18 +195,36 @@ pub struct Diagnostic {
     pub code: Code,
     /// UTF-8 byte offsets into the input, half-open.
     pub span: Range<usize>,
+    /// The note in English, for logs and tests. Show [`Diagnostic::localised`] to a person.
     pub message: String,
+    /// Catalogue key of the note and the values for its `{name}` placeholders.
+    pub key: &'static str,
+    pub args: Vec<(&'static str, String)>,
 }
 
 impl Diagnostic {
-    pub(crate) fn new(code: Code, span: Range<usize>, message: String) -> Self {
+    pub(crate) fn new(
+        code: Code,
+        span: Range<usize>,
+        key: &'static str,
+        args: &[(&'static str, String)],
+    ) -> Self {
+        let pairs: Vec<(&str, &str)> = args.iter().map(|(n, v)| (*n, v.as_str())).collect();
         Self {
             category: code.category(),
             severity: code.severity(),
             code,
             span,
-            message,
+            message: crate::i18n::english_args(key, &pairs),
+            key,
+            args: args.to_vec(),
         }
+    }
+
+    /// The note in the interface language (English until a translation is added).
+    pub fn localised(&self) -> String {
+        let pairs: Vec<(&str, &str)> = self.args.iter().map(|(n, v)| (*n, v.as_str())).collect();
+        crate::i18n::tr_args(self.key, &pairs)
     }
 }
 

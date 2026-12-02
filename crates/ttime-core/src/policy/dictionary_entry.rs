@@ -199,7 +199,7 @@ pub fn arrange(
         0,
         Section {
             id: USER_ID.into(),
-            title: "Your dictionary".into(),
+            title: crate::i18n::tr("dictionary.section.user"),
             kind: Kind::User,
             senses: Vec::new(),
         },

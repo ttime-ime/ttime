@@ -53,6 +53,22 @@ Settings, About, updater, panels, Converter, Dictionary status lines) use it too
    key in `en.po` is not used (a key written as a string literal in a table counts as used). CI runs it in the lint job. `L("prefix." + x)` counts as using
    every key that starts with `prefix.`.
 
+## Text the core produces
+
+Some text is built inside `ttime-core` and handed to the interface finished: the Stacker's
+hints and errors, the notes beside a converted stack (EWTS diagnostics) and the name of the
+reader's own dictionary. These read the catalogue too (`tr`, `tr_args`), so every platform shows
+them in the interface language. A diagnostic keeps an English `message` for logs and tests, built
+from the same catalogue entry, plus its `key` and `args`; interfaces show `localised()`.
+
+## Trying a language before it exists
+
+`x-pseudo` is a built-in test language: English with accents, a third longer, in brackets, with
+`{placeholders}` intact (`⟦Véršíóñ {tag} íš áváíláblé. ······⟧`). Select it with
+`ttime_i18n_set_language("x-pseudo")`, or `LANGUAGE=x-pseudo` for the Linux programs. Text that
+shows up plain, without brackets, is not in the catalogue yet; text that is clipped or wraps badly
+will break the same way in a long translation.
+
 ## Stays native on purpose
 
 Text owned by the operating system or a packager is not in the catalogue:
@@ -76,9 +92,10 @@ These need their own per-platform translation files when a language is added.
 - **T-Time Tools** (`macos/tools`, the Converter window and its App Intents): separate binary with
   its own compile list. App Intents titles use `LocalizedStringResource`, which wants a string
   table of its own; decide that with the Linux and Windows work.
-- **Messages that originate in the core** (the Stacker's error and note texts, symbol and
-  stacker category names, the dictionary's local messages). They should become keys read with
-  `tr()` inside the core.
+- **Data text in the core:** symbol and stacker category names and symbol names and notes come
+  from data files (`data/`), not from code. They need their own translation files and a decision
+  on who writes them; the catalogue is for interface text. The dictionary's local (user lexicon)
+  error texts and the keyboard-layout table errors are developer-facing and stay English.
 - **`assets/dictionary/dictionary.html`**, the shared dictionary page.
 - Right-to-left layout, number and date formatting, and a language picker in Settings are not
   designed yet. Until there is a second catalogue the language is English.

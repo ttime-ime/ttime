@@ -5,7 +5,8 @@
 #     in en.po (an error);
 #   - every key in en.po must be used somewhere (an error, so dead text is removed).
 # A key counts as used when it appears as a string literal in the sources (a table of keys is
-# fine). A key written as L("prefix." + x) counts as using every key that starts with "prefix.".
+# fine). Keys the core uses (diagnostic.*, stacker.error.*, stacker.hint.*, dictionary.section.*)
+# are read from its Rust as literals. A key written as L("prefix." + x) counts as using every key that starts with "prefix.".
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +19,9 @@ used=$(
         grep -rhoE '\bL\("[a-z0-9._]+"' "${src[@]}" --include='*.swift'
         grep -rhoE 'ttime_trf?\("[a-z0-9._]+"' "${src[@]}" --include='*.c' --include='*.cpp' --include='*.h'
         grep -rhoE '\bTT\("[a-z0-9._]+"|ttime_i18n::Trf?\("[a-z0-9._]+"' "${src[@]}" --include='*.cpp' --include='*.h'
+        # The core names its keys as literals (tr, tr_args, Diagnostic::new). Keys of these
+        # areas are checked; other string literals in Rust are not keys.
+        grep -rhoE '"(diagnostic|stacker\.(error|hint)|dictionary\.section)\.[a-z0-9._]+"' crates/ttime-core/src --include='*.rs' | tr -d '"'
     } | sed -E 's/^[A-Za-z0-9_:]+\("(.*)"$/\1/' | sort -u
 )
 literals=$(grep -rhoE '"[a-z][a-z0-9._]*"' "${src[@]}" --include='*.swift' --include='*.c' --include='*.cpp' --include='*.h' | tr -d '"' | sort -u)

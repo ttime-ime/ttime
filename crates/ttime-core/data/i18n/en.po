@@ -180,10 +180,81 @@ msgstr "Used: {direction}"
 msgid "converter.window_title"
 msgstr "T-Time Converter"
 
+# --- diagnostic --------------------------------------------------
+
+msgid "diagnostic.ambiguous_prefix_stack"
+msgstr "\"{a}{b}\" is read as one stack; type \"{a}.{b}\" for the prefix \"{a}\" followed by \"{b}\""
+
+msgid "diagnostic.dangling_plus"
+msgstr "\"+\" is waiting for a consonant to join"
+
+msgid "diagnostic.dropped_input"
+msgstr "this \"a\" adds nothing after the vowel or mark before it, so it is not in the output"
+
+msgid "diagnostic.duplicate_mark"
+msgstr "the same mark is repeated; both are kept"
+
+msgid "diagnostic.escape_digits"
+msgstr "expected {digits} hexadecimal digits after \"\\{char}\""
+
+msgid "diagnostic.incomplete_escape"
+msgstr "\"\\\" is waiting for the character it escapes"
+
+msgid "diagnostic.incomplete_tilde"
+msgstr "\"~\" may be the start of \"~M\" or \"~X\""
+
+msgid "diagnostic.invalid_escape_scalar"
+msgstr "U+{hex} is not a Unicode scalar value"
+
+msgid "diagnostic.mark_without_base"
+msgstr "this mark has no letter or vowel to attach to"
+
+msgid "diagnostic.non_canonical_escape"
+msgstr "U+{code} is not in NFC; its NFC form is {form}"
+
+msgid "diagnostic.om_syllable"
+msgstr "\"oM\" is written as the single character U+0F00; some converters write the letters"
+
+msgid "diagnostic.reverse.ambiguous_root"
+msgstr "no vowel sign marks the root letter; \"{chosen}\" assumes stack {stack} is the root"
+
+msgid "diagnostic.reverse.decomposition"
+msgstr "U+{code} is read as its canonical decomposition"
+
+msgid "diagnostic.reverse.reordered"
+msgstr "combining marks are not in canonical order; they are reordered"
+
+msgid "diagnostic.reverse.unsupported"
+msgstr "U+{code} has no EWTS spelling; written as an escape"
+
+msgid "diagnostic.reverse.unsupported_marks"
+msgstr "U+{code} with its marks has no EWTS spelling; written as an escape"
+
+msgid "diagnostic.stray_plus"
+msgstr "\"+\" must sit between two consonants"
+
+msgid "diagnostic.stray_tilde"
+msgstr "\"~\" is only meaningful as \"~M\", \"~M`\" or \"~X\""
+
+msgid "diagnostic.unstacked_subjoin"
+msgstr "\"{a}{b}\" is not a standard stack here; some converters stack it, and \"{a}+{b}\" does"
+
+msgid "diagnostic.unsupported_character"
+msgstr "\"{char}\" is not an EWTS letter; it is kept as written"
+
+msgid "diagnostic.unterminated_literal"
+msgstr "\"[\" has no closing \"]\"; the rest is kept as plain text"
+
+msgid "diagnostic.x_sign"
+msgstr "written as U+0F35 or U+0F37; some converters write U+0FBE"
+
 # --- dictionary --------------------------------------------------
 
 msgid "dictionary.page_missing"
 msgstr "Dictionary page missing. Install T-Time’s dictionary assets under share/ttime/dictionary/."
+
+msgid "dictionary.section.user"
+msgstr "Your dictionary"
 
 msgid "dictionary.status.credit"
 msgstr "Dictionary: Christian Steinert, dictionary.christian-steinert.de"
@@ -486,11 +557,38 @@ msgstr "(empty)"
 msgid "stacker.error.generic"
 msgstr "Cannot build this stack."
 
+msgid "stacker.error.needs_letter_above"
+msgstr "`{key}` only exists under another letter, so it cannot be the top of a stack"
+
+msgid "stacker.error.no_letters"
+msgstr "a stack needs at least one letter"
+
+msgid "stacker.error.too_many"
+msgstr "a stack has at most {max} letters"
+
+msgid "stacker.error.unknown_letter"
+msgstr "`{key}` is not a letter"
+
+msgid "stacker.error.unknown_mark"
+msgstr "`{key}` is not a mark"
+
+msgid "stacker.error.unknown_vowel"
+msgstr "`{key}` is not a vowel"
+
 msgid "stacker.hint.compose"
 msgstr "Type a letter · Space adds · Return inserts · Esc closes"
 
 msgid "stacker.hint.default"
 msgstr "Type a letter, Space adds it, Return inserts, Esc closes."
+
+msgid "stacker.hint.inserted"
+msgstr "Inserted {text}. Next time, type {shortest}."
+
+msgid "stacker.hint.subjoined_only"
+msgstr "{key} only exists under another letter. Add a letter first."
+
+msgid "stacker.hint.unknown_letter"
+msgstr "{typed} is not a letter the stacker knows."
 
 msgid "stacker.hint.windows"
 msgstr "Click letters or type EWTS · Space confirms · Enter inserts · Esc closes"

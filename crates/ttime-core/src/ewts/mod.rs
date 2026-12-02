@@ -269,7 +269,8 @@ fn emit_root_run(
         diags.push(Diagnostic::new(
             Code::UnstackedSubjoin,
             run[n - 2].start..run[n - 1].end,
-            format!("\"{a}{b}\" is not a standard stack here; some converters stack it, and \"{a}+{b}\" does"),
+            "diagnostic.unstacked_subjoin",
+            &[("a", a.to_string()), ("b", b.to_string())],
         ));
     }
 
@@ -283,9 +284,8 @@ fn emit_root_run(
             diags.push(Diagnostic::new(
                 Code::AmbiguousPrefixStack,
                 run[0].start..run[1].end,
-                format!(
-                    "\"{a}{b}\" is read as one stack; type \"{a}.{b}\" for the prefix \"{a}\" followed by \"{b}\""
-                ),
+                "diagnostic.ambiguous_prefix_stack",
+                &[("a", a.to_string()), ("b", b.to_string())],
             ));
         }
     }
@@ -332,8 +332,8 @@ fn convert_syllable(toks: &[Tok], out: &mut String, diags: &mut Vec<Diagnostic>)
             diags.push(Diagnostic::new(
                 Code::DroppedInput,
                 t.start..t.end,
-                "this \"a\" adds nothing after the vowel or mark before it, so it is not in the output"
-                    .to_string(),
+                "diagnostic.dropped_input",
+                &[],
             ));
         }
 
@@ -392,21 +392,24 @@ fn convert_syllable(toks: &[Tok], out: &mut String, diags: &mut Vec<Diagnostic>)
                 diags.push(Diagnostic::new(
                     Code::MarkWithoutBase,
                     *start..*end,
-                    "this mark has no letter or vowel to attach to".to_string(),
+                    "diagnostic.mark_without_base",
+                    &[],
                 ));
             }
             if previous == Some(*m) {
                 diags.push(Diagnostic::new(
                     Code::DuplicateMark,
                     *start..*end,
-                    "the same mark is repeated; both are kept".to_string(),
+                    "diagnostic.duplicate_mark",
+                    &[],
                 ));
             }
             if matches!(*m, '\u{0F35}' | '\u{0F37}') {
                 diags.push(Diagnostic::new(
                     Code::XSign,
                     *start..*end,
-                    "written as U+0F35 or U+0F37; some converters write U+0FBE".to_string(),
+                    "diagnostic.x_sign",
+                    &[],
                 ));
             }
             previous = Some(*m);
@@ -592,8 +595,8 @@ pub fn convert(input: &str, options: Options) -> Conversion {
 
     // Diagnostics are built with `char` spans and converted at the end.
     macro_rules! note {
-        ($code:expr, $range:expr, $msg:expr) => {
-            diags.push(Diagnostic::new($code, $range, $msg))
+        ($code:expr, $range:expr, $key:expr, $args:expr) => {
+            diags.push(Diagnostic::new($code, $range, $key, $args))
         };
     }
 
@@ -654,14 +657,11 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                 note!(
                     Code::DanglingPlus,
                     i..i + 1,
-                    "\"+\" is waiting for a consonant to join".to_string()
+                    "diagnostic.dangling_plus",
+                    &[]
                 );
             } else {
-                note!(
-                    Code::StrayPlus,
-                    i..i + 1,
-                    "\"+\" must sit between two consonants".to_string()
-                );
+                note!(Code::StrayPlus, i..i + 1, "diagnostic.stray_plus", &[]);
             }
             i += 1;
             continue;
@@ -685,11 +685,7 @@ pub fn convert(input: &str, options: Options) -> Conversion {
         }
 
         if toks.is_empty() && chars[i..].starts_with(&['o', 'M']) {
-            note!(
-                Code::OmSyllable,
-                i..i + 2,
-                "\"oM\" is written as the single character U+0F00; some converters write the letters".to_string()
-            );
+            note!(Code::OmSyllable, i..i + 2, "diagnostic.om_syllable", &[]);
             out.push('\u{0F00}');
             i += 2;
             continue;
@@ -745,14 +741,11 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                     note!(
                         Code::IncompleteTilde,
                         i..i + 1,
-                        "\"~\" may be the start of \"~M\" or \"~X\"".to_string()
+                        "diagnostic.incomplete_tilde",
+                        &[]
                     );
                 } else {
-                    note!(
-                        Code::StrayTilde,
-                        i..i + 1,
-                        "\"~\" is only meaningful as \"~M\", \"~M`\" or \"~X\"".to_string()
-                    );
+                    note!(Code::StrayTilde, i..i + 1, "diagnostic.stray_tilde", &[]);
                 }
             }
             '[' => {
@@ -763,7 +756,8 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                     note!(
                         Code::UnterminatedLiteral,
                         i..n,
-                        "\"[\" has no closing \"]\"; the rest is kept as plain text".to_string()
+                        "diagnostic.unterminated_literal",
+                        &[]
                     );
                 }
                 i = stop + 1;
@@ -783,7 +777,8 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                         note!(
                             Code::IncompleteEscape,
                             i..i + 1,
-                            "\"\\\" is waiting for the character it escapes".to_string()
+                            "diagnostic.incomplete_escape",
+                            &[]
                         );
                         i += 1;
                         continue;
@@ -806,11 +801,11 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                                 note!(
                                     Code::NonCanonicalEscape,
                                     i..i + consumed,
-                                    format!(
-                                        "U+{:04X} is not in NFC; its NFC form is {}",
-                                        ch as u32,
-                                        parts.join(" ")
-                                    )
+                                    "diagnostic.non_canonical_escape",
+                                    &[
+                                        ("code", format!("{:04X}", ch as u32)),
+                                        ("form", parts.join(" "))
+                                    ]
                                 );
                             }
                             out.push(ch);
@@ -820,7 +815,8 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                             note!(
                                 Code::InvalidEscape,
                                 i..i + consumed,
-                                format!("U+{hex} is not a Unicode scalar value")
+                                "diagnostic.invalid_escape_scalar",
+                                &[("hex", hex.to_string())]
                             );
                         }
                     }
@@ -830,19 +826,21 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                         note!(
                             Code::IncompleteEscape,
                             i..n,
-                            format!(
-                                "expected {digits} hexadecimal digits after \"\\{}\"",
-                                chars[i + 1]
-                            )
+                            "diagnostic.escape_digits",
+                            &[
+                                ("digits", digits.to_string()),
+                                ("char", chars[i + 1].to_string())
+                            ]
                         );
                     } else {
                         note!(
                             Code::InvalidEscape,
                             i..i + consumed,
-                            format!(
-                                "expected {digits} hexadecimal digits after \"\\{}\"",
-                                chars[i + 1]
-                            )
+                            "diagnostic.escape_digits",
+                            &[
+                                ("digits", digits.to_string()),
+                                ("char", chars[i + 1].to_string())
+                            ]
                         );
                     }
                 }
@@ -856,7 +854,8 @@ pub fn convert(input: &str, options: Options) -> Conversion {
                     note!(
                         Code::UnsupportedCharacter,
                         i..i + 1,
-                        format!("\"{other}\" is not an EWTS letter; it is kept as written")
+                        "diagnostic.unsupported_character",
+                        &[("char", other.to_string())]
                     );
                 }
             }

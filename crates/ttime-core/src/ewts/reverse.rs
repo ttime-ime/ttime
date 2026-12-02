@@ -475,7 +475,8 @@ pub fn unicode_to_ewts(input: &str) -> Reverse {
                 diags.push(Diagnostic::new(
                     Code::ReverseNonCanonicalInput,
                     start..end,
-                    format!("U+{:04X} is read as its canonical decomposition", c as u32),
+                    "diagnostic.reverse.decomposition",
+                    &[("code", format!("{:04X}", c as u32))],
                 ));
                 chars.extend(from.chars().map(|c| Ch { c, start, end }));
             }
@@ -498,7 +499,8 @@ pub fn unicode_to_ewts(input: &str) -> Reverse {
             diags.push(Diagnostic::new(
                 Code::ReverseNonCanonicalInput,
                 chars[i].start.min(chars[j - 1].start)..chars[i].end.max(chars[j - 1].end),
-                "combining marks are not in canonical order; they are reordered".to_string(),
+                "diagnostic.reverse.reordered",
+                &[],
             ));
         }
         i = j;
@@ -541,10 +543,8 @@ pub fn unicode_to_ewts(input: &str) -> Reverse {
                 diags.push(Diagnostic::new(
                     Code::ReverseUnsupportedCodePoint,
                     start..end,
-                    format!(
-                        "U+{:04X} with its marks has no EWTS spelling; written as an escape",
-                        c as u32
-                    ),
+                    "diagnostic.reverse.unsupported_marks",
+                    &[("code", format!("{:04X}", c as u32))],
                 ));
                 i += 1;
                 continue;
@@ -569,7 +569,11 @@ pub fn unicode_to_ewts(input: &str) -> Reverse {
                 diags.push(Diagnostic::new(
                     Code::ReverseAmbiguousRoot,
                     stacks[0].start..stacks[stacks.len() - 1].end,
-                    format!("no vowel sign marks the root letter; \"{chosen}\" assumes stack {} is the root", root + 1),
+                    "diagnostic.reverse.ambiguous_root",
+                    &[
+                        ("chosen", chosen.to_string()),
+                        ("stack", (root + 1).to_string()),
+                    ],
                 ));
             }
             out.push_str(&chosen);
@@ -610,10 +614,8 @@ pub fn unicode_to_ewts(input: &str) -> Reverse {
                 diags.push(Diagnostic::new(
                     Code::ReverseUnsupportedCodePoint,
                     start..end,
-                    format!(
-                        "U+{:04X} has no EWTS spelling; written as an escape",
-                        c as u32
-                    ),
+                    "diagnostic.reverse.unsupported",
+                    &[("code", format!("{:04X}", c as u32))],
                 ));
             }
             _ => literal.push(c),

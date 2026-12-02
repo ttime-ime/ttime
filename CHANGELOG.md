@@ -19,6 +19,11 @@
   updater's messages, the Symbols, Stacker and Dictionary panels and the Converter. Windows-only
   texts have `.windows` keys. One wording is now shared with macOS (the dictionary note in
   Settings says "in the Dictionary tab").
+- Text the core builds is in the catalogue too: the Stacker's hints and errors, the notes beside a
+  converted stack (EWTS diagnostics, which keep an English `message` and gain a `key`, `args` and
+  `localised()`) and the name of the reader's own dictionary. A built-in test language, `x-pseudo`,
+  accents and lengthens every catalogue text so unmigrated strings and clipped layouts show up
+  (`docs/reference/localisation.md`).
 
 ## 0.1.0-rc.12
 

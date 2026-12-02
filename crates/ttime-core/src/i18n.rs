@@ -261,10 +261,59 @@ fn normal(tag: &str) -> String {
     tag.trim().replace('_', "-").to_ascii_lowercase()
 }
 
+/// A built-in test language: English with accents, padded by a third and wrapped in
+/// brackets. Run a program in it (`LANGUAGE=x-pseudo` on Linux, or
+/// `ttime_i18n_set_language("x-pseudo")`) to see which text is not in the catalogue yet (it
+/// stays plain) and where longer words clip.
+pub const PSEUDO: &str = "x-pseudo";
+
+/// The pseudo-language form of `text`. `{name}` placeholders are left exactly as they are.
+pub fn pseudo(text: &str) -> String {
+    let mut out = String::from("⟦");
+    let mut letters = 0usize;
+    let mut in_placeholder = false;
+    for c in text.chars() {
+        match c {
+            '{' => in_placeholder = true,
+            '}' => in_placeholder = false,
+            _ => {}
+        }
+        if in_placeholder || c == '}' {
+            out.push(c);
+            continue;
+        }
+        let accented = match c {
+            'a' => 'á',
+            'e' => 'é',
+            'i' => 'í',
+            'o' => 'ó',
+            'u' => 'ú',
+            'y' => 'ý',
+            'c' => 'ç',
+            'n' => 'ñ',
+            's' => 'š',
+            'A' => 'Á',
+            'E' => 'É',
+            'I' => 'Í',
+            'O' => 'Ó',
+            'U' => 'Ú',
+            other => other,
+        };
+        if c.is_alphabetic() {
+            letters += 1;
+        }
+        out.push(accented);
+    }
+    out.push(' ');
+    out.extend(std::iter::repeat_n('·', letters / 3));
+    out.push('⟧');
+    out
+}
+
 /// Whether text is available in this language (English always is).
 pub fn has_language(tag: &str) -> bool {
     let tag = normal(tag);
-    if tag == "en" || tag.starts_with("en-") {
+    if tag == "en" || tag.starts_with("en-") || tag == PSEUDO {
         return true;
     }
     let t = translations();
@@ -302,9 +351,15 @@ fn lookup(tag: &str, key: &str) -> Option<&'static str> {
 
 /// The text for `key` in the current language, else in English, else the key.
 pub fn tr(key: &str) -> String {
-    let tag = language();
+    tr_in(&language(), key)
+}
+
+fn tr_in(tag: &str, key: &str) -> String {
+    if tag == PSEUDO {
+        return pseudo(&tr_in("en", key));
+    }
     if tag != "en" {
-        if let Some(s) = lookup(&tag, key) {
+        if let Some(s) = lookup(tag, key) {
             return s.to_string();
         }
     }
@@ -317,6 +372,19 @@ pub fn tr(key: &str) -> String {
 /// [`tr`] with `{name}` placeholders replaced. A placeholder with no value is left as written.
 pub fn tr_args(key: &str, args: &[(&str, &str)]) -> String {
     let mut s = tr(key);
+    for (name, value) in args {
+        s = s.replace(&format!("{{{name}}}"), value);
+    }
+    s
+}
+
+/// The English text for `key` with `{name}` placeholders replaced, whatever the current
+/// language. For the plain-text English `message` that diagnostics keep for logs and tests.
+pub fn english_args(key: &str, args: &[(&str, &str)]) -> String {
+    let mut s = english()
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| key.to_string());
     for (name, value) in args {
         s = s.replace(&format!("{{{name}}}"), value);
     }
@@ -372,6 +440,21 @@ msgstr ""
         assert_eq!(c.len(), 2);
         assert_eq!(c["a.b"], "One");
         assert_eq!(c["long"], "first line\nsecond \"quoted\" \\ end");
+    }
+
+    #[test]
+    fn pseudo_language_keeps_placeholders_and_changes_every_text() {
+        assert_eq!(
+            pseudo("Version {tag} is available."),
+            "⟦Véršíóñ {tag} íš áváíláblé. ······⟧"
+        );
+        for key in keys() {
+            let text = tr_in("en", key);
+            let shown = tr_in(PSEUDO, key);
+            assert_eq!(placeholders(&shown), placeholders(&text), "{key}");
+            assert!(shown.starts_with('⟦') && shown.ends_with('⟧'), "{key}");
+        }
+        assert!(has_language("x-pseudo"));
     }
 
     #[test]
