@@ -315,6 +315,12 @@ pub fn pseudo(text: &str) -> String {
     out
 }
 
+/// The name of a listed language, written in that language ("Français" for `fr`).
+pub fn language_name(tag: &str) -> Option<&'static str> {
+    let tag = normal(tag);
+    LANGUAGES.iter().find(|(t, _)| *t == tag).map(|(_, n)| *n)
+}
+
 /// Whether text is available in this language (English always is).
 pub fn has_language(tag: &str) -> bool {
     let tag = normal(tag);

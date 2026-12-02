@@ -31,6 +31,7 @@ constexpr wchar_t kUpdateAutoCheck[] = L"UpdateAutoCheck";
 constexpr wchar_t kUpdatePrereleases[] = L"UpdatePrereleases";
 constexpr wchar_t kLatinLayout[] = L"LatinLayout";
 constexpr wchar_t kScheme[] = L"Scheme";
+constexpr wchar_t kLanguage[] = L"Language";
 constexpr wchar_t kDictionaryWebsite[] = L"DictionaryWebsite";
 
 constexpr wchar_t kStyleBubblegum[] = L"bubblegum";
@@ -73,6 +74,11 @@ std::wstring Style();      // "bubblegum", "brutal", "greentea", "vessel" or "ki
 bool IsBrutalFamily();
 // 0 EWTS … 5 PRC with ASCII digits. Unknown or missing text is EWTS.
 int SchemeId();
+// "system" (follow the Windows display language) or the tag of a shipped translation ("fr").
+// Applies the next time a T-Time program starts.
+std::wstring Language();
+// Position in the shared schema's list: 0 is "system", then one per language.
+int LanguageId();
 // Empty or "auto" means pick from the language list; otherwise an 8-digit KLID.
 std::wstring LatinLayout();
 

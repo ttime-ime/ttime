@@ -365,6 +365,9 @@ msgstr "Mises à jour"
 msgid "settings.label.keyboard"
 msgstr "Clavier :"
 
+msgid "settings.label.language"
+msgstr "Langue :"
+
 msgid "settings.label.latin_layout"
 msgstr "Clavier latin :"
 
@@ -376,6 +379,12 @@ msgstr "Forme de sortie :"
 
 msgid "settings.label.start_in"
 msgstr "T-Time démarre en :"
+
+msgid "settings.language.restart"
+msgstr "La langue change au prochain démarrage de T-Time. Sinon, fermez puis rouvrez votre session."
+
+msgid "settings.language.system"
+msgstr "Langue du système"
 
 msgid "settings.layout.auto"
 msgstr "Auto (première disposition latine de la liste des langues)"

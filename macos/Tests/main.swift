@@ -981,6 +981,10 @@ do {
     t(
         L("update.current.body", ["version": "1.2.3"]) == "Vous avez la dernière version (1.2.3).",
         "i18n: French placeholders are replaced")
+    t(
+        Localisation.languages.map(\.tag) == ["en", "fr"]
+            && Localisation.languages.map(\.name) == ["English", "Français"],
+        "i18n: the picker lists the shipped languages by their own names")
     t(Localisation.use("en"), "i18n: English can be chosen again")
     t(L("common.cancel") == "Cancel", "i18n: back to English")
     t(!ttime_i18n_set_language("xx"), "i18n: an unknown language is refused")

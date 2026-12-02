@@ -72,7 +72,18 @@ window is half in one language. To add one: copy `en.po`, translate every `msgst
 as they are, and read the `#.` notes), save it as `data/i18n/<tag>.po`, and add it to `CATALOGUES`
 and `LANGUAGES`. French follows macOS and Windows vocabulary where the platforms differ (Réglages
 Système, Paramètres) and uses the formal "vous". A person who speaks the language should review it
-before release; there is no in-app language picker yet.
+before release.
+
+## Choosing a language
+
+Settings has a Language list on each platform: "System default", then every language in
+`LANGUAGES` under its own name. The choice is the shared `language` setting (`system` or a tag),
+kept where each platform keeps its other settings: macOS `Language` in the preferences, Linux
+`[ui] language` in `ibus.ini` (also `ttime-settings --set language fr`), Windows the `Language`
+registry value. Each platform reads it first when it picks its language, then falls back to the
+system's. A change applies the next time a T-Time program starts (the text on screen was built in
+the old language); the Settings window says so. Adding a language to `LANGUAGES` adds it to every
+list.
 
 ## Trying a language before it exists
 

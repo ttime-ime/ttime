@@ -7,6 +7,9 @@
   language list; the others already read the locale). Other languages show English. A test
   requires a shipped translation to cover every key with the same placeholders. The translation
   has not yet been reviewed by a second French speaker.
+- Settings has a Language list on macOS, Linux and Windows ("System default", English, Français);
+  the choice is the new shared `language` setting and applies the next time T-Time starts. On
+  Linux it is also `ttime-settings --set language fr`.
 - The macOS T-Time Tools Converter window and Services error message read their text from the
   shared catalogue. The window's description now matches the Linux one (it mentions the Left Shift
   tap). The Shortcuts actions keep their own wording for now.

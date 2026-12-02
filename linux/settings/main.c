@@ -9,6 +9,7 @@
 #include "i18n.h"
 #include "panel_palette.h"
 #include "prefs.h"
+#include "ttime.h"
 
 #ifndef TTIME_VERSION
 #define TTIME_VERSION "unknown"
@@ -458,6 +459,12 @@ static void on_start_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user
     ttime_prefs_set_start_latin(gtk_drop_down_get_selected(drop) == 1);
 }
 
+static void on_language_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user_data) {
+    (void)pspec;
+    (void)user_data;
+    ttime_prefs_set_language_index((int)gtk_drop_down_get_selected(drop));
+}
+
 static void on_output_changed(GtkDropDown *drop, GParamSpec *pspec, gpointer user_data) {
     (void)pspec;
     (void)user_data;
@@ -609,6 +616,23 @@ static GtkWidget *settings_column_new(App *a) {
     g_signal_connect(start, "notify::selected", G_CALLBACK(on_start_changed), NULL);
     gtk_box_append(GTK_BOX(outer), labelled(ttime_tr("settings.label.start_in"), start));
 
+    /* Language: system default, then each shipped language under its own name. */
+    GPtrArray *language_items = g_ptr_array_new();
+    g_ptr_array_add(language_items, (gpointer)ttime_tr("settings.language.system"));
+    for (int i = 1; ttime_settings_value("language", i); i++) {
+        const char *name = ttime_i18n_language_name(ttime_settings_value("language", i));
+        g_ptr_array_add(language_items,
+                        (gpointer)(name ? name : ttime_settings_value("language", i)));
+    }
+    g_ptr_array_add(language_items, NULL);
+    GtkWidget *language =
+        gtk_drop_down_new_from_strings((const char *const *)language_items->pdata);
+    g_ptr_array_free(language_items, TRUE);
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(language), (guint)ttime_prefs_language_index());
+    g_signal_connect(language, "notify::selected", G_CALLBACK(on_language_changed), NULL);
+    gtk_box_append(GTK_BOX(outer), labelled(ttime_tr("settings.label.language"), language));
+    gtk_box_append(GTK_BOX(outer), note(ttime_tr("settings.language.restart")));
+
     /* The Look picker is unplugged: killme is the only look for now. To bring it back,
      * set this to TRUE and add the names back to ENABLED_STYLES in the core. */
     const gboolean look_picker_plugged = FALSE;
@@ -711,21 +735,21 @@ static void activate(GtkApplication *app, gpointer user_data) {
 }
 
 static void print_usage(void) {
-    fprintf(
-        stderr,
-        "T-Time — preferences (~/.config/t-time/ibus.ini)\n"
-        "\n"
-        "  ttime-settings                 open the settings window\n"
-        "  ttime-settings --get NAME      print a setting\n"
-        "  ttime-settings --set NAME=VALUE\n"
-        "  ttime-settings --list          list setting names\n"
-        "  ttime-settings --convert [--to-tibetan|--to-wylie]\n"
-        "                                 UTF-8 stdin → stdout (Wylie ↔ Tibetan)\n"
-        "\n"
-        "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, scheme\n"
-        "start: tibetan|latin|0|1\n"
-        "style: killme (the other looks are unplugged)\n"
-        "Bools: 0/1, true/false, on/off\n");
+    fprintf(stderr,
+            "T-Time — preferences (~/.config/t-time/ibus.ini)\n"
+            "\n"
+            "  ttime-settings                 open the settings window\n"
+            "  ttime-settings --get NAME      print a setting\n"
+            "  ttime-settings --set NAME=VALUE\n"
+            "  ttime-settings --list          list setting names\n"
+            "  ttime-settings --convert [--to-tibetan|--to-wylie]\n"
+            "                                 UTF-8 stdin → stdout (Wylie ↔ Tibetan)\n"
+            "\n"
+            "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, "
+            "scheme, language\n"
+            "start: tibetan|latin|0|1\n"
+            "style: killme (the other looks are unplugged)\n"
+            "Bools: 0/1, true/false, on/off\n");
 }
 
 static int run_cli(int argc, char **argv) {

@@ -39,6 +39,12 @@ bool ttime_prefs_debug_keys(void);
 /* 0 EWTS, 1 Tibetan QWERTY, 2 Tibetan Otani. */
 int ttime_prefs_scheme(void);
 void ttime_prefs_set_scheme(int scheme);
+/* The interface language: "system" (follow the locale) or the tag of a shipped translation
+ * ("fr"). Heap string; free with g_free. The choice applies the next time a T-Time program
+ * starts. The index is the shared schema's: 0 system, then one per language. */
+char *ttime_prefs_language(void);
+int ttime_prefs_language_index(void);
+void ttime_prefs_set_language_index(int index);
 
 void ttime_prefs_set_start_latin(bool latin);
 void ttime_prefs_set_precomposed(bool on);
@@ -64,10 +70,9 @@ typedef void (*TTimePrefsChangedFn)(void);
 void ttime_prefs_watch(TTimePrefsChangedFn fn);
 
 /* CLI helpers. Names: start, precomposed, show_toolbar, style, accents, sanskrit,
- * debug_keys. start values: tibetan|latin|0|1. style: bubblegum|brutal|greentea|vessel|killme.
- * Bools: 0/1, true/false, on/off.
- * get: writes value + newline to stdout; returns false if unknown.
- * set: returns false if unknown name or bad value. */
+ * debug_keys, scheme, language. start values: tibetan|latin|0|1. style:
+ * bubblegum|brutal|greentea|vessel|killme. Bools: 0/1, true/false, on/off. get: writes value +
+ * newline to stdout; returns false if unknown. set: returns false if unknown name or bad value. */
 bool ttime_prefs_get_text(const char *name, char **out_owned);
 bool ttime_prefs_set_text(const char *name, const char *value);
 void ttime_prefs_list_names(void);

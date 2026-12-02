@@ -46,6 +46,10 @@ char *ttime_i18n_get(const char *key);
 bool ttime_i18n_set_language(const char *tag);
 /* The current language, e.g. "en". */
 char *ttime_i18n_language(void);
+/* The name of a listed language written in that language ("Français" for "fr"), or NULL. Do not
+ * free. The "language" setting (ttime_settings_*) lists the tags: index 0 is "system", then one per
+ * language. */
+const char *ttime_i18n_language_name(const char *tag);
 
 int ttime_settings_version(void);
 int ttime_settings_count(void);

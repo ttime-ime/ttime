@@ -16,11 +16,47 @@ enum Localisation {
         return tag.withCString { ttime_i18n_set_language($0) }
     }
 
-    /// The first language in the system's list ("fr-FR", then "en-GB", …) that has a catalogue.
-    /// English is the fallback, so a Mac set to an unsupported language shows English.
+    /// The input method's own preferences, so a language chosen in its Settings applies in T-Time
+    /// Tools too.
+    private static let ime = UserDefaults(suiteName: "io.github.ttime-ime.inputmethod.TTime")
+
+    /// What the person chose in Settings: "system" (the default) or a language tag ("fr").
+    /// Applies the next time the program starts.
+    static var preference: String {
+        get {
+            let stored = UserDefaults.standard.string(forKey: "Language") ?? ime?.string(forKey: "Language")
+            return stored.flatMap(canonicalPreference) ?? "system"
+        }
+        set { UserDefaults.standard.set(canonicalPreference(newValue) ?? "system", forKey: "Language") }
+    }
+
+    /// The tags the Settings picker offers, after "system": the languages with a catalogue.
+    static var languages: [(tag: String, name: String)] {
+        var out: [(String, String)] = []
+        var i: Int32 = 1
+        while let p = "language".withCString({ ttime_settings_value($0, i) }) {
+            let tag = String(cString: p)
+            let name = tag.withCString { ttime_i18n_language_name($0) }.map { String(cString: $0) } ?? tag
+            out.append((tag, name))
+            i += 1
+        }
+        return out
+    }
+
+    private static func canonicalPreference(_ value: String) -> String? {
+        var buf = [CChar](repeating: 0, count: 32)
+        let ok = value.withCString { ttime_settings_canonical("language", $0, &buf, Int32(buf.count)) }
+        return ok == 1 ? String(cString: buf) : nil
+    }
+
+    /// The chosen language, else the first in the system's list ("fr-FR", then "en-GB", …) that
+    /// has a catalogue. English is the fallback, so a Mac set to an unsupported language shows
+    /// English.
     fileprivate static func chooseFromSystem() {
         if chosen { return }
         chosen = true
+        let preferred = preference
+        if preferred != "system", preferred.withCString({ ttime_i18n_set_language($0) }) { return }
         for tag in Locale.preferredLanguages where tag.withCString({ ttime_i18n_set_language($0) }) {
             return
         }

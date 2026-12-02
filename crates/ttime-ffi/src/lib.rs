@@ -74,6 +74,18 @@ pub extern "C" fn ttime_i18n_language() -> *mut c_char {
     to_c(ttime_core::i18n::language())
 }
 
+/// The name of a listed language written in that language ("Français" for "fr"), or null when the
+/// tag is not listed. The pointer stays valid for the life of the process; do not free it.
+///
+/// # Safety
+/// `tag` must be null or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_i18n_language_name(tag: *const c_char) -> *const c_char {
+    ttime_core::i18n::language_name(&cstr(tag))
+        .map(static_c)
+        .unwrap_or(std::ptr::null())
+}
+
 fn static_c(s: &str) -> *const c_char {
     // The settings table is a handful of fixed words. Keep one C string for each
     // so a caller can hold the pointer, and so asking twice does not allocate again.
