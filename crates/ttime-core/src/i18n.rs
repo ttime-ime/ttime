@@ -26,8 +26,9 @@
 //! `zh-Hans` then `zh`), then English, then returns the key itself, so a missing
 //! translation shows English and a missing key shows something recognisable.
 //!
-//! Only English is shipped today. A translation is added by putting `data/i18n/<tag>.po`
-//! in [`CATALOGUES`].
+//! English and French are shipped. A translation is added by putting `data/i18n/<tag>.po`
+//! in [`CATALOGUES`] and its name in [`LANGUAGES`]. A shipped translation covers every key
+//! (a test enforces it), so no window is half in one language.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -38,7 +39,11 @@ pub const EN_PO: &str = include_str!("../data/i18n/en.po");
 
 /// Shipped translations: (language tag, PO text). English is separate ([`EN_PO`]).
 /// Add a language here when its `.po` file has been reviewed by a speaker.
-pub const CATALOGUES: &[(&str, &str)] = &[];
+pub const CATALOGUES: &[(&str, &str)] = &[("fr", include_str!("../data/i18n/fr.po"))];
+
+/// The languages a person can choose, each as (tag, its own name). The name is written in
+/// that language so a reader who cannot read the current one can still find theirs.
+pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("fr", "Français")];
 
 /// A catalogue: key to text.
 pub type Catalogue = HashMap<String, String>;
@@ -527,6 +532,40 @@ msgstr ""
                 assert_eq!(a, b, "{tag}.po {key}: placeholders differ from English");
             }
         }
+    }
+
+    #[test]
+    fn shipped_translations_cover_every_key_and_keep_line_breaks() {
+        let en = parse(EN_PO, false).unwrap();
+        for (tag, po) in CATALOGUES {
+            let c = parse(po, true).unwrap();
+            for (key, base) in &en {
+                let text = c.get(key).unwrap_or_else(|| panic!("{tag}.po lacks {key}"));
+                assert_eq!(
+                    base.matches('\n').count(),
+                    text.matches('\n').count(),
+                    "{tag}.po {key}: line breaks differ from English"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_listed_language_is_available() {
+        assert_eq!(LANGUAGES[0].0, "en");
+        for (tag, name) in LANGUAGES {
+            assert!(has_language(tag), "{tag}");
+            assert!(!name.is_empty());
+        }
+        for (tag, _) in CATALOGUES {
+            assert!(
+                LANGUAGES.iter().any(|(t, _)| t == tag),
+                "{tag} is not listed"
+            );
+        }
+        assert_eq!(tr_in("fr", "common.cancel"), "Annuler");
+        assert_eq!(tr_in("fr-CA", "common.cancel"), "Annuler");
+        assert_eq!(tr_in("de", "common.cancel"), "Cancel");
     }
 
     #[test]

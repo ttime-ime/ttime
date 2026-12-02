@@ -25,12 +25,14 @@ Settings, About, updater, panels, Converter, Dictionary status lines) use it too
 - **Lookup.** `tr(key)` returns the text in the current language, then English, then the key
   itself (so a missing key is visible, not blank).
 - **Languages.** Tags are normalised (`zh_Hans` becomes `zh-hans`) and matched in full, then by
-  primary subtag. A translation is registered by adding it to `CATALOGUES` in `i18n.rs`. A
+  primary subtag. A translation is registered by adding it to `CATALOGUES` (and its own name to `LANGUAGES`) in `i18n.rs`. A
   `#, fuzzy` entry is ignored outside English. An empty `msgstr` falls back to English.
 - **C ABI.** `ttime_i18n_get(key)`, `ttime_i18n_set_language(tag)`, `ttime_i18n_language()`
   (declared in `ttime.h`; strings are released with `ttime_string_free`). Additive, so the ABI
   version is unchanged.
 - **macOS.** `L("key")` and `L("key", ["name": value])` in `macos/Sources/Localisation.swift`.
+  The first call takes the first language in the system's list that has a catalogue
+  (`Locale.preferredLanguages`); `Localisation.use("en")` forces one (the tests do).
 - **Linux.** `ttime_tr("key")` returns text that stays valid for the life of the process, so it
   goes straight into a GTK call; `ttime_trf("key", "name", value, NULL)` replaces placeholders and
   returns a string to `g_free` (`linux/common/i18n.c`). The first call picks the language from
@@ -60,6 +62,17 @@ hints and errors, the notes beside a converted stack (EWTS diagnostics) and the 
 reader's own dictionary. These read the catalogue too (`tr`, `tr_args`), so every platform shows
 them in the interface language. A diagnostic keeps an English `message` for logs and tests, built
 from the same catalogue entry, plus its `key` and `args`; interfaces show `localised()`.
+
+## Translations
+
+Shipped: English (`en.po`, the source) and French (`fr.po`). Each platform starts in the
+system's language when a catalogue exists for it, otherwise in English. A shipped translation must
+cover every key and keep the same placeholders and line breaks (`cargo test` checks both), so no
+window is half in one language. To add one: copy `en.po`, translate every `msgstr` (keep `{names}`
+as they are, and read the `#.` notes), save it as `data/i18n/<tag>.po`, and add it to `CATALOGUES`
+and `LANGUAGES`. French follows macOS and Windows vocabulary where the platforms differ (Réglages
+Système, Paramètres) and uses the formal "vous". A person who speaks the language should review it
+before release; there is no in-app language picker yet.
 
 ## Trying a language before it exists
 

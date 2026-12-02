@@ -5,6 +5,8 @@ import Foundation
 // (Shift bit decoding, updater, client quirks).
 
 var failures = 0
+// The tests compare English text whatever language this Mac is set to.
+Localisation.use("en")
 func check(_ got: Outcome, _ want: Outcome, _ label: String) {
     if got != want {
         failures += 1
@@ -974,6 +976,13 @@ do {
         L("update.current.body", ["version": "1.2.3"]) == "You have the latest version (1.2.3).",
         "i18n: placeholders are replaced")
     t(L("no.such.key") == "no.such.key", "i18n: a missing key shows the key")
+    t(Localisation.use("fr"), "i18n: French is available")
+    t(L("common.cancel") == "Annuler", "i18n: French text is used once chosen")
+    t(
+        L("update.current.body", ["version": "1.2.3"]) == "Vous avez la dernière version (1.2.3).",
+        "i18n: French placeholders are replaced")
+    t(Localisation.use("en"), "i18n: English can be chosen again")
+    t(L("common.cancel") == "Cancel", "i18n: back to English")
     t(!ttime_i18n_set_language("xx"), "i18n: an unknown language is refused")
     t(L("settings.about.button") == "About T-Time…", "i18n: and English stays in use")
 }

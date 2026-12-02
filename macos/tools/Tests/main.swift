@@ -1,6 +1,7 @@
 import Foundation
 
 var failed = 0
+Localisation.use("en")
 func check(_ cond: @autoclosure () -> Bool, _ msg: String) {
     if cond() { return }
     failed += 1

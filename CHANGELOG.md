@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- French interface: `crates/ttime-core/data/i18n/fr.po` translates every interface string, and
+  macOS, Linux and Windows show it when the system language is French (macOS now reads its
+  language list; the others already read the locale). Other languages show English. A test
+  requires a shipped translation to cover every key with the same placeholders. The translation
+  has not yet been reviewed by a second French speaker.
 - The macOS T-Time Tools Converter window and Services error message read their text from the
   shared catalogue. The window's description now matches the Linux one (it mentions the Left Shift
   tap). The Shortcuts actions keep their own wording for now.
