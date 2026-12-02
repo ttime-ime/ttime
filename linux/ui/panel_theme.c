@@ -1,5 +1,6 @@
 #include "panel_theme.h"
 
+#include "convert_window.h"
 #include "dictionary_panel.h"
 #include "mode_toolbar.h"
 #include "navigator.h"
@@ -477,6 +478,7 @@ void panel_theme_restyle(void) {
     symbols_panel_restyle();
     stacker_panel_restyle();
     dictionary_panel_restyle();
+    convert_window_restyle();
     /* Toolbar lives outside the navigator; keep it in the same look. */
     mode_toolbar_restyle();
     if (!ttime_prefs_show_toolbar()) mode_toolbar_hide();

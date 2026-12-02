@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Linux converter (issue #12): a Convert button (`A་`) on the floating toolbar
+  replaces the selection in place when the app reports a live selection
+  (IBus, Fcitx5), and otherwise opens the Converter window (Fcitx5 never edits from
+  its cached text). `ttime-settings --convert` and `ttime-ui --convert` convert
+  UTF-8 stdin to stdout, with `--to-tibetan` / `--to-wylie`; bad options or invalid
+  UTF-8 exit non-zero. Covered by `scripts/test-host-traces.sh`.
 - Windows converter (issue #12): Auto direction lives in `ttime-core`
   (`ttime_convert_directed`). Convert the selection in place from the toolbar or
   reconversion in Word-class apps; if TSF cannot rewrite, paste the converted

@@ -1,6 +1,7 @@
 #include "engine.h"
 
 #include "composer_host.h"
+#include "convert_window.h"
 #include "dictionary_panel.h"
 #include "host.h"
 #include "keynorm.h"
@@ -10,6 +11,8 @@
 #include "prefs.h"
 #include "stacker_panel.h"
 #include "symbols_panel.h"
+
+#include <ttime.h>
 
 #include <stddef.h>
 #include <string.h>
@@ -327,6 +330,50 @@ static void toggle_dictionary(IBusEngine *engine, TTimeEngine *self) {
     g_free(after);
 }
 
+/* Toolbar Convert: replace the selection in place when surrounding text allows
+ * it; otherwise open the converter window (empty seed when there is no selection). */
+static void convert_selection_in_place(IBusEngine *engine, TTimeEngine *self) {
+    if (!ui_available) return;
+    hide_lookup(engine, self);
+    commit_pending(engine, self);
+
+    char *selection = NULL;
+    glong lo = 0, hi = 0, cursor = 0;
+    if (can_replace(engine)) {
+        IBusText *text = NULL;
+        guint cursor_u = 0, anchor_u = 0;
+        ibus_engine_get_surrounding_text(engine, &text, &cursor_u, &anchor_u);
+        const char *t = text ? ibus_text_get_text(text) : NULL;
+        if (t && t[0]) {
+            cursor = (glong)cursor_u;
+            lo = MIN((glong)cursor_u, (glong)anchor_u);
+            hi = MAX((glong)cursor_u, (glong)anchor_u);
+            if (hi > lo) selection = utf8_slice(t, lo, hi);
+        }
+    }
+
+    if (!selection || !selection[0]) {
+        convert_window_show(NULL);
+        g_free(selection);
+        return;
+    }
+
+    int used = 0;
+    char *converted =
+        ttime_convert_directed(selection, ttime_prefs_precomposed(), /*auto*/ 0, &used);
+    const gboolean ok = converted && converted[0];
+    if (ok) {
+        const glong n = hi - lo;
+        const gint offset = (gint)(lo - cursor);
+        ibus_engine_delete_surrounding_text(engine, offset, (gint)n);
+        commit_utf8(engine, converted);
+    } else {
+        convert_window_show(selection);
+    }
+    if (converted) ttime_string_free(converted);
+    g_free(selection);
+}
+
 /* TTimeHost vtable — floating UI calls these instead of IBusEngine APIs. */
 static void host_ref(TTimeHost *host) { g_object_ref(ibus_from_host(host)); }
 
@@ -361,6 +408,11 @@ static void host_open_stacker(TTimeHost *host) {
 static void host_open_dictionary(TTimeHost *host) {
     TTimeEngine *self = engine_from_host(host);
     toggle_dictionary(IBUS_ENGINE(self), self);
+}
+
+static void host_open_convert(TTimeHost *host) {
+    TTimeEngine *self = engine_from_host(host);
+    convert_selection_in_place(IBUS_ENGINE(self), self);
 }
 
 /* Compose for the Dictionary search field only — never commit into the document. */
@@ -408,6 +460,7 @@ static const TTimeHostClass kHostClass = {
     .open_symbols = host_open_symbols,
     .open_stacker = host_open_stacker,
     .open_dictionary = host_open_dictionary,
+    .open_convert = host_open_convert,
     .compose_dictionary_key = host_compose_dictionary_key,
 };
 

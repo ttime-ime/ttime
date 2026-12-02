@@ -159,7 +159,7 @@ panel — an engine menu item that launches `ttime-settings`), or run
 | Output form | Normalised (default) or precomposed compatibility code points |
 | Sanskrit suggestions | IAST completions from the bundled lexicon |
 | Accents on long press | In Latin mode, hold a letter for IAST variants (ā, ṛ, …) |
-| Show floating toolbar | Mode, lock, Symbols, Stacker, Dictionary while T-Time is focused |
+| Show floating toolbar | Mode, lock, Symbols, Stacker, Dictionary, Convert while T-Time is focused |
 | Log keys (debug) | Extra key logging |
 
 The window is laid out like macOS Settings: the settings on the left and, on the
@@ -200,7 +200,10 @@ in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from a packag
 | Escape | Cancels the preedit |
 | Left Shift tap | Toggles Tibetan / Latin (double tap locks) |
 | Right Shift double tap | Opens / closes the tab you used last (Symbols, Stacker or Dictionary); the Dictionary looks up the word at the caret (or the selection) |
-| Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary (if Show Toolbar is on) |
+| Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary, Convert `A་` (if Show Toolbar is on) |
+| Convert: select Wylie or Tibetan, click `A་` | Replaces the selection in place when the app gives surrounding text; otherwise opens the Converter window |
+| Convert: empty selection, click `A་` | Opens the Converter window (does not invent input from the clipboard) |
+| `ttime-settings --convert` / `ttime-ui --convert` | UTF-8 stdin → stdout (optional `--to-tibetan` / `--to-wylie`) |
 | Input menu: Show Toolbar off / on | Toolbar hides / reappears at once |
 | Input menu: Start In ▸ Latin, then focus another field | Starts in Latin (no mode locked) |
 | Latin mode: hold a / i / u / r / … | IBus accent candidates; arrows / Tab / 1–9; release commits |
@@ -365,7 +368,10 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
 | Right Shift double tap | Last-used navigator tab (via `ttime-ui`) |
 | Symbols: arrows / Page Down / Enter / click | Move, change category, insert |
 | Stacker: click letters / type EWTS / Enter | Build a stack and insert |
-| Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary |
+| Toolbar buttons | Tibetan / Latin, lock, Symbols, Stacker, Dictionary, Convert `A་` |
+| Convert: selection + `A་` | In-place replace when surrounding text allows; else Converter window |
+| Convert: empty selection + `A་` | Converter window (no clipboard invent) |
+| `ttime-ui --convert` | UTF-8 stdin → stdout (optional `--to-tibetan` / `--to-wylie`) |
 | Click a panel, then the document | Panels stay; toolbar does not vanish |
 | Switch away from T-Time | Chrome hides |
 

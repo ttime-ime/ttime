@@ -4,7 +4,8 @@
  * (json-glib escapes them). The "op" field names the message.
  *
  * Engine → helper: show_toolbar, sync_mode, toolbar_focus_out, hide_all,
- *   toggle_symbols, toggle_stacker, toggle_dictionary, toggle_last_tab, focus_in, drop_ctx, key
+ *   toggle_symbols, toggle_stacker, toggle_dictionary, toggle_last_tab,
+ *   open_convert (optional seed), focus_in, drop_ctx, key
  * Helper → engine: set_latin, toggle_lock, request_open_*, insert, ready,
  *   panel_visible
  */

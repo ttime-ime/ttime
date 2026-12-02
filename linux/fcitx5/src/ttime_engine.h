@@ -95,6 +95,8 @@ private:
     void uiToggleDictionary(TTimeState *state);
     void uiToggleLastTab(TTimeState *state);
     void addDictionaryContext(TTimeUiMsg *msg, TTimeState *state);
+    void convertSelectionInPlace(TTimeState *state);
+    void uiOpenConvert(TTimeState *state, const char *seed);
     void uiForwardKey(uint32_t keyval, uint32_t keycode, uint32_t modifiers);
     void uiHideAll();
     void uiFocusOut();

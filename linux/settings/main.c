@@ -5,6 +5,7 @@
  * on the left, and on the right an About column in the current look (wordmark,
  * illustration, words, then version, links, licences and acknowledgements). Narrower
  * than 760 px the About column moves to a window of its own. */
+#include "convert_cli.h"
 #include "panel_palette.h"
 #include "prefs.h"
 
@@ -723,6 +724,8 @@ static void print_usage(void) {
         "  ttime-settings --get NAME      print a setting\n"
         "  ttime-settings --set NAME=VALUE\n"
         "  ttime-settings --list          list setting names\n"
+        "  ttime-settings --convert [--to-tibetan|--to-wylie]\n"
+        "                                 UTF-8 stdin → stdout (Wylie ↔ Tibetan)\n"
         "\n"
         "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, scheme\n"
         "start: tibetan|latin|0|1\n"
@@ -771,6 +774,10 @@ static int run_cli(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+    {
+        const int convert = convert_run_cli(argc, argv);
+        if (convert >= 0) return convert;
+    }
     const int cli = run_cli(argc, argv);
     if (cli >= 0) return cli;
 

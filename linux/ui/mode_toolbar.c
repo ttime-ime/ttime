@@ -60,6 +60,7 @@ static struct {
     GtkWidget *symbols;
     GtkWidget *stacker;
     GtkWidget *dictionary;
+    GtkWidget *convert;
     GtkWidget *lock;
     GtkWidget *lock_icon;
     TTimeHost *host; /* strong ref while shown */
@@ -806,6 +807,14 @@ static void on_dictionary(GtkButton *btn, gpointer user_data) {
     ttime_host_open_dictionary(g.host);
 }
 
+static void on_convert(GtkButton *btn, gpointer user_data) {
+    (void)btn;
+    (void)user_data;
+    if (!g.host) return;
+    cancel_pending_hide();
+    ttime_host_open_convert(g.host);
+}
+
 static GtkWidget *make_button(const char *label, const char *css, int width, GCallback cb,
                               const char *tip, gboolean tibetan, double font_px) {
     GtkWidget *face = glyph_face_new(label, width, kButtonHeight, font_px, tibetan);
@@ -1193,6 +1202,9 @@ void mode_toolbar_ensure(void) {
         make_button("ཀྵ", "ttime-tool", kToolWidth, G_CALLBACK(on_stacker), "Stacker", TRUE, 12);
     g.dictionary = make_button("ཚིག", "ttime-tool", kToolWidth, G_CALLBACK(on_dictionary),
                                "Dictionary", TRUE, 11);
+    /* Same label as Windows ToolbarHost Convert (A + tsheg). */
+    g.convert =
+        make_button("A་", "ttime-tool", kToolWidth, G_CALLBACK(on_convert), "Convert", TRUE, 11);
 
     g.controls = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, kGap);
     gtk_widget_set_valign(g.controls, GTK_ALIGN_CENTER);
@@ -1203,6 +1215,7 @@ void mode_toolbar_ensure(void) {
     gtk_box_append(GTK_BOX(g.controls), g.symbols);
     gtk_box_append(GTK_BOX(g.controls), g.stacker);
     gtk_box_append(GTK_BOX(g.controls), g.dictionary);
+    gtk_box_append(GTK_BOX(g.controls), g.convert);
     gtk_widget_set_parent(g.controls, g.chrome);
     refresh_appearance();
 

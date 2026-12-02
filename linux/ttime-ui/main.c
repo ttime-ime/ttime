@@ -3,6 +3,8 @@
  *
  * Speak NDJSON on a Unix socket ($XDG_RUNTIME_DIR/ttime/ui.sock). */
 #include "composer_host.h"
+#include "convert_cli.h"
+#include "convert_window.h"
 #include "dictionary_panel.h"
 #include "host.h"
 #include "keynorm.h"
@@ -179,6 +181,13 @@ static void host_open_dictionary(TTimeHost *base) {
     send_msg(msg);
 }
 
+static void host_open_convert(TTimeHost *base) {
+    CtxHost *h = host_from_base(base);
+    TTimeUiMsg *msg = ttime_ui_msg_new("request_open_convert");
+    ttime_ui_msg_set_str(msg, "ctx", h->id);
+    send_msg(msg);
+}
+
 static bool host_compose_dictionary_key(TTimeHost *base, unsigned keyval, unsigned keycode,
                                         unsigned modifiers, char **insert, char **marked) {
     CtxHost *h = host_from_base(base);
@@ -215,6 +224,7 @@ static const TTimeHostClass kHostClass = {
     .open_symbols = host_open_symbols,
     .open_stacker = host_open_stacker,
     .open_dictionary = host_open_dictionary,
+    .open_convert = host_open_convert,
     .compose_dictionary_key = host_compose_dictionary_key,
 };
 
@@ -348,6 +358,10 @@ static void handle_engine_msg(TTimeUiMsg *msg) {
                                 ttime_ui_msg_get_str(msg, "after"));
         return;
     }
+    if (g_strcmp0(op, "open_convert") == 0) {
+        convert_window_show(ttime_ui_msg_get_str(msg, "seed"));
+        return;
+    }
 }
 
 static void reset_connection(void) {
@@ -477,8 +491,10 @@ static gboolean take_single_instance_lock(const char *sock_path) {
 }
 
 int main(int argc, char **argv) {
-    (void)argc;
-    (void)argv;
+    {
+        const int cli = convert_run_cli(argc, argv);
+        if (cli >= 0) return cli;
+    }
 
     /* Never load fcitx/ibus IM modules inside the helper (recursion). */
     g_setenv("GTK_IM_MODULE", "gtk-im-context-simple", TRUE);

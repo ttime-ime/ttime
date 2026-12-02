@@ -4,6 +4,8 @@
 #include "lexicon_host.h"
 #include "prefs.h"
 
+#include <ttime.h>
+
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/keysym.h>
 #include <fcitx-utils/log.h>
@@ -468,8 +470,14 @@ void TTimeEngine::addDictionaryContext(TTimeUiMsg *msg, TTimeState *state) {
     const std::string *text = nullptr;
     unsigned int cursor = 0;
     unsigned int anchor = 0;
-    if (state->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
+    /* Edit in place only from text the focused app reports right now. The cached
+     * copy (kept across Wayland's deactivate) may be stale, and an unfocused context
+     * may drop or misapply a delete: from the cache we only seed the window. */
+    bool live = false;
+    if (state->ic->hasFocus() &&
+        state->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
         state->ic->surroundingText().isValid()) {
+        live = true;
         cacheSurroundingText(state->ic, state);
         const auto &st = state->ic->surroundingText();
         text = &st.text();
@@ -495,6 +503,78 @@ void TTimeEngine::addDictionaryContext(TTimeUiMsg *msg, TTimeState *state) {
         g_free(before);
         g_free(after);
     }
+}
+
+void TTimeEngine::uiOpenConvert(TTimeState *state, const char *seed) {
+    TTimeUiMsg *msg = ttime_ui_msg_new("open_convert");
+    ttime_ui_msg_set_str(msg, "ctx", state->ctxId.c_str());
+    if (seed && seed[0]) ttime_ui_msg_set_str(msg, "seed", seed);
+    ui_->send(msg);
+}
+
+void TTimeEngine::convertSelectionInPlace(TTimeState *state) {
+    if (!state || !state->ic || !ui_) return;
+    hideLookup(state->ic, state);
+    commitPending(state->ic, state);
+
+    const std::string *text = nullptr;
+    unsigned int cursor = 0;
+    unsigned int anchor = 0;
+    /* Edit in place only from text the focused app reports right now. The cached
+     * copy (kept across Wayland's deactivate) may be stale, and an unfocused context
+     * may drop or misapply a delete: from the cache we only seed the window. */
+    bool live = false;
+    if (state->ic->hasFocus() &&
+        state->ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) &&
+        state->ic->surroundingText().isValid()) {
+        live = true;
+        cacheSurroundingText(state->ic, state);
+        const auto &st = state->ic->surroundingText();
+        text = &st.text();
+        cursor = st.cursor();
+        anchor = st.anchor();
+    } else if (state->hasCachedSurrounding) {
+        text = &state->cachedSurroundingText;
+        cursor = state->cachedSurroundingCursor;
+        anchor = state->cachedSurroundingAnchor;
+    }
+
+    char *selection = nullptr;
+    long lo = 0;
+    long hi = 0;
+    if (text && !text->empty()) {
+        lo = static_cast<long>(std::min(cursor, anchor));
+        hi = static_cast<long>(std::max(cursor, anchor));
+        if (hi > lo) selection = utf8Slice(*text, lo, hi);
+    }
+
+    if (!selection || !selection[0]) {
+        uiOpenConvert(state, nullptr);
+        g_free(selection);
+        return;
+    }
+
+    if (!live) {
+        uiOpenConvert(state, selection);
+        g_free(selection);
+        return;
+    }
+
+    int used = 0;
+    char *converted =
+        ttime_convert_directed(selection, ttime_prefs_precomposed(), /*auto*/ 0, &used);
+    if (converted && converted[0]) {
+        const long n = hi - lo;
+        const int offset = static_cast<int>(lo - static_cast<long>(cursor));
+        if (n > 0) {
+            state->ic->deleteSurroundingText(offset, static_cast<unsigned int>(n));
+        }
+        state->ic->commitString(converted);
+    } else {
+        uiOpenConvert(state, selection);
+    }
+    if (converted) ttime_string_free(converted);
+    g_free(selection);
 }
 
 void TTimeEngine::uiForwardKey(uint32_t keyval, uint32_t keycode, uint32_t modifiers) {
@@ -585,6 +665,10 @@ void TTimeEngine::onUiMessage(TTimeUiMsg *msg) {
         hideLookup(state->ic, state);
         commitPending(state->ic, state);
         uiToggleDictionary(state);
+        return;
+    }
+    if (g_strcmp0(op, "request_open_convert") == 0) {
+        convertSelectionInPlace(state);
         return;
     }
     if (g_strcmp0(op, "insert") == 0) {

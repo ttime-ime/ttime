@@ -1,4 +1,5 @@
-/* Input-context host for Linux floating UI (toolbar, Symbols, Stacker, Dictionary).
+/* Input-context host for Linux floating UI (toolbar, Symbols, Stacker, Dictionary,
+ * Convert).
  *
  * Frontends (IBus, fcitx5, …) implement the vtable. UI code holds TTimeHost* and
  * never includes ibus.h / fcitx headers. */
@@ -22,6 +23,8 @@ typedef struct TTimeHostClass {
     void (*open_symbols)(TTimeHost *host);
     void (*open_stacker)(TTimeHost *host);
     void (*open_dictionary)(TTimeHost *host);
+    /* Convert selection (Wylie ↔ Tibetan), or open the converter window. */
+    void (*open_convert)(TTimeHost *host);
     /* Dictionary search box: compose one key without touching the document.
      * Fills *insert / *marked (heap UTF-8 for g_free; either may be NULL).
      * Returns true when the key was taken. Optional — NULL means no compose. */
@@ -59,6 +62,10 @@ static inline void ttime_host_open_stacker(TTimeHost *host) {
 
 static inline void ttime_host_open_dictionary(TTimeHost *host) {
     if (host && host->klass && host->klass->open_dictionary) host->klass->open_dictionary(host);
+}
+
+static inline void ttime_host_open_convert(TTimeHost *host) {
+    if (host && host->klass && host->klass->open_convert) host->klass->open_convert(host);
 }
 
 static inline bool ttime_host_compose_dictionary_key(TTimeHost *host, unsigned keyval,
