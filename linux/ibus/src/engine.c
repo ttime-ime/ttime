@@ -335,8 +335,9 @@ static void toggle_dictionary(IBusEngine *engine, TTimeEngine *self) {
 static void convert_selection_in_place(IBusEngine *engine, TTimeEngine *self) {
     if (!ui_available) return;
     hide_lookup(engine, self);
-    commit_pending(engine, self);
 
+    /* Read the selection first: committing pending text changes the document, and the
+     * surrounding text the app reported would then be stale. */
     char *selection = NULL;
     glong lo = 0, hi = 0, cursor = 0;
     if (can_replace(engine)) {
@@ -352,8 +353,18 @@ static void convert_selection_in_place(IBusEngine *engine, TTimeEngine *self) {
         }
     }
 
-    if (!selection || !selection[0]) {
-        convert_window_show(NULL);
+    char *pending = composer_host_commit_all(&self->host);
+    const gboolean had_pending = pending && pending[0];
+    clear_preedit(engine, self);
+    if (pending) {
+        commit_utf8(engine, pending);
+        ttime_string_free(pending);
+    }
+
+    /* With pending text the offsets above no longer match the document: do not edit
+     * in place; hand the selection to the window instead. */
+    if (!selection || !selection[0] || had_pending) {
+        convert_window_show(selection);
         g_free(selection);
         return;
     }

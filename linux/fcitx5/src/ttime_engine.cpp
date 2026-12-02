@@ -515,8 +515,9 @@ void TTimeEngine::uiOpenConvert(TTimeState *state, const char *seed) {
 void TTimeEngine::convertSelectionInPlace(TTimeState *state) {
     if (!state || !state->ic || !ui_) return;
     hideLookup(state->ic, state);
-    commitPending(state->ic, state);
 
+    /* Read the selection first: committing pending text changes the document, and
+     * the surrounding text the app reported would then be stale. */
     const std::string *text = nullptr;
     unsigned int cursor = 0;
     unsigned int anchor = 0;
@@ -548,13 +549,20 @@ void TTimeEngine::convertSelectionInPlace(TTimeState *state) {
         if (hi > lo) selection = utf8Slice(*text, lo, hi);
     }
 
+    char *pending = composer_host_commit_all(&state->host);
+    const bool hadPending = pending && pending[0];
+    if (state->composing) clearPreedit(state->ic, state);
+    if (hadPending) state->ic->commitString(pending);
+    ttime_string_free(pending);
+
     if (!selection || !selection[0]) {
         uiOpenConvert(state, nullptr);
         g_free(selection);
         return;
     }
 
-    if (!live) {
+    /* With pending text the offsets no longer match the document either. */
+    if (!live || hadPending) {
         uiOpenConvert(state, selection);
         g_free(selection);
         return;

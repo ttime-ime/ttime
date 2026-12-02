@@ -218,6 +218,12 @@ in `~/.local/libexec/` after a user-local install, `/usr/libexec/` from a packag
 | Ctrl+S, Alt+F, … | Reach the application |
 | Latin mode | ASCII passes through |
 
+In-place conversion depends on the app reporting its selection through surrounding text.
+Apps that report none, or only a caret (no selection range), always open the Converter
+window; so does a click while T-Time still has pending (uncommitted) text, or on Fcitx5
+when the text is only the cached copy. In those cases the selection, when T-Time could
+read it, is placed in the window as input; copy the result back.
+
 Try gedit or LibreOffice. The Dictionary finds the word at the caret from IBus’s
 surrounding text, which GTK and LibreOffice give; in an application that doesn’t
 (Firefox on Wayland often doesn’t), type into the panel search box. Steinert entries

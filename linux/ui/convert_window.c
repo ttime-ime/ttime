@@ -15,6 +15,7 @@ static struct {
     GtkWidget *win;
     GtkTextBuffer *input;
     GtkTextBuffer *output;
+    GtkWidget *output_view;
     GtkWidget *direction;
     GtkWidget *used_label;
     GtkCssProvider *css;
@@ -39,9 +40,18 @@ static void run_convert(void) {
     int used = 0;
     char *out = ttime_convert_directed(src ? src : "", ttime_prefs_precomposed(),
                                        direction_from_combo(), &used);
-    g_free(src);
     gtk_text_buffer_set_text(g.output, out ? out : "", -1);
-    set_used_label(used);
+    if (src && src[0])
+        set_used_label(used);
+    else
+        gtk_label_set_text(GTK_LABEL(g.used_label), "");
+    if (g.output_view) {
+        if (out && ttime_contains_tibetan_script(out))
+            gtk_widget_add_css_class(g.output_view, "ttime-convert-tibetan");
+        else
+            gtk_widget_remove_css_class(g.output_view, "ttime-convert-tibetan");
+    }
+    g_free(src);
     if (out) ttime_string_free(out);
 }
 
@@ -79,6 +89,7 @@ static void apply_css(void) {
         "  color: %s; }"
         ".ttime-convert-title { font-weight: 700; font-size: 18pt; }"
         ".ttime-convert-blurb { opacity: 0.85; }"
+        ".ttime-convert-tibetan { font-size: 16pt; }"
         ".ttime-convert-frame {"
         "  border: 1px solid alpha(%s, 0.35); border-radius: 6px; }",
         p.paper, p.ink, p.ink);
@@ -98,7 +109,19 @@ static gboolean on_close_request(GtkWindow *win, gpointer data) {
     return TRUE; /* keep the singleton */
 }
 
-static GtkWidget *make_scrolled_view(GtkTextBuffer **buf_out, gboolean editable) {
+static gboolean on_key_pressed(GtkEventControllerKey *ctl, guint keyval, guint keycode,
+                               GdkModifierType state, gpointer data) {
+    (void)ctl;
+    (void)keycode;
+    (void)state;
+    (void)data;
+    if (keyval != GDK_KEY_Escape) return FALSE;
+    gtk_widget_set_visible(g.win, FALSE);
+    return TRUE;
+}
+
+static GtkWidget *make_scrolled_view(GtkTextBuffer **buf_out, GtkWidget **view_out,
+                                     gboolean editable) {
     GtkTextBuffer *buf = gtk_text_buffer_new(NULL);
     GtkWidget *view = gtk_text_view_new_with_buffer(buf);
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view), GTK_WRAP_WORD_CHAR);
@@ -112,6 +135,7 @@ static GtkWidget *make_scrolled_view(GtkTextBuffer **buf_out, gboolean editable)
     gtk_widget_set_size_request(scroll, -1, 120);
     gtk_widget_add_css_class(scroll, "ttime-convert-frame");
     *buf_out = buf;
+    if (view_out) *view_out = view;
     return scroll;
 }
 
@@ -124,6 +148,9 @@ static void ensure(void) {
     gtk_window_set_default_size(GTK_WINDOW(g.win), 560, 420);
     gtk_widget_add_css_class(g.win, "ttime-convert-window");
     g_signal_connect(g.win, "close-request", G_CALLBACK(on_close_request), NULL);
+    GtkEventController *keys = gtk_event_controller_key_new();
+    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), NULL);
+    gtk_widget_add_controller(g.win, keys);
 
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_set_margin_top(root, 16);
@@ -169,14 +196,14 @@ static void ensure(void) {
     GtkWidget *in_label = gtk_label_new("Input");
     gtk_widget_set_halign(in_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(root), in_label);
-    GtkWidget *in_scroll = make_scrolled_view(&g.input, TRUE);
+    GtkWidget *in_scroll = make_scrolled_view(&g.input, NULL, TRUE);
     g_signal_connect(g.input, "changed", G_CALLBACK(on_input_changed), NULL);
     gtk_box_append(GTK_BOX(root), in_scroll);
 
     GtkWidget *out_label = gtk_label_new("Result");
     gtk_widget_set_halign(out_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(root), out_label);
-    GtkWidget *out_scroll = make_scrolled_view(&g.output, FALSE);
+    GtkWidget *out_scroll = make_scrolled_view(&g.output, &g.output_view, FALSE);
     gtk_box_append(GTK_BOX(root), out_scroll);
 
     apply_css();
@@ -190,9 +217,9 @@ void convert_window_restyle(void) {
 
 void convert_window_show(const char *seed) {
     ensure();
-    if (seed && seed[0]) {
-        gtk_text_buffer_set_text(g.input, seed, -1);
-        run_convert();
-    }
+    /* A seed replaces the input. Without one, start empty so a stale previous input
+     * does not look like the current selection. set_text fires "changed", which
+     * converts once. */
+    gtk_text_buffer_set_text(g.input, seed ? seed : "", -1);
     gtk_window_present(GTK_WINDOW(g.win));
 }
