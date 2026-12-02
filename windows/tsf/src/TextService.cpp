@@ -310,8 +310,7 @@ void TextService::SyncPreservedAltKeys() {
                                &GUID_TTimePreservedRAlt};
         HRESULT hr = S_OK;
         for (int i = 0; i < 3; i++) {
-            HRESULT one =
-                ksm->PreserveKey(clientId_, *guids[i], &keys[i], L"T-Time Option", 13);
+            HRESULT one = ksm->PreserveKey(clientId_, *guids[i], &keys[i], L"T-Time Option", 13);
             if (FAILED(one)) hr = one;
         }
         ksm->Release();
@@ -445,9 +444,9 @@ STDMETHODIMP TextService::OnPreservedKey(ITfContext * /*pic*/, REFGUID rguid, BO
     if (!pfEaten) return E_INVALIDARG;
     *pfEaten = FALSE;
     // Direct-scheme Option: swallow Alt so the host does not enter menu mode.
-    if (ttime_settings::SchemeId() != 0 &&
-        (IsEqualGUID(rguid, GUID_TTimePreservedAlt) || IsEqualGUID(rguid, GUID_TTimePreservedLAlt) ||
-         IsEqualGUID(rguid, GUID_TTimePreservedRAlt))) {
+    if (ttime_settings::SchemeId() != 0 && (IsEqualGUID(rguid, GUID_TTimePreservedAlt) ||
+                                            IsEqualGUID(rguid, GUID_TTimePreservedLAlt) ||
+                                            IsEqualGUID(rguid, GUID_TTimePreservedRAlt))) {
         *pfEaten = TRUE;
         ttime_settings::DebugLogA("preserved-alt: eaten");
     }
