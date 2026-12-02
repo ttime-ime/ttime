@@ -1,5 +1,6 @@
 #include "convert_window.h"
 
+#include "keynorm.h"
 #include "panel_palette.h"
 #include "panel_theme.h"
 #include "prefs.h"
@@ -13,12 +14,16 @@ enum { DIR_AUTO = 0, DIR_TO_TIBETAN = 1, DIR_TO_WYLIE = 2 };
 static struct {
     gboolean inited;
     GtkWidget *win;
+    GtkWidget *input_view;
     GtkTextBuffer *input;
     GtkTextBuffer *output;
     GtkWidget *output_view;
     GtkWidget *direction;
     GtkWidget *used_label;
     GtkCssProvider *css;
+    TTimeHost *host;
+    GString *committed;
+    gboolean applying;
 } g;
 
 static int direction_from_combo(void) {
@@ -55,9 +60,45 @@ static void run_convert(void) {
     if (out) ttime_string_free(out);
 }
 
+/* Write committed (+ optional preedit) into the Input buffer without treating it
+ * as an external edit. */
+static void sync_input_view(const char *marked) {
+    if (!g.input || !g.committed) return;
+    const char *pre = marked && marked[0] ? marked : "";
+    char *full = g_strconcat(g.committed->str, pre, NULL);
+    g.applying = TRUE;
+    gtk_text_buffer_set_text(g.input, full, -1);
+    if (pre[0]) {
+        GtkTextIter start, end;
+        const glong off = g_utf8_strlen(g.committed->str, -1);
+        gtk_text_buffer_get_iter_at_offset(g.input, &start, (gint)off);
+        gtk_text_buffer_get_end_iter(g.input, &end);
+        gtk_text_buffer_select_range(g.input, &start, &end);
+    } else {
+        GtkTextIter end;
+        gtk_text_buffer_get_end_iter(g.input, &end);
+        gtk_text_buffer_place_cursor(g.input, &end);
+    }
+    g.applying = FALSE;
+    g_free(full);
+    run_convert();
+}
+
+static void adopt_buffer_as_committed(void) {
+    if (!g.input || !g.committed) return;
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(g.input, &start, &end);
+    char *text = gtk_text_buffer_get_text(g.input, &start, &end, FALSE);
+    g_string_assign(g.committed, text ? text : "");
+    g_free(text);
+}
+
 static void on_input_changed(GtkTextBuffer *buf, gpointer data) {
     (void)buf;
     (void)data;
+    if (g.applying) return;
+    /* Paste / cut / undo from GTK — take the buffer as committed Latin/Tibetan. */
+    adopt_buffer_as_committed();
     run_convert();
 }
 
@@ -109,8 +150,117 @@ static gboolean on_close_request(GtkWindow *win, gpointer data) {
     return TRUE; /* keep the singleton */
 }
 
-static gboolean on_key_pressed(GtkEventControllerKey *ctl, guint keyval, guint keycode,
-                               GdkModifierType state, gpointer data) {
+static unsigned gdk_to_ttime_mods(GdkModifierType state, gboolean release) {
+    unsigned m = 0;
+    if (state & GDK_SHIFT_MASK) m |= TTIME_MOD_SHIFT;
+    if (state & GDK_LOCK_MASK) m |= TTIME_MOD_LOCK;
+    if (state & GDK_CONTROL_MASK) m |= TTIME_MOD_CONTROL;
+    if (state & GDK_ALT_MASK) m |= TTIME_MOD_MOD1;
+    if (state & GDK_SUPER_MASK) m |= TTIME_MOD_SUPER;
+    if (release) m |= TTIME_MOD_RELEASE;
+    return m;
+}
+
+static void apply_compose(const char *insert, const char *marked) {
+    if (!g.committed) g.committed = g_string_new(NULL);
+    if (insert && insert[0]) g_string_append(g.committed, insert);
+    sync_input_view(marked && marked[0] ? marked : "");
+}
+
+static void on_clipboard_text(GObject *source, GAsyncResult *res, gpointer data) {
+    (void)data;
+    char *text = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(source), res, NULL);
+    if (!text) return;
+    if (!g.committed) g.committed = g_string_new(NULL);
+    g_string_append(g.committed, text);
+    g_free(text);
+    sync_input_view("");
+}
+
+static void paste_clipboard(void) {
+    GdkClipboard *clip = gtk_widget_get_clipboard(g.win);
+    gdk_clipboard_read_text_async(clip, NULL, on_clipboard_text, NULL);
+}
+
+/* Compose through the host (Dictionary pattern). IM stays simple so IBus cannot
+ * recurse; press *and* release are required for Left Shift tap. Input is not
+ * editable — GTK must not also insert Latin beside our composer. */
+static gboolean compose_key(guint keyval, guint keycode, GdkModifierType state,
+                            gboolean release) {
+    if (keyval == GDK_KEY_Escape && !release) {
+        gtk_widget_set_visible(g.win, FALSE);
+        return TRUE;
+    }
+    if (!g.host) return FALSE;
+    if (!g.committed) g.committed = g_string_new(NULL);
+
+    /* Clipboard paste (view is not editable). */
+    if (!release && (state & GDK_CONTROL_MASK) &&
+        (keyval == GDK_KEY_v || keyval == GDK_KEY_V)) {
+        paste_clipboard();
+        return TRUE;
+    }
+    /* Select-all / copy still useful; cut clears committed. */
+    if (!release && (state & GDK_CONTROL_MASK) &&
+        (keyval == GDK_KEY_a || keyval == GDK_KEY_A)) {
+        GtkTextIter start, end;
+        gtk_text_buffer_get_bounds(g.input, &start, &end);
+        gtk_text_buffer_select_range(g.input, &start, &end);
+        return TRUE;
+    }
+    if (!release && (state & GDK_CONTROL_MASK) &&
+        (keyval == GDK_KEY_c || keyval == GDK_KEY_C)) {
+        return FALSE; /* let GTK copy the selection */
+    }
+    if (!release && (state & GDK_CONTROL_MASK) &&
+        (keyval == GDK_KEY_x || keyval == GDK_KEY_X)) {
+        g_string_assign(g.committed, "");
+        sync_input_view("");
+        return TRUE;
+    }
+
+    char *insert = NULL;
+    char *marked = NULL;
+    const bool composed = ttime_host_compose_dictionary_key(
+        g.host, (unsigned)keyval, (unsigned)keycode, gdk_to_ttime_mods(state, release), &insert,
+        &marked);
+    if (composed) {
+        apply_compose(insert, marked);
+        g_free(insert);
+        g_free(marked);
+        return TRUE;
+    }
+    g_free(insert);
+    g_free(marked);
+    if (release) return FALSE;
+
+    /* Fallback (rare): edit committed as Latin when the host did not take the key. */
+    if (keyval == GDK_KEY_BackSpace) {
+        if (g.committed->len > 0) {
+            const char *s = g.committed->str;
+            const char *end = s + g.committed->len;
+            const char *prev = g_utf8_prev_char(end);
+            g_string_truncate(g.committed, (gsize)(prev - s));
+            sync_input_view("");
+        }
+        return TRUE;
+    }
+    if (!(state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK))) {
+        const guint32 ch = gdk_keyval_to_unicode(keyval);
+        if (ch && ch >= 0x20 && ch != 0x7f) {
+            char utf8[8];
+            const int n = g_unichar_to_utf8(ch, utf8);
+            utf8[n] = '\0';
+            g_string_append(g.committed, utf8);
+            sync_input_view("");
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static gboolean on_win_key_pressed(GtkEventControllerKey *ctl, guint keyval, guint keycode,
+                                   GdkModifierType state, gpointer data) {
     (void)ctl;
     (void)keycode;
     (void)state;
@@ -120,12 +270,33 @@ static gboolean on_key_pressed(GtkEventControllerKey *ctl, guint keyval, guint k
     return TRUE;
 }
 
+static gboolean on_input_key_pressed(GtkEventControllerKey *ctl, guint keyval, guint keycode,
+                                     GdkModifierType state, gpointer data) {
+    (void)ctl;
+    (void)data;
+    if (keyval == GDK_KEY_KP_Enter || keyval == GDK_KEY_ISO_Enter) keyval = GDK_KEY_Return;
+    return compose_key(keyval, keycode, state, FALSE);
+}
+
+static gboolean on_input_key_released(GtkEventControllerKey *ctl, guint keyval, guint keycode,
+                                      GdkModifierType state, gpointer data) {
+    (void)ctl;
+    (void)data;
+    if (keyval == GDK_KEY_KP_Enter || keyval == GDK_KEY_ISO_Enter) keyval = GDK_KEY_Return;
+    return compose_key(keyval, keycode, state, TRUE);
+}
+
 static GtkWidget *make_scrolled_view(GtkTextBuffer **buf_out, GtkWidget **view_out,
                                      gboolean editable) {
     GtkTextBuffer *buf = gtk_text_buffer_new(NULL);
     GtkWidget *view = gtk_text_view_new_with_buffer(buf);
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view), GTK_WRAP_WORD_CHAR);
-    gtk_text_view_set_editable(GTK_TEXT_VIEW(view), editable);
+    /* Not editable: gtk-im-context-simple would still insert Latin next to our
+     * composer. Input typing is owned by compose_key; output is display-only. */
+    (void)editable;
+    gtk_text_view_set_editable(GTK_TEXT_VIEW(view), FALSE);
+    gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(view), TRUE);
+    g_object_set(view, "im-module", "gtk-im-context-simple", NULL);
     gtk_widget_set_hexpand(view, TRUE);
     gtk_widget_set_vexpand(view, TRUE);
     GtkWidget *scroll = gtk_scrolled_window_new();
@@ -142,15 +313,16 @@ static GtkWidget *make_scrolled_view(GtkTextBuffer **buf_out, GtkWidget **view_o
 static void ensure(void) {
     if (g.inited) return;
     g.inited = TRUE;
+    g.committed = g_string_new(NULL);
 
     g.win = gtk_window_new();
     gtk_window_set_title(GTK_WINDOW(g.win), "T-Time Converter");
     gtk_window_set_default_size(GTK_WINDOW(g.win), 560, 420);
     gtk_widget_add_css_class(g.win, "ttime-convert-window");
     g_signal_connect(g.win, "close-request", G_CALLBACK(on_close_request), NULL);
-    GtkEventController *keys = gtk_event_controller_key_new();
-    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), NULL);
-    gtk_widget_add_controller(g.win, keys);
+    GtkEventController *win_keys = gtk_event_controller_key_new();
+    g_signal_connect(win_keys, "key-pressed", G_CALLBACK(on_win_key_pressed), NULL);
+    gtk_widget_add_controller(g.win, win_keys);
 
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_set_margin_top(root, 16);
@@ -165,8 +337,9 @@ static void ensure(void) {
     gtk_box_append(GTK_BOX(root), title);
 
     GtkWidget *blurb = gtk_label_new(
-        "Paste Tibetan or Wylie (EWTS). Auto picks a direction from the script. "
-        "When a host app cannot replace a selection, copy from here.");
+        "Type with T-Time (Left Shift taps Latin ↔ Tibetan), or paste Wylie / Tibetan. "
+        "Auto picks a direction from the script. When a host app cannot replace a "
+        "selection, copy from here.");
     gtk_label_set_wrap(GTK_LABEL(blurb), TRUE);
     gtk_widget_add_css_class(blurb, "ttime-convert-blurb");
     gtk_widget_set_halign(blurb, GTK_ALIGN_START);
@@ -196,8 +369,13 @@ static void ensure(void) {
     GtkWidget *in_label = gtk_label_new("Input");
     gtk_widget_set_halign(in_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(root), in_label);
-    GtkWidget *in_scroll = make_scrolled_view(&g.input, NULL, TRUE);
+    GtkWidget *in_scroll = make_scrolled_view(&g.input, &g.input_view, TRUE);
     g_signal_connect(g.input, "changed", G_CALLBACK(on_input_changed), NULL);
+    GtkEventController *in_keys = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(in_keys, GTK_PHASE_CAPTURE);
+    g_signal_connect(in_keys, "key-pressed", G_CALLBACK(on_input_key_pressed), NULL);
+    g_signal_connect(in_keys, "key-released", G_CALLBACK(on_input_key_released), NULL);
+    gtk_widget_add_controller(g.input_view, in_keys);
     gtk_box_append(GTK_BOX(root), in_scroll);
 
     GtkWidget *out_label = gtk_label_new("Result");
@@ -215,11 +393,14 @@ void convert_window_restyle(void) {
     apply_css();
 }
 
-void convert_window_show(const char *seed) {
+void convert_window_show(TTimeHost *host, const char *seed) {
     ensure();
+    g.host = host;
+    if (!g.committed) g.committed = g_string_new(NULL);
+    g_string_assign(g.committed, seed ? seed : "");
     /* A seed replaces the input. Without one, start empty so a stale previous input
-     * does not look like the current selection. set_text fires "changed", which
-     * converts once. */
-    gtk_text_buffer_set_text(g.input, seed ? seed : "", -1);
+     * does not look like the current selection. */
+    sync_input_view("");
     gtk_window_present(GTK_WINDOW(g.win));
+    if (g.input_view) gtk_widget_grab_focus(g.input_view);
 }

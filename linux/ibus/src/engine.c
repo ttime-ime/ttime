@@ -364,7 +364,7 @@ static void convert_selection_in_place(IBusEngine *engine, TTimeEngine *self) {
     /* With pending text the offsets above no longer match the document: do not edit
      * in place; hand the selection to the window instead. */
     if (!selection || !selection[0] || had_pending) {
-        convert_window_show(selection);
+        convert_window_show(&self->ui_host, selection);
         g_free(selection);
         return;
     }
@@ -379,7 +379,7 @@ static void convert_selection_in_place(IBusEngine *engine, TTimeEngine *self) {
         ibus_engine_delete_surrounding_text(engine, offset, (gint)n);
         commit_utf8(engine, converted);
     } else {
-        convert_window_show(selection);
+        convert_window_show(&self->ui_host, selection);
     }
     if (converted) ttime_string_free(converted);
     g_free(selection);
@@ -426,7 +426,7 @@ static void host_open_convert(TTimeHost *host) {
     convert_selection_in_place(IBUS_ENGINE(self), self);
 }
 
-/* Compose for the Dictionary search field only — never commit into the document. */
+/* Compose for Dictionary / Converter UI fields — never commit into the document. */
 static bool host_compose_dictionary_key(TTimeHost *host, unsigned keyval, unsigned keycode,
                                         unsigned modifiers, char **insert, char **marked) {
     TTimeEngine *self = engine_from_host(host);

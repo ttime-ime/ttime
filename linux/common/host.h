@@ -25,9 +25,10 @@ typedef struct TTimeHostClass {
     void (*open_dictionary)(TTimeHost *host);
     /* Convert selection (Wylie ↔ Tibetan), or open the converter window. */
     void (*open_convert)(TTimeHost *host);
-    /* Dictionary search box: compose one key without touching the document.
-     * Fills *insert / *marked (heap UTF-8 for g_free; either may be NULL).
-     * Returns true when the key was taken. Optional — NULL means no compose. */
+    /* Compose one key into a UI field (Dictionary search / Converter Input)
+     * without touching the document. Fills *insert / *marked (heap UTF-8 for
+     * g_free; either may be NULL). Returns true when the key was taken.
+     * Optional — NULL means no compose. */
     bool (*compose_dictionary_key)(TTimeHost *host, unsigned keyval, unsigned keycode,
                                    unsigned modifiers, char **insert, char **marked);
 } TTimeHostClass;

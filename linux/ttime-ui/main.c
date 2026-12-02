@@ -359,7 +359,7 @@ static void handle_engine_msg(TTimeUiMsg *msg) {
         return;
     }
     if (g_strcmp0(op, "open_convert") == 0) {
-        convert_window_show(ttime_ui_msg_get_str(msg, "seed"));
+        convert_window_show(&h->base, ttime_ui_msg_get_str(msg, "seed"));
         return;
     }
 }

@@ -51,6 +51,10 @@ static void ibus_disconnected_cb(IBusBus *b, gpointer user_data) {
 
 static void start_component(void) {
     maybe_prefer_x11_on_wayland();
+    /* Converter (and any other GTK entry) must not load the IBus IM module: that
+     * would call back into this same engine process (recursion / crash). Match
+     * ttime-ui; convert_window also pins gtk-im-context-simple per text view. */
+    g_setenv("GTK_IM_MODULE", "gtk-im-context-simple", TRUE);
     /* GTK shares the GLib loop with IBus (toolbar + Symbols / Stacker). Without a
      * display (ibus-daemon started before the session's, or on a console) gtk_init
      * would abort the engine; carry on without the toolbar and palettes instead. */
