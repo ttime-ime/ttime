@@ -268,6 +268,36 @@ jobs:
           path: build/rpm/RPMS/*/*.rpm
           retention-days: 7
 
+  linux-arch:
+    name: Linux Arch packages (x86_64)
+    runs-on: ubuntu-24.04
+    # makepkg refuses to run as root, so the packages are built by an ordinary user.
+    container: archlinux:latest
+    steps:
+      - name: Install build packages
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git rust cmake pkgconf \
+            ibus fcitx5 gtk4 json-glib libsoup3 webkitgtk-6.0 libx11
+          useradd -m builder
+      - uses: actions/checkout@v7
+      - name: Build both packages as an ordinary user
+        run: |
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE' && git config --global --add safe.directory '$GITHUB_WORKSPACE' && scripts/package-linux-arch.sh && scripts/package-linux-fcitx5-arch.sh"
+          ls -l build/linux/*.pkg.tar.*
+      - name: Install them one at a time (they conflict) and list the files
+        run: |
+          for p in ibus-ttime fcitx5-ttime; do
+            pacman -U --noconfirm build/linux/$p-*.pkg.tar.*
+            pacman -Ql $p
+            pacman -R --noconfirm $p
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch-ttime-x86_64-ci
+          path: build/linux/*.pkg.tar.*
+          retention-days: 7
+
   ffi-windows:
     name: FFI smoke (Windows)
     runs-on: windows-latest
