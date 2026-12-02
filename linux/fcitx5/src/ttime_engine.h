@@ -37,6 +37,9 @@ public:
     fcitx::InputContext *ic = nullptr;
     std::string ctxId;
     bool composing = false;
+    /* activate() ran before the IC had focus, so the toolbar was not shown; show it
+     * when the focus arrives (issue #62). */
+    bool toolbarPending = false;
     LookupKind lookupKind = LookupKind::None;
     int caretX = 0;
     int caretY = 0;
@@ -112,6 +115,7 @@ private:
     std::unique_ptr<UiBridge> ui_;
     fcitx::FactoryFor<TTimeState> factory_;
     std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> surroundingEvent_;
+    std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> focusInEvent_;
     std::unique_ptr<fcitx::EventSourceTime> pendingInsertTimer_;
     std::string pendingInsertCtx_;
     std::unordered_map<std::string, TTimeState *> statesByCtx_;

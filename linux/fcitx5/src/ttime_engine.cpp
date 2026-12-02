@@ -182,9 +182,24 @@ TTimeEngine::TTimeEngine(fcitx::Instance *instance)
                                   auto *state = ic->propertyFor(&factory_);
                                   if (state) cacheSurroundingText(ic, state);
                               });
+    /* activate() shows the toolbar only for a focused IC. If it ran first, show the
+     * toolbar when the focus arrives. Only ICs flagged by activate() are touched. */
+    focusInEvent_ =
+        instance_->watchEvent(fcitx::EventType::InputContextFocusIn,
+                              fcitx::EventWatcherPhase::Default, [this](fcitx::Event &event) {
+                                  auto &icEvent = static_cast<fcitx::InputContextEvent &>(event);
+                                  auto *ic = icEvent.inputContext();
+                                  if (!ic || instance_->inputMethodEngine(ic) != this) return;
+                                  auto *state = ic->propertyFor(&factory_);
+                                  if (!state || !state->toolbarPending) return;
+                                  state->toolbarPending = false;
+                                  uiFocusIn(state);
+                                  uiShowToolbar(state);
+                              });
 }
 
 TTimeEngine::~TTimeEngine() {
+    focusInEvent_.reset();
     cancelPendingInsertTimer();
     pendingInsertTimer_.reset();
     surroundingEvent_.reset();
@@ -779,8 +794,11 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextE
         schedulePendingInsertFlush(state);
     }
     if (ic->hasFocus()) {
+        state->toolbarPending = false;
         uiFocusIn(state);
         uiShowToolbar(state);
+    } else {
+        state->toolbarPending = true;
     }
 }
 
@@ -789,6 +807,7 @@ void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContex
     auto *state = ic->propertyFor(&factory_);
     /* Only tear down chrome when leaving T-Time, not on every field focus-out
      * (clicking a panel moves focus off the document). */
+    state->toolbarPending = false;
     if (event.type() == fcitx::EventType::InputContextSwitchInputMethod) {
         clearPendingInsert(state);
         uiHideAll();
