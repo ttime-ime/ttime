@@ -52,7 +52,7 @@ void PrintUsage() {
              L"Bool values: 0/1, true/false, on/off.\n"
              L"StartMode: 0/none, 1/tibetan, 2/latin.\n"
              L"LatinLayout: auto or an 8-digit KLID (e.g. 00010409).\n"
-             L"Style: bubblegum, brutal, greentea, vessel or killme.\n");
+             L"Style: killme (the other looks are unplugged).\n");
 }
 
 int RunCli(int argc, wchar_t **argv) {

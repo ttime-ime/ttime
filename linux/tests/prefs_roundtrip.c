@@ -32,7 +32,8 @@ int main(void) {
     fputs("[ui]\nstyle=brutalist\ncustom_note=keep-me\n[extra]\nhello=world\n", f);
     fclose(f);
 
-    if (ttime_prefs_style() != 1) return fail("brutalist did not read as brutal");
+    if (ttime_prefs_style() != 4)
+        return fail("an unplugged look did not read as the default, killme");
     if (ttime_prefs_precomposed()) return fail("missing precomposed should be off");
     ttime_prefs_set_precomposed(true);
     if (!ttime_prefs_precomposed()) return fail("precomposed did not stick");
@@ -54,8 +55,7 @@ int main(void) {
     g_key_file_unref(kf);
     if (!ok) return fail("save dropped a key, rewrote the style, or skipped the version");
 
-    if (!ttime_prefs_set_text("style", "pink")) return fail("pink was refused");
-    if (ttime_prefs_style() != 0) return fail("pink did not become bubblegum");
+    if (ttime_prefs_set_text("style", "pink")) return fail("the unplugged pink was stored");
     if (!ttime_prefs_set_text("style", "killme")) return fail("killme was refused");
     if (ttime_prefs_style() != 4 || !ttime_prefs_killme())
         return fail("killme did not read back as style 4");

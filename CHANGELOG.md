@@ -7,6 +7,11 @@
   picture, Stacker picture and Symbols banner, and its own installer choice and
   menu-bar icon on macOS. The `style` setting accepts `killme` (index 4). The
   artwork is regenerated from `visual_design/` by `scripts/export-killme-assets.sh`.
+  killme is now the default, and it is the only look offered: the other four are
+  unplugged until further notice (no installer choice, no Look picker in Settings
+  on any platform, and `style` refuses their names, so a saved `brutal` reads as
+  killme). Their code and artwork are kept; `ENABLED_STYLES` in
+  `crates/ttime-core/src/policy/settings.rs` plugs them back in.
   The supplied logo still carries its template words ("APP NAME"), which show in the
   toolbar and About column.
 

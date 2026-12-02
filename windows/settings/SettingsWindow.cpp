@@ -219,6 +219,10 @@ void DrawCheckbox(const DRAWITEMSTRUCT *di) {
     }
 }
 
+// The Look drop-down is unplugged: killme is the only look for now. Set this to true, and
+// add the names back to ENABLED_STYLES in the core, to bring the picker back.
+constexpr bool kLookPickerPlugged = false;
+
 // The Look drop-down lists the styles in this order, as the core's list does.
 const wchar_t *const kStyleChoices[] = {
     ttime_settings::kStyleBubblegum, ttime_settings::kStyleBrutal, ttime_settings::kStyleGreenTea,
@@ -415,7 +419,7 @@ void LoadIntoUi() {
         }
     }
     SendMessageW(g.layout, CB_SETCURSEL, layoutSel, 0);
-    SendMessageW(g.style, CB_SETCURSEL, StyleComboIndex(), 0);
+    if (g.style) SendMessageW(g.style, CB_SETCURSEL, StyleComboIndex(), 0);
     SetChecked(g.sanskrit, ttime_settings::SanskritSuggestions());
     SetChecked(g.accents, ttime_settings::AccentPalette());
     SetChecked(g.toolbar, ttime_settings::ShowToolbar());
@@ -440,8 +444,11 @@ void SaveFromUi(bool restyleIfNeeded) {
     } else if (layoutSel - 1 < static_cast<int>(g.layouts.size())) {
         ttime_settings::SetLatinLayout(g.layouts[static_cast<size_t>(layoutSel - 1)].klid.c_str());
     }
-    const LRESULT sel = SendMessageW(g.style, CB_GETCURSEL, 0, 0);
-    ttime_settings::SetStyle(kStyleChoices[sel >= 0 && sel < 5 ? sel : 0]);
+    // The Look picker is unplugged (see kLookPickerPlugged), so the style is left alone.
+    if (g.style) {
+        const LRESULT sel = SendMessageW(g.style, CB_GETCURSEL, 0, 0);
+        ttime_settings::SetStyle(kStyleChoices[sel >= 0 && sel < 5 ? sel : 0]);
+    }
     ttime_settings::SetSanskritSuggestions(Checked(g.sanskrit));
     ttime_settings::SetAccentPalette(Checked(g.accents));
     ttime_settings::SetShowToolbar(Checked(g.toolbar));
@@ -1037,14 +1044,17 @@ void BuildLeftControls(HINSTANCE inst) {
         std::wstring label = e.label + L" (" + e.klid + L")";
         SendMessageW(g.layout, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
     }
-    labelled(L"Look of the toolbar and panels:", &g.style, IDC_STYLE);
-    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
-    SendMessageW(g.style, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
-    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
-    SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
-    SendMessageW(g.style, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"killme (Brutalist, its own art)"));
+    if (kLookPickerPlugged) {
+        labelled(L"Look of the toolbar and panels:", &g.style, IDC_STYLE);
+        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
+        SendMessageW(g.style, CB_ADDSTRING, 0,
+                     reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
+        SendMessageW(g.style, CB_ADDSTRING, 0,
+                     reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
+        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
+        SendMessageW(g.style, CB_ADDSTRING, 0,
+                     reinterpret_cast<LPARAM>(L"killme (Brutalist, its own art)"));
+    }
 
     g.sanskrit = AddButton(p, inst, L"Suggest Sanskrit (IAST) words in Latin mode", x, yNext(y),
                            inner, S(kRow), IDC_SANSKRIT, BS_OWNERDRAW);

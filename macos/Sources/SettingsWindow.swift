@@ -230,7 +230,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             labelled("Output form:", output),
             labelled("Keyboard:", schemeMenu),
             labelled("T-Time starts in:", startMode),
-            labelled("Look of the toolbar and panels:", styleMenu),
+            // The Look picker is unplugged: killme is the only look for now.
+            // labelled("Look of the toolbar and panels:", styleMenu),
             sanskrit,
             accents,
         ]

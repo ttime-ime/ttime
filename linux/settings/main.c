@@ -626,13 +626,21 @@ static GtkWidget *settings_column_new(App *a) {
     g_signal_connect(start, "notify::selected", G_CALLBACK(on_start_changed), NULL);
     gtk_box_append(GTK_BOX(outer), labelled("T-Time starts in:", start));
 
-    const char *style_items[] = {
-        "Bubblegum (pink)",       "Brutalist (black and white)",     "GreenTea (white and green)",
-        "Vessel (cream and red)", "killme (Brutalist, its own art)", NULL};
-    GtkWidget *style = gtk_drop_down_new_from_strings(style_items);
-    gtk_drop_down_set_selected(GTK_DROP_DOWN(style), (guint)ttime_prefs_style());
-    g_signal_connect(style, "notify::selected", G_CALLBACK(on_style_changed), a);
-    gtk_box_append(GTK_BOX(outer), labelled("Look of the toolbar and panels:", style));
+    /* The Look picker is unplugged: killme is the only look for now. To bring it back,
+     * set this to TRUE and add the names back to ENABLED_STYLES in the core. */
+    const gboolean look_picker_plugged = FALSE;
+    if (look_picker_plugged) {
+        const char *style_items[] = {"Bubblegum (pink)",
+                                     "Brutalist (black and white)",
+                                     "GreenTea (white and green)",
+                                     "Vessel (cream and red)",
+                                     "killme (Brutalist, its own art)",
+                                     NULL};
+        GtkWidget *style = gtk_drop_down_new_from_strings(style_items);
+        gtk_drop_down_set_selected(GTK_DROP_DOWN(style), (guint)ttime_prefs_style());
+        g_signal_connect(style, "notify::selected", G_CALLBACK(on_style_changed), a);
+        gtk_box_append(GTK_BOX(outer), labelled("Look of the toolbar and panels:", style));
+    }
 
     gtk_box_append(GTK_BOX(outer), check("Suggest Sanskrit (IAST) words in Latin mode",
                                          ttime_prefs_sanskrit(), G_CALLBACK(on_sanskrit_toggled)));
@@ -740,7 +748,7 @@ static void print_usage(void) {
         "\n"
         "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, scheme\n"
         "start: tibetan|latin|0|1\n"
-        "style: bubblegum|brutal|greentea|vessel|killme\n"
+        "style: killme (the other looks are unplugged)\n"
         "Bools: 0/1, true/false, on/off\n");
 }
 

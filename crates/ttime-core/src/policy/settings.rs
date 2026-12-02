@@ -47,7 +47,7 @@ pub static SETTINGS: &[Setting] = &[
     Setting {
         name: "style",
         kind: SettingKind::Choice,
-        default: "bubblegum",
+        default: "killme",
     },
     Setting {
         name: "accents",
@@ -77,6 +77,12 @@ pub static SETTINGS: &[Setting] = &[
 pub const VERSION: i32 = 1;
 
 const STYLES: &[&str] = &["bubblegum", "brutal", "greentea", "vessel", "killme"];
+
+/// The styles that can be chosen. The others stay in the code, with their artwork,
+/// but are unplugged until further notice: `canonical` refuses their names, so a
+/// saved or typed `brutal` reads as the default, and no installer or settings
+/// window offers them. Add a name here to plug a style back in.
+const ENABLED_STYLES: &[&str] = &["killme"];
 
 /// The setting with this name, if it is one of the shared ones.
 pub fn find(name: &str) -> Option<&'static Setting> {
@@ -177,6 +183,10 @@ fn canonical_start(value: &str) -> Option<&'static str> {
 }
 
 fn canonical_style(value: &str) -> Option<&'static str> {
+    canonical_style_any(value).filter(|s| ENABLED_STYLES.contains(s))
+}
+
+fn canonical_style_any(value: &str) -> Option<&'static str> {
     if eq(value, "bubblegum") || eq(value, "pink") {
         Some("bubblegum")
     } else if eq(value, "brutal") || eq(value, "brutalist") {
@@ -201,7 +211,7 @@ mod tests {
         assert_eq!(find("start").unwrap().default, "tibetan");
         assert_eq!(find("precomposed").unwrap().default, "false");
         assert_eq!(find("show_toolbar").unwrap().default, "true");
-        assert_eq!(find("style").unwrap().default, "bubblegum");
+        assert_eq!(find("style").unwrap().default, "killme");
         assert_eq!(find("accents").unwrap().default, "true");
         assert_eq!(find("sanskrit").unwrap().default, "true");
         assert_eq!(find("debug_keys").unwrap().default, "false");
@@ -211,8 +221,10 @@ mod tests {
 
     #[test]
     fn aliases_become_one_name_and_unknown_values_are_refused() {
-        assert_eq!(canonical("style", "Brutalist"), Some("brutal"));
-        assert_eq!(canonical("style", "pink"), Some("bubblegum"));
+        assert_eq!(canonical("style", "KILLME"), Some("killme"));
+        // The other looks are unplugged: their names are refused.
+        assert_eq!(canonical("style", "Brutalist"), None);
+        assert_eq!(canonical("style", "pink"), None);
         assert_eq!(canonical("style", "nope"), None);
         assert_eq!(canonical("scheme", "tibetan-qwerty"), Some("qwerty"));
         assert_eq!(canonical("scheme", "Tibetan-PRC-ASCII"), Some("prc-ascii"));
@@ -229,7 +241,6 @@ mod tests {
     fn choice_indexes_match_the_ids_the_shells_store() {
         assert_eq!(index("style", "vessel"), Some(3));
         assert_eq!(index("style", "killme"), Some(4));
-        assert_eq!(canonical("style", "KillMe"), Some("killme"));
         assert_eq!(value_at("style", 2), Some("greentea"));
         assert_eq!(index("scheme", "dzongkha"), Some(3));
         assert_eq!(value_at("scheme", 5), Some("prc-ascii"));
