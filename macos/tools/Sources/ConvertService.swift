@@ -37,7 +37,7 @@ final class ConvertService: NSObject {
     ) {
         guard let input = pboard.string(forType: .string) ?? pboard.string(forType: .init("public.utf8-plain-text"))
         else {
-            error.pointee = "T-Time Tools: no text on the pasteboard." as NSString
+            error.pointee = L("converter.error.no_text") as NSString
             return
         }
         let result = ConvertLogic.convert(input, direction: direction)

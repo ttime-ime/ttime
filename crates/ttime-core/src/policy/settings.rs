@@ -7,6 +7,7 @@
 //! row here and teaching the three shells where they keep that row.
 
 use super::layout::InputScheme;
+use crate::i18n::LANGUAGES;
 
 /// How a setting's value is written once it has been checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +70,13 @@ pub static SETTINGS: &[Setting] = &[
         kind: SettingKind::Choice,
         default: "ewts",
     },
+    // Last, so the rows above keep their places. `system` follows the operating system's
+    // language; otherwise one of the tags in `i18n::LANGUAGES`.
+    Setting {
+        name: "language",
+        kind: SettingKind::Choice,
+        default: "system",
+    },
 ];
 
 /// Written into the Linux ini file the first time it is saved, so a later
@@ -110,9 +118,20 @@ pub fn canonical(name: &str, value: &str) -> Option<&'static str> {
                 let lower = value.to_ascii_lowercase();
                 InputScheme::parse(&lower).map(|s| s.name())
             }
+            "language" => canonical_language(value),
             _ => None,
         },
     }
+}
+
+/// `system`, or the tag of a listed language (`FR`, `fr_FR` and `fr-ca` all give `fr`).
+fn canonical_language(value: &str) -> Option<&'static str> {
+    if eq(value, "system") || eq(value, "auto") {
+        return Some("system");
+    }
+    let tag = value.replace('_', "-").to_ascii_lowercase();
+    let primary = tag.split('-').next().unwrap_or("");
+    LANGUAGES.iter().map(|(t, _)| *t).find(|t| *t == primary)
 }
 
 /// Where `canonical` sits in the setting's list. `bubblegum` is 0, `vessel` is
@@ -133,6 +152,16 @@ pub fn index(name: &str, canonical_value: &str) -> Option<i32> {
             let scheme = InputScheme::parse(canonical_value)?;
             Some(scheme as i32)
         }
+        // 0 is `system`; the listed languages follow in their order.
+        "language" => {
+            if canonical_value == "system" {
+                return Some(0);
+            }
+            LANGUAGES
+                .iter()
+                .position(|(t, _)| *t == canonical_value)
+                .map(|i| i as i32 + 1)
+        }
         _ => None,
     }
 }
@@ -152,6 +181,13 @@ pub fn value_at(name: &str, index: i32) -> Option<&'static str> {
                 Some(scheme.name())
             } else {
                 None
+            }
+        }
+        "language" => {
+            if index == 0 {
+                Some("system")
+            } else {
+                LANGUAGES.get(index - 1).map(|(t, _)| *t)
             }
         }
         _ => None,
@@ -216,6 +252,7 @@ mod tests {
         assert_eq!(find("sanskrit").unwrap().default, "true");
         assert_eq!(find("debug_keys").unwrap().default, "false");
         assert_eq!(find("scheme").unwrap().default, "ewts");
+        assert_eq!(find("language").unwrap().default, "system");
         assert!(find("dictionary").is_none());
     }
 
@@ -235,6 +272,21 @@ mod tests {
         assert_eq!(canonical("start", "Latin"), Some("latin"));
         assert_eq!(canonical("start", "1"), None);
         assert_eq!(canonical("not-a-setting", "true"), None);
+    }
+
+    #[test]
+    fn language_is_system_or_a_listed_tag() {
+        assert_eq!(canonical("language", "System"), Some("system"));
+        assert_eq!(canonical("language", "FR"), Some("fr"));
+        assert_eq!(canonical("language", "fr_CA"), Some("fr"));
+        assert_eq!(canonical("language", "en-GB"), Some("en"));
+        assert_eq!(canonical("language", "de"), None);
+        assert_eq!(index("language", "system"), Some(0));
+        assert_eq!(index("language", "en"), Some(1));
+        assert_eq!(index("language", "fr"), Some(2));
+        assert_eq!(value_at("language", 0), Some("system"));
+        assert_eq!(value_at("language", 2), Some("fr"));
+        assert_eq!(value_at("language", 3), None);
     }
 
     #[test]

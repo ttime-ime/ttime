@@ -28,20 +28,28 @@ pub enum StackError {
     UnknownMark(String),
 }
 
+use crate::i18n::{tr, tr_args};
+
 impl std::fmt::Display for StackError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            StackError::NoLetters => write!(f, "a stack needs at least one letter"),
-            StackError::TooManyLetters => write!(f, "a stack has at most {MAX_LAYERS} letters"),
-            StackError::UnknownLetter(k) => write!(f, "`{k}` is not a letter"),
-            StackError::NeedsLetterAbove(k) => {
-                write!(
-                    f,
-                    "`{k}` only exists under another letter, so it cannot be the top of a stack"
-                )
+            StackError::NoLetters => f.write_str(&tr("stacker.error.no_letters")),
+            StackError::TooManyLetters => f.write_str(&tr_args(
+                "stacker.error.too_many",
+                &[("max", &MAX_LAYERS.to_string())],
+            )),
+            StackError::UnknownLetter(k) => {
+                f.write_str(&tr_args("stacker.error.unknown_letter", &[("key", k)]))
             }
-            StackError::UnknownVowel(k) => write!(f, "`{k}` is not a vowel"),
-            StackError::UnknownMark(k) => write!(f, "`{k}` is not a mark"),
+            StackError::NeedsLetterAbove(k) => {
+                f.write_str(&tr_args("stacker.error.needs_letter_above", &[("key", k)]))
+            }
+            StackError::UnknownVowel(k) => {
+                f.write_str(&tr_args("stacker.error.unknown_vowel", &[("key", k)]))
+            }
+            StackError::UnknownMark(k) => {
+                f.write_str(&tr_args("stacker.error.unknown_mark", &[("key", k)]))
+            }
         }
     }
 }

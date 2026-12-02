@@ -9,6 +9,7 @@
 #include "ToolbarIpc.h"
 #include "Updater.h"
 #include "resource.h"
+#include "ttime.h"
 #include "ttime_version.h"
 
 #include <commctrl.h>
@@ -48,6 +49,7 @@ enum Ids {
     IDC_SCHEME,
     IDC_START,
     IDC_LAYOUT,
+    IDC_LANGUAGE,
     IDC_STYLE,
     IDC_SANSKRIT,
     IDC_ACCENTS,
@@ -76,6 +78,7 @@ struct State {
     HWND scheme = nullptr;
     HWND start = nullptr;
     HWND layout = nullptr;
+    HWND language = nullptr;
     HWND style = nullptr;
     HWND sanskrit = nullptr;
     HWND accents = nullptr;
@@ -418,6 +421,7 @@ void LoadIntoUi() {
         }
     }
     SendMessageW(g.layout, CB_SETCURSEL, layoutSel, 0);
+    SendMessageW(g.language, CB_SETCURSEL, ttime_settings::LanguageId(), 0);
     if (g.style) SendMessageW(g.style, CB_SETCURSEL, StyleComboIndex(), 0);
     SetChecked(g.sanskrit, ttime_settings::SanskritSuggestions());
     SetChecked(g.accents, ttime_settings::AccentPalette());
@@ -442,6 +446,13 @@ void SaveFromUi(bool restyleIfNeeded) {
         ttime_settings::SetLatinLayout(ttime_settings::kLatinLayoutAuto);
     } else if (layoutSel - 1 < static_cast<int>(g.layouts.size())) {
         ttime_settings::SetLatinLayout(g.layouts[static_cast<size_t>(layoutSel - 1)].klid.c_str());
+    }
+    const LRESULT languageSel = SendMessageW(g.language, CB_GETCURSEL, 0, 0);
+    if (const char *tag =
+            ttime_settings_value("language", languageSel < 0 ? 0 : static_cast<int>(languageSel))) {
+        const std::string ascii(tag);
+        ttime_settings::SetString(ttime_settings::kLanguage,
+                                  std::wstring(ascii.begin(), ascii.end()).c_str());
     }
     // The Look picker is unplugged (see kLookPickerPlugged), so the style is left alone.
     if (g.style) {
@@ -1028,6 +1039,14 @@ void BuildLeftControls(HINSTANCE inst) {
         std::wstring label = e.label + L" (" + e.klid + L")";
         SendMessageW(g.layout, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
     }
+    labelled(TT("settings.label.language"), &g.language, IDC_LANGUAGE);
+    SendMessageW(g.language, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(TT("settings.language.system")));
+    for (int i = 1; const char *tag = ttime_settings_value("language", i); i++) {
+        const std::wstring name = ttime_i18n::LanguageName(tag);
+        SendMessageW(g.language, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.c_str()));
+    }
+    note(TT("settings.language.restart"), 2);
     if (kLookPickerPlugged) {
         labelled(TT("settings.label.look"), &g.style, IDC_STYLE);
         SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("style.bubblegum")));

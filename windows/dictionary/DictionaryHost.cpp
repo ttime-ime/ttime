@@ -829,6 +829,13 @@ void EnsureWebView() {
                                 SetStatus(TT("dictionary.status.page_failed_plain"));
                                 return S_OK;
                             }
+                            // The page's interface text, in the current language, before its own
+                            // script runs.
+                            if (char *strings = ttime_i18n_page_script("dictionary.")) {
+                                g.webview->AddScriptToExecuteOnDocumentCreated(
+                                    Utf8ToWide(strings).c_str(), nullptr);
+                                ttime_string_free(strings);
+                            }
                             g.webReady = true;
                             LayoutChildren();
                             controller->put_IsVisible(TRUE);

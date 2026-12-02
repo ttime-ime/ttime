@@ -1,6 +1,7 @@
 //! Stacker state and rules: chosen letters, typing, and the engine's answer.
 
 use crate::ewts::{build_stack, stack_alphabet, Alphabet, Letter, Options, Stack};
+use crate::i18n::tr_args;
 
 /// One selectable letter, vowel or mark.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,7 +36,7 @@ impl From<&Stack> for BuiltStack {
             canonical: s.canonical.clone(),
             shortest: s.shortest.clone(),
             code_points: s.code_points(),
-            notes: s.diagnostics.iter().map(|d| d.message.clone()).collect(),
+            notes: s.diagnostics.iter().map(|d| d.localised()).collect(),
         }
     }
 }
@@ -173,7 +174,7 @@ impl StackerModel {
     pub fn add_layer(&mut self, key: &str) -> bool {
         self.typed.clear();
         if self.subjoined_only_keys().any(|k| k == key) && self.layers.is_empty() {
-            self.hint = format!("{key} only exists under another letter. Add a letter first.");
+            self.hint = tr_args("stacker.hint.subjoined_only", &[("key", key)]);
             return false;
         }
         self.layers.push(key.to_string());
@@ -236,7 +237,7 @@ impl StackerModel {
             Some(k) => k.to_string(),
             None => {
                 if !self.typed.is_empty() {
-                    self.hint = format!("{} is not a letter the stacker knows.", self.typed);
+                    self.hint = tr_args("stacker.hint.unknown_letter", &[("typed", &self.typed)]);
                 }
                 return false;
             }
@@ -269,7 +270,10 @@ impl StackerModel {
         self.mark_keys.clear();
         self.typed.clear();
         self.rebuild();
-        self.hint = format!("Inserted {}. Next time, type {}.", b.text, b.shortest);
+        self.hint = tr_args(
+            "stacker.hint.inserted",
+            &[("text", &b.text), ("shortest", &b.shortest)],
+        );
         Some(b)
     }
 

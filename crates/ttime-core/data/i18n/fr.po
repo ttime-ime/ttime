@@ -1,0 +1,957 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: T-Time\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+# --- a11y --------------------------------------------------------
+
+msgid "a11y.not_selected"
+msgstr "non sélectionné"
+
+msgid "a11y.selected"
+msgstr "sélectionné"
+
+# --- about -------------------------------------------------------
+
+msgid "about.acknowledgements"
+msgstr "Remerciements"
+
+msgid "about.art.brutal.alt"
+msgstr "Une silhouette solitaire assise sur un banc de béton dans une vaste cour brutaliste, sous un ciel nuageux"
+
+msgid "about.art.bubblegum.alt"
+msgstr "Une fille-chat serrant dans ses bras un yack chargé d’une pile de livres, sous des cerisiers en fleurs, devant un palais tibétain"
+
+msgid "about.art.greentea.alt"
+msgstr "Deux grandes mains en manches de costume vert refermées autour de cinq petites personnes qui travaillent avec des ordinateurs portables, du café, des livres et des plantes"
+
+msgid "about.art.killme.alt"
+msgstr "Aplats de couleur et photographies à côté des mots AESTHETIC OBJECT"
+
+msgid "about.art.vessel.alt"
+msgstr "Un immense hall de marbre aux bannières rouges, un gigantesque vase de pierre sur un socle à gradins, et des gens qui montent l’escalier"
+
+msgid "about.credits.font_link"
+msgstr "Licence de la police"
+
+msgid "about.credits.fonts_combined"
+msgstr "Noto Serif Tibetan et Nunito, licence SIL Open Font 1.1."
+
+msgid "about.credits.noto"
+msgstr "Noto Serif Tibetan, licence SIL Open Font 1.1."
+
+msgid "about.credits.nunito"
+msgstr "Nunito, licence SIL Open Font 1.1."
+
+msgid "about.credits.sanskrit"
+msgstr "Liste de mots sanskrits : entrées de Monier-Williams et d’Edgerton numérisées par le Cologne Digital Sanskrit Lexicon (CC BY-NC-SA 3.0), avec les fréquences du Digital Corpus of Sanskrit (CC BY 4.0)."
+
+msgid "about.credits.sanskrit_link"
+msgstr "Conditions d’utilisation de la liste de mots"
+
+msgid "about.credits.steinert"
+msgstr "Entrées du dictionnaire tibétain–anglais de Christian Steinert."
+
+msgid "about.greentea.body"
+msgstr "T-Time réunit la saisie du tibétain et du sanskrit en une seule expérience fluide, où que la vie vous mène."
+
+msgid "about.greentea.headline"
+msgstr "Vous êtes entre de bonnes mains."
+
+msgid "about.greentea.subheadline"
+msgstr "Relier les gens par la langue."
+
+msgid "about.heading"
+msgstr "À propos de T-Time"
+
+msgid "about.licence"
+msgstr "Le code de T-Time est publié sous licence MIT ou Apache-2.0, à votre choix. Ses illustrations et ses logos ont été créés pour T-Time et ne sont pas couverts par cette licence."
+
+msgid "about.platform"
+msgstr "{os}, {arch}"
+
+msgid "about.platform.apple_silicon"
+msgstr "{os}, Apple silicon"
+
+msgid "about.platform.intel"
+msgstr "{os}, Intel"
+
+msgid "about.platform.windows"
+msgstr "Windows"
+
+msgid "about.source"
+msgstr "Code source : {address}"
+
+msgid "about.summary"
+msgstr "Une méthode de saisie pour le tibétain (EWTS) et le sanskrit (IAST)."
+
+msgid "about.title"
+msgstr "À propos de T-Time"
+
+msgid "about.uninstall.alert_body"
+msgstr "Cela supprime T-Time et T-Time Tools. macOS demande votre mot de passe, et vous devrez fermer puis rouvrir votre session pour terminer."
+
+msgid "about.uninstall.alert_title"
+msgstr "Désinstaller T-Time ?"
+
+msgid "about.uninstall.button"
+msgstr "Désinstaller T-Time…"
+
+msgid "about.uninstall.confirm"
+msgstr "Désinstaller"
+
+msgid "about.uninstall.done"
+msgstr "T-Time a été supprimé. Fermez puis rouvrez votre session pour terminer."
+
+msgid "about.uninstall.help"
+msgstr "Pour désinstaller, utilisez le bouton ci-dessous (il demande votre mot de passe), puis fermez et rouvrez votre session. Ou supprimez T-Time dans Réglages Système › Clavier › Sources de saisie, puis supprimez T-Time.app de /Library/Input Methods (et T-Time Tools du dossier Applications)."
+
+msgid "about.uninstall.help.linux"
+msgstr "Pour désinstaller, supprimez T-Time dans Paramètres › Clavier › Sources de saisie, puis exécutez sudo apt remove ibus-ttime (Debian, Ubuntu) ou sudo pacman -R ibus-ttime (Arch), et fermez puis rouvrez votre session. Une copie dans ~/.local se supprime en effaçant ~/.local/libexec/ibus-engine-ttime, ttime-settings et ~/.local/share/ibus/component/ttime.xml. Pour Fcitx5, supprimez ttime.so de ~/.local/lib/fcitx5 et ttime.conf des dossiers addon et inputmethod sous ~/.local/share/fcitx5."
+
+msgid "about.uninstall.help.windows"
+msgstr "Pour désinstaller, utilisez Paramètres > Applications > Applications installées > T-Time (ou exécutez msiexec /x). Si vous avez utilisé le MSIX, désinscrivez d’abord la méthode de saisie."
+
+msgid "about.version"
+msgstr "Version {version}"
+
+msgid "about.vessel.headline"
+msgstr "Au-delà de soi."
+
+msgid "about.website"
+msgstr "Site web : {address}"
+
+msgid "about.window_label"
+msgstr "À propos de T-Time"
+
+msgid "about.wordmark.alt"
+msgstr "T-Time. Partout, on se sent chez soi."
+
+# --- common ------------------------------------------------------
+
+msgid "common.cancel"
+msgstr "Annuler"
+
+msgid "common.close"
+msgstr "Fermer"
+
+# --- converter ---------------------------------------------------
+
+msgid "converter.blurb"
+msgstr "Tapez avec T-Time (un appui sur Maj gauche bascule entre latin ↔ tibétain), ou collez du Wylie ou du tibétain. Auto choisit le sens d’après l’écriture. Quand l’application hôte ne peut pas remplacer une sélection, copiez le résultat d’ici."
+
+msgid "converter.convert"
+msgstr "Convertir"
+
+msgid "converter.copy"
+msgstr "Copier le résultat"
+
+msgid "converter.direction.auto"
+msgstr "Auto"
+
+msgid "converter.direction.to_tibetan"
+msgstr "Wylie → tibétain"
+
+msgid "converter.direction.to_wylie"
+msgstr "Tibétain → Wylie"
+
+msgid "converter.error.no_text"
+msgstr "T-Time Tools : aucun texte dans le presse-papiers."
+
+msgid "converter.heading"
+msgstr "Convertisseur"
+
+msgid "converter.input"
+msgstr "Entrée"
+
+msgid "converter.result"
+msgstr "Résultat"
+
+msgid "converter.used"
+msgstr "Utilisé : {direction}"
+
+msgid "converter.window_title"
+msgstr "Convertisseur T-Time"
+
+# --- diagnostic --------------------------------------------------
+
+msgid "diagnostic.ambiguous_prefix_stack"
+msgstr "\"{a}{b}\" est lu comme une seule pile ; tapez \"{a}.{b}\" pour le préfixe \"{a}\" suivi de \"{b}\""
+
+msgid "diagnostic.dangling_plus"
+msgstr "\"+\" attend une consonne à joindre"
+
+msgid "diagnostic.dropped_input"
+msgstr "ce \"a\" n’ajoute rien après la voyelle ou le signe qui le précède ; il ne figure donc pas dans le résultat"
+
+msgid "diagnostic.duplicate_mark"
+msgstr "le même signe est répété ; les deux sont conservés"
+
+msgid "diagnostic.escape_digits"
+msgstr "{digits} chiffres hexadécimaux attendus après \"\\{char}\""
+
+msgid "diagnostic.incomplete_escape"
+msgstr "\"\\\" attend le caractère qu’il protège"
+
+msgid "diagnostic.incomplete_tilde"
+msgstr "\"~\" peut être le début de \"~M\" ou de \"~X\""
+
+msgid "diagnostic.invalid_escape_scalar"
+msgstr "U+{hex} n’est pas une valeur scalaire Unicode"
+
+msgid "diagnostic.mark_without_base"
+msgstr "ce signe n’a ni lettre ni voyelle à laquelle se rattacher"
+
+msgid "diagnostic.non_canonical_escape"
+msgstr "U+{code} n’est pas en NFC ; sa forme NFC est {form}"
+
+msgid "diagnostic.om_syllable"
+msgstr "\"oM\" s’écrit avec le caractère unique U+0F00 ; certains convertisseurs écrivent les lettres"
+
+msgid "diagnostic.reverse.ambiguous_root"
+msgstr "aucun signe vocalique n’indique la lettre racine ; \"{chosen}\" suppose que la pile {stack} est la racine"
+
+msgid "diagnostic.reverse.decomposition"
+msgstr "U+{code} est lu selon sa décomposition canonique"
+
+msgid "diagnostic.reverse.reordered"
+msgstr "les signes combinants ne sont pas dans l’ordre canonique ; ils sont réordonnés"
+
+msgid "diagnostic.reverse.unsupported"
+msgstr "U+{code} n’a pas d’écriture EWTS ; écrit comme une séquence d’échappement"
+
+msgid "diagnostic.reverse.unsupported_marks"
+msgstr "U+{code} avec ses signes n’a pas d’écriture EWTS ; écrit comme une séquence d’échappement"
+
+msgid "diagnostic.stray_plus"
+msgstr "\"+\" doit se trouver entre deux consonnes"
+
+msgid "diagnostic.stray_tilde"
+msgstr "\"~\" n’a de sens que sous la forme \"~M\", \"~M`\" ou \"~X\""
+
+msgid "diagnostic.unstacked_subjoin"
+msgstr "\"{a}{b}\" n’est pas une pile standard ici ; certains convertisseurs l’empilent, et \"{a}+{b}\" le fait"
+
+msgid "diagnostic.unsupported_character"
+msgstr "\"{char}\" n’est pas une lettre EWTS ; il est conservé tel quel"
+
+msgid "diagnostic.unterminated_literal"
+msgstr "\"[\" n’a pas de \"]\" fermant ; le reste est conservé comme texte brut"
+
+msgid "diagnostic.x_sign"
+msgstr "écrit U+0F35 ou U+0F37 ; certains convertisseurs écrivent U+0FBE"
+
+# --- dictionary --------------------------------------------------
+
+msgid "dictionary.page_missing"
+msgstr "Page du dictionnaire introuvable. Installez les ressources du dictionnaire de T-Time sous share/ttime/dictionary/."
+
+msgid "dictionary.section.user"
+msgstr "Votre dictionnaire"
+
+msgid "dictionary.status.credit"
+msgstr "Dictionnaire : Christian Steinert, dictionary.christian-steinert.de"
+
+msgid "dictionary.status.hint"
+msgstr "Cliquez dans la zone de recherche pour saisir. Sélectionnez du texte tibétain, ou placez le curseur après une syllabe, pour la chercher depuis le document."
+
+msgid "dictionary.status.hint.windows"
+msgstr "Cliquez dans la zone de recherche pour saisir.\nSélectionnez du texte tibétain, ou placez le curseur après une syllabe, pour la chercher."
+
+msgid "dictionary.status.loading"
+msgstr "Chargement du dictionnaire…"
+
+msgid "dictionary.status.offline"
+msgstr "Le site du dictionnaire est inaccessible. Il nécessite une connexion à Internet."
+
+msgid "dictionary.status.page_failed"
+msgstr "La page du dictionnaire n’a pas pu être créée (0x{code})."
+
+msgid "dictionary.status.page_failed_plain"
+msgstr "La page du dictionnaire n’a pas pu être créée."
+
+msgid "dictionary.status.reloading"
+msgstr "La page s’est arrêtée ; rechargement…"
+
+msgid "dictionary.status.stopped"
+msgstr "La page s’est arrêtée ; rouvrez le dictionnaire pour la recharger."
+
+msgid "dictionary.status.webview_missing"
+msgstr "WebView2 n’est pas disponible (0x{code}). Installez le runtime Evergreen depuis https://developer.microsoft.com/microsoft-edge/webview2/"
+
+msgid "dictionary.ui.add_entry"
+msgstr "Ajouter votre entrée de dictionnaire"
+
+msgid "dictionary.ui.add_entry_tip"
+msgstr "Ajouter votre entrée"
+
+msgid "dictionary.ui.add_note"
+msgstr "Ajouter une note"
+
+msgid "dictionary.ui.click_to_edit"
+msgstr "Cliquer pour modifier"
+
+msgid "dictionary.ui.credit"
+msgstr "Extrait du dictionnaire tibétain–anglais de Christian Steinert ; le texte de chaque dictionnaire appartient à son auteur. Vos entrées et vos notes restent sur cet appareil."
+
+msgid "dictionary.ui.done"
+msgstr "Terminé"
+
+msgid "dictionary.ui.drag_tip"
+msgstr "Faites glisser pour réordonner"
+
+msgid "dictionary.ui.edit_note"
+msgstr "Modifier la note"
+
+msgid "dictionary.ui.editor_hint"
+msgstr "Markdown : **gras**, *italique*, listes, liens. Utilisez {wylie} pour le tibétain. Cliquez à l’extérieur pour enregistrer."
+
+msgid "dictionary.ui.empty"
+msgstr "Sélectionnez du texte tibétain, ou placez le curseur dans un mot, puis ouvrez le dictionnaire. Ou tapez un mot ci-dessus et appuyez sur Entrée."
+
+msgid "dictionary.ui.kind.english"
+msgstr "Anglais"
+
+msgid "dictionary.ui.kind.sanskrit"
+msgstr "Sanskrit"
+
+msgid "dictionary.ui.kind.scan"
+msgstr "Scan"
+
+msgid "dictionary.ui.kind.tibetan"
+msgstr "Tibétain"
+
+msgid "dictionary.ui.kind.user"
+msgstr "Le vôtre"
+
+msgid "dictionary.ui.more_one"
+msgstr "{n} autre dictionnaire"
+
+msgid "dictionary.ui.more_other"
+msgstr "{n} autres dictionnaires"
+
+msgid "dictionary.ui.move_down"
+msgstr "Descendre"
+
+msgid "dictionary.ui.move_up"
+msgstr "Monter"
+
+msgid "dictionary.ui.not_found"
+msgstr "Aucune entrée du dictionnaire pour ce mot."
+
+msgid "dictionary.ui.not_in_word"
+msgstr "Absent du mot recherché"
+
+msgid "dictionary.ui.offline"
+msgstr "Le dictionnaire est inaccessible. Il nécessite une connexion à Internet."
+
+msgid "dictionary.ui.open_on_website"
+msgstr "Ouvrir cette entrée sur le site web"
+
+msgid "dictionary.ui.reset_order"
+msgstr "Rétablir l’ordre par défaut"
+
+msgid "dictionary.ui.scanned_page"
+msgstr "Une page numérisée."
+
+msgid "dictionary.ui.search_placeholder"
+msgstr "Tapez du Wylie (EWTS) ou du tibétain, puis Entrée"
+
+msgid "dictionary.ui.search_website"
+msgstr "Rechercher sur le site du dictionnaire"
+
+msgid "dictionary.ui.see_on_website"
+msgstr "La voir sur le site web"
+
+msgid "dictionary.ui.settings_empty"
+msgstr "Cherchez d’abord un mot ; ses dictionnaires apparaîtront ici."
+
+msgid "dictionary.ui.settings_heading"
+msgstr "Dictionnaires"
+
+msgid "dictionary.ui.settings_hint"
+msgstr "Cochez les dictionnaires que vous voulez, et faites-les glisser par les points (ou utilisez les flèches) pour fixer leur ordre. Votre propre dictionnaire figure aussi dans la liste. Elle montre les dictionnaires qui contiennent le mot recherché, et ceux que vous avez déjà classés."
+
+msgid "dictionary.ui.settings_label"
+msgstr "Réglages du dictionnaire"
+
+msgid "dictionary.ui.settings_tip"
+msgstr "Réglages du dictionnaire : choisir et ordonner les dictionnaires"
+
+msgid "dictionary.ui.your_entry"
+msgstr "Votre entrée de dictionnaire"
+
+msgid "dictionary.ui.your_note"
+msgstr "Votre note"
+
+# --- menu --------------------------------------------------------
+
+msgid "menu.converter"
+msgstr "Ouvrir le convertisseur…"
+
+msgid "menu.preferences"
+msgstr "Préférences"
+
+msgid "menu.settings"
+msgstr "Réglages…"
+
+msgid "menu.toolbar.hide"
+msgstr "Masquer la barre d’outils"
+
+msgid "menu.toolbar.show"
+msgstr "Afficher la barre d’outils"
+
+msgid "menu.updates"
+msgstr "Rechercher des mises à jour…"
+
+# --- panel -------------------------------------------------------
+
+msgid "panel.close"
+msgstr "Fermer"
+
+msgid "panel.close.tip"
+msgstr "Fermer (Échap)"
+
+msgid "panel.logo.alt"
+msgstr "T-Time"
+
+msgid "panel.resize.label"
+msgstr "Redimensionner"
+
+msgid "panel.resize.tip"
+msgstr "Faites glisser pour redimensionner"
+
+msgid "panel.tab.label"
+msgstr "Onglet {tab}"
+
+msgid "panel.tab.tip"
+msgstr "Afficher {tab} (Tab)"
+
+msgid "panel.window_label"
+msgstr "T-Time {tab}"
+
+# --- settings ----------------------------------------------------
+
+msgid "settings.about.button"
+msgstr "À propos de T-Time…"
+
+msgid "settings.accessibility.label"
+msgstr "Réglages"
+
+msgid "settings.dictionary.note"
+msgstr "Les entrées proviennent du dictionnaire tibétain–anglais de Christian Steinert, lu par son API (dictionary.christian-steinert.de). Activer l’affichage du site web montre à la place le site de Steinert lui-même dans l’onglet Dictionnaire, et masque le lexique personnel."
+
+msgid "settings.dictionary.note.linux"
+msgstr "Les entrées proviennent du dictionnaire tibétain–anglais de Christian Steinert, lu par son API (dictionary.christian-steinert.de). Vos propres entrées et notes restent dans un lexique personnel sur cet ordinateur."
+
+msgid "settings.dictionary.website"
+msgstr "Afficher le site web du dictionnaire plutôt que les pages de T-Time"
+
+msgid "settings.file_path"
+msgstr "Fichier de réglages : {path}"
+
+msgid "settings.heading.dictionary"
+msgstr "Dictionnaire"
+
+msgid "settings.heading.input_method"
+msgstr "Méthode de saisie (administrateur, une fois)"
+
+msgid "settings.heading.other"
+msgstr "Autres"
+
+msgid "settings.heading.typing"
+msgstr "Saisie"
+
+msgid "settings.heading.updates"
+msgstr "Mises à jour"
+
+msgid "settings.label.keyboard"
+msgstr "Clavier :"
+
+msgid "settings.label.language"
+msgstr "Langue :"
+
+msgid "settings.label.latin_layout"
+msgstr "Clavier latin :"
+
+msgid "settings.label.look"
+msgstr "Apparence de la barre d’outils et des panneaux :"
+
+msgid "settings.label.output_form"
+msgstr "Forme de sortie :"
+
+msgid "settings.label.start_in"
+msgstr "T-Time démarre en :"
+
+msgid "settings.language.restart"
+msgstr "La langue change au prochain démarrage de T-Time. Sinon, fermez puis rouvrez votre session."
+
+msgid "settings.language.system"
+msgstr "Langue du système"
+
+msgid "settings.layout.auto"
+msgstr "Auto (première disposition latine de la liste des langues)"
+
+msgid "settings.other.debug"
+msgstr "Enregistrer un journal des touches (pour le dépannage)"
+
+msgid "settings.other.debug.linux"
+msgstr "Écrire les touches dans le journal système (pour le dépannage)"
+
+msgid "settings.other.show_log"
+msgstr "Afficher le journal"
+
+msgid "settings.other.toolbar"
+msgstr "Afficher la barre d’outils flottante"
+
+msgid "settings.output.normalised"
+msgstr "Normalisée (recommandé)"
+
+msgid "settings.output.precomposed"
+msgstr "Caractères de compatibilité précomposés"
+
+msgid "settings.register.button"
+msgstr "Inscrire la méthode de saisie…"
+
+msgid "settings.register.done"
+msgstr "Inscrite. T-Time figure dans votre liste de méthodes de saisie (ce profil seulement). Choisissez-la avec Win+Espace."
+
+msgid "settings.register.done_unregistered"
+msgstr "Désinscrite. T-Time a été retiré de votre liste de méthodes de saisie."
+
+msgid "settings.register.failed"
+msgstr "Inscription annulée ou échouée (droits d’administrateur requis)."
+
+msgid "settings.register.missing_dll"
+msgstr "La DLL du service de texte T-Time ne se trouve pas à côté de cette application."
+
+msgid "settings.scheme.dzongkha"
+msgstr "Dzongkha"
+
+msgid "settings.scheme.ewts"
+msgstr "EWTS"
+
+msgid "settings.scheme.otani"
+msgstr "Tibétain – Otani"
+
+msgid "settings.scheme.prc"
+msgstr "Tibétain – RPC"
+
+msgid "settings.scheme.prc_ascii"
+msgstr "Tibétain – RPC (chiffres ASCII)"
+
+msgid "settings.scheme.qwerty"
+msgstr "Tibétain – QWERTY"
+
+msgid "settings.start.latin"
+msgstr "Latin"
+
+msgid "settings.start.tibetan"
+msgstr "Tibétain"
+
+msgid "settings.typing.accents"
+msgstr "Maintenir une lettre pour obtenir ses variantes accentuées en mode latin"
+
+msgid "settings.typing.sanskrit"
+msgstr "Suggérer des mots sanskrits (IAST) en mode latin"
+
+msgid "settings.unregister.button"
+msgstr "Désinscrire…"
+
+msgid "settings.updates.auto"
+msgstr "Rechercher les mises à jour automatiquement"
+
+msgid "settings.updates.available"
+msgstr "La version {tag} est disponible."
+
+msgid "settings.updates.background"
+msgstr "Installer les mises à jour en arrière-plan"
+
+msgid "settings.updates.check_now"
+msgstr "Rechercher maintenant"
+
+msgid "settings.updates.checking"
+msgstr "Recherche en cours…"
+
+msgid "settings.updates.installing"
+msgstr "Installation de la mise à jour…"
+
+msgid "settings.updates.not_started"
+msgstr "La mise à jour n’a pas démarré."
+
+msgid "settings.updates.open_login_items"
+msgstr "Ouvrir les éléments de connexion…"
+
+msgid "settings.updates.prereleases"
+msgstr "Inclure les versions candidates (préversions)"
+
+msgid "settings.updates.start_failed"
+msgstr "Impossible de lancer la recherche."
+
+msgid "settings.updates.status_ask"
+msgstr "Une confirmation vous sera demandée avant l’installation d’une mise à jour."
+
+msgid "settings.updates.status_enabled"
+msgstr "Les nouvelles versions s’installent automatiquement, sans interrompre la saisie ni redémarrer votre Mac."
+
+msgid "settings.updates.status_needs_approval"
+msgstr "macOS a besoin de votre accord une fois : activez T-Time dans Éléments de connexion et extensions. D’ici là, une confirmation vous sera demandée avant l’installation d’une mise à jour."
+
+msgid "settings.updates.status_not_running"
+msgstr "Le programme de mise à jour en arrière-plan ne tourne pas encore. Il démarre à la prochaine utilisation de T-Time."
+
+msgid "settings.updates.unreachable"
+msgstr "Impossible de joindre le serveur de mises à jour."
+
+msgid "settings.updates.up_to_date"
+msgstr "T-Time est à jour."
+
+msgid "settings.window.title"
+msgstr "Réglages de T-Time"
+
+# --- stacker -----------------------------------------------------
+
+msgid "stacker.add"
+msgstr "Ajouter {key}"
+
+msgid "stacker.art.brutal.alt"
+msgstr "Un pochoir de vase tibétain sur des panneaux de béton patinés"
+
+msgid "stacker.art.bubblegum.alt"
+msgstr "Une fille-chat portant une tour de galettes, et un yack avec des livres"
+
+msgid "stacker.art.greentea.alt"
+msgstr "La vie, en mieux. Sept personnes qui se détendent, travaillent et font leurs achats sur des piliers hexagonaux verts"
+
+msgid "stacker.art.killme.alt"
+msgstr "Aplats de couleur et photographie d’un ouvrier lisant des plans, à côté des mots AESTHETIC OBJECT"
+
+msgid "stacker.art.vessel.alt"
+msgstr "Des ouvriers érigent sur un échafaudage une statue de marbre colossale sous une bannière rouge ornée du vase"
+
+msgid "stacker.clear"
+msgstr "Effacer"
+
+msgid "stacker.clear.tip"
+msgstr "Recommencer"
+
+msgid "stacker.copied"
+msgstr "{text} copié."
+
+msgid "stacker.copy"
+msgstr "Copier"
+
+msgid "stacker.copy.tip"
+msgstr "Copier la pile"
+
+msgid "stacker.empty_hint"
+msgstr "Cliquez sur les lettres ci-dessous, ou tapez-les : de haut en bas."
+
+msgid "stacker.empty_hint_short"
+msgstr "Ajoutez les lettres de haut en bas : la première va au sommet."
+
+msgid "stacker.empty_layers"
+msgstr "(vide)"
+
+msgid "stacker.error.generic"
+msgstr "Impossible de construire cette pile."
+
+msgid "stacker.error.needs_letter_above"
+msgstr "`{key}` n’existe que sous une autre lettre, elle ne peut donc pas être le sommet d’une pile"
+
+msgid "stacker.error.no_letters"
+msgstr "une pile a besoin d’au moins une lettre"
+
+msgid "stacker.error.too_many"
+msgstr "une pile a au plus {max} lettres"
+
+msgid "stacker.error.unknown_letter"
+msgstr "`{key}` n’est pas une lettre"
+
+msgid "stacker.error.unknown_mark"
+msgstr "`{key}` n’est pas un signe"
+
+msgid "stacker.error.unknown_vowel"
+msgstr "`{key}` n’est pas une voyelle"
+
+msgid "stacker.hint.compose"
+msgstr "Tapez une lettre · Espace ajoute · Entrée insère · Échap ferme"
+
+msgid "stacker.hint.default"
+msgstr "Tapez une lettre, Espace l’ajoute, Entrée insère, Échap ferme."
+
+msgid "stacker.hint.inserted"
+msgstr "{text} inséré. La prochaine fois, tapez {shortest}."
+
+msgid "stacker.hint.subjoined_only"
+msgstr "{key} n’existe que sous une autre lettre. Ajoutez d’abord une lettre."
+
+msgid "stacker.hint.unknown_letter"
+msgstr "{typed} n’est pas une lettre connue du Stacker."
+
+msgid "stacker.hint.windows"
+msgstr "Cliquez sur les lettres ou tapez de l’EWTS · Espace valide · Entrée insère · Échap ferme"
+
+msgid "stacker.insert"
+msgstr "Insérer"
+
+msgid "stacker.insert.glyph"
+msgstr "Insérer  ⏎"
+
+msgid "stacker.insert.tip"
+msgstr "Le placer dans le document (Entrée)"
+
+msgid "stacker.mark"
+msgstr "Signe {key}"
+
+msgid "stacker.rail.affricates"
+msgstr "Affriquées +"
+
+msgid "stacker.rail.dental"
+msgstr "Dentales"
+
+msgid "stacker.rail.labial"
+msgstr "Labiales"
+
+msgid "stacker.rail.more"
+msgstr "Plus"
+
+msgid "stacker.rail.others"
+msgstr "Autres"
+
+msgid "stacker.rail.palatal"
+msgstr "Palatales"
+
+msgid "stacker.rail.retroflex"
+msgstr "Rétroflexes"
+
+msgid "stacker.rail.special"
+msgstr "Spéciales"
+
+msgid "stacker.rail.subjoined"
+msgstr "Souscrites"
+
+msgid "stacker.rail.velar"
+msgstr "Vélaires"
+
+msgid "stacker.remove"
+msgstr "Retirer {key}, position {n}"
+
+msgid "stacker.remove.tip"
+msgstr "Retirer {key}"
+
+msgid "stacker.section.consonants"
+msgstr "Consonnes"
+
+msgid "stacker.section.marks"
+msgstr "Signes"
+
+msgid "stacker.section.vowels"
+msgstr "Voyelles"
+
+msgid "stacker.start_from"
+msgstr "Partir de"
+
+msgid "stacker.start_from.item"
+msgstr "Partir de {label}"
+
+msgid "stacker.type_caption"
+msgstr "saisie"
+
+msgid "stacker.vowel"
+msgstr "Voyelle {key}"
+
+msgid "stacker.vowel.inherent.tip"
+msgstr "Voyelle inhérente a (aucun signe)"
+
+# --- style -------------------------------------------------------
+
+msgid "style.brutal"
+msgstr "Brutaliste (noir et blanc)"
+
+msgid "style.bubblegum"
+msgstr "Bubblegum (rose)"
+
+msgid "style.greentea"
+msgstr "GreenTea (blanc et vert)"
+
+msgid "style.killme"
+msgstr "killme (Brutaliste, avec ses propres images)"
+
+msgid "style.vessel"
+msgstr "Vessel (crème et rouge)"
+
+# --- symbols -----------------------------------------------------
+
+msgid "symbols.art.brutal.alt"
+msgstr "Un pochoir de vase tibétain sur des panneaux de béton patinés"
+
+msgid "symbols.art.bubblegum.alt"
+msgstr "Une fille-chat glaçant des biscuits à symboles tibétains, et un yack qui les renifle"
+
+msgid "symbols.art.greentea.alt"
+msgstr "Exprimez-vous. Des personnages souriants brandissent des cœurs, des bulles et des émojis à côté d’un téléphone"
+
+msgid "symbols.art.killme.alt"
+msgstr "Aplats de couleur, moines, palais, motif léopard et briques à côté des mots AESTHETIC OBJECT"
+
+msgid "symbols.art.vessel.alt"
+msgstr "Une foule marche sous des bannières rouges ornées du vase, une femme en tête levant le poing"
+
+msgid "symbols.category"
+msgstr "Catégorie : {name}"
+
+msgid "symbols.category.all"
+msgstr "toutes"
+
+msgid "symbols.hint"
+msgstr "Un clic ou Entrée insère · flèches : déplacer · Tab : panneau suivant · Échap ferme"
+
+msgid "symbols.hint.linux"
+msgstr "←→↑↓ déplacer · Page suivante : catégorie · Entrée / clic insère · Tab : onglet suivant · Échap ferme"
+
+msgid "symbols.inserted"
+msgstr "{what} inséré."
+
+# --- tab ---------------------------------------------------------
+
+msgid "tab.dictionary"
+msgstr "Dictionnaire"
+
+msgid "tab.stacker"
+msgstr "Stacker"
+
+msgid "tab.symbols"
+msgstr "Symboles"
+
+# --- toolbar -----------------------------------------------------
+
+msgid "toolbar.convert"
+msgstr "Convertir"
+
+msgid "toolbar.dictionary"
+msgstr "Dictionnaire"
+
+msgid "toolbar.dictionary.tip"
+msgstr "Dictionnaire (cherche la sélection ou la dernière syllabe en ligne)"
+
+msgid "toolbar.lock.label"
+msgstr "Verrouiller le mode de saisie"
+
+msgid "toolbar.lock.tip_locked"
+msgstr "Verrouillé : les appuis sur Maj ne changent pas de mode, et {mode} reste actif d’un champ et d’une application à l’autre. Les boutons de mode fonctionnent toujours. Cliquez pour déverrouiller."
+
+msgid "toolbar.lock.tip_locked_plain"
+msgstr "Verrouillé : les appuis sur Maj ne changent pas de mode. Les boutons de mode fonctionnent toujours. Cliquez pour déverrouiller."
+
+msgid "toolbar.lock.tip_unlocked"
+msgstr "Verrouiller ce mode d’un champ et d’une application à l’autre (ou appuyer deux fois sur Maj gauche)"
+
+msgid "toolbar.logo.alt"
+msgstr "T-Time, méthode de saisie du tibétain"
+
+msgid "toolbar.mode.label"
+msgstr "Mode de saisie"
+
+msgid "toolbar.mode.latin"
+msgstr "Latin"
+
+msgid "toolbar.mode.latin.tip"
+msgstr "Latin : le texte tapé passe sans changement"
+
+msgid "toolbar.mode.tibetan"
+msgstr "Tibétain"
+
+msgid "toolbar.mode.tibetan.tip"
+msgstr "Tibétain (EWTS)"
+
+msgid "toolbar.stacker"
+msgstr "Stacker"
+
+msgid "toolbar.stacker.tip"
+msgstr "Stacker"
+
+msgid "toolbar.symbols"
+msgstr "Symboles"
+
+msgid "toolbar.symbols.tip"
+msgstr "Symboles"
+
+msgid "toolbar.window_label"
+msgstr "Barre d’outils T-Time"
+
+# --- update ------------------------------------------------------
+
+msgid "update.alert.body"
+msgstr "La version {tag} est disponible (vous avez la {current})."
+
+msgid "update.alert.install"
+msgstr "Télécharger et installer"
+
+msgid "update.alert.install_prompt"
+msgstr "L’installer maintenant ? Votre mot de passe vous sera demandé une fois. La saisie n’est pas interrompue et rien n’a besoin d’être redémarré."
+
+msgid "update.alert.install_prompt.windows"
+msgstr "L’installer maintenant ? Windows demandera une autorisation une fois. La saisie n’est pas interrompue ; les applications adoptent la nouvelle version à leur prochain démarrage."
+
+msgid "update.alert.later"
+msgstr "Plus tard"
+
+msgid "update.alert.notes"
+msgstr "Notes de version"
+
+msgid "update.alert.title"
+msgstr "Mise à jour de T-Time disponible"
+
+msgid "update.check_failed.body"
+msgstr "Le serveur de mises à jour est inaccessible."
+
+msgid "update.check_failed.title"
+msgstr "Impossible de rechercher les mises à jour"
+
+msgid "update.current.body"
+msgstr "Vous avez la dernière version ({version})."
+
+msgid "update.current.title"
+msgstr "T-Time est à jour"
+
+msgid "update.error.download"
+msgstr "La mise à jour n’a pas pu être téléchargée ou vérifiée."
+
+msgid "update.error.installer"
+msgstr "Le programme d’installation ne s’est pas terminé."
+
+msgid "update.error.retry"
+msgstr "Vous pouvez réessayer depuis le menu T-Time, Réglages."
+
+msgid "update.error.title"
+msgstr "Échec de la mise à jour"
+
+msgid "update.title"
+msgstr "Mise à jour de T-Time"
+
+msgid "update.windows.digest_mismatch"
+msgstr "Le téléchargement ne correspondait pas à la version publiée ; rien n’a été installé."
+
+msgid "update.windows.download_failed"
+msgstr "La mise à jour n’a pas pu être téléchargée."
+
+msgid "update.windows.in_progress"
+msgstr "Une mise à jour est déjà en cours d’installation."
+
+msgid "update.windows.installed"
+msgstr "T-Time {tag} est installé. Les applications l’adoptent à leur prochain démarrage."
+
+msgid "update.windows.installer_failed"
+msgstr "Le programme d’installation ne s’est pas terminé (erreur {code})."
+
+msgid "update.windows.no_installer"
+msgstr "La version {tag} n’a pas encore de programme d’installation pour ce PC."
+
+msgid "update.windows.prepare_failed"
+msgstr "Impossible de préparer {dir}."
+
+msgid "update.windows.unsigned"
+msgstr "La version {tag} n’est pas encore signée. Réessayez plus tard."

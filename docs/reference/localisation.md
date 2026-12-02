@@ -25,12 +25,14 @@ Settings, About, updater, panels, Converter, Dictionary status lines) use it too
 - **Lookup.** `tr(key)` returns the text in the current language, then English, then the key
   itself (so a missing key is visible, not blank).
 - **Languages.** Tags are normalised (`zh_Hans` becomes `zh-hans`) and matched in full, then by
-  primary subtag. A translation is registered by adding it to `CATALOGUES` in `i18n.rs`. A
+  primary subtag. A translation is registered by adding it to `CATALOGUES` (and its own name to `LANGUAGES`) in `i18n.rs`. A
   `#, fuzzy` entry is ignored outside English. An empty `msgstr` falls back to English.
 - **C ABI.** `ttime_i18n_get(key)`, `ttime_i18n_set_language(tag)`, `ttime_i18n_language()`
   (declared in `ttime.h`; strings are released with `ttime_string_free`). Additive, so the ABI
   version is unchanged.
 - **macOS.** `L("key")` and `L("key", ["name": value])` in `macos/Sources/Localisation.swift`.
+  The first call takes the first language in the system's list that has a catalogue
+  (`Locale.preferredLanguages`); `Localisation.use("en")` forces one (the tests do).
 - **Linux.** `ttime_tr("key")` returns text that stays valid for the life of the process, so it
   goes straight into a GTK call; `ttime_trf("key", "name", value, NULL)` replaces placeholders and
   returns a string to `g_free` (`linux/common/i18n.c`). The first call picks the language from
@@ -53,6 +55,59 @@ Settings, About, updater, panels, Converter, Dictionary status lines) use it too
    key in `en.po` is not used (a key written as a string literal in a table counts as used). CI runs it in the lint job. `L("prefix." + x)` counts as using
    every key that starts with `prefix.`.
 
+## Text the core produces
+
+Some text is built inside `ttime-core` and handed to the interface finished: the Stacker's
+hints and errors, the notes beside a converted stack (EWTS diagnostics) and the name of the
+reader's own dictionary. These read the catalogue too (`tr`, `tr_args`), so every platform shows
+them in the interface language. A diagnostic keeps an English `message` for logs and tests, built
+from the same catalogue entry, plus its `key` and `args`; interfaces show `localised()`.
+
+## Translations
+
+Shipped: English (`en.po`, the source) and French (`fr.po`). Each platform starts in the
+system's language when a catalogue exists for it, otherwise in English. A shipped translation must
+cover every key and keep the same placeholders and line breaks (`cargo test` checks both), so no
+window is half in one language. To add one: copy `en.po`, translate every `msgstr` (keep `{names}`
+as they are, and read the `#.` notes), save it as `data/i18n/<tag>.po`, and add it to `CATALOGUES`
+and `LANGUAGES`. French follows macOS and Windows vocabulary where the platforms differ (Réglages
+Système, Paramètres) and uses the formal "vous". A person who speaks the language should review it
+before release.
+
+## Choosing a language
+
+Settings has a Language list on each platform: "System default", then every language in
+`LANGUAGES` under its own name. The choice is the shared `language` setting (`system` or a tag),
+kept where each platform keeps its other settings: macOS `Language` in the preferences, Linux
+`[ui] language` in `ibus.ini` (also `ttime-settings --set language fr`), Windows the `Language`
+registry value. Each platform reads it first when it picks its language, then falls back to the
+system's. A change applies the next time a T-Time program starts (the text on screen was built in
+the old language); the Settings window says so. Adding a language to `LANGUAGES` adds it to every
+list.
+
+## The dictionary page
+
+`assets/dictionary/dictionary.html` is a web page shown in a WKWebView, WebKitGTK and WebView2, so
+it cannot call the platform wrappers. Its text is in the catalogue under `dictionary.ui.*`
+(`dictionary.section.user` is shared with the core). Each host asks the core for
+`ttime_i18n_page_script("dictionary.")`, a JavaScript statement `window.TTIME_STRINGS={...};` in the
+current language, and runs it as a user script at document start (`WKUserScript`,
+`webkit_user_script_new`, `AddScriptToExecuteOnDocumentCreated`), so it is set before the page's
+own script and is not blocked by the page's Content-Security-Policy. The page reads text with
+`t("dictionary.ui.…")`, with `{name}` placeholders in `t(key, {name: value})`; a missing key shows
+the key. Singular and plural are separate keys (`more_one`, `more_other`) because the catalogue
+has no plural forms. `check-i18n.sh` reads these `t()` calls. The macOS copy under
+`macos/Resources/dictionary/` is the same file; the older copy under `windows/panel/assets/` is
+migrated in the same way, but still lacks the dictionary-settings feature of the canonical page.
+
+## Trying a language before it exists
+
+`x-pseudo` is a built-in test language: English with accents, a third longer, in brackets, with
+`{placeholders}` intact (`⟦Véršíóñ {tag} íš áváíláblé. ······⟧`). Select it with
+`ttime_i18n_set_language("x-pseudo")`, or `LANGUAGE=x-pseudo` for the Linux programs. Text that
+shows up plain, without brackets, is not in the catalogue yet; text that is clipped or wraps badly
+will break the same way in a long translation.
+
 ## Stays native on purpose
 
 Text owned by the operating system or a packager is not in the catalogue:
@@ -71,14 +126,15 @@ These need their own per-platform translation files when a language is added.
   service's profile name, the MSI and MSIX text and the scheduled-task description stay native.
   The Windows pass was checked with a MinGW syntax-only compile and the Python checker, not with
   MSVC or a screenshot; CI builds it.
-- **Linux leftovers:** the Fcitx5 addon itself shows no text of its own yet; the Dictionary page
-  and text that arrives from the core are listed below.
-- **T-Time Tools** (`macos/tools`, the Converter window and its App Intents): separate binary with
-  its own compile list. App Intents titles use `LocalizedStringResource`, which wants a string
-  table of its own; decide that with the Linux and Windows work.
-- **Messages that originate in the core** (the Stacker's error and note texts, symbol and
-  stacker category names, the dictionary's local messages). They should become keys read with
-  `tr()` inside the core.
-- **`assets/dictionary/dictionary.html`**, the shared dictionary page.
-- Right-to-left layout, number and date formatting, and a language picker in Settings are not
-  designed yet. Until there is a second catalogue the language is English.
+- **Linux leftovers:** the Fcitx5 addon itself shows no text of its own yet.
+- **T-Time Tools App Intents** (`macos/tools/Sources/ConvertIntents.swift`): titles, descriptions,
+  parameter summaries and Siri phrases must be literals the build can read, so they cannot call
+  `L()`. They need a string table of their own (`Localizable.xcstrings`), like the Services menu
+  names in `Info.plist`. The Converter window and the Services error message are migrated.
+- **Data text in the core:** symbol and stacker category names and symbol names and notes come
+  from data files (`data/`), not from code. They need their own translation files and a decision
+  on who writes them; the catalogue is for interface text. The dictionary's local (user lexicon)
+  error texts and the keyboard-layout table errors are developer-facing and stay English.
+- **Windows dictionary page copy:** `windows/panel/assets/dictionary.html` has drifted from the
+  canonical page (no dictionary-settings feature). Replacing it needs a Windows test.
+- Right-to-left layout and number and date formatting are not designed yet.

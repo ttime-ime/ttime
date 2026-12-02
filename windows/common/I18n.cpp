@@ -1,5 +1,7 @@
 #include "I18n.h"
 
+#include "Settings.h"
+
 #include "ttime.h"
 
 #include <windows.h>
@@ -36,6 +38,11 @@ std::string Narrow(const wchar_t *wide) {
 void ChooseLanguage() {
     if (g_languageChosen) return;
     g_languageChosen = true;
+    // A language chosen in Settings wins over the Windows display locale.
+    const std::string preferred = Narrow(ttime_settings::Language().c_str());
+    if (!preferred.empty() && preferred != "system" && ttime_i18n_set_language(preferred.c_str())) {
+        return;
+    }
     wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};  // "en-US", "bo-CN", ...
     if (GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH) > 1) {
         const std::string tag = Narrow(name);
@@ -55,6 +62,8 @@ const std::wstring &Tr(const char *key) {
     if (text) ttime_string_free(text);
     return g_cache.emplace(key, std::move(wide)).first->second;
 }
+
+std::wstring LanguageName(const char *tag) { return Widen(ttime_i18n_language_name(tag)); }
 
 std::wstring Trf(const char *key,
                  std::initializer_list<std::pair<const char *, std::wstring>> args) {

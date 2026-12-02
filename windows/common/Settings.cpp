@@ -156,6 +156,20 @@ int SchemeId() {
     return i < 0 ? 0 : i;
 }
 
+std::wstring Language() {
+    const std::wstring s = GetString(kLanguage, L"");
+    char buf[32];
+    if (s.empty() || !Canon("language", s.c_str(), buf, sizeof buf)) return L"system";
+    return WidenAscii(buf);
+}
+
+int LanguageId() {
+    const std::wstring w = Language();
+    const std::string name(w.begin(), w.end());  // ASCII tag
+    const int i = ttime_settings_index("language", name.c_str());
+    return i < 0 ? 0 : i;
+}
+
 std::wstring LatinLayout() {
     std::wstring s = GetString(kLatinLayout, kLatinLayoutAuto);
     if (s.empty()) s = kLatinLayoutAuto;
@@ -204,6 +218,7 @@ const NamedSetting kSettings[] = {
     {kUpdatePrereleases, NamedSetting::Kind::Bool},
     {kLatinLayout, NamedSetting::Kind::String},
     {kScheme, NamedSetting::Kind::String},
+    {kLanguage, NamedSetting::Kind::String},
     {kDictionaryWebsite, NamedSetting::Kind::Bool},
 };
 
@@ -273,6 +288,8 @@ bool GetSettingText(const wchar_t *name, std::wstring *out) {
             *out = Style();
         else if (_wcsicmp(name, kLatinLayout) == 0)
             *out = LatinLayout();
+        else if (_wcsicmp(name, kLanguage) == 0)
+            *out = Language();
         else if (_wcsicmp(name, kScheme) == 0) {
             const char *d = ttime_settings_default("scheme");
             std::wstring s = GetString(name, L"");
@@ -338,6 +355,12 @@ bool SetSettingText(const wchar_t *name, const wchar_t *value) {
         if (_wcsicmp(name, kLatinLayout) == 0) {
             if (_wcsicmp(value, kLatinLayoutAuto) != 0 && !IsHex8(value)) return false;
             SetLatinLayout(value);
+            return true;
+        }
+        if (_wcsicmp(name, kLanguage) == 0) {
+            char buf[32];
+            if (!Canon("language", value, buf, sizeof buf)) return false;
+            SetString(kLanguage, WidenAscii(buf).c_str());
             return true;
         }
         if (_wcsicmp(name, kScheme) == 0) {

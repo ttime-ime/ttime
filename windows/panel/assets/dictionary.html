@@ -179,7 +179,7 @@ a.tib { font-size: 0.95em; }
 </head>
 <body>
 <div id="bar">
-  <input id="q" type="text" placeholder="Type Wylie (EWTS) or Tibetan, then Enter" spellcheck="false"
+  <input id="q" type="text" spellcheck="false"
          autocomplete="off">
   <div id="spin" aria-hidden="true"></div>
 </div>
@@ -191,8 +191,19 @@ a.tib { font-size: 0.95em; }
   { const st = params.get("style"); if (st === "brutal" || st === "greentea" || st === "vessel") document.body.classList.add(st); }
   if (params.get("dark") === "1") document.body.classList.add("dark");
 
+  // Interface text: the host puts the current language's strings in window.TTIME_STRINGS before
+  // this runs (the keys are in the shared catalogue, crates/ttime-core/data/i18n). A missing key
+  // shows the key.
+  const STR = window.TTIME_STRINGS || {};
+  function t(key, args) {
+    let s = Object.prototype.hasOwnProperty.call(STR, key) ? STR[key] : key;
+    if (args) for (const k in args) s = s.split("{" + k + "}").join(args[k]);
+    return s;
+  }
+
   const page = document.getElementById("page");
   const q = document.getElementById("q");
+  q.placeholder = t("dictionary.ui.search_placeholder");
   let current = null; // last entry/notFound message
   let activeEditor = null;
 
@@ -326,9 +337,8 @@ a.tib { font-size: 0.95em; }
     slot.replaceChildren();
     const ta = el("textarea", "editor");
     ta.value = initial || "";
-    ta.setAttribute("aria-label", kind === "user" ? "Your dictionary entry" : "Your note");
-    const hint = el("p", "editor-hint",
-      "Markdown: **bold**, *italic*, lists, links. Use {wylie} for Tibetan. Click outside to save.");
+    ta.setAttribute("aria-label", t(kind === "user" ? "dictionary.ui.your_entry" : "dictionary.ui.your_note"));
+    const hint = el("p", "editor-hint", t("dictionary.ui.editor_hint"));
     slot.append(ta, hint);
     activeEditor = { textarea: ta, kind: kind, dictionaryId: dictionaryId || null, slot: slot };
     ta.focus();
@@ -349,7 +359,7 @@ a.tib { font-size: 0.95em; }
   function plusButton(label, onClick) {
     const b = el("button", "btn plus", label || "+");
     b.type = "button";
-    b.title = label === "+" ? "Add your entry" : label;
+    b.title = label === "+" ? t("dictionary.ui.add_entry_tip") : label;
     b.addEventListener("click", (ev) => {
       ev.preventDefault();
       onClick();
@@ -359,12 +369,12 @@ a.tib { font-size: 0.95em; }
 
   function userSection(sec, m) {
     const wrap = el("div", "user-sec");
-    wrap.append(el("h2", "", sec.title || "Your dictionary"));
+    wrap.append(el("h2", "", sec.title || t("dictionary.section.user")));
     const slot = el("div", "user-slot");
     if (sec.markdown !== undefined && sec.markdown !== null) {
       const body = el("div", "user-body md-body");
       renderMarkdown(sec.markdown, body);
-      body.title = "Click to edit";
+      body.title = t("dictionary.ui.click_to_edit");
       body.addEventListener("click", () => openEditor(slot, "user", null, sec.markdown));
       slot.append(body);
     }
@@ -377,11 +387,11 @@ a.tib { font-size: 0.95em; }
     const slot = el("div", "note-slot");
     if (sec.note && sec.note.markdown) {
       const bubble = el("div", "note-bubble");
-      bubble.append(el("div", "note-label", "Your note"));
+      bubble.append(el("div", "note-label", t("dictionary.ui.your_note")));
       const body = el("div", "md-body");
       renderMarkdown(sec.note.markdown, body);
       bubble.append(body);
-      bubble.title = "Click to edit";
+      bubble.title = t("dictionary.ui.click_to_edit");
       bubble.addEventListener("click", () =>
         openEditor(slot, "note", sec.id, sec.note.markdown));
       slot.append(bubble);
@@ -396,7 +406,7 @@ a.tib { font-size: 0.95em; }
     h.append(document.createTextNode(sec.title || sec.id));
     const noteUi = noteBubble(sec, m);
     if (m.entry && m.entry.canAddNote !== false) {
-      const add = el("a", "sec-actions", sec.note ? "Edit note" : "Add note");
+      const add = el("a", "sec-actions", t(sec.note ? "dictionary.ui.edit_note" : "dictionary.ui.add_note"));
       add.href = "#";
       add.addEventListener("click", (ev) => {
         ev.preventDefault();
@@ -407,8 +417,8 @@ a.tib { font-size: 0.95em; }
     }
     out.push(h);
     if (sec.kind === "scan") {
-      const p = el("p", "", "A scanned page. ");
-      p.append(siteLink("See it on the website", m.site));
+      const p = el("p", "", t("dictionary.ui.scanned_page"));
+      p.append(" ", siteLink(t("dictionary.ui.see_on_website"), m.site));
       out.push(p);
     } else {
       (sec.senses || []).forEach((sense, i) => {
@@ -433,7 +443,7 @@ a.tib { font-size: 0.95em; }
     const actions = el("div", "actions");
     const slot = el("div", "user-slot");
     actions.append(plusButton("+", () => openEditor(slot, "user", null, "")));
-    const label = el("span", "note", "Add your dictionary entry");
+    const label = el("span", "note", t("dictionary.ui.add_entry"));
     actions.append(label);
     return [actions, slot];
   }
@@ -449,20 +459,19 @@ a.tib { font-size: 0.95em; }
     page.replaceChildren();
     page.scrollTop = 0;
     if (m.type === "empty") {
-      page.append(note("Select Tibetan text, or put the caret in a word, then open the dictionary. " +
-                       "Or type a word above and press Enter."));
+      page.append(note(t("dictionary.ui.empty")));
     } else if (m.type === "failed") {
-      page.append(note("The dictionary could not be reached. It needs an internet connection."));
+      page.append(note(t("dictionary.ui.offline")));
       if (m.canAddUserEntry && m.key) {
         current = m;
         page.append(...addUserAffordance(m));
       }
     } else if (m.type === "notFound") {
       q.value = m.term || m.key || "";
-      page.append(headword(m), note("No entry in the dictionary for this word."));
+      page.append(headword(m), note(t("dictionary.ui.not_found")));
       if (m.canAddUserEntry !== false) page.append(...addUserAffordance(m));
       const p = el("p", "note");
-      p.append(siteLink("Search the dictionary website", m.site));
+      p.append(siteLink(t("dictionary.ui.search_website"), m.site));
       page.append(p);
     } else if (m.type === "entry") {
       q.value = m.term || m.key || "";
@@ -481,14 +490,14 @@ a.tib { font-size: 0.95em; }
       });
       if (rest.length) {
         const hidden = entry.sections.length - shown;
-        const more = el("a", "more", hidden + (hidden === 1 ? " more dictionary" : " more dictionaries"));
+        const more = el("a", "more",
+          t(hidden === 1 ? "dictionary.ui.more_one" : "dictionary.ui.more_other", { n: hidden }));
         more.href = "#";
         more.addEventListener("click", (ev) => { ev.preventDefault(); more.replaceWith(...rest); });
         page.append(more);
       }
-      const credit = el("p", "credit",
-        "From Christian Steinert’s Tibetan–English dictionary; each dictionary’s text belongs to its author. Your entries and notes stay on this device. ");
-      credit.append(siteLink("Open this entry on the website", m.site));
+      const credit = el("p", "credit", t("dictionary.ui.credit"));
+      credit.append(" ", siteLink(t("dictionary.ui.open_on_website"), m.site));
       page.append(credit);
     }
   }

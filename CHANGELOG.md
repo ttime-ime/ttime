@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The Dictionary tab's page (`dictionary.html`) reads its text from the catalogue too, so it is
+  French in French. Each platform hands the page its strings through the new
+  `ttime_i18n_page_script`. The page keeps its English wording otherwise.
+- French interface: `crates/ttime-core/data/i18n/fr.po` translates every interface string, and
+  macOS, Linux and Windows show it when the system language is French (macOS now reads its
+  language list; the others already read the locale). Other languages show English. A test
+  requires a shipped translation to cover every key with the same placeholders. The translation
+  has not yet been reviewed by a second French speaker.
+- Settings has a Language list on macOS, Linux and Windows ("System default", English, Français);
+  the choice is the new shared `language` setting and applies the next time T-Time starts. On
+  Linux it is also `ttime-settings --set language fr`.
+- The macOS T-Time Tools Converter window and Services error message read their text from the
+  shared catalogue. The window's description now matches the Linux one (it mentions the Left Shift
+  tap). The Shortcuts actions keep their own wording for now.
 - Interface text now lives in one English catalogue, `crates/ttime-core/data/i18n/en.po`, read
   through the new `ttime_core::i18n` module and the C functions `ttime_i18n_get`,
   `ttime_i18n_set_language` and `ttime_i18n_language`. The macOS interface (Settings, About,
@@ -19,6 +33,11 @@
   updater's messages, the Symbols, Stacker and Dictionary panels and the Converter. Windows-only
   texts have `.windows` keys. One wording is now shared with macOS (the dictionary note in
   Settings says "in the Dictionary tab").
+- Text the core builds is in the catalogue too: the Stacker's hints and errors, the notes beside a
+  converted stack (EWTS diagnostics, which keep an English `message` and gain a `key`, `args` and
+  `localised()`) and the name of the reader's own dictionary. A built-in test language, `x-pseudo`,
+  accents and lengthens every catalogue text so unmigrated strings and clipped layouts show up
+  (`docs/reference/localisation.md`).
 
 ## 0.1.0-rc.12
 

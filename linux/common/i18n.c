@@ -1,5 +1,6 @@
 #include "i18n.h"
 
+#include "prefs.h"
 #include "ttime.h"
 
 #include <glib.h>
@@ -24,6 +25,11 @@ static char *language_tag(const char *spec) {
 static void choose_language(void) {
     if (language_chosen) return;
     language_chosen = TRUE;
+    /* A language chosen in Settings wins over the locale. */
+    char *pref = ttime_prefs_language();
+    const gboolean chosen = strcmp(pref, "system") != 0 && ttime_i18n_set_language(pref);
+    g_free(pref);
+    if (chosen) return;
     static const char *const vars[] = {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"};
     for (size_t i = 0; i < G_N_ELEMENTS(vars); i++) {
         const char *v = g_getenv(vars[i]);

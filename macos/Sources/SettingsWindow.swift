@@ -71,6 +71,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private let output = NSPopUpButton(frame: .zero, pullsDown: false)
     private let schemeMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let startMode = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let languageMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let styleMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sanskrit = NSButton(
         checkboxWithTitle: L("settings.typing.sanskrit"), target: nil, action: nil)
@@ -159,7 +160,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         w.contentMinSize = Self.minimumSize
         w.delegate = self
 
-        for popup in [output, schemeMenu, startMode, styleMenu] {
+        for popup in [output, schemeMenu, startMode, styleMenu, languageMenu] {
             popup.widthAnchor.constraint(greaterThanOrEqualToConstant: 300).isActive = true
         }
         output.addItems(withTitles: [L("settings.output.normalised"), L("settings.output.precomposed")])
@@ -172,6 +173,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         schemeMenu.target = self
         schemeMenu.action = #selector(schemeChanged)
         startMode.addItems(withTitles: [L("settings.start.tibetan"), L("settings.start.latin")])
+        languageMenu.addItems(
+            withTitles: [L("settings.language.system")] + Localisation.languages.map(\.name))
+        languageMenu.target = self
+        languageMenu.action = #selector(languageChanged)
         styleMenu.addItems(withTitles: StyleID.allCases.map(\.title))
         styleMenu.target = self
         styleMenu.action = #selector(styleChanged)
@@ -234,13 +239,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             // labelled("Look of the toolbar and panels:", styleMenu),
             sanskrit,
             accents,
+            labelled(L("settings.label.language"), languageMenu),
+            note(L("settings.language.restart")),
         ]
         let dictionary: [NSView] = [
             heading(L("settings.heading.dictionary")),
             dictionaryWebsite,
             note(L("settings.dictionary.note")),
         ]
-        let updates: [NSView] = [heading(L("settings.heading.updates")), background, status, approval, auto, pre, check]
+        let updates: [NSView] = [
+            heading(L("settings.heading.updates")), background, status, approval, auto, pre, check,
+        ]
         let other: [NSView] = [heading(L("settings.heading.other")), toolbarBox, logRow, aboutButton]
 
         let stack = NSStackView()
@@ -368,6 +377,11 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         Prefs.style = StyleID.allCases[max(0, styleMenu.indexOfSelectedItem)]
         Theme.restyleAll()
     }
+    @objc private func languageChanged() {
+        let i = languageMenu.indexOfSelectedItem
+        let tags = Localisation.languages.map(\.tag)
+        Localisation.preference = i >= 1 && i <= tags.count ? tags[i - 1] : "system"
+    }
     @objc private func startChanged() { Prefs.startLatin = startMode.indexOfSelectedItem == 1 }
     @objc private func toggleSanskrit() { Prefs.sanskritSuggestions = sanskrit.state == .on }
     @objc private func toggleAccents() { Prefs.accentPalette = accents.state == .on }
@@ -393,6 +407,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         output.selectItem(at: Prefs.precomposed ? 1 : 0)
         schemeMenu.selectItem(at: max(0, Prefs.scheme))
         startMode.selectItem(at: Prefs.startLatin ? 1 : 0)
+        languageMenu.selectItem(
+            at: (Localisation.languages.firstIndex { $0.tag == Localisation.preference }).map { $0 + 1 } ?? 0)
         styleMenu.selectItem(at: StyleID.allCases.firstIndex(of: Prefs.style) ?? 0)
         sanskrit.state = Prefs.sanskritSuggestions ? .on : .off
         accents.state = Prefs.accentPalette ? .on : .off

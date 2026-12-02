@@ -145,6 +145,33 @@ void ttime_prefs_set_scheme(int scheme) {
     g_key_file_unref(kf);
 }
 
+int ttime_prefs_language_index(void) {
+    GKeyFile *kf = load_keyfile();
+    char *s = g_key_file_get_string(kf, "ui", "language", NULL);
+    g_key_file_unref(kf);
+    char canon[32];
+    int index = 0; /* system */
+    if (s && canonical("language", s, canon, sizeof canon)) {
+        const int i = ttime_settings_index("language", canon);
+        if (i >= 0) index = i;
+    }
+    g_free(s);
+    return index;
+}
+
+char *ttime_prefs_language(void) {
+    const char *name = ttime_settings_value("language", ttime_prefs_language_index());
+    return g_strdup(name ? name : "system");
+}
+
+void ttime_prefs_set_language_index(int index) {
+    const char *name = ttime_settings_value("language", index);
+    GKeyFile *kf = load_keyfile();
+    g_key_file_set_string(kf, "ui", "language", name ? name : "system");
+    save_keyfile(kf);
+    g_key_file_unref(kf);
+}
+
 bool ttime_prefs_debug_keys(void) {
     GKeyFile *kf = load_keyfile();
     GError *err = NULL;
@@ -394,6 +421,10 @@ bool ttime_prefs_get_text(const char *name, char **out_owned) {
         *out_owned = g_strdup(ttime_prefs_debug_keys() ? "true" : "false");
         return true;
     }
+    if (strcmp(name, "language") == 0) {
+        *out_owned = ttime_prefs_language();
+        return true;
+    }
     if (strcmp(name, "scheme") == 0) {
         const int scheme = ttime_prefs_scheme();
         *out_owned = g_strdup(scheme_name(scheme));
@@ -450,6 +481,14 @@ bool ttime_prefs_set_text(const char *name, const char *value) {
     if (strcmp(name, "debug_keys") == 0) {
         if (!parse_bool("debug_keys", value, &on)) return false;
         ttime_prefs_set_debug_keys(on);
+        return true;
+    }
+    if (strcmp(name, "language") == 0) {
+        char canon[32];
+        if (!canonical("language", value, canon, sizeof canon)) return false;
+        const int i = ttime_settings_index("language", canon);
+        if (i < 0) return false;
+        ttime_prefs_set_language_index(i);
         return true;
     }
     if (strcmp(name, "scheme") == 0) {

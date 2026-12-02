@@ -165,6 +165,9 @@ msgstr "Wylie → Tibetan"
 msgid "converter.direction.to_wylie"
 msgstr "Tibetan → Wylie"
 
+msgid "converter.error.no_text"
+msgstr "T-Time Tools: no text on the pasteboard."
+
 msgid "converter.heading"
 msgstr "Converter"
 
@@ -180,10 +183,81 @@ msgstr "Used: {direction}"
 msgid "converter.window_title"
 msgstr "T-Time Converter"
 
+# --- diagnostic --------------------------------------------------
+
+msgid "diagnostic.ambiguous_prefix_stack"
+msgstr "\"{a}{b}\" is read as one stack; type \"{a}.{b}\" for the prefix \"{a}\" followed by \"{b}\""
+
+msgid "diagnostic.dangling_plus"
+msgstr "\"+\" is waiting for a consonant to join"
+
+msgid "diagnostic.dropped_input"
+msgstr "this \"a\" adds nothing after the vowel or mark before it, so it is not in the output"
+
+msgid "diagnostic.duplicate_mark"
+msgstr "the same mark is repeated; both are kept"
+
+msgid "diagnostic.escape_digits"
+msgstr "expected {digits} hexadecimal digits after \"\\{char}\""
+
+msgid "diagnostic.incomplete_escape"
+msgstr "\"\\\" is waiting for the character it escapes"
+
+msgid "diagnostic.incomplete_tilde"
+msgstr "\"~\" may be the start of \"~M\" or \"~X\""
+
+msgid "diagnostic.invalid_escape_scalar"
+msgstr "U+{hex} is not a Unicode scalar value"
+
+msgid "diagnostic.mark_without_base"
+msgstr "this mark has no letter or vowel to attach to"
+
+msgid "diagnostic.non_canonical_escape"
+msgstr "U+{code} is not in NFC; its NFC form is {form}"
+
+msgid "diagnostic.om_syllable"
+msgstr "\"oM\" is written as the single character U+0F00; some converters write the letters"
+
+msgid "diagnostic.reverse.ambiguous_root"
+msgstr "no vowel sign marks the root letter; \"{chosen}\" assumes stack {stack} is the root"
+
+msgid "diagnostic.reverse.decomposition"
+msgstr "U+{code} is read as its canonical decomposition"
+
+msgid "diagnostic.reverse.reordered"
+msgstr "combining marks are not in canonical order; they are reordered"
+
+msgid "diagnostic.reverse.unsupported"
+msgstr "U+{code} has no EWTS spelling; written as an escape"
+
+msgid "diagnostic.reverse.unsupported_marks"
+msgstr "U+{code} with its marks has no EWTS spelling; written as an escape"
+
+msgid "diagnostic.stray_plus"
+msgstr "\"+\" must sit between two consonants"
+
+msgid "diagnostic.stray_tilde"
+msgstr "\"~\" is only meaningful as \"~M\", \"~M`\" or \"~X\""
+
+msgid "diagnostic.unstacked_subjoin"
+msgstr "\"{a}{b}\" is not a standard stack here; some converters stack it, and \"{a}+{b}\" does"
+
+msgid "diagnostic.unsupported_character"
+msgstr "\"{char}\" is not an EWTS letter; it is kept as written"
+
+msgid "diagnostic.unterminated_literal"
+msgstr "\"[\" has no closing \"]\"; the rest is kept as plain text"
+
+msgid "diagnostic.x_sign"
+msgstr "written as U+0F35 or U+0F37; some converters write U+0FBE"
+
 # --- dictionary --------------------------------------------------
 
 msgid "dictionary.page_missing"
 msgstr "Dictionary page missing. Install T-Time’s dictionary assets under share/ttime/dictionary/."
+
+msgid "dictionary.section.user"
+msgstr "Your dictionary"
 
 msgid "dictionary.status.credit"
 msgstr "Dictionary: Christian Steinert, dictionary.christian-steinert.de"
@@ -214,6 +288,114 @@ msgstr "The page stopped; reopen the dictionary to reload."
 
 msgid "dictionary.status.webview_missing"
 msgstr "WebView2 is not available (0x{code}). Install the Evergreen Runtime from https://developer.microsoft.com/microsoft-edge/webview2/"
+
+msgid "dictionary.ui.add_entry"
+msgstr "Add your dictionary entry"
+
+msgid "dictionary.ui.add_entry_tip"
+msgstr "Add your entry"
+
+msgid "dictionary.ui.add_note"
+msgstr "Add note"
+
+msgid "dictionary.ui.click_to_edit"
+msgstr "Click to edit"
+
+msgid "dictionary.ui.credit"
+msgstr "From Christian Steinert’s Tibetan–English dictionary; each dictionary’s text belongs to its author. Your entries and notes stay on this device."
+
+msgid "dictionary.ui.done"
+msgstr "Done"
+
+msgid "dictionary.ui.drag_tip"
+msgstr "Drag to reorder"
+
+msgid "dictionary.ui.edit_note"
+msgstr "Edit note"
+
+#. Keep {wylie} and the Markdown marks (** and *) as they are.
+msgid "dictionary.ui.editor_hint"
+msgstr "Markdown: **bold**, *italic*, lists, links. Use {wylie} for Tibetan. Click outside to save."
+
+msgid "dictionary.ui.empty"
+msgstr "Select Tibetan text, or put the caret in a word, then open the dictionary. Or type a word above and press Enter."
+
+msgid "dictionary.ui.kind.english"
+msgstr "English"
+
+msgid "dictionary.ui.kind.sanskrit"
+msgstr "Sanskrit"
+
+msgid "dictionary.ui.kind.scan"
+msgstr "Scan"
+
+msgid "dictionary.ui.kind.tibetan"
+msgstr "Tibetan"
+
+msgid "dictionary.ui.kind.user"
+msgstr "Yours"
+
+#. Singular form; {n} is the number. Shown after the first few dictionaries.
+msgid "dictionary.ui.more_one"
+msgstr "{n} more dictionary"
+
+#. Plural form; {n} is the number.
+msgid "dictionary.ui.more_other"
+msgstr "{n} more dictionaries"
+
+msgid "dictionary.ui.move_down"
+msgstr "Move down"
+
+msgid "dictionary.ui.move_up"
+msgstr "Move up"
+
+msgid "dictionary.ui.not_found"
+msgstr "No entry in the dictionary for this word."
+
+msgid "dictionary.ui.not_in_word"
+msgstr "Not in the word you looked up"
+
+msgid "dictionary.ui.offline"
+msgstr "The dictionary could not be reached. It needs an internet connection."
+
+msgid "dictionary.ui.open_on_website"
+msgstr "Open this entry on the website"
+
+msgid "dictionary.ui.reset_order"
+msgstr "Reset to the default order"
+
+msgid "dictionary.ui.scanned_page"
+msgstr "A scanned page."
+
+msgid "dictionary.ui.search_placeholder"
+msgstr "Type Wylie (EWTS) or Tibetan, then Enter"
+
+msgid "dictionary.ui.search_website"
+msgstr "Search the dictionary website"
+
+msgid "dictionary.ui.see_on_website"
+msgstr "See it on the website"
+
+msgid "dictionary.ui.settings_empty"
+msgstr "Look up a word first; its dictionaries will appear here."
+
+msgid "dictionary.ui.settings_heading"
+msgstr "Dictionaries"
+
+msgid "dictionary.ui.settings_hint"
+msgstr "Tick the dictionaries you want, and drag them by the dots (or use the arrows) to set their order. Your own dictionary is in the list too. It shows the dictionaries that have the word you looked up, and any you have already arranged."
+
+msgid "dictionary.ui.settings_label"
+msgstr "Dictionary settings"
+
+msgid "dictionary.ui.settings_tip"
+msgstr "Dictionary settings: choose and order dictionaries"
+
+msgid "dictionary.ui.your_entry"
+msgstr "Your dictionary entry"
+
+msgid "dictionary.ui.your_note"
+msgstr "Your note"
 
 # --- menu --------------------------------------------------------
 
@@ -299,6 +481,9 @@ msgstr "Updates"
 msgid "settings.label.keyboard"
 msgstr "Keyboard:"
 
+msgid "settings.label.language"
+msgstr "Language:"
+
 msgid "settings.label.latin_layout"
 msgstr "Latin keyboard:"
 
@@ -310,6 +495,12 @@ msgstr "Output form:"
 
 msgid "settings.label.start_in"
 msgstr "T-Time starts in:"
+
+msgid "settings.language.restart"
+msgstr "The language changes the next time T-Time starts. If it does not, log out and back in."
+
+msgid "settings.language.system"
+msgstr "System default"
 
 msgid "settings.layout.auto"
 msgstr "Auto (first Latin layout in language list)"
@@ -486,11 +677,38 @@ msgstr "(empty)"
 msgid "stacker.error.generic"
 msgstr "Cannot build this stack."
 
+msgid "stacker.error.needs_letter_above"
+msgstr "`{key}` only exists under another letter, so it cannot be the top of a stack"
+
+msgid "stacker.error.no_letters"
+msgstr "a stack needs at least one letter"
+
+msgid "stacker.error.too_many"
+msgstr "a stack has at most {max} letters"
+
+msgid "stacker.error.unknown_letter"
+msgstr "`{key}` is not a letter"
+
+msgid "stacker.error.unknown_mark"
+msgstr "`{key}` is not a mark"
+
+msgid "stacker.error.unknown_vowel"
+msgstr "`{key}` is not a vowel"
+
 msgid "stacker.hint.compose"
 msgstr "Type a letter · Space adds · Return inserts · Esc closes"
 
 msgid "stacker.hint.default"
 msgstr "Type a letter, Space adds it, Return inserts, Esc closes."
+
+msgid "stacker.hint.inserted"
+msgstr "Inserted {text}. Next time, type {shortest}."
+
+msgid "stacker.hint.subjoined_only"
+msgstr "{key} only exists under another letter. Add a letter first."
+
+msgid "stacker.hint.unknown_letter"
+msgstr "{typed} is not a letter the stacker knows."
 
 msgid "stacker.hint.windows"
 msgstr "Click letters or type EWTS · Space confirms · Enter inserts · Esc closes"

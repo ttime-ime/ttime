@@ -6,19 +6,11 @@ enum ConvertDirection: String, CaseIterable {
     case toTibetan
     case toWylie
 
-    var menuTitle: String {
-        switch self {
-        case .auto: return "T-Time: Auto-convert"
-        case .toTibetan: return "T-Time: Wylie → Tibetan"
-        case .toWylie: return "T-Time: Tibetan → Wylie"
-        }
-    }
-
     var shortTitle: String {
         switch self {
-        case .auto: return "Auto"
-        case .toTibetan: return "Wylie → Tibetan"
-        case .toWylie: return "Tibetan → Wylie"
+        case .auto: return L("converter.direction.auto")
+        case .toTibetan: return L("converter.direction.to_tibetan")
+        case .toWylie: return L("converter.direction.to_wylie")
         }
     }
 }

@@ -26,8 +26,9 @@
 //! `zh-Hans` then `zh`), then English, then returns the key itself, so a missing
 //! translation shows English and a missing key shows something recognisable.
 //!
-//! Only English is shipped today. A translation is added by putting `data/i18n/<tag>.po`
-//! in [`CATALOGUES`].
+//! English and French are shipped. A translation is added by putting `data/i18n/<tag>.po`
+//! in [`CATALOGUES`] and its name in [`LANGUAGES`]. A shipped translation covers every key
+//! (a test enforces it), so no window is half in one language.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -38,7 +39,11 @@ pub const EN_PO: &str = include_str!("../data/i18n/en.po");
 
 /// Shipped translations: (language tag, PO text). English is separate ([`EN_PO`]).
 /// Add a language here when its `.po` file has been reviewed by a speaker.
-pub const CATALOGUES: &[(&str, &str)] = &[];
+pub const CATALOGUES: &[(&str, &str)] = &[("fr", include_str!("../data/i18n/fr.po"))];
+
+/// The languages a person can choose, each as (tag, its own name). The name is written in
+/// that language so a reader who cannot read the current one can still find theirs.
+pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("fr", "Français")];
 
 /// A catalogue: key to text.
 pub type Catalogue = HashMap<String, String>;
@@ -261,10 +266,65 @@ fn normal(tag: &str) -> String {
     tag.trim().replace('_', "-").to_ascii_lowercase()
 }
 
+/// A built-in test language: English with accents, padded by a third and wrapped in
+/// brackets. Run a program in it (`LANGUAGE=x-pseudo` on Linux, or
+/// `ttime_i18n_set_language("x-pseudo")`) to see which text is not in the catalogue yet (it
+/// stays plain) and where longer words clip.
+pub const PSEUDO: &str = "x-pseudo";
+
+/// The pseudo-language form of `text`. `{name}` placeholders are left exactly as they are.
+pub fn pseudo(text: &str) -> String {
+    let mut out = String::from("⟦");
+    let mut letters = 0usize;
+    let mut in_placeholder = false;
+    for c in text.chars() {
+        match c {
+            '{' => in_placeholder = true,
+            '}' => in_placeholder = false,
+            _ => {}
+        }
+        if in_placeholder || c == '}' {
+            out.push(c);
+            continue;
+        }
+        let accented = match c {
+            'a' => 'á',
+            'e' => 'é',
+            'i' => 'í',
+            'o' => 'ó',
+            'u' => 'ú',
+            'y' => 'ý',
+            'c' => 'ç',
+            'n' => 'ñ',
+            's' => 'š',
+            'A' => 'Á',
+            'E' => 'É',
+            'I' => 'Í',
+            'O' => 'Ó',
+            'U' => 'Ú',
+            other => other,
+        };
+        if c.is_alphabetic() {
+            letters += 1;
+        }
+        out.push(accented);
+    }
+    out.push(' ');
+    out.extend(std::iter::repeat_n('·', letters / 3));
+    out.push('⟧');
+    out
+}
+
+/// The name of a listed language, written in that language ("Français" for `fr`).
+pub fn language_name(tag: &str) -> Option<&'static str> {
+    let tag = normal(tag);
+    LANGUAGES.iter().find(|(t, _)| *t == tag).map(|(_, n)| *n)
+}
+
 /// Whether text is available in this language (English always is).
 pub fn has_language(tag: &str) -> bool {
     let tag = normal(tag);
-    if tag == "en" || tag.starts_with("en-") {
+    if tag == "en" || tag.starts_with("en-") || tag == PSEUDO {
         return true;
     }
     let t = translations();
@@ -302,9 +362,15 @@ fn lookup(tag: &str, key: &str) -> Option<&'static str> {
 
 /// The text for `key` in the current language, else in English, else the key.
 pub fn tr(key: &str) -> String {
-    let tag = language();
+    tr_in(&language(), key)
+}
+
+fn tr_in(tag: &str, key: &str) -> String {
+    if tag == PSEUDO {
+        return pseudo(&tr_in("en", key));
+    }
     if tag != "en" {
-        if let Some(s) = lookup(&tag, key) {
+        if let Some(s) = lookup(tag, key) {
             return s.to_string();
         }
     }
@@ -321,6 +387,57 @@ pub fn tr_args(key: &str, args: &[(&str, &str)]) -> String {
         s = s.replace(&format!("{{{name}}}"), value);
     }
     s
+}
+
+/// The English text for `key` with `{name}` placeholders replaced, whatever the current
+/// language. For the plain-text English `message` that diagnostics keep for logs and tests.
+pub fn english_args(key: &str, args: &[(&str, &str)]) -> String {
+    let mut s = english()
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| key.to_string());
+    for (name, value) in args {
+        s = s.replace(&format!("{{{name}}}"), value);
+    }
+    s
+}
+
+/// A JavaScript statement that sets `window.TTIME_STRINGS` to the texts of every key that starts
+/// with `prefix`, in the current language, for a web page a host shows (the shared dictionary
+/// page). The host runs it before the page's own script. The JSON is also valid JavaScript:
+/// the characters that are not (U+2028, U+2029) and `<` are written as escapes.
+pub fn page_script(prefix: &str) -> String {
+    let mut out = String::from("window.TTIME_STRINGS=");
+    out.push('{');
+    let mut first = true;
+    for key in keys().into_iter().filter(|k| k.starts_with(prefix)) {
+        if !first {
+            out.push(',');
+        }
+        first = false;
+        json_string(&mut out, key);
+        out.push(':');
+        json_string(&mut out, &tr(key));
+    }
+    out.push_str("};");
+    out
+}
+
+fn json_string(out: &mut String, s: &str) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '<' | '\u{2028}' | '\u{2029}' => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
 }
 
 /// Every key of the English catalogue, sorted (for tools and tests).
@@ -372,6 +489,21 @@ msgstr ""
         assert_eq!(c.len(), 2);
         assert_eq!(c["a.b"], "One");
         assert_eq!(c["long"], "first line\nsecond \"quoted\" \\ end");
+    }
+
+    #[test]
+    fn pseudo_language_keeps_placeholders_and_changes_every_text() {
+        assert_eq!(
+            pseudo("Version {tag} is available."),
+            "⟦Véršíóñ {tag} íš áváíláblé. ······⟧"
+        );
+        for key in keys() {
+            let text = tr_in("en", key);
+            let shown = tr_in(PSEUDO, key);
+            assert_eq!(placeholders(&shown), placeholders(&text), "{key}");
+            assert!(shown.starts_with('⟦') && shown.ends_with('⟧'), "{key}");
+        }
+        assert!(has_language("x-pseudo"));
     }
 
     #[test]
@@ -444,6 +576,54 @@ msgstr ""
                 assert_eq!(a, b, "{tag}.po {key}: placeholders differ from English");
             }
         }
+    }
+
+    #[test]
+    fn shipped_translations_cover_every_key_and_keep_line_breaks() {
+        let en = parse(EN_PO, false).unwrap();
+        for (tag, po) in CATALOGUES {
+            let c = parse(po, true).unwrap();
+            for (key, base) in &en {
+                let text = c.get(key).unwrap_or_else(|| panic!("{tag}.po lacks {key}"));
+                assert_eq!(
+                    base.matches('\n').count(),
+                    text.matches('\n').count(),
+                    "{tag}.po {key}: line breaks differ from English"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_listed_language_is_available() {
+        assert_eq!(LANGUAGES[0].0, "en");
+        for (tag, name) in LANGUAGES {
+            assert!(has_language(tag), "{tag}");
+            assert!(!name.is_empty());
+        }
+        for (tag, _) in CATALOGUES {
+            assert!(
+                LANGUAGES.iter().any(|(t, _)| t == tag),
+                "{tag} is not listed"
+            );
+        }
+        assert_eq!(tr_in("fr", "common.cancel"), "Annuler");
+        assert_eq!(tr_in("fr-CA", "common.cancel"), "Annuler");
+        assert_eq!(tr_in("de", "common.cancel"), "Cancel");
+    }
+
+    #[test]
+    fn page_script_is_a_javascript_assignment_in_the_current_language() {
+        let s = page_script("common.");
+        assert!(s.starts_with("window.TTIME_STRINGS={"));
+        assert!(s.ends_with("};"));
+        assert!(s.contains("\"common.cancel\":\"Cancel\""));
+        assert!(!s.contains("settings."));
+        // Quotes and line breaks are escaped; `<` cannot end a script block.
+        let all = page_script("dictionary.");
+        assert!(all.contains("\\n"), "the Windows hint has a line break");
+        assert!(!all.contains('\n'));
+        assert!(!all.contains("</"));
     }
 
     #[test]
