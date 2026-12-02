@@ -66,7 +66,7 @@ if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
   }
   for f in $NEW; do
     rpmsign --define "_gpg_name $KEY_ID" \
-      --define "__gpg_sign_cmd %{__gpg} gpg --batch --no-verbose --no-armor --pinentry-mode loopback --passphrase-file $PASSFILE --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}" \
+      --define "__gpg_sign_cmd %{__gpg} --batch --no-verbose --no-armor --pinentry-mode loopback --passphrase-file $PASSFILE --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}" \
       --addsign "$f" >/dev/null
   done
 fi
