@@ -63,18 +63,18 @@ static void log_line(const char *fmt, ...) {
 
 static const char *style_name(PanelStyle s) {
     switch (s) {
-        case STYLE_TOPLEVEL:
-            return "toplevel";
-        case STYLE_UTILITY:
-            return "toplevel_utility";
-        case STYLE_POPOVER:
-            return "popover_list";
-        case STYLE_TRANSIENT:
-            return "transient_window";
-        case STYLE_LAYER:
-            return "layer_shell";
-        default:
-            return "?";
+    case STYLE_TOPLEVEL:
+        return "toplevel";
+    case STYLE_UTILITY:
+        return "toplevel_utility";
+    case STYLE_POPOVER:
+        return "popover_list";
+    case STYLE_TRANSIENT:
+        return "transient_window";
+    case STYLE_LAYER:
+        return "layer_shell";
+    default:
+        return "?";
     }
 }
 
@@ -84,10 +84,10 @@ static void on_focus(GtkWindow *win, GParamSpec *pspec, gpointer data) {
     const gboolean active = gtk_window_is_active(win);
     log_line("FOCUS %s is_active=%d title=%s", tag, active ? 1 : 0,
              gtk_window_get_title(win) ? gtk_window_get_title(win) : "(null)");
-    if (g_strcmp0(tag, "host") == 0 && !active && g_panel &&
-        gtk_widget_get_visible(g_panel)) {
-        log_line("WOULD_HIDE host lost focus while panel visible "
-                 "(production mode_toolbar_on_focus_out would schedule hide)");
+    if (g_strcmp0(tag, "host") == 0 && !active && g_panel && gtk_widget_get_visible(g_panel)) {
+        log_line(
+            "WOULD_HIDE host lost focus while panel visible "
+            "(production mode_toolbar_on_focus_out would schedule hide)");
     }
 }
 
@@ -121,8 +121,7 @@ static void show_toplevel(PanelStyle style) {
     destroy_panel();
     g_panel = gtk_window_new();
     gtk_window_set_title(GTK_WINDOW(g_panel),
-                         style == STYLE_UTILITY ? "ttime-spike-utility"
-                                                : "ttime-spike-toplevel");
+                         style == STYLE_UTILITY ? "ttime-spike-utility" : "ttime-spike-toplevel");
     gtk_window_set_default_size(GTK_WINDOW(g_panel), 280, 220);
     gtk_window_set_decorated(GTK_WINDOW(g_panel), style != STYLE_UTILITY);
     gtk_window_set_resizable(GTK_WINDOW(g_panel), TRUE);
@@ -131,8 +130,7 @@ static void show_toplevel(PanelStyle style) {
         gtk_window_set_deletable(GTK_WINDOW(g_panel), FALSE);
     }
     gtk_window_set_child(GTK_WINDOW(g_panel), make_list_box());
-    g_signal_connect(g_panel, "notify::is-active", G_CALLBACK(on_focus),
-                     (gpointer) "panel");
+    g_signal_connect(g_panel, "notify::is-active", G_CALLBACK(on_focus), (gpointer) "panel");
     log_line("SHOW %s", style_name(style));
     gtk_window_present(GTK_WINDOW(g_panel));
 }
@@ -146,8 +144,7 @@ static void show_transient(void) {
     gtk_window_set_destroy_with_parent(GTK_WINDOW(g_panel), TRUE);
     gtk_window_set_modal(GTK_WINDOW(g_panel), FALSE);
     gtk_window_set_child(GTK_WINDOW(g_panel), make_list_box());
-    g_signal_connect(g_panel, "notify::is-active", G_CALLBACK(on_focus),
-                     (gpointer) "panel");
+    g_signal_connect(g_panel, "notify::is-active", G_CALLBACK(on_focus), (gpointer) "panel");
     log_line("SHOW %s", style_name(STYLE_TRANSIENT));
     gtk_window_present(GTK_WINDOW(g_panel));
 }
@@ -173,18 +170,17 @@ static void show_layer(void) {
     gtk_window_set_default_size(GTK_WINDOW(g_panel), 280, 220);
     gtk_layer_init_for_window(GTK_WINDOW(g_panel));
     gtk_layer_set_layer(GTK_WINDOW(g_panel), GTK_LAYER_SHELL_LAYER_TOP);
-    gtk_layer_set_keyboard_mode(GTK_WINDOW(g_panel),
-                                GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
+    gtk_layer_set_keyboard_mode(GTK_WINDOW(g_panel), GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
     gtk_layer_set_anchor(GTK_WINDOW(g_panel), GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
     gtk_layer_set_margin(GTK_WINDOW(g_panel), GTK_LAYER_SHELL_EDGE_BOTTOM, 48);
     gtk_window_set_child(GTK_WINDOW(g_panel), make_list_box());
-    g_signal_connect(g_panel, "notify::is-active", G_CALLBACK(on_focus),
-                     (gpointer) "panel");
+    g_signal_connect(g_panel, "notify::is-active", G_CALLBACK(on_focus), (gpointer) "panel");
     log_line("SHOW %s", style_name(STYLE_LAYER));
     gtk_window_present(GTK_WINDOW(g_panel));
 #else
-    log_line("SHOW layer_shell SKIPPED (not built with gtk4-layer-shell; "
-             "Mutter also lacks wlr-layer-shell)");
+    log_line(
+        "SHOW layer_shell SKIPPED (not built with gtk4-layer-shell; "
+        "Mutter also lacks wlr-layer-shell)");
 #endif
 }
 
@@ -192,19 +188,19 @@ static void on_btn(GtkButton *btn, gpointer data) {
     (void)btn;
     PanelStyle style = GPOINTER_TO_INT(data);
     switch (style) {
-        case STYLE_TOPLEVEL:
-        case STYLE_UTILITY:
-            show_toplevel(style);
-            break;
-        case STYLE_POPOVER:
-            show_popover();
-            break;
-        case STYLE_TRANSIENT:
-            show_transient();
-            break;
-        case STYLE_LAYER:
-            show_layer();
-            break;
+    case STYLE_TOPLEVEL:
+    case STYLE_UTILITY:
+        show_toplevel(style);
+        break;
+    case STYLE_POPOVER:
+        show_popover();
+        break;
+    case STYLE_TRANSIENT:
+        show_transient();
+        break;
+    case STYLE_LAYER:
+        show_layer();
+        break;
     }
 }
 
@@ -212,47 +208,47 @@ static gboolean auto_tick(gpointer data) {
     (void)data;
     /* Steps: show each style, then destroy, then quit. */
     switch (g_auto_step) {
-        case 0:
-            log_line("AUTO step0 host alone");
-            break;
-        case 1:
-            show_toplevel(STYLE_TOPLEVEL);
-            break;
-        case 2:
-            destroy_panel();
-            log_line("AUTO closed toplevel");
-            break;
-        case 3:
-            show_toplevel(STYLE_UTILITY);
-            break;
-        case 4:
-            destroy_panel();
-            log_line("AUTO closed utility");
-            break;
-        case 5:
-            show_popover();
-            break;
-        case 6:
-            destroy_panel();
-            log_line("AUTO closed popover");
-            break;
-        case 7:
-            show_transient();
-            break;
-        case 8:
-            destroy_panel();
-            log_line("AUTO closed transient");
-            break;
-        case 9:
-            show_layer();
-            break;
-        case 10:
-            destroy_panel();
-            log_line("AUTO done");
-            g_application_quit(G_APPLICATION(g_app));
-            return G_SOURCE_REMOVE;
-        default:
-            return G_SOURCE_REMOVE;
+    case 0:
+        log_line("AUTO step0 host alone");
+        break;
+    case 1:
+        show_toplevel(STYLE_TOPLEVEL);
+        break;
+    case 2:
+        destroy_panel();
+        log_line("AUTO closed toplevel");
+        break;
+    case 3:
+        show_toplevel(STYLE_UTILITY);
+        break;
+    case 4:
+        destroy_panel();
+        log_line("AUTO closed utility");
+        break;
+    case 5:
+        show_popover();
+        break;
+    case 6:
+        destroy_panel();
+        log_line("AUTO closed popover");
+        break;
+    case 7:
+        show_transient();
+        break;
+    case 8:
+        destroy_panel();
+        log_line("AUTO closed transient");
+        break;
+    case 9:
+        show_layer();
+        break;
+    case 10:
+        destroy_panel();
+        log_line("AUTO done");
+        g_application_quit(G_APPLICATION(g_app));
+        return G_SOURCE_REMOVE;
+    default:
+        return G_SOURCE_REMOVE;
     }
     g_auto_step++;
     return G_SOURCE_CONTINUE;
@@ -289,17 +285,15 @@ static void activate(GtkApplication *app, gpointer user_data) {
     g_host = gtk_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(g_host), "ttime-spike-host");
     gtk_window_set_default_size(GTK_WINDOW(g_host), 360, 280);
-    g_signal_connect(g_host, "notify::is-active", G_CALLBACK(on_focus),
-                     (gpointer) "host");
+    g_signal_connect(g_host, "notify::is-active", G_CALLBACK(on_focus), (gpointer) "host");
 
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_set_margin_top(box, 16);
     gtk_widget_set_margin_bottom(box, 16);
     gtk_widget_set_margin_start(box, 16);
     gtk_widget_set_margin_end(box, 16);
-    gtk_box_append(GTK_BOX(box),
-                   gtk_label_new("Spike #38 host (stand-in for the document). "
-                                 "Open a panel and watch FOCUS / WOULD_HIDE logs."));
+    gtk_box_append(GTK_BOX(box), gtk_label_new("Spike #38 host (stand-in for the document). "
+                                               "Open a panel and watch FOCUS / WOULD_HIDE logs."));
     g_anchor = gtk_button_new_with_label("popover anchor");
     gtk_box_append(GTK_BOX(box), g_anchor);
     add_btn(box, "1. Ordinary toplevel", STYLE_TOPLEVEL);
@@ -308,8 +302,7 @@ static void activate(GtkApplication *app, gpointer user_data) {
     add_btn(box, "4. Transient window", STYLE_TRANSIENT);
     add_btn(box, "5. Layer-shell (if built)", STYLE_LAYER);
     GtkWidget *close_panel = gtk_button_new_with_label("Close panel");
-    g_signal_connect_swapped(close_panel, "clicked", G_CALLBACK(destroy_panel),
-                             NULL);
+    g_signal_connect_swapped(close_panel, "clicked", G_CALLBACK(destroy_panel), NULL);
     gtk_box_append(GTK_BOX(box), close_panel);
 
     gtk_window_set_child(GTK_WINDOW(g_host), box);
@@ -338,8 +331,8 @@ int main(int argc, char **argv) {
         }
     }
 
-    g_app = gtk_application_new("org.ttime.experiments.wayland_panels",
-                                G_APPLICATION_DEFAULT_FLAGS);
+    g_app =
+        gtk_application_new("org.ttime.experiments.wayland_panels", G_APPLICATION_DEFAULT_FLAGS);
     g_signal_connect(g_app, "activate", G_CALLBACK(activate), NULL);
     /* Do not pass spike flags to GApplication. */
     char *av0 = argv[0];
