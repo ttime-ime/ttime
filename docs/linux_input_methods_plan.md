@@ -80,6 +80,12 @@ Wayland are the usual breakage.
 4. A KDE and a GNOME shell extension for toolbar placement: high maintenance;
    not recommended before a user need appears.
 
+**Spike #38 (GNOME first, 2026-12-02):** prototype
+`experiments/wayland-panels/`; matrix and recommendation in
+[wayland-panels-spike.md](reference/wayland-panels-spike.md). On Mutter,
+separate `GtkWindow` panels steal focus (`WOULD_HIDE`); keep XWayland for
+shipping chrome until a deliberate UX change. KDE/Sway cells still pending.
+
 ## 5. Companion interface (Proposed)
 
 Split the product into:

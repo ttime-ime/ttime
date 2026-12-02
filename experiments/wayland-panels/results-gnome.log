@@ -1,0 +1,32 @@
+BACKEND wayland
+ENV GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-0 DISPLAY=:0
+LAYER_SHELL built-in=no
+SHOW host
+FOCUS host is_active=1 title=ttime-spike-host
+AUTO step0 host alone
+SHOW toplevel
+FOCUS host is_active=0 title=ttime-spike-host
+WOULD_HIDE host lost focus while panel visible (production mode_toolbar_on_focus_out would schedule hide)
+FOCUS panel is_active=1 title=ttime-spike-toplevel
+FOCUS panel is_active=0 title=ttime-spike-toplevel
+AUTO closed toplevel
+FOCUS host is_active=1 title=ttime-spike-host
+SHOW toplevel_utility
+FOCUS host is_active=0 title=ttime-spike-host
+WOULD_HIDE host lost focus while panel visible (production mode_toolbar_on_focus_out would schedule hide)
+FOCUS panel is_active=1 title=ttime-spike-utility
+FOCUS panel is_active=0 title=ttime-spike-utility
+AUTO closed utility
+FOCUS host is_active=1 title=ttime-spike-host
+SHOW popover_list
+NOTE popover is not a GtkWindow; check whether host stayed active
+AUTO closed popover
+SHOW transient_window
+FOCUS host is_active=0 title=ttime-spike-host
+WOULD_HIDE host lost focus while panel visible (production mode_toolbar_on_focus_out would schedule hide)
+FOCUS panel is_active=1 title=ttime-spike-transient
+FOCUS panel is_active=0 title=ttime-spike-transient
+AUTO closed transient
+FOCUS host is_active=1 title=ttime-spike-host
+SHOW layer_shell SKIPPED (not built with gtk4-layer-shell; Mutter also lacks wlr-layer-shell)
+AUTO done
