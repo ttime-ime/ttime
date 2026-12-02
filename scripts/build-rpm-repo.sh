@@ -64,10 +64,11 @@ if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
   gpg_sign() {
     gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSFILE" --default-key "$KEY_ID" "$@"
   }
+  # rpmsign runs gpg itself (its command line differs between rpm versions), so the passphrase
+  # and batch mode go in this run's private gpg.conf instead of on that command line.
+  printf 'batch\npinentry-mode loopback\npassphrase-file %s\n' "$PASSFILE" >"$GNUPGHOME/gpg.conf"
   for f in $NEW; do
-    rpmsign --define "_gpg_name $KEY_ID" \
-      --define "__gpg_sign_cmd %{__gpg} --batch --no-verbose --no-armor --pinentry-mode loopback --passphrase-file $PASSFILE --no-secmem-warning -u \"%{_gpg_name}\" -sbo %{__signature_filename} --digest-algo sha256 %{__plaintext_filename}" \
-      --addsign "$f" >/dev/null
+    rpmsign --define "_gpg_name $KEY_ID" --addsign "$f" >/dev/null
   done
 fi
 
