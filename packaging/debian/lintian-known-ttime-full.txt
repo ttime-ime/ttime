@@ -1,0 +1,9 @@
+# Extra lintian tags for the "full" variant of scripts/debian-source-qa.sh: the upstream
+# channel, whose tarball still contains the Sanskrit list (data/sanskrit/iast-lexicon.tsv)
+# that debian/copyright lists under Files-Excluded and that is shipped as the separate
+# package ttime-data-sanskrit. These are true for that variant, by design (ADR 0007).
+# The "free" variant, the tarball a Debian upload would use, must not need any of them.
+E source-ships-excluded-file
+I repackaged-source-not-advertised
+# The override in debian/source/lintian-overrides is for the free variant.
+I unused-override

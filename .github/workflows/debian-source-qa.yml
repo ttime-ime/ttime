@@ -1,0 +1,83 @@
+name: Debian source package QA
+
+# The policy-shaped source package (top-level debian/, issue #50), built in clean Debian
+# stable and unstable containers (issue #55): dpkg-source, dpkg-buildpackage offline from
+# Debian's crates, lintian on the source and the binaries, install / purge round trips
+# (each frontend alone, then both together), and autopkgtest (the headless IBus and
+# Fcitx5 smoke tests against the installed packages). See scripts/debian-source-qa.sh.
+#
+# Two variants: "full" is the upstream channel (all six packages); "free" is what a
+# Debian upload would be (the tarball without the Sanskrit list, profile
+# pkg.ttime.freeonly: four packages, no artwork, no list).
+#
+# Not blocking yet. The hand-built .deb files have their own job, debian-qa.yml.
+# Still to add: piuparts (upgrade paths) and reprotest.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/debian-source-qa.yml"
+      - "debian/**"
+      - "packaging/debian/lintian-known-ttime.txt"
+      - "scripts/debian-source-qa.sh"
+      - "scripts/build-linux-*.sh"
+      - "scripts/install-linux-*prefix.sh"
+      - "scripts/smoke-*.sh"
+      - "linux/tests/smoke/**"
+      - "Cargo.toml"
+      - "crates/**"
+  pull_request:
+    paths:
+      - ".github/workflows/debian-source-qa.yml"
+      - "debian/**"
+      - "packaging/debian/lintian-known-ttime.txt"
+      - "scripts/debian-source-qa.sh"
+      - "scripts/build-linux-*.sh"
+      - "scripts/install-linux-*prefix.sh"
+      - "scripts/smoke-*.sh"
+      - "linux/tests/smoke/**"
+      - "Cargo.toml"
+      - "crates/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: Debian ${{ matrix.suite }} (${{ matrix.arch }}, ${{ matrix.variant }})
+    # Not blocking until the known list has settled across stable and unstable.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {suite: stable, arch: amd64, runner: ubuntu-24.04, variant: full}
+          - {suite: stable, arch: arm64, runner: ubuntu-24.04-arm, variant: full}
+          - {suite: unstable, arch: amd64, runner: ubuntu-24.04, variant: full}
+          - {suite: unstable, arch: arm64, runner: ubuntu-24.04-arm, variant: full}
+          - {suite: stable, arch: amd64, runner: ubuntu-24.04, variant: free}
+    runs-on: ${{ matrix.runner }}
+    container: debian:${{ matrix.suite }}
+    steps:
+      - name: Install the QA tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git devscripts equivs build-essential fakeroot \
+            lintian autopkgtest
+      - uses: actions/checkout@v7
+      - name: Build, lintian, install / purge, autopkgtest
+        run: scripts/debian-source-qa.sh ${{ matrix.variant }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: debian-source-qa-${{ matrix.suite }}-${{ matrix.arch }}-${{ matrix.variant }}
+          path: |
+            build/qa-src/${{ matrix.variant }}/*.txt
+            build/qa-src/${{ matrix.variant }}/*.log
+            build/qa-src/${{ matrix.variant }}/work/*.deb
+            build/qa-src/${{ matrix.variant }}/work/*.dsc
+            build/qa-src/${{ matrix.variant }}/work/*.changes
+          retention-days: 14
