@@ -110,6 +110,12 @@ private:
     void flushPendingInsertNow(TTimeState *state);
     void onPendingInsertTimer();
     void cacheSurroundingText(fcitx::InputContext *ic, TTimeState *state);
+    void cancelPendingRelease();
+    void flushPendingRelease();
+    void schedulePendingRelease(fcitx::InputContext *ic, uint32_t keyval, uint32_t keycode,
+                                uint32_t modifiers);
+    void processKeyNow(fcitx::InputContext *ic, uint32_t keyval, uint32_t keycode,
+                       uint32_t modifiers, fcitx::KeyEvent *keyEvent);
 
     fcitx::Instance *instance_;
     std::unique_ptr<UiBridge> ui_;
@@ -118,6 +124,14 @@ private:
     std::unique_ptr<fcitx::HandlerTableEntry<fcitx::EventHandler>> focusInEvent_;
     std::unique_ptr<fcitx::EventSourceTime> pendingInsertTimer_;
     std::string pendingInsertCtx_;
+    /* Qt/X11 (and some other X11 clients) emit release/press/release for a held
+     * key. Defer a plain key's release briefly so a following press of the same
+     * key can cancel it (IBus parity; opens accents on long-press). */
+    std::unique_ptr<fcitx::EventSourceTime> pendingReleaseTimer_;
+    fcitx::InputContext *pendingReleaseIc_ = nullptr;
+    uint32_t pendingReleaseKeyval_ = 0;
+    uint32_t pendingReleaseKeycode_ = 0;
+    uint32_t pendingReleaseModifiers_ = 0;
     std::unordered_map<std::string, TTimeState *> statesByCtx_;
     bool panelOpen_ = false;
     /* Read at focus-in, never per key (it is a file read). */

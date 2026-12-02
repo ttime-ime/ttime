@@ -38,6 +38,10 @@ constexpr int kPageSize = 9;
 constexpr uint64_t kPendingInsertDelayUs = 80 * 1000;
 constexpr int64_t kPendingInsertMaxAgeUs = 5LL * 1000 * 1000;
 constexpr int kMaxPendingInsertResetDeferrals = 4;
+/* Qt on X11 reports a held key as release/press/release/press. Hold a plain
+ * key's release this long so a following press of the same key can cancel it
+ * (matches linux/ibus/src/engine.c). */
+constexpr uint64_t kRepeatGapUs = 25 * 1000;
 
 const fcitx::KeyList &accentKeys() {
     static const fcitx::KeyList keys{
@@ -200,6 +204,8 @@ TTimeEngine::TTimeEngine(fcitx::Instance *instance)
 
 TTimeEngine::~TTimeEngine() {
     focusInEvent_.reset();
+    cancelPendingRelease();
+    pendingReleaseTimer_.reset();
     cancelPendingInsertTimer();
     pendingInsertTimer_.reset();
     surroundingEvent_.reset();
@@ -587,12 +593,25 @@ void TTimeEngine::convertSelectionInPlace(TTimeState *state) {
     char *converted =
         ttime_convert_directed(selection, ttime_prefs_precomposed(), /*auto*/ 0, &used);
     if (converted && converted[0]) {
-        const long n = hi - lo;
-        const int offset = static_cast<int>(lo - static_cast<long>(cursor));
-        if (n > 0) {
-            state->ic->deleteSurroundingText(offset, static_cast<unsigned int>(n));
+        /* Flatpak on Plasma X11 has been seen to apply deleteSurroundingText
+         * while dropping the following commitString (selection disappears,
+         * nothing inserted). Prefer the non-destructive Converter window for
+         * sandboxed clients; in-place remains for normal desktop apps. */
+        const std::string &prog = state->ic->program();
+        const auto frontend = state->ic->frontendName();
+        const bool sandboxed = prog.find("/app/") != std::string::npos ||
+                               prog.find("flatpak") != std::string::npos ||
+                               frontend == "dbus";
+        if (sandboxed) {
+            uiOpenConvert(state, selection);
+        } else {
+            const long n = hi - lo;
+            const int offset = static_cast<int>(lo - static_cast<long>(cursor));
+            if (n > 0) {
+                state->ic->deleteSurroundingText(offset, static_cast<unsigned int>(n));
+            }
+            state->ic->commitString(converted);
         }
-        state->ic->commitString(converted);
     } else {
         uiOpenConvert(state, selection);
     }
@@ -805,6 +824,7 @@ void TTimeEngine::activate(const fcitx::InputMethodEntry &, fcitx::InputContextE
 void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
+    cancelPendingRelease();
     /* Only tear down chrome when leaving T-Time, not on every field focus-out
      * (clicking a panel moves focus off the document). */
     state->toolbarPending = false;
@@ -823,6 +843,7 @@ void TTimeEngine::deactivate(const fcitx::InputMethodEntry &, fcitx::InputContex
 void TTimeEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEvent &event) {
     auto *ic = event.inputContext();
     auto *state = ic->propertyFor(&factory_);
+    cancelPendingRelease();
     hideLookup(ic, state);
     commitPending(ic, state);
     composer_host_reset(&state->host);
@@ -836,24 +857,60 @@ void TTimeEngine::reset(const fcitx::InputMethodEntry &, fcitx::InputContextEven
     }
 }
 
-void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &keyEvent) {
-    auto *ic = keyEvent.inputContext();
+void TTimeEngine::cancelPendingRelease() {
+    pendingReleaseIc_ = nullptr;
+    pendingReleaseKeyval_ = 0;
+    pendingReleaseKeycode_ = 0;
+    pendingReleaseModifiers_ = 0;
+    if (pendingReleaseTimer_) pendingReleaseTimer_->setEnabled(false);
+}
+
+void TTimeEngine::flushPendingRelease() {
+    if (!pendingReleaseIc_ || !pendingReleaseKeyval_) {
+        cancelPendingRelease();
+        return;
+    }
+    auto *ic = pendingReleaseIc_;
+    const uint32_t keyval = pendingReleaseKeyval_;
+    const uint32_t keycode = pendingReleaseKeycode_;
+    const uint32_t modifiers = pendingReleaseModifiers_;
+    cancelPendingRelease();
+    processKeyNow(ic, keyval, keycode, modifiers, nullptr);
+}
+
+void TTimeEngine::schedulePendingRelease(fcitx::InputContext *ic, uint32_t keyval,
+                                         uint32_t keycode, uint32_t modifiers) {
+    pendingReleaseIc_ = ic;
+    pendingReleaseKeyval_ = keyval;
+    pendingReleaseKeycode_ = keycode;
+    pendingReleaseModifiers_ = modifiers;
+    const uint64_t targetUs = fcitx::now(CLOCK_MONOTONIC) + kRepeatGapUs;
+    if (!pendingReleaseTimer_) {
+        pendingReleaseTimer_ = instance_->eventLoop().addTimeEvent(
+            CLOCK_MONOTONIC, targetUs, 1000, [this](fcitx::EventSourceTime *, uint64_t) {
+                flushPendingRelease();
+                return true;
+            });
+        pendingReleaseTimer_->setOneShot();
+    } else {
+        pendingReleaseTimer_->setTime(targetUs);
+        pendingReleaseTimer_->setOneShot();
+        pendingReleaseTimer_->setEnabled(true);
+    }
+}
+
+void TTimeEngine::processKeyNow(fcitx::InputContext *ic, uint32_t keyval, uint32_t keycode,
+                                uint32_t modifiers, fcitx::KeyEvent *keyEvent) {
+    if (!ic) return;
     auto *state = ic->propertyFor(&factory_);
+    if (!state) return;
     syncCanReplace(ic, state);
     syncCaret(state);
 
-    if (state->host.debug_keys) {
-        FCITX_INFO() << "T-Time key: " << keyEvent.rawKey() << " release=" << keyEvent.isRelease();
-    }
-
-    const uint32_t keyval = mapKeyval(keyEvent);
-    const uint32_t modifiers = mapModifiers(keyEvent);
-
     /* Symbols / Stacker / Dictionary own the keyboard while open. */
     if (panelOpen_) {
-        if (!(modifiers & TTIME_MOD_RELEASE))
-            uiForwardKey(keyval, static_cast<uint32_t>(keyEvent.rawKey().code()), modifiers);
-        keyEvent.filterAndAccept();
+        if (!(modifiers & TTIME_MOD_RELEASE)) uiForwardKey(keyval, keycode, modifiers);
+        if (keyEvent) keyEvent->filterAndAccept();
         return;
     }
 
@@ -862,13 +919,12 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
      * preserved. Ignore releases and bare modifiers (e.g. Return release after
      * confirming a symbol with Enter). */
     if (!state->pendingInsert.empty() && !(modifiers & TTIME_MOD_RELEASE) &&
-        !keyEvent.rawKey().isModifier()) {
+        !(keyEvent && keyEvent->rawKey().isModifier())) {
         flushPendingInsertNow(state);
     }
 
     ttime_outcome out = {};
-    const bool handled = composer_host_handle_key(
-        &state->host, keyval, static_cast<uint32_t>(keyEvent.rawKey().code()), modifiers, &out);
+    const bool handled = composer_host_handle_key(&state->host, keyval, keycode, modifiers, &out);
     const bool has_insert = out.insert && out.insert[0];
     const bool has_marked = out.marked && out.marked[0];
     if (handled || has_insert || has_marked || (out.handled && state->composing)) {
@@ -884,7 +940,40 @@ void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &key
 
     uiSyncMode(state);
     refreshLookup(ic, state);
-    if (handled) keyEvent.filterAndAccept();
+    if (handled && keyEvent) keyEvent->filterAndAccept();
+}
+
+void TTimeEngine::keyEvent(const fcitx::InputMethodEntry &, fcitx::KeyEvent &keyEvent) {
+    auto *ic = keyEvent.inputContext();
+    auto *state = ic->propertyFor(&factory_);
+
+    if (state->host.debug_keys) {
+        FCITX_INFO() << "T-Time key: " << keyEvent.rawKey() << " release=" << keyEvent.isRelease();
+    }
+
+    const uint32_t keyval = mapKeyval(keyEvent);
+    const uint32_t keycode = static_cast<uint32_t>(keyEvent.rawKey().code());
+    const uint32_t modifiers = mapModifiers(keyEvent);
+
+    /* Qt on X11: release then press for a held key. Defer plain releases. */
+    if (pendingReleaseIc_) {
+        if (!(modifiers & TTIME_MOD_RELEASE) && keyval == pendingReleaseKeyval_) {
+            cancelPendingRelease();
+        } else {
+            flushPendingRelease();
+        }
+    }
+    const bool plainRelease =
+        (modifiers & TTIME_MOD_RELEASE) && keyval >= 0x20 && keyval < 0xff00 && !panelOpen_;
+    if (plainRelease) {
+        schedulePendingRelease(ic, keyval, keycode, modifiers);
+        /* Swallow the release while an accent strip is open for this key so the
+         * deferred path still owns the hold-to-pick release. */
+        if (state->host.accent_hold_keyval == keyval) keyEvent.filterAndAccept();
+        return;
+    }
+
+    processKeyNow(ic, keyval, keycode, modifiers, &keyEvent);
 }
 
 fcitx::AddonInstance *TTimeEngineFactory::create(fcitx::AddonManager *manager) {
