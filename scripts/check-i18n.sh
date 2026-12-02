@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 po=crates/ttime-core/data/i18n/en.po
-src=(macos/Sources linux windows)
+src=(macos/Sources macos/tools/Sources linux windows)
 
 defined=$(grep -E '^msgid "[^"]+"' "$po" | sed -E 's/^msgid "(.*)"$/\1/' | sort -u)
 used=$(

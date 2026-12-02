@@ -71,7 +71,7 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
-        w.title = "T-Time Converter"
+        w.title = L("converter.window_title")
         w.minSize = NSSize(width: 420, height: 320)
         w.center()
         w.delegate = self
@@ -83,7 +83,7 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         content.autoresizingMask = [.width, .height]
         w.contentView = content
 
-        let title = NSTextField(labelWithString: "Converter")
+        let title = NSTextField(labelWithString: L("converter.heading"))
         title.font =
             brutal
             ? NSFont(name: "Didot", size: 28) ?? .systemFont(ofSize: 28, weight: .regular)
@@ -99,8 +99,7 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         title.translatesAutoresizingMaskIntoConstraints = false
 
         let blurb = NSTextField(
-            wrappingLabelWithString:
-                "Paste Tibetan or Wylie (EWTS). Auto picks a direction from the script. When a host app cannot replace a selection, copy from here."
+            wrappingLabelWithString: L("converter.blurb")
         )
         blurb.font = .systemFont(ofSize: 12)
         blurb.textColor = ink.withAlphaComponent(0.85)
@@ -115,11 +114,11 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         directionPop.target = self
         directionPop.action = #selector(directionChanged)
 
-        let convertBtn = NSButton(title: "Convert", target: self, action: #selector(runConvert))
+        let convertBtn = NSButton(title: L("converter.convert"), target: self, action: #selector(runConvert))
         convertBtn.translatesAutoresizingMaskIntoConstraints = false
         convertBtn.keyEquivalent = "\r"
 
-        copyButton = NSButton(title: "Copy result", target: self, action: #selector(copyResult))
+        copyButton = NSButton(title: L("converter.copy"), target: self, action: #selector(copyResult))
         copyButton.translatesAutoresizingMaskIntoConstraints = false
         // Cmd+Shift+C so Cmd+C still copies from the text views.
         copyButton.keyEquivalent = "c"
@@ -134,10 +133,10 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         outputView = makeEditor(tibetanSized: true)
         outputView.isEditable = false
 
-        let inScroll = scroll(for: inputView, placeholder: "Input")
-        let outScroll = scroll(for: outputView, placeholder: "Result")
-        let inCap = caption("Input", ink: ink, brutal: brutal)
-        let outCap = caption("Result", ink: ink, brutal: brutal)
+        let inScroll = scroll(for: inputView, placeholder: L("converter.input"))
+        let outScroll = scroll(for: outputView, placeholder: L("converter.result"))
+        let inCap = caption(L("converter.input"), ink: ink, brutal: brutal)
+        let outCap = caption(L("converter.result"), ink: ink, brutal: brutal)
 
         let top = NSStackView(views: [directionPop, convertBtn, copyButton])
         top.orientation = .horizontal
@@ -237,7 +236,7 @@ final class ConvertWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         let input = inputView.string
         let result = ConvertLogic.convert(input, direction: selectedDirection)
         outputView.string = result.text
-        usedLabel.stringValue = input.isEmpty ? "" : "Used: \(result.used.shortTitle)"
+        usedLabel.stringValue = input.isEmpty ? "" : L("converter.used", ["direction": result.used.shortTitle])
         let tibetanOut = ConvertLogic.containsTibetan(result.text)
         outputView.font = TibetanFont.font(tibetanOut ? 20 : 14)
     }

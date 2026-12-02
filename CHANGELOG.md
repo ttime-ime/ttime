@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The macOS T-Time Tools Converter window and Services error message read their text from the
+  shared catalogue. The window's description now matches the Linux one (it mentions the Left Shift
+  tap). The Shortcuts actions keep their own wording for now.
 - Interface text now lives in one English catalogue, `crates/ttime-core/data/i18n/en.po`, read
   through the new `ttime_core::i18n` module and the C functions `ttime_i18n_get`,
   `ttime_i18n_set_language` and `ttime_i18n_language`. The macOS interface (Settings, About,

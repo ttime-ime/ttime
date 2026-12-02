@@ -89,9 +89,10 @@ These need their own per-platform translation files when a language is added.
   MSVC or a screenshot; CI builds it.
 - **Linux leftovers:** the Fcitx5 addon itself shows no text of its own yet; the Dictionary page
   and text that arrives from the core are listed below.
-- **T-Time Tools** (`macos/tools`, the Converter window and its App Intents): separate binary with
-  its own compile list. App Intents titles use `LocalizedStringResource`, which wants a string
-  table of its own; decide that with the Linux and Windows work.
+- **T-Time Tools App Intents** (`macos/tools/Sources/ConvertIntents.swift`): titles, descriptions,
+  parameter summaries and Siri phrases must be literals the build can read, so they cannot call
+  `L()`. They need a string table of their own (`Localizable.xcstrings`), like the Services menu
+  names in `Info.plist`. The Converter window and the Services error message are migrated.
 - **Data text in the core:** symbol and stacker category names and symbol names and notes come
   from data files (`data/`), not from code. They need their own translation files and a decision
   on who writes them; the catalogue is for interface text. The dictionary's local (user lexicon)

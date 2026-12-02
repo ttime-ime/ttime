@@ -165,6 +165,9 @@ msgstr "Wylie → Tibetan"
 msgid "converter.direction.to_wylie"
 msgstr "Tibetan → Wylie"
 
+msgid "converter.error.no_text"
+msgstr "T-Time Tools: no text on the pasteboard."
+
 msgid "converter.heading"
 msgstr "Converter"
 

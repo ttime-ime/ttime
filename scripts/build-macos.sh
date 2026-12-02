@@ -31,7 +31,7 @@ SWIFTFLAGS="-swift-version 5 -O -import-objc-header crates/ttime-ffi/include/tti
 BINS=""
 HELPERS=""
 TOOL_BINS=""
-TOOLS_SRC="macos/tools/Sources/Prefs.swift macos/tools/Sources/Engine.swift macos/tools/Sources/ConvertLogic.swift macos/tools/Sources/ConvertService.swift macos/tools/Sources/ConvertWindow.swift macos/tools/Sources/ConvertIntents.swift macos/tools/Sources/TibetanFont.swift macos/tools/Sources/main.swift"
+TOOLS_SRC="macos/Sources/Localisation.swift macos/tools/Sources/Prefs.swift macos/tools/Sources/Engine.swift macos/tools/Sources/ConvertLogic.swift macos/tools/Sources/ConvertService.swift macos/tools/Sources/ConvertWindow.swift macos/tools/Sources/ConvertIntents.swift macos/tools/Sources/TibetanFont.swift macos/tools/Sources/main.swift"
 for arch in $ARCHS; do
   T=$(triple "$arch")
   cargo build --release -p ttime-ffi --target "$T"
@@ -52,7 +52,7 @@ for arch in $ARCHS; do
 
   # Tools conversion tests (logic + engine via FFI).
   swiftc $SWIFTFLAGS -target "$TARGET" -o "$OUT/tools-tests-$arch" \
-    macos/tools/Sources/Prefs.swift macos/tools/Sources/Engine.swift macos/tools/Sources/ConvertLogic.swift \
+    macos/Sources/Localisation.swift macos/tools/Sources/Prefs.swift macos/tools/Sources/Engine.swift macos/tools/Sources/ConvertLogic.swift \
     macos/tools/Tests/main.swift "$LIB"
   if arch -"$arch" /usr/bin/true 2>/dev/null; then
     "$OUT/tools-tests-$arch" || { echo "tools tests failed ($arch)" >&2; exit 1; }
