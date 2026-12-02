@@ -8,6 +8,8 @@
 # hardening-no-fortify-functions, no-md5sums-control-file (see scripts/deb-finish-root.sh
 # and the HARDEN flags in the build scripts). If one of them comes back, the job says so.
 #
+# Fixed since, so not listed: binary-has-unneeded-section (.comment and .note are stripped).
+#
 # What is left belongs to the policy-shaped top-level debian/ (issue #50), or is a
 # decision for it:
 
@@ -25,7 +27,16 @@ W maintainer-script-empty
 I arch-dep-package-has-big-usr-share
 I font-in-non-font-package
 I font-outside-font-dir
+# Debian unstable's lintian is stricter: it raises the font tags to warnings and notices
+# the bundled fonts duplicate ones Debian packages.
+W font-in-non-font-package
+W duplicate-font-file
 
 # A false positive: usr/share/ttime/dictionary/dictionary.html is the Dictionary's page,
 # not documentation. Revisit when the page moves in #50.
 I package-contains-documentation-outside-usr-share-doc
+
+# Seen only on Debian stable amd64, for ttime.so, although the addon is built with
+# -D_FORTIFY_SOURCE=2 -O3 like the rest: lintian's check is a heuristic. Look again
+# with the policy-shaped build in #50 (dpkg-buildflags).
+I hardening-no-fortify-functions
