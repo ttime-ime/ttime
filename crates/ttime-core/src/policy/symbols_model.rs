@@ -23,8 +23,8 @@ impl SymbolEntry {
             text: s.text.clone(),
             ewts: s.ewts.clone(),
             name: s.name.clone(),
-            label: s.label.clone(),
-            note: s.note.clone(),
+            label: s.localised_label(),
+            note: s.localised_note(),
             code_points: s.code_points(),
         }
     }
@@ -211,12 +211,15 @@ impl SymbolsModel {
             })
             .collect();
         format!(
-            "{{\"categories\":[{}],\"query\":{},\"category\":{},\"results\":[{}],\"selected\":{},\"hint\":{}}}",
+            "{{\"categories\":[{}],\"query\":{},\"category\":{},\"categoryTitle\":{},\"results\":[{}],\"selected\":{},\"hint\":{}}}",
             cats.join(","),
             string(&self.query),
             self.category
                 .as_deref()
                 .map_or("null".to_string(), string),
+            self.category
+                .as_deref()
+                .map_or("null".to_string(), |c| string(&symbols::category_title(c))),
             results.join(","),
             self.selected,
             string(&self.hint)

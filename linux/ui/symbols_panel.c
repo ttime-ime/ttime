@@ -124,8 +124,10 @@ static void reload_state(void) {
     if (g.hint) gtk_label_set_text(GTK_LABEL(g.hint), hint);
 
     const char *cat = NULL;
-    if (json_object_has_member(obj, "category") && !json_object_get_null_member(obj, "category"))
-        cat = json_object_get_string_member(obj, "category");
+    /* The title is in the interface language; "category" is the stable name to filter by. */
+    if (json_object_has_member(obj, "categoryTitle") &&
+        !json_object_get_null_member(obj, "categoryTitle"))
+        cat = json_object_get_string_member(obj, "categoryTitle");
     char *title = ttime_trf("symbols.category", "name",
                             cat && cat[0] ? cat : ttime_tr("symbols.category.all"), NULL);
     if (g.title) gtk_label_set_text(GTK_LABEL(g.title), title);

@@ -985,6 +985,15 @@ do {
         Localisation.languages.map(\.tag) == ["en", "fr"]
             && Localisation.languages.map(\.name) == ["English", "Français"],
         "i18n: the picker lists the shipped languages by their own names")
+    let frSymbols = SymbolsModel()
+    frSymbols.type("rétroflexe")
+    t(
+        frSymbols.results.contains { $0.id == "retroflex-ta" && $0.label == "ta rétroflexe" },
+        "i18n: Symbols search finds French labels, shown in French")
+    frSymbols.clearQuery()
+    t(
+        frSymbols.results.first { $0.id == "anusvara" }?.note == "S’attache à la lettre qui précède.",
+        "i18n: Symbols notes are in French")
     t(Localisation.use("en"), "i18n: English can be chosen again")
     t(L("common.cancel") == "Cancel", "i18n: back to English")
     t(!ttime_i18n_set_language("xx"), "i18n: an unknown language is refused")

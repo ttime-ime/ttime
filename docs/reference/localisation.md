@@ -63,6 +63,19 @@ reader's own dictionary. These read the catalogue too (`tr`, `tr_args`), so ever
 them in the interface language. A diagnostic keeps an English `message` for logs and tests, built
 from the same catalogue entry, plus its `key` and `args`; interfaces show `localised()`.
 
+## Symbol names
+
+The Symbols panel's labels, notes and category names are written once, in English, in
+`crates/ttime-core/data/symbols.tsv`. The core adds them to the English catalogue under
+`symbols.item.<id>.label`, `symbols.item.<id>.note` (only for entries that have a note) and
+`symbols.cat.<category with _ for spaces>`, so a translation is the same `.po` file with those keys
+(ids keep their case: `kr-i` and `kr-I` are different). They are covered by the same test as every
+other key: a shipped translation must have all of them, so a new symbol cannot ship without its
+French. Wylie and Sanskrit names are copied as they are. The core hands the interface the
+translated `label`, `note` and `categoryTitle`; `category` stays the stable name to filter by.
+Search matches the translated words as well as the English ones. French text for Tibetan terms is
+a draft until a Tibetologist has reviewed it (the data file says the same of the English).
+
 ## Translations
 
 Shipped: English (`en.po`, the source) and French (`fr.po`). Each platform starts in the
@@ -131,10 +144,9 @@ These need their own per-platform translation files when a language is added.
   parameter summaries and Siri phrases must be literals the build can read, so they cannot call
   `L()`. They need a string table of their own (`Localizable.xcstrings`), like the Services menu
   names in `Info.plist`. The Converter window and the Services error message are migrated.
-- **Data text in the core:** symbol and stacker category names and symbol names and notes come
-  from data files (`data/`), not from code. They need their own translation files and a decision
-  on who writes them; the catalogue is for interface text. The dictionary's local (user lexicon)
-  error texts and the keyboard-layout table errors are developer-facing and stay English.
+- **Not translated, on purpose:** the Unicode character names in the symbol data, and the
+  dictionary's local (user lexicon) error texts and the keyboard-layout table errors, which are
+  developer-facing.
 - **Windows dictionary page copy:** `windows/panel/assets/dictionary.html` has drifted from the
   canonical page (no dictionary-settings feature). Replacing it needs a Windows test.
 - Right-to-left layout and number and date formatting are not designed yet.

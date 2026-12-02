@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use ttime_core::ewts_to_unicode;
-use ttime_core::symbols::{catalogue, categories, parse, search};
+use ttime_core::symbols::{catalogue, categories, category_title_in, parse, search, search_in};
 
 fn unescape(s: &str) -> String {
     let mut out = String::new();
@@ -119,4 +119,35 @@ fn exact_ewts_match_comes_first_and_is_case_sensitive() {
     assert_eq!(search("Ta")[0].id, "retroflex-ta");
     assert_eq!(search("/")[0].id, "shad");
     assert_eq!(search("//")[0].id, "nyis-shad");
+}
+
+#[test]
+fn labels_notes_and_categories_have_text_in_every_shipped_language() {
+    // The coverage test in i18n.rs needs every key in fr.po; this checks the text shown.
+    let ta = catalogue().iter().find(|s| s.id == "retroflex-ta").unwrap();
+    assert_eq!(ta.label_in("en"), "retroflex ta");
+    assert_eq!(ta.label_in("fr"), "ta rétroflexe");
+    let anusvara = catalogue().iter().find(|s| s.id == "anusvara").unwrap();
+    assert_eq!(anusvara.note_in("en"), "Attaches to the letter before it.");
+    assert_eq!(anusvara.note_in("fr"), "S’attache à la lettre qui précède.");
+    let shad = catalogue().iter().find(|s| s.id == "shad").unwrap();
+    assert_eq!(shad.note_in("fr"), "", "an entry with no note has none");
+    assert_eq!(category_title_in("en", "head marks"), "head marks");
+    assert_eq!(category_title_in("fr", "head marks"), "signes d’en-tête");
+    // A language with no catalogue shows English.
+    assert_eq!(ta.label_in("de"), "retroflex ta");
+}
+
+#[test]
+fn search_matches_the_translated_words_as_well_as_the_english_ones() {
+    let fr: Vec<&str> = search_in("fr", "rétroflexe")
+        .iter()
+        .map(|s| s.id.as_str())
+        .collect();
+    assert!(fr.contains(&"retroflex-ta") && fr.len() >= 6, "{fr:?}");
+    assert!(search_in("en", "rétroflexe").is_empty());
+    // English words still match in French, and the filter ids do not change.
+    assert!(search_in("fr", "retroflex").len() >= 6);
+    assert!(search_in("fr", "ponctuation").len() >= 9);
+    assert!(categories().contains(&"head marks"));
 }

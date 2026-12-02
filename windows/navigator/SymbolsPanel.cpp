@@ -177,7 +177,8 @@ void SymbolsPanel::ReloadState() {
     if (!parsed) return;
 
     selected_ = state.Int("selected", 0);
-    const std::string cat = state.String("category");
+    // The title is in the interface language; "category" is the stable name to filter by.
+    const std::string cat = state.String("categoryTitle");
     categoryLabel_ = cat.empty() ? ttime_i18n::Tr("symbols.category.all") : Utf8ToWide(cat.c_str());
     const std::string hint = state.String("hint");
     if (!hint.empty()) hint_ = Utf8ToWide(hint.c_str());

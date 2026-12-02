@@ -955,3 +955,236 @@ msgstr "Impossible de préparer {dir}."
 
 msgid "update.windows.unsigned"
 msgstr "La version {tag} n’est pas encore signée. Réessayez plus tard."
+
+# --- symbols: category titles and each entry's label and note ----
+#
+# The English text is in data/symbols.tsv. Wylie and Sanskrit names are kept as they are.
+# DRAFT: the Tibetan terms need a Tibetologist's review.
+
+msgid "symbols.cat.punctuation"
+msgstr "ponctuation"
+
+msgid "symbols.cat.head_marks"
+msgstr "signes d’en-tête"
+
+msgid "symbols.cat.brackets"
+msgstr "parenthèses"
+
+msgid "symbols.cat.numbers"
+msgstr "chiffres"
+
+msgid "symbols.cat.marks"
+msgstr "signes"
+
+msgid "symbols.cat.syllables"
+msgstr "syllabes"
+
+msgid "symbols.cat.sanskrit"
+msgstr "sanskrit"
+
+msgid "symbols.item.tsheg.label"
+msgstr "tsheg, séparateur de syllabes"
+
+msgid "symbols.item.tsheg.note"
+msgstr "Se tape avec la barre d’espace entre les syllabes."
+
+msgid "symbols.item.tsheg-bstar.label"
+msgstr "tsheg délimiteur (insécable)"
+
+msgid "symbols.item.shad.label"
+msgstr "shad"
+
+msgid "symbols.item.nyis-shad.label"
+msgstr "double shad"
+
+msgid "symbols.item.tsheg-shad.label"
+msgstr "tsheg shad"
+
+msgid "symbols.item.rin-chen-spungs-shad.label"
+msgstr "rin chen spungs shad"
+
+msgid "symbols.item.sbrul-shad.label"
+msgstr "sbrul shad"
+
+msgid "symbols.item.gter-tsheg.label"
+msgstr "gter tsheg"
+
+msgid "symbols.item.bsdus-rtags.label"
+msgstr "bsdus rtags"
+
+msgid "symbols.item.yig-mgo-initial.label"
+msgstr "yig mgo mdun ma initial"
+
+msgid "symbols.item.yig-mgo-closing.label"
+msgstr "yig mgo sgab ma de fermeture"
+
+msgid "symbols.item.yig-mgo-pair.label"
+msgstr "paire de signes d’en-tête (ouverture)"
+
+msgid "symbols.item.yig-mgo-pair.note"
+msgstr "Les deux signes tapés ensemble, comme au début de nombreux textes."
+
+msgid "symbols.item.yig-mgo-caret.label"
+msgstr "yig mgo phur shad ma avec caret"
+
+msgid "symbols.item.yig-mgo-tsheg-shad.label"
+msgstr "yig mgo tsheg shad ma"
+
+msgid "symbols.item.yig-mgo-pair-caret.label"
+msgstr "signes d’en-tête caret et tsheg shad"
+
+msgid "symbols.item.yig-mgo-pair-caret.note"
+msgstr "Les deux signes tapés ensemble."
+
+msgid "symbols.item.ang-khang-open.label"
+msgstr "ang khang, ouvrant"
+
+msgid "symbols.item.ang-khang-close.label"
+msgstr "ang khang, fermant"
+
+msgid "symbols.item.gug-rtags-open.label"
+msgstr "gug rtags, ouvrant"
+
+msgid "symbols.item.gug-rtags-close.label"
+msgstr "gug rtags, fermant"
+
+msgid "symbols.item.half-one.label"
+msgstr "demi-chiffre un"
+
+msgid "symbols.item.half-one.note"
+msgstr "Les demi-chiffres se tapent avec un trait d’union suivi du chiffre."
+
+msgid "symbols.item.half-zero.label"
+msgstr "demi-chiffre zéro"
+
+msgid "symbols.item.om.label"
+msgstr "syllabe om"
+
+msgid "symbols.item.hum.label"
+msgstr "hum, avec anusvara"
+
+msgid "symbols.item.hum-candrabindu.label"
+msgstr "hum, avec candrabindu"
+
+msgid "symbols.item.kr-i.label"
+msgstr "r vocalique (bref)"
+
+msgid "symbols.item.kr-i.note"
+msgstr "Montré sur ka ; se tape ka, r, trait d’union, i."
+
+msgid "symbols.item.kr-I.label"
+msgstr "r vocalique (long)"
+
+msgid "symbols.item.kr-I.note"
+msgstr "Montré sur ka."
+
+msgid "symbols.item.kl-i.label"
+msgstr "l vocalique (bref)"
+
+msgid "symbols.item.kl-i.note"
+msgstr "Montré sur ka."
+
+msgid "symbols.item.kl-I.label"
+msgstr "l vocalique (long)"
+
+msgid "symbols.item.kl-I.note"
+msgstr "Montré sur ka."
+
+msgid "symbols.item.retroflex-ta.label"
+msgstr "ta rétroflexe"
+
+msgid "symbols.item.retroflex-tha.label"
+msgstr "tha rétroflexe"
+
+msgid "symbols.item.retroflex-da.label"
+msgstr "da rétroflexe"
+
+msgid "symbols.item.retroflex-na.label"
+msgstr "na rétroflexe"
+
+msgid "symbols.item.retroflex-sha.label"
+msgstr "sha rétroflexe"
+
+msgid "symbols.item.ksha.label"
+msgstr "ksha, empilé"
+
+msgid "symbols.item.ksha.note"
+msgstr "Se tape avec un signe plus pour forcer l’empilement."
+
+msgid "symbols.item.fixed-form-ra.label"
+msgstr "ra à forme fixe"
+
+msgid "symbols.item.gha.label"
+msgstr "gha"
+
+msgid "symbols.item.dha.label"
+msgstr "dha"
+
+msgid "symbols.item.bha.label"
+msgstr "bha"
+
+msgid "symbols.item.dzha.label"
+msgstr "dzha"
+
+msgid "symbols.item.retroflex-dha.label"
+msgstr "dha rétroflexe"
+
+msgid "symbols.item.fa.label"
+msgstr "fa (pha avec tsa phru)"
+
+msgid "symbols.item.va.label"
+msgstr "va (ba avec tsa phru)"
+
+msgid "symbols.item.anusvara.label"
+msgstr "anusvara (rjes su nga ro)"
+
+msgid "symbols.item.anusvara.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.visarga.label"
+msgstr "visarga (rnam bcad)"
+
+msgid "symbols.item.visarga.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.candrabindu.label"
+msgstr "candrabindu (sna ldan)"
+
+msgid "symbols.item.candrabindu.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.candrabindu-2.label"
+msgstr "candrabindu (nyi zla naa da)"
+
+msgid "symbols.item.candrabindu-2.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.tsa-phru.label"
+msgstr "tsa -phru"
+
+msgid "symbols.item.tsa-phru.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.ngas-bzung-nyi-zla.label"
+msgstr "ngas bzung nyi zla"
+
+msgid "symbols.item.ngas-bzung-nyi-zla.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.ngas-bzung-sgor-rtags.label"
+msgstr "ngas bzung sgor rtags"
+
+msgid "symbols.item.ngas-bzung-sgor-rtags.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.halanta.label"
+msgstr "halanta"
+
+msgid "symbols.item.halanta.note"
+msgstr "S’attache à la lettre qui précède."
+
+msgid "symbols.item.paluta.label"
+msgstr "paluta"
+
+msgid "symbols.item.paluta.note"
+msgstr "S’attache à la lettre qui précède."

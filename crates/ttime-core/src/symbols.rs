@@ -7,6 +7,7 @@
 //! exactly its code points, but labels and notes have not been reviewed by a
 //! Tibetologist.
 
+use crate::i18n;
 use std::sync::OnceLock;
 
 const DATA: &str = include_str!("../data/symbols.tsv");
@@ -28,7 +29,57 @@ pub struct Symbol {
     pub evidence: String,
 }
 
+/// The catalogue key of a category's title: `symbols.cat.head_marks` for `head marks`.
+pub fn category_key(category: &str) -> String {
+    format!("symbols.cat.{}", category.replace(' ', "_"))
+}
+
+/// A category's title in the language `tag` (`en` shows the category as written in the data).
+pub fn category_title_in(tag: &str, category: &str) -> String {
+    i18n::tr_in(tag, &category_key(category))
+}
+
+/// A category's title in the current interface language.
+pub fn category_title(category: &str) -> String {
+    category_title_in(&i18n::language(), category)
+}
+
 impl Symbol {
+    /// The catalogue key of this entry's label (`symbols.item.<id>.label`). The English text is
+    /// the `label` column of the data file; a translation supplies the same key.
+    pub fn label_key(&self) -> String {
+        format!("symbols.item.{}.label", self.id)
+    }
+
+    /// The catalogue key of this entry's note, for an entry that has one.
+    pub fn note_key(&self) -> String {
+        format!("symbols.item.{}.note", self.id)
+    }
+
+    /// The label in the language `tag`, else English.
+    pub fn label_in(&self, tag: &str) -> String {
+        i18n::tr_in(tag, &self.label_key())
+    }
+
+    /// The note in the language `tag`, else English; empty when the entry has no note.
+    pub fn note_in(&self, tag: &str) -> String {
+        if self.note.is_empty() {
+            String::new()
+        } else {
+            i18n::tr_in(tag, &self.note_key())
+        }
+    }
+
+    /// The label in the current interface language.
+    pub fn localised_label(&self) -> String {
+        self.label_in(&i18n::language())
+    }
+
+    /// The note in the current interface language.
+    pub fn localised_note(&self) -> String {
+        self.note_in(&i18n::language())
+    }
+
     /// Code points as `U+0F0B`-style hex, space separated.
     pub fn code_points(&self) -> String {
         self.text
@@ -107,6 +158,12 @@ pub fn categories() -> Vec<&'static str> {
 /// returns everything. An exact, case-sensitive EWTS match (EWTS distinguishes
 /// `Ta` from `ta`) is listed first; otherwise the catalogue order is kept.
 pub fn search(query: &str) -> Vec<&'static Symbol> {
+    search_in(&i18n::language(), query)
+}
+
+/// [`search`] as a reader of the language `tag` would run it: the translated labels, notes and
+/// category titles match as well as the English ones.
+pub fn search_in(lang: &str, query: &str) -> Vec<&'static Symbol> {
     let q = query.trim();
     let words: Vec<String> = q
         .split_whitespace()
@@ -115,7 +172,7 @@ pub fn search(query: &str) -> Vec<&'static Symbol> {
     let mut hits: Vec<&'static Symbol> = catalogue()
         .iter()
         .filter(|s| {
-            let hay = format!(
+            let mut hay = format!(
                 "{} {} {} {} {} {} {} {}",
                 s.id,
                 s.category,
@@ -125,8 +182,17 @@ pub fn search(query: &str) -> Vec<&'static Symbol> {
                 s.ewts.as_deref().unwrap_or(""),
                 s.code_points(),
                 s.text
-            )
-            .to_lowercase();
+            );
+            // In another language the translated words match too, besides the English ones.
+            if lang != "en" {
+                hay.push_str(&format!(
+                    " {} {} {}",
+                    s.label_in(lang),
+                    s.note_in(lang),
+                    category_title_in(lang, &s.category)
+                ));
+            }
+            let hay = hay.to_lowercase();
             words.iter().all(|w| hay.contains(w.as_str()))
         })
         .collect();
@@ -137,21 +203,24 @@ pub fn search(query: &str) -> Vec<&'static Symbol> {
 }
 
 /// [`search`] as a JSON array in display order:
-/// `[{"id","category","text","ewts"(or null),"name","label","note","evidence","codePoints"}]`.
+/// `[{"id","category","categoryTitle","text","ewts"(or null),"name","label","note","evidence","codePoints"}]`.
+/// `label`, `note` and `categoryTitle` are in the current interface language; `category` is the
+/// stable name to filter by.
 pub fn search_json(query: &str) -> String {
     use crate::json::string;
     let items: Vec<String> = search(query)
         .iter()
         .map(|s| {
             format!(
-                "{{\"id\":{},\"category\":{},\"text\":{},\"ewts\":{},\"name\":{},\"label\":{},\"note\":{},\"evidence\":{},\"codePoints\":{}}}",
+                "{{\"id\":{},\"category\":{},\"categoryTitle\":{},\"text\":{},\"ewts\":{},\"name\":{},\"label\":{},\"note\":{},\"evidence\":{},\"codePoints\":{}}}",
                 string(&s.id),
                 string(&s.category),
+                string(&category_title(&s.category)),
                 string(&s.text),
                 s.ewts.as_deref().map_or("null".to_string(), string),
                 string(&s.name),
-                string(&s.label),
-                string(&s.note),
+                string(&s.localised_label()),
+                string(&s.localised_note()),
                 string(&s.evidence),
                 string(&s.code_points())
             )

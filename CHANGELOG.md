@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Symbol labels, notes and category names are translated: the Symbols panel is French in French,
+  and search finds the French words as well as the English ones. The English text stays in
+  `symbols.tsv`; the French is a draft pending review by a Tibetologist.
 - The Dictionary tab's page (`dictionary.html`) reads its text from the catalogue too, so it is
   French in French. Each platform hands the page its strings through the new
   `ttime_i18n_page_script`. The page keeps its English wording otherwise.

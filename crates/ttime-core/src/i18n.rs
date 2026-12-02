@@ -243,7 +243,23 @@ pub fn parse(po: &str, skip_fuzzy: bool) -> Result<Catalogue, PoError> {
 fn english() -> &'static Catalogue {
     static EN: OnceLock<Catalogue> = OnceLock::new();
     // The file is part of the build and checked by tests: a failure here is a bug, not input.
-    EN.get_or_init(|| parse(EN_PO, false).expect("data/i18n/en.po must parse"))
+    EN.get_or_init(|| {
+        let mut c = parse(EN_PO, false).expect("data/i18n/en.po must parse");
+        // The symbol catalogue's labels, notes and category names are English in its data file
+        // (`data/symbols.tsv`), the one place they are written; a translation supplies the same
+        // keys (`symbols.item.<id>.label`, `.note`, `symbols.cat.<name>`).
+        for s in crate::symbols::catalogue() {
+            c.insert(s.label_key(), s.label.clone());
+            if !s.note.is_empty() {
+                c.insert(s.note_key(), s.note.clone());
+            }
+            c.insert(
+                crate::symbols::category_key(&s.category),
+                s.category.clone(),
+            );
+        }
+        c
+    })
 }
 
 fn translations() -> &'static HashMap<String, Catalogue> {
@@ -365,7 +381,10 @@ pub fn tr(key: &str) -> String {
     tr_in(&language(), key)
 }
 
-fn tr_in(tag: &str, key: &str) -> String {
+/// The text for `key` in the language `tag`, else English, else the key. For code that has to
+/// show text in a language other than the current one (and for tests, which must not change the
+/// global language).
+pub fn tr_in(tag: &str, key: &str) -> String {
     if tag == PSEUDO {
         return pseudo(&tr_in("en", key));
     }
@@ -562,7 +581,7 @@ msgstr ""
 
     #[test]
     fn every_shipped_translation_parses_and_only_uses_known_keys() {
-        let en = parse(EN_PO, false).unwrap();
+        let en = english();
         for (tag, po) in CATALOGUES {
             let c = parse(po, true).unwrap_or_else(|e| panic!("{tag}.po: {e}"));
             for (key, text) in &c {
@@ -580,10 +599,10 @@ msgstr ""
 
     #[test]
     fn shipped_translations_cover_every_key_and_keep_line_breaks() {
-        let en = parse(EN_PO, false).unwrap();
+        let en = english();
         for (tag, po) in CATALOGUES {
             let c = parse(po, true).unwrap();
-            for (key, base) in &en {
+            for (key, base) in en {
                 let text = c.get(key).unwrap_or_else(|| panic!("{tag}.po lacks {key}"));
                 assert_eq!(
                     base.matches('\n').count(),
