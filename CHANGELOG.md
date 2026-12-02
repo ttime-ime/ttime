@@ -10,6 +10,17 @@
   `ttime_dictionary_prefs_set`; the composed entry gains `available`); the shared
   page shows the button only when the host asks for it (`settings=1`), so Windows
   and Linux hosts keep their current page until they store the choice too.
+  Your own dictionary ("Your dictionary") is in the list too, so it can be turned
+  off or moved.
+- macOS Dictionary search box takes Tibetan: its keys go through the composer of the
+  document you were typing in (EWTS or a direct layout, same Tibetan/Latin mode), the
+  run in progress shows as plain text, and the toolbar stays while the box has the
+  keyboard. The Tibetan no longer sits too high in the box.
+- macOS: switching to another input source closes the Dictionary, Stacker and
+  Symbols panels and hides the toolbar.
+- macOS installer: the logo is smaller with a margin (the installer's web view
+  shows no images in its pages, so it stays a background); the conclusion page no
+  longer suggests logging out, since the install registers the input source itself.
 - Linux converter (issue #12): a Convert button (`A་`) on the floating toolbar
   replaces the selection in place when the app reports a live selection
   (IBus, Fcitx5), and otherwise opens the Converter window (Fcitx5 never edits from
