@@ -3,8 +3,8 @@
 #
 #   scripts/build-rpm-repo.sh REPO RPM_DIR
 #
-# REPO is the GitHub Pages checkout (the apt repo's root). Every RPM in RPM_DIR except source
-# RPMs goes to REPO/rpm/<arch>/ (noarch ones to every architecture present), the packages are
+# REPO is the GitHub Pages checkout (the apt repo's root). Every RPM under RPM_DIR (searched
+# recursively, as rpmbuild lays them out) except source and debug RPMs goes to REPO/rpm/<arch>/ (noarch ones to every architecture present), the packages are
 # signed, createrepo_c writes the metadata and repomd.xml is signed (repo_gpgcheck). Existing
 # packages stay, so older versions remain installable.
 #
@@ -19,14 +19,15 @@ BASE_URL=${BASE_URL:-https://ttime-ime.github.io/ttime}
 OUT="$REPO/rpm"
 mkdir -p "$OUT"
 
+LIST=$(mktemp)
+find "$IN" -name '*.rpm' ! -name '*.src.rpm' ! -name '*-debuginfo-*' ! -name '*-debugsource-*' | sort >"$LIST"
+
 archs=""
-for f in "$IN"/*.rpm; do
-  [ -f "$f" ] || continue
-  case "$f" in *.src.rpm) continue ;; esac
+while read -r f; do
   a=$(rpm -qp --qf '%{ARCH}' "$f" 2>/dev/null)
   [ "$a" = noarch ] && continue
   case " $archs " in *" $a "*) ;; *) archs="$archs $a" ;; esac
-done
+done <"$LIST"
 [ -n "$archs" ] || { echo "build-rpm-repo.sh: no architecture RPMs in $IN" >&2; exit 1; }
 # Architectures already in the repository keep getting the noarch packages too.
 for d in "$OUT"/*/; do
@@ -36,9 +37,7 @@ for d in "$OUT"/*/; do
 done
 
 NEW=""
-for f in "$IN"/*.rpm; do
-  [ -f "$f" ] || continue
-  case "$f" in *.src.rpm) continue ;; esac
+while read -r f; do
   a=$(rpm -qp --qf '%{ARCH}' "$f")
   targets=$a
   [ "$a" = noarch ] && targets=$archs
@@ -47,7 +46,8 @@ for f in "$IN"/*.rpm; do
     cp -f "$f" "$OUT/$t/$(basename "$f")"
     NEW="$NEW $OUT/$t/$(basename "$f")"
   done
-done
+done <"$LIST"
+rm -f "$LIST"
 
 SIGNED=0
 if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
