@@ -224,7 +224,13 @@ pub fn arrange(
         ));
     };
     for s in &sections {
-        add(&mut items, &s.id, &s.title, s.kind, s.id != USER_ID || user_present);
+        add(
+            &mut items,
+            &s.id,
+            &s.title,
+            s.kind,
+            s.id != USER_ID || user_present,
+        );
         listed.push(&s.id);
     }
     for id in prefs.order.iter().chain(prefs.off.iter()) {
@@ -233,9 +239,7 @@ pub fn arrange(
             listed.push(id);
         }
     }
-    sections.retain(|s| {
-        !prefs.off.iter().any(|o| *o == s.id) && (s.id != USER_ID || user_present)
-    });
+    sections.retain(|s| !prefs.off.iter().any(|o| *o == s.id) && (s.id != USER_ID || user_present));
     (sections, format!("[{}]", items.join(",")))
 }
 
@@ -726,9 +730,14 @@ mod tests {
         let default: Vec<String> = sections.iter().map(|s| s.id.clone()).collect();
         // No choice: the default order, everything on.
         let (same, available) = arrange(sections.clone(), &Prefs::default(), false);
-        assert_eq!(same.iter().map(|s| s.id.clone()).collect::<Vec<_>>(), default);
+        assert_eq!(
+            same.iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
+            default
+        );
         // Your dictionary is listed first even when there is no entry of yours for this word.
-        assert!(available.starts_with(r#"[{"id":"User","title":"Your dictionary","kind":"user","on":true,"here":false}"#));
+        assert!(available.starts_with(
+            r#"[{"id":"User","title":"Your dictionary","kind":"user","on":true,"here":false}"#
+        ));
 
         let prefs = Prefs {
             order: vec!["IvesWaldo".into(), "Gone".into()],
@@ -740,6 +749,7 @@ mod tests {
         assert_eq!(ids[1], "IvesWaldo");
         assert!(!ids.contains(&"RangjungYeshe"));
         assert!(available.contains(r#"{"id":"RangjungYeshe","title":"Rangjung Yeshe","kind":"english","on":false,"here":true}"#));
-        assert!(available.contains(r#""id":"Gone","title":"Gone","kind":"english","on":true,"here":false"#));
+        assert!(available
+            .contains(r#""id":"Gone","title":"Gone","kind":"english","on":true,"here":false"#));
     }
 }

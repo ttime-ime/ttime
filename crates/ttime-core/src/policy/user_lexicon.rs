@@ -418,7 +418,9 @@ mod tests {
         // User section absent → Steinert still present
         // (The settings list `available` still names it, as not here.)
         assert!(!composed.contains(r#""kind":"user","markdown""#));
-        assert!(composed.contains(r#""id":"User","title":"Your dictionary","kind":"user","on":true,"here":false"#));
+        assert!(composed.contains(
+            r#""id":"User","title":"Your dictionary","kind":"user","on":true,"here":false"#
+        ));
 
         lex.set_entry("chos", "ཆོས", "my gloss").unwrap();
         let composed = lex.compose_json(Some(api), "chos", "ཆོས");

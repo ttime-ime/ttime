@@ -29,10 +29,9 @@ pub use dictionary::{
     Candidate as DictionaryCandidate, API as DICTIONARY_API, SITE as DICTIONARY_SITE,
 };
 pub use dictionary_entry::{
-    arrange as dictionary_arrange, prefs as dictionary_prefs, set_prefs as dictionary_set_prefs,
-    Prefs as DictionaryPrefs,
-    read as dictionary_entry, read_json as dictionary_entry_json, Kind as DictionaryKind,
-    Section as DictionarySection, Segment as DictionarySegment,
+    arrange as dictionary_arrange, prefs as dictionary_prefs, read as dictionary_entry,
+    read_json as dictionary_entry_json, set_prefs as dictionary_set_prefs, Kind as DictionaryKind,
+    Prefs as DictionaryPrefs, Section as DictionarySection, Segment as DictionarySegment,
     SHOWN_AT_FIRST as DICTIONARY_SHOWN_AT_FIRST,
 };
 pub use key::{KeyInput, Outcome};
