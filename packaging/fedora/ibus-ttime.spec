@@ -91,7 +91,7 @@ separate from the MIT OR Apache-2.0 licence of T-Time's code.
 
 %build
 # Build only the C-ABI crate and read the system libraries its static library needs.
-%{__cargo} rustc %{__cargo_common_opts} --profile rpm -p ttime-ffi --color never \
+%{__cargo} rustc %{__cargo_common_opts} --profile rpm -p ttime-ffi --crate-type staticlib --color never \
     -- --print=native-static-libs 2>&1 | tee cargo-ffi-build.log
 NATIVE=$(sed -n 's/^note: native-static-libs: //p' cargo-ffi-build.log | tail -n 1)
 test -n "$NATIVE"

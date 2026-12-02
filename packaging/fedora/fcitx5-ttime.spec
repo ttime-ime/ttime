@@ -111,11 +111,12 @@ README in this package's license directory.
 %cargo_prep -v vendor
 
 %build
-# Build only the C-ABI crate; its static library is linked into ttime.so.
+# Build only the C-ABI crate, as a static library only (the cdylib link fails on x86_64
+# with "anonymous version tag" under Fedora's linker flags); its static library is linked into ttime.so.
 # `cargo rustc ... --print=native-static-libs` builds and, in the same run,
 # prints the system libraries the static Rust library needs (libc, libm, ...),
 # which the CMake and ttime-settings links must repeat.
-%{__cargo} rustc %{__cargo_common_opts} --profile rpm -p ttime-ffi --color never \
+%{__cargo} rustc %{__cargo_common_opts} --profile rpm -p ttime-ffi --crate-type staticlib --color never \
     -- --print=native-static-libs 2>&1 | tee cargo-ffi-build.log
 NATIVE=$(sed -n 's/^note: native-static-libs: //p' cargo-ffi-build.log | tail -n 1)
 test -n "$NATIVE"
