@@ -1,0 +1,6 @@
+# Lintian tags already seen on the built .deb files, one "<severity> <tag>" per
+# line (E error, W warning, X experimental, P pedantic, I info). Anything not
+# listed here is reported as new by scripts/debian-qa.sh (issue #55).
+#
+# Empty until the first run of .github/workflows/debian-qa.yml: copy its
+# "lintian-*.txt" artifact's tags here, and fix or justify each one.

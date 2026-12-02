@@ -1,0 +1,70 @@
+name: Debian QA
+
+# lintian and an install / purge round trip on the .deb files, in clean Debian
+# stable and unstable containers, on amd64 and arm64 (issue #55). Not blocking
+# yet: the known failures are listed in packaging/debian/lintian-known.txt and
+# the job reports tags that are not on that list. Source-package lintian,
+# autopkgtest, piuparts and reprotest wait for the top-level debian/ (issue #50).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/debian-qa.yml"
+      - "packaging/debian/**"
+      - "scripts/debian-qa.sh"
+      - "scripts/package-linux-*deb.sh"
+      - "scripts/install-linux-prefix.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/debian-qa.yml"
+      - "packaging/debian/**"
+      - "scripts/debian-qa.sh"
+      - "scripts/package-linux-*deb.sh"
+      - "scripts/install-linux-prefix.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: Debian ${{ matrix.suite }} (${{ matrix.arch }})
+    # Not blocking until the known list is filled in and the job is stable.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {suite: stable, arch: amd64, runner: ubuntu-24.04}
+          - {suite: stable, arch: arm64, runner: ubuntu-24.04-arm}
+          - {suite: unstable, arch: amd64, runner: ubuntu-24.04}
+          - {suite: unstable, arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    container: debian:${{ matrix.suite }}
+    steps:
+      - name: Install build and QA packages
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential cmake pkg-config dpkg-dev fakeroot \
+            lintian libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
+            libglib2.0-dev libjson-glib-dev libgtk-4-dev libsoup-3.0-dev \
+            libwebkitgtk-6.0-dev libx11-dev
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: scripts/package-linux-deb.sh
+      - run: scripts/package-linux-fcitx5-deb.sh
+      - name: lintian and install / purge
+        run: scripts/debian-qa.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: debian-qa-${{ matrix.suite }}-${{ matrix.arch }}
+          path: |
+            build/qa
+            build/linux/*.deb
+          retention-days: 14

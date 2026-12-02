@@ -72,10 +72,16 @@ Existing `Conflicts:` between the two frontends comes from both shipping
 
 ## 5. Quality assurance (future)
 
-`lintian` (source and binary), `autopkgtest` (install/remove, FFI smoke),
-`sbuild` or `pbuilder` in clean stable and unstable chroots, `piuparts`
-(install/upgrade/remove), `reprotest`, and a CI job on Debian stable and
-unstable containers. These are not set up.
+Set up (issue #55, non-blocking): `.github/workflows/debian-qa.yml` builds the
+`.deb` files in clean Debian stable and unstable containers on amd64 and arm64, then
+`scripts/debian-qa.sh` runs `lintian` on each binary package and an install, remove
+and purge round trip with the maintainer scripts. Reports and the `.deb` files are kept
+as artifacts. Known lintian tags are listed in `packaging/debian/lintian-known.txt`;
+the script reports any tag not on that list.
+
+Not set up, waiting for the policy-shaped top-level `debian/` (issue #50): `lintian`
+on the source package, `autopkgtest`, `sbuild` or `pbuilder` chroot builds,
+`piuparts` (install, upgrade, remove) and `reprotest`.
 
 ## 6. Official inclusion process (information only; nothing initiated)
 
