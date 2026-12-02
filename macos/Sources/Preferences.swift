@@ -77,6 +77,13 @@ enum Prefs {
         set { d.set(newValue, forKey: "DictionaryWebsite") }
     }
 
+    /// Which dictionaries the Dictionary tab shows and in what order, as the JSON
+    /// `ttime_dictionary_prefs_set` reads (`{"order":[...],"off":[...]}`).
+    static var dictionaryChoice: String {
+        get { d.string(forKey: "DictionaryChoice") ?? "{}" }
+        set { d.set(newValue, forKey: "DictionaryChoice") }
+    }
+
     /// The opt-in key log, see DebugLog.
     static var debugKeys: Bool {
         get { storedBool("DebugKeys", setting: "debug_keys") }

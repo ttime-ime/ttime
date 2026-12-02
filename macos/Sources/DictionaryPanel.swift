@@ -134,6 +134,10 @@ final class DictionaryPanel: NSObject, WKNavigationDelegate, NavigatorPage {
         return true
     }
 
+    /// Writes composed text into the page's focused text box: `insert` is committed,
+    /// `marked` replaces the previous marked run.
+    func compose(insert: String, marked: String) { native?.compose(insert: insert, marked: marked) }
+
     // MARK: Looking up
 
     private func lookUp(_ term: String) {

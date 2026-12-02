@@ -291,13 +291,20 @@ impl UserLexicon {
 
         let user = self.entry(k).ok().flatten();
         let notes = self.notes_for(k).unwrap_or_default();
+        // Your own dictionary is one of the list the reader orders and turns on or off.
+        let (arranged, available) =
+            dictionary_entry::arrange(steinert, &dictionary_entry::prefs(), user.is_some());
 
         let mut parts: Vec<String> = Vec::new();
-        if let Some(ref u) = user {
-            parts.push(dictionary_entry::user_section_json(&u.markdown));
-        }
-        for s in &steinert {
-            let senses = serialize_senses(s);
+        let mut steinert: Vec<Section> = Vec::new();
+        for s in arranged {
+            if s.id == dictionary_entry::USER_ID {
+                if let Some(ref u) = user {
+                    parts.push(dictionary_entry::user_section_json(&u.markdown));
+                }
+                continue;
+            }
+            let senses = serialize_senses(&s);
             let mut obj = format!(
                 "{{\"id\":{},\"title\":{},\"kind\":{},\"senses\":[{}]",
                 json::string(&s.id),
@@ -313,15 +320,17 @@ impl UserLexicon {
             }
             obj.push('}');
             parts.push(obj);
+            steinert.push(s);
         }
 
         let can_add_user = user.is_none();
         let can_add_note = !steinert.is_empty();
         format!(
-            "{{\"shownAtFirst\":{SHOWN_AT_FIRST},\"sections\":[{}],\"canAddUserEntry\":{},\"canAddNote\":{}}}",
+            "{{\"shownAtFirst\":{SHOWN_AT_FIRST},\"sections\":[{}],\"canAddUserEntry\":{},\"canAddNote\":{},\"available\":{}}}",
             parts.join(","),
             if can_add_user { "true" } else { "false" },
-            if can_add_note { "true" } else { "false" }
+            if can_add_note { "true" } else { "false" },
+            available
         )
     }
 
@@ -407,7 +416,9 @@ mod tests {
         assert!(composed.contains(r#""canAddNote":true"#));
         assert!(composed.contains("cf. my edition p. 12"));
         // User section absent → Steinert still present
-        assert!(!composed.contains(r#""kind":"user""#));
+        // (The settings list `available` still names it, as not here.)
+        assert!(!composed.contains(r#""kind":"user","markdown""#));
+        assert!(composed.contains(r#""id":"User","title":"Your dictionary","kind":"user","on":true,"here":false"#));
 
         lex.set_entry("chos", "ཆོས", "my gloss").unwrap();
         let composed = lex.compose_json(Some(api), "chos", "ཆོས");

@@ -1359,6 +1359,14 @@ pub extern "C" fn ttime_user_lexicon_close() {
 }
 
 /// # Safety
+/// `json` null or NUL-terminated: `{"order":["Name",...],"off":["Name",...]}`, the
+/// dictionaries to show and their order. Applies to every entry composed afterwards.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_dictionary_prefs_set(json: *const c_char) {
+    ttime_core::policy::dictionary_set_prefs(&cstr(json));
+}
+
+/// # Safety
 /// Arguments null or NUL-terminated. `api_json` null/empty means no Steinert body.
 #[no_mangle]
 pub unsafe extern "C" fn ttime_dictionary_compose_json(
@@ -1377,7 +1385,7 @@ pub unsafe extern "C" fn ttime_dictionary_compose_json(
             UserLexicon::open_in_memory()
                 .map(|lex| lex.compose_json(api.as_deref(), &key, &term))
                 .unwrap_or_else(|_| {
-                    r#"{"shownAtFirst":8,"sections":[],"canAddUserEntry":true,"canAddNote":false}"#
+                    r#"{"shownAtFirst":8,"sections":[],"canAddUserEntry":true,"canAddNote":false,"available":[]}"#
                         .to_string()
                 })
         }

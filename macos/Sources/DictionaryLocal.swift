@@ -16,6 +16,12 @@ enum UserLexiconStore {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let path = dir.appendingPathComponent("user-lexicon.sqlite").path
         _ = path.withCString { ttime_user_lexicon_open($0) }
+        applyChoice()
+    }
+
+    /// Hands the stored choice of dictionaries (which, in what order) to the core.
+    static func applyChoice() {
+        Prefs.dictionaryChoice.withCString { ttime_dictionary_prefs_set($0) }
     }
 
     static func close() { ttime_user_lexicon_close() }
@@ -290,6 +296,7 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
         var comps = URLComponents(url: file, resolvingAgainstBaseURL: true)
         comps?.queryItems = [
             URLQueryItem(name: "style", value: style),
+            URLQueryItem(name: "settings", value: "1"),
             URLQueryItem(name: "dark", value: dark),
         ]
         if let url = comps?.url {
@@ -306,6 +313,13 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
             self?.rememberKeys(from: msg)
             self?.post(msg)
         }
+    }
+
+    func compose(insert: String, marked: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [insert, marked]),
+            let arr = String(data: data, encoding: .utf8)
+        else { return }
+        web.evaluateJavaScript("window.ttimeCompose && window.ttimeCompose.apply(null, \(arr))", completionHandler: nil)
     }
 
     func type(_ event: NSEvent) -> Bool {
@@ -368,6 +382,10 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
             }
             return
         }
+        if body["composeReset"] != nil {
+            TTimeInputController.panelCompositionReset()
+            return
+        }
         if let search = body["search"] as? String {
             let tibetan = search.unicodeScalars.contains { (0x0F00...0x0FFF).contains($0.value) }
             lookUp(DictionaryContext(selection: tibetan ? search : DictionaryLookup.tibetan(search)))
@@ -405,6 +423,20 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
             let key = d["key"] as? String ?? lastKey
             key.withCString { _ = ttime_user_entry_delete($0) }
             post(DictionaryClient.shared.recompose(key: lastKey, term: lastTerm))
+            return
+        }
+        // The settings list: which dictionaries are on, and their order.
+        if let c = body["dictPrefs"] as? [String: Any] {
+            let order = (c["order"] as? [String]) ?? []
+            let off = (c["off"] as? [String]) ?? []
+            if let data = try? JSONSerialization.data(withJSONObject: ["order": order, "off": off]),
+                let json = String(data: data, encoding: .utf8)
+            {
+                Prefs.dictionaryChoice = json
+                UserLexiconStore.applyChoice()
+            }
+            // Nothing looked up yet: the page already shows its own list.
+            if !lastKey.isEmpty { post(DictionaryClient.shared.recompose(key: lastKey, term: lastTerm)) }
             return
         }
         if let n = body["saveNote"] as? [String: Any] {

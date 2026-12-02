@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- macOS Dictionary settings: a gear button beside the search box lists the
+  dictionaries that have the current word (and any you have arranged), with a
+  checkbox to turn each on or off and drag handles or arrows to reorder them. The
+  choice is stored in the app's preferences and applies to every later lookup.
+  The logic is in `ttime-core` (`dictionary_entry::Prefs`, `arrange`;
+  `ttime_dictionary_prefs_set`; the composed entry gains `available`); the shared
+  page shows the button only when the host asks for it (`settings=1`), so Windows
+  and Linux hosts keep their current page until they store the choice too.
 - Linux converter (issue #12): a Convert button (`A་`) on the floating toolbar
   replaces the selection in place when the app reports a live selection
   (IBus, Fcitx5), and otherwise opens the Converter window (Fcitx5 never edits from

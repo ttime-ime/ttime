@@ -59,13 +59,13 @@ final class TTimeInputController: IMKInputController {
         }
         // The dictionary page has the keyboard: its client is this very process, so
         // letting the system deliver text to it would make T-Time talk to itself
-        // (slow, and it can stall typing everywhere). Take the keys and put them
-        // into the page directly; the site does its own EWTS conversion.
+        // (slow, and it can stall typing everywhere). Instead the keys go to the
+        // composer of the document that was in use (its mode, layout and toolbar), and
+        // what it composes is written into the page's search box directly.
         // Only when the client really is the panel (not Spotlight or another
         // application while the panel merely still counts as the key window).
         if DictionaryPanel.shared.hasKeyboard, client.bundleIdentifier() == Bundle.main.bundleIdentifier {
-            if event.type == .keyDown, DictionaryPanel.shared.type(event) { return true }
-            return false
+            return (Self.active ?? self).handlePanelEvent(event)
         }
         if event.type == .flagsChanged {
             DebugLog.log(
@@ -127,6 +127,61 @@ final class TTimeInputController: IMKInputController {
         return outcome.handled
     }
 
+    /// A key typed while the Dictionary page has the keyboard. Runs this controller's
+    /// composer (so EWTS, the direct layouts and the Tibetan/Latin mode work in the
+    /// search box as in a document) and writes the result into the page. No Sanskrit
+    /// suggestions or accent strip here: they are placed by a document's caret.
+    private func handlePanelEvent(_ event: NSEvent) -> Bool {
+        if event.type == .flagsChanged {
+            if let tap = shiftTap.flagsChanged(
+                keyCode: event.keyCode, flags: UInt(event.modifierFlags.rawValue), time: event.timestamp)
+            {
+                shiftTapped(tap, client: nil)
+            }
+            return false
+        }
+        guard event.type == .keyDown else { return false }
+        composer.scheme = Prefs.scheme
+        shiftTap.keyDown()
+        let lexicon = composer.lexicon
+        let accents = composer.accents
+        composer.lexicon = nil
+        composer.accents = false
+        defer {
+            composer.lexicon = lexicon
+            composer.accents = accents
+        }
+        let outcome = composer.handle(keyInput(for: event), isRepeat: event.isARepeat)
+        applyToPage(outcome)
+        if outcome.handled { return true }
+        // Not the composer's: Return, Backspace with nothing pending, Latin letters and
+        // the rest go into the page as plain keys.
+        return DictionaryPanel.shared.type(event)
+    }
+
+    /// Writes what the composer decided into the page: committed text, then the
+    /// marked run (shown as ordinary text that the next key replaces).
+    private func applyToPage(_ outcome: Outcome) {
+        guard outcome.handled || !outcome.insert.isEmpty else { return }
+        DictionaryPanel.shared.compose(insert: outcome.insert, marked: outcome.marked)
+    }
+
+    /// Applies a mode change (or any outcome) where the typing is: the page while it
+    /// has the keyboard, else the document.
+    private func applyOutcome(_ outcome: Outcome, to client: IMKTextInput?) {
+        if DictionaryPanel.shared.hasKeyboard {
+            applyToPage(outcome)
+        } else if let client = client {
+            apply(outcome, to: client)
+        }
+    }
+
+    /// The page's marked run stopped being one (a click, or the panel lost the
+    /// keyboard): it stays as typed, so the composer drops its own copy.
+    static func panelCompositionReset() {
+        _ = active?.composer.commitAll()
+    }
+
     /// There is no key-release event for an input method, so while the accent strip is
     /// open the held key's state is polled. Letting go of it with a variant highlighted
     /// (Tab or the arrows) picks that variant, as the system's palette does.
@@ -176,6 +231,11 @@ final class TTimeInputController: IMKInputController {
             StackerPanel.shared.cancelClose()
             SymbolsPanel.shared.cancelClose()
             DictionaryPanel.shared.cancelClose()
+            // Typing in the dictionary's search box uses the document's composer, so
+            // its toolbar (mode switch) stays while the page has the keyboard.
+            if DictionaryPanel.shared.hasKeyboard, let active = Self.active {
+                Toolbar.shared.show(active.toolbarState)
+            }
             return
         }
         shiftTap.reset()
@@ -220,7 +280,7 @@ final class TTimeInputController: IMKInputController {
         SuggestionPanel.shared.hide()
         AccentPanel.shared.hide()
         shiftTap.reset()
-        if Self.active === self {
+        if Self.active === self, !DictionaryPanel.shared.hasKeyboard {
             Toolbar.shared.scheduleHide()
             // Panels stay open until closed (Esc, the close button, or the shortcut).
         }
@@ -376,9 +436,7 @@ final class TTimeInputController: IMKInputController {
     private func toolbarChoose(latin: Bool) {
         let latin = Self.lock.choose(latin: latin)
         Self.saveLock()  // a lock follows the mode you chose
-        if let client = client {
-            apply(composer.setLatin(latin), to: client)
-        }
+        applyOutcome(composer.setLatin(latin), to: client)
         refreshToolbar()
     }
 
@@ -388,11 +446,11 @@ final class TTimeInputController: IMKInputController {
         refreshToolbar()
     }
 
-    private func shiftTapped(_ tap: ShiftTapEvent, client: IMKTextInput) {
+    private func shiftTapped(_ tap: ShiftTapEvent, client: IMKTextInput?) {
         switch (tap.side, tap.kind) {
         case (.left, _):
             if let latin = Self.lock.leftTap(tap.kind, isLatin: composer.isLatin) {
-                apply(composer.setLatin(latin), to: client)
+                applyOutcome(composer.setLatin(latin), to: client)
             }
             if tap.kind == .double { Self.saveLock() }
             refreshToolbar()

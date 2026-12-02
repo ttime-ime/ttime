@@ -22,4 +22,22 @@ DispatchQueue.main.async { UpdateManager.shared.checkIfDue() }
 BubblegumFonts.registerIfNeeded()
 UserLexiconStore.open()
 Theme.observeSystemAppearance()
+
+// Switching to another input source closes our windows. The Dictionary otherwise stays
+// up once you are in it (and so does the toolbar, to type in its box), so leaving
+// T-Time has to be noticed here rather than in deactivateServer.
+DistributedNotificationCenter.default().addObserver(
+    forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
+    object: nil, queue: .main
+) { _ in
+    guard let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
+        let raw = TISGetInputSourceProperty(current, kTISPropertyBundleID)
+    else { return }
+    let bundle = Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
+    if bundle == Bundle.main.bundleIdentifier { return }
+    Navigator.shared.close()
+    StackerPanel.shared.close()
+    SymbolsPanel.shared.close()
+    Toolbar.shared.hideNow()
+}
 NSApplication.shared.run()

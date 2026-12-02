@@ -70,9 +70,9 @@ installs the input method into `/Library/Input Methods` and the converter compan
 into `/Applications` for all users (administrator password), is non-relocatable,
 stops a running copy afterwards, and shows the logo, the licence (`LICENSE-MIT`,
 `LICENSE-APACHE`, the bundled font's OFL text and an artwork note, assembled by the
-script), a welcome page and a closing page telling the user to log out and in and
-add the input source. macOS does not let an installer enable an input method, so
-those two steps stay manual. Its pages are in `macos/installer/`. Without
+script), a welcome page and a closing page telling the user to choose T-Time from the input menu. The
+postinstall registers and enables the input source in the user's session (`TTime --register`),
+so no logout is needed. Its pages are in `macos/installer/`. Without
 `PKG_SIGN_IDENTITY` the package is unsigned. In CI both apps are signed and
 notarized first, so the stapled apps are what go into the package; the package is
 then signed, notarized and stapled too. To remove T-Time: Settings > About > **Uninstall T-Time…** (the app carries a copy of

@@ -22,6 +22,9 @@ const PREFERRED: &[&str] = &[
     "84000Definitions",
 ];
 
+/// The name the reader's own dictionary goes by in the choice of dictionaries.
+pub const USER_ID: &str = "User";
+
 /// Dictionaries an app shows before offering the rest.
 pub const SHOWN_AT_FIRST: usize = 8;
 
@@ -99,6 +102,141 @@ pub fn read(api_json: &str) -> Option<Vec<Section>> {
         (a.kind, rank(a), &a.title).cmp(&(b.kind, rank(b), &b.title))
     });
     Some(sections)
+}
+
+/// Which dictionaries to show and in what order: the reader's choice, set once per
+/// process by the app (`set_prefs`) from what it stored.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Prefs {
+    /// Dictionary names, first to last; any not listed follow in the default order.
+    pub order: Vec<String>,
+    /// Dictionary names turned off.
+    pub off: Vec<String>,
+}
+
+impl Prefs {
+    /// From `{"order":["A","B"],"off":["C"]}`; anything unreadable counts as absent.
+    pub fn parse(json: &str) -> Prefs {
+        let mut prefs = Prefs::default();
+        let mut p = Parser {
+            b: json.as_bytes(),
+            i: 0,
+        };
+        p.ws();
+        if p.eat(b'{').is_none() {
+            return prefs;
+        }
+        loop {
+            p.ws();
+            if matches!(p.peek(), None | Some(b'}')) {
+                break;
+            }
+            let Some(key) = p.string() else { break };
+            p.ws();
+            if p.eat(b':').is_none() {
+                break;
+            }
+            p.ws();
+            if p.peek() == Some(b'[') {
+                let Some(list) = p.string_array() else { break };
+                match key.as_str() {
+                    "order" => prefs.order = list,
+                    "off" => prefs.off = list,
+                    _ => {}
+                }
+            } else if p.skip_value().is_none() {
+                break;
+            }
+            p.ws();
+            if p.peek() == Some(b',') {
+                p.i += 1;
+            }
+        }
+        prefs
+    }
+
+    pub fn to_json(&self) -> String {
+        let list = |v: &[String]| {
+            v.iter()
+                .map(|s| json::string(s))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        format!(
+            "{{\"order\":[{}],\"off\":[{}]}}",
+            list(&self.order),
+            list(&self.off)
+        )
+    }
+}
+
+static PREFS: std::sync::Mutex<Prefs> = std::sync::Mutex::new(Prefs {
+    order: Vec::new(),
+    off: Vec::new(),
+});
+
+/// Sets the choice every later entry is arranged by. `json` as for [`Prefs::parse`].
+pub fn set_prefs(json: &str) {
+    *PREFS.lock().unwrap_or_else(|e| e.into_inner()) = Prefs::parse(json);
+}
+
+pub fn prefs() -> Prefs {
+    PREFS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// `sections` (already in the default order) put in the reader's order with the
+/// turned-off ones removed, and `available` as JSON for the app's settings list:
+/// every dictionary this entry has, your own (`USER_ID`; `here` when `user_present`), plus any the reader has ordered or turned off
+/// that it lacks, as `{"id","title","kind","on","here"}` in the order shown.
+pub fn arrange(
+    mut sections: Vec<Section>,
+    prefs: &Prefs,
+    user_present: bool,
+) -> (Vec<Section>, String) {
+    // The reader's own dictionary is one of the list, first unless moved. It stands in
+    // as an empty section named `USER_ID`; the caller draws it from its own store.
+    sections.insert(
+        0,
+        Section {
+            id: USER_ID.into(),
+            title: "Your dictionary".into(),
+            kind: Kind::User,
+            senses: Vec::new(),
+        },
+    );
+    // Unlisted dictionaries follow the listed ones in the default order, except yours,
+    // which stays first until the reader moves it.
+    sections.sort_by_key(|s| match prefs.order.iter().position(|p| *p == s.id) {
+        Some(i) => i as i64,
+        None if s.id == USER_ID => -1,
+        None => i64::MAX,
+    });
+    let mut items: Vec<String> = Vec::new();
+    let mut listed: Vec<&str> = Vec::new();
+    let mut add = |items: &mut Vec<String>, id: &str, title: &str, kind: Kind, here: bool| {
+        items.push(format!(
+            "{{\"id\":{},\"title\":{},\"kind\":{},\"on\":{},\"here\":{}}}",
+            json::string(id),
+            json::string(title),
+            json::string(kind.as_str()),
+            !prefs.off.iter().any(|o| o == id),
+            here
+        ));
+    };
+    for s in &sections {
+        add(&mut items, &s.id, &s.title, s.kind, s.id != USER_ID || user_present);
+        listed.push(&s.id);
+    }
+    for id in prefs.order.iter().chain(prefs.off.iter()) {
+        if !listed.contains(&id.as_str()) {
+            add(&mut items, id, &title(id), kind_of(id), false);
+            listed.push(id);
+        }
+    }
+    sections.retain(|s| {
+        !prefs.off.iter().any(|o| *o == s.id) && (s.id != USER_ID || user_present)
+    });
+    (sections, format!("[{}]", items.join(",")))
 }
 
 /// [`read`] as JSON for the apps:
@@ -417,6 +555,26 @@ impl Parser<'_> {
             }
         }
     }
+    /// A JSON array of strings; `None` if it isn't one.
+    fn string_array(&mut self) -> Option<Vec<String>> {
+        self.eat(b'[')?;
+        let mut out = Vec::new();
+        self.ws();
+        if self.peek() == Some(b']') {
+            self.i += 1;
+            return Some(out);
+        }
+        loop {
+            self.ws();
+            out.push(self.string()?);
+            self.ws();
+            match self.next()? {
+                b',' => continue,
+                b']' => return Some(out),
+                _ => return None,
+            }
+        }
+    }
     /// Skips a non-string value (number, true/false/null, array, object).
     fn skip_value(&mut self) -> Option<()> {
         let mut depth = 0usize;
@@ -550,5 +708,38 @@ mod tests {
             j,
             r#"{"shownAtFirst":8,"sections":[{"id":"Berzin","title":"Berzin","kind":"english","senses":[[{"label":"term"},{"tibetan":"ཆོས","wylie":"chos"}]]}]}"#
         );
+    }
+
+    #[test]
+    fn prefs_round_trip_and_tolerate_junk() {
+        let p = Prefs::parse(r#"{"order":["B","A"],"x":1,"off":["C"]}"#);
+        assert_eq!(p.order, ["B", "A"]);
+        assert_eq!(p.off, ["C"]);
+        assert_eq!(Prefs::parse(&p.to_json()), p);
+        assert_eq!(Prefs::parse("nonsense"), Prefs::default());
+        assert_eq!(Prefs::parse(r#"{"order":[1]}"#), Prefs::default());
+    }
+
+    #[test]
+    fn arrange_orders_filters_and_reports_all() {
+        let sections = read(ENTRY).unwrap();
+        let default: Vec<String> = sections.iter().map(|s| s.id.clone()).collect();
+        // No choice: the default order, everything on.
+        let (same, available) = arrange(sections.clone(), &Prefs::default(), false);
+        assert_eq!(same.iter().map(|s| s.id.clone()).collect::<Vec<_>>(), default);
+        // Your dictionary is listed first even when there is no entry of yours for this word.
+        assert!(available.starts_with(r#"[{"id":"User","title":"Your dictionary","kind":"user","on":true,"here":false}"#));
+
+        let prefs = Prefs {
+            order: vec!["IvesWaldo".into(), "Gone".into()],
+            off: vec!["RangjungYeshe".into()],
+        };
+        let (shown, available) = arrange(sections, &prefs, true);
+        let ids: Vec<&str> = shown.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids[0], "User");
+        assert_eq!(ids[1], "IvesWaldo");
+        assert!(!ids.contains(&"RangjungYeshe"));
+        assert!(available.contains(r#"{"id":"RangjungYeshe","title":"Rangjung Yeshe","kind":"english","on":false,"here":true}"#));
+        assert!(available.contains(r#""id":"Gone","title":"Gone","kind":"english","on":true,"here":false"#));
     }
 }

@@ -433,6 +433,12 @@ char *ttime_dictionary_entry_json(const char *api_json);
  * include a kind:"user" section and per-section note objects. */
 int ttime_user_lexicon_open(const char *path);
 void ttime_user_lexicon_close(void);
+/* Which dictionaries to show, and in what order, as JSON:
+ * {"order":["RangjungYeshe","Berzin"],"off":["IvesWaldo"]}. Names not in "order"
+ * follow in the default order. Applies to every entry composed afterwards; compose's
+ * result then lists every dictionary as "available":[{id,title,kind,on,here}] in the
+ * order shown, for a settings list. Call it again whenever the choice changes. */
+void ttime_dictionary_prefs_set(const char *json);
 /* api_json may be NULL or "" when Steinert has nothing. Returns composed JSON. */
 char *ttime_dictionary_compose_json(const char *api_json, const char *key, const char *term);
 /* 1 if there is a Steinert body or a user entry for this key; else 0. */
