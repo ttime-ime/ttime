@@ -32,7 +32,7 @@ environment matters only through its compositor. So the plan is:
    with a different window manager; they are listed as not tested by design
    and are expected to follow the X11 results.
 3. Test one Debian stable amd64 install of the `.deb` with the smoke script.
-   That checks packaging and library versions, not the desktop.
+   That checks packaging and library versions, not the desktop. Done 2026-12-02 in CI (§3).
 4. Sway and Hyprland stay experimental.
 
 Anything outside this scope is a community report, not a release gate.
@@ -56,7 +56,7 @@ insert, Dictionary word-at-caret, `Ctrl+S` passes through.
 | Flatpak app (any of the above) | sandbox | 2026-11-30 fail (WPS 365, Wayland); 2026-12-01 pass (gedit, X11) | 2026-12-01 pass (gedit, KDE Wayland); 2026-12-01 pass (gedit, GNOME X11); 2026-12-02 pass (gedit Convert, Plasma X11, after fix) | IM portal / socket access. Ubuntu 26.04 GNOME Wayland VM, `cn.wps.wps_365`: **Fail** — Tibetan preedit invisible until focus/mode change; Symbols insert only appears on mode change; diacritics absent; Sanskrit accept doubles the stem (`bod` + Bodhisattva → `bodbodhisatva`, no surrounding-text replace). Likely WPS + Flatpak weak IM / no `can_replace`, not a T-Time-only bug. Fedora 45 KDE Wayland (Fcitx5, 2026-12-01 Europe/Paris): Flatpak `org.gnome.gedit` passed full script. Debian 13 arm64 GNOME on Xorg (IBus, 2026-12-01 Europe/Paris, Flatpak **org.gnome.gedit 51.1** / `aarch64/stable`, Flathub): reported pass (tester: Daniel; no per-step breakdown recorded). Only gedit was tried on this path; WPS 365 and other Flatpak apps were not re-tested on X11. Debian 13 arm64 GNOME on Xorg (Fcitx5 5.1.12, user-local ttime.so + ttime-ui, 2026-12-01 Europe/Paris, tester: Daniel), Flatpak org.gnome.gedit 51.1: reported **pass** (perfect; needed `--talk-name` to the Fcitx portal). Debian 13 arm64 Plasma X11 (Fcitx5, 2026-12-02 America/New_York, tester: Daniel), Flatpak gedit: Convert first **ate** the selection (in-place delete+commit drop under Flatpak/X11); mitigation seeds the Converter for sandboxed/`dbus` clients instead — **re-test pass** after `fcitx5 -r` |
 | XWayland application | X11 over Wayland | 2026-11-30 partial | 2026-12-01 pass (Kate, with `QT_IM_MODULE=fcitx`) | positioning of chrome. Ubuntu 26.04 GNOME Wayland VM, `GDK_BACKEND=x11 gedit`: same as Wayland gedit — otherwise perfect; **Fail:** selection → Dictionary. Fedora 45 KDE Wayland (Fcitx5, 2026-12-01 Europe/Paris): `QT_QPA_PLATFORM=xcb QT_IM_MODULE=fcitx kate` passed. Without `QT_IM_MODULE=fcitx` (or `QT_IM_MODULES="wayland;fcitx;ibus"`), XCB Kate bypasses Wayland `text-input` and receives no IM/toolbar — expected Qt6/KDE environment routing, not a T-Time addon bug |
 
-Not yet tested on this Debian 13 arm64 VM: Emacs / Vim / gvim; Flatpak apps other than gedit; Debian amd64 `.deb`.
+Not yet tested on this Debian 13 arm64 VM: Emacs / Vim / gvim; Flatpak apps other than gedit. (The Debian amd64 `.deb` is covered by CI, §3.)
 
 **Fcitx5 Plasma X11 fixes (2026-12-02 America/New_York):** LibreOffice / Konsole diacritics (25 ms release hold) and Flatpak gedit Convert (Converter seed for sandboxed/`dbus` clients) — **re-test pass** (tester: Daniel). Remaining known limits on that session: Firefox / Chromium / Cursor diacritics and Convert selection.
 
@@ -117,7 +117,7 @@ on one IBus host. Empty = not tried.
 
 | Distribution | amd64 | arm64 | Packages tested |
 |---|---|---|---|
-| Debian stable (current) | | 2026-12-01 partial (Debian 13 **arm64**, GNOME on Xorg; user-local source install OK; **`ibus-ttime_0.1.0-1_arm64.deb`** built with `scripts/package-linux-deb.sh`, headless IBus smoke OK against the packaged engine, and **`sudo apt install ./build/linux/ibus-ttime_0.1.0-1_arm64.deb`** succeeded — `dpkg` shows `ii ibus-ttime 0.1.0-1 arm64`, engine at `/usr/libexec/ibus-engine-ttime`, no `~/.local` shadow, `ibus list-engine` shows `ttime`, 2026-12-01 Europe/Paris. A Debian **amd64** `.deb` smoke is still open) | `.deb` |
+| Debian stable (current) | 2026-12-02 pass (CI, `debian:stable` container, run 46888622064: `ibus-ttime` and `fcitx5-ttime` `.deb` files built, lintian clean against the known list, install / remove / purge, and the headless IBus and Fcitx5 smoke tests with EWTS, QWERTY and Dzongkha). The smoke tests drive the engines that went into the `.deb`, not the installed package; the install step covers the package. No desktop session |  2026-12-01 partial (Debian 13 **arm64**, GNOME on Xorg; user-local source install OK; **`ibus-ttime_0.1.0-1_arm64.deb`** built with `scripts/package-linux-deb.sh`, headless IBus smoke OK against the packaged engine, and **`sudo apt install ./build/linux/ibus-ttime_0.1.0-1_arm64.deb`** succeeded — `dpkg` shows `ii ibus-ttime 0.1.0-1 arm64`, engine at `/usr/libexec/ibus-engine-ttime`, no `~/.local` shadow, `ibus list-engine` shows `ttime`, 2026-12-01 Europe/Paris. the Debian **amd64** `.deb` and smoke run is in the amd64 column) | `.deb` |
 | Debian unstable | | | `.deb` |
 | Ubuntu LTS (and current) | 2026-11-30 partial (26.04 GNOME Wayland; IBus — see app rows) | | `.deb` (CI runs on 24.04) |
 | Fedora current | | 2026-12-01 partial (Fedora 45 KDE Wayland; Fcitx5 — see app rows) | build from source; RPM later |
