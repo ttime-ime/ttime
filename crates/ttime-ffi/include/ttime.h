@@ -209,7 +209,8 @@ enum {
 };
 
 /* Hardware key from a platform code, or -1 if it is not a typing key.
- * mac: NSEvent.keyCode. x: X keycode (evdev + 8). at_scan: Windows set-1 scan. */
+ * mac: NSEvent.keyCode in ANSI positions (ISO Macs: swap 10 and 50 first).
+ * x: X keycode (evdev + 8). at_scan: Windows set-1 scan. */
 int ttime_hardware_key_from_mac(int key_code);
 int ttime_hardware_key_from_x(int keycode);
 int ttime_hardware_key_from_at_scan(int scan);

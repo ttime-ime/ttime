@@ -1,3 +1,4 @@
+import Carbon
 import Cocoa
 import InputMethodKit
 
@@ -439,7 +440,8 @@ final class TTimeInputController: IMKInputController {
             && event.modifierFlags.contains(.capsLock)
             && !event.modifierFlags.contains(.option)
         if scheme != 0 && (!composer.isLatin || capsLatin) {
-            let hw = ttime_hardware_key_from_mac(Int32(event.keyCode))
+            let iso = KBGetLayoutType(Int16(LMGetKbdType())) == kKeyboardISO
+            let hw = ttime_hardware_key_from_mac(MacHardwareKey.ansiPosition(event.keyCode, isoKeyboard: iso))
             if hw >= 0 { return .hardware(hw, keyLayer(for: event)) }
         }
         if event.modifierFlags.contains(.option) { return .other }

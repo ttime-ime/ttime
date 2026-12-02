@@ -307,6 +307,11 @@ fn from_pairs(code: i32, pairs: &[(i32, HardwareKey)]) -> Option<HardwareKey> {
 }
 
 /// macOS virtual keyCode (ANSI positions) to a hardware key.
+///
+/// Callers on an ISO Mac must swap keyCodes 10 and 50 first: Apple puts left of
+/// 1 on `kVK_ISO_Section` (10) and the Shift-row extra key on `kVK_ANSI_Grave`
+/// (50), which is the reverse of these ANSI positions (see `MacHardwareKey` in
+/// the macOS shell).
 pub fn from_mac_keycode(code: i32) -> Option<HardwareKey> {
     use HardwareKey::*;
     from_pairs(
@@ -486,6 +491,13 @@ pub fn from_at_scan(code: i32) -> Option<HardwareKey> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mac_ansi_positions_map_grave_and_iso_section() {
+        // ANSI contract: 50 = left of 1 (E00), 10 = B00. ISO Mac hosts swap first.
+        assert_eq!(from_mac_keycode(50), Some(HardwareKey::E00));
+        assert_eq!(from_mac_keycode(10), Some(HardwareKey::B00));
+    }
 
     #[test]
     fn qwerty_and_otani_share_base_q() {

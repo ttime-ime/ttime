@@ -932,5 +932,25 @@ do {
     t(d.integer(forKey: "InputScheme") == 4, "prefs: a negative keyboard is not saved")
 }
 
+do {
+    func t(_ ok: Bool, _ label: String) {
+        if !ok {
+            failures += 1
+            print("FAIL \(label)")
+        }
+    }
+    // ANSI Mac: leave codes alone. ISO Mac: left-of-1 is 10, Shift-row extra is 50.
+    t(MacHardwareKey.ansiPosition(50, isoKeyboard: false) == 50, "mac key: ANSI left-of-1 stays 50")
+    t(MacHardwareKey.ansiPosition(10, isoKeyboard: false) == 10, "mac key: ANSI code 10 stays 10")
+    t(MacHardwareKey.ansiPosition(10, isoKeyboard: true) == 50, "mac key: ISO left-of-1 (10) becomes 50")
+    t(MacHardwareKey.ansiPosition(50, isoKeyboard: true) == 10, "mac key: ISO Shift-row extra (50) becomes 10")
+    t(MacHardwareKey.ansiPosition(12, isoKeyboard: true) == 12, "mac key: ISO leaves other codes alone")
+    // After the ISO remap, core's ANSI table maps left-of-1 to E00 (Dzongkha §).
+    let e00 = ttime_hardware_key_from_mac(MacHardwareKey.ansiPosition(10, isoKeyboard: true))
+    t(e00 == 0, "mac key: ISO left-of-1 reaches E00")
+    let b00 = ttime_hardware_key_from_mac(MacHardwareKey.ansiPosition(50, isoKeyboard: true))
+    t(b00 >= 0, "mac key: ISO Shift-row extra reaches a hardware key")
+}
+
 print(failures == 0 ? "ComposerTests: all passed" : "ComposerTests: \(failures) failed")
 exit(failures == 0 ? 0 : 1)
