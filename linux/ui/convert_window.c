@@ -185,8 +185,7 @@ static void paste_clipboard(void) {
 /* Compose through the host (Dictionary pattern). IM stays simple so IBus cannot
  * recurse; press *and* release are required for Left Shift tap. Input is not
  * editable — GTK must not also insert Latin beside our composer. */
-static gboolean compose_key(guint keyval, guint keycode, GdkModifierType state,
-                            gboolean release) {
+static gboolean compose_key(guint keyval, guint keycode, GdkModifierType state, gboolean release) {
     if (keyval == GDK_KEY_Escape && !release) {
         gtk_widget_set_visible(g.win, FALSE);
         return TRUE;
@@ -195,25 +194,21 @@ static gboolean compose_key(guint keyval, guint keycode, GdkModifierType state,
     if (!g.committed) g.committed = g_string_new(NULL);
 
     /* Clipboard paste (view is not editable). */
-    if (!release && (state & GDK_CONTROL_MASK) &&
-        (keyval == GDK_KEY_v || keyval == GDK_KEY_V)) {
+    if (!release && (state & GDK_CONTROL_MASK) && (keyval == GDK_KEY_v || keyval == GDK_KEY_V)) {
         paste_clipboard();
         return TRUE;
     }
     /* Select-all / copy still useful; cut clears committed. */
-    if (!release && (state & GDK_CONTROL_MASK) &&
-        (keyval == GDK_KEY_a || keyval == GDK_KEY_A)) {
+    if (!release && (state & GDK_CONTROL_MASK) && (keyval == GDK_KEY_a || keyval == GDK_KEY_A)) {
         GtkTextIter start, end;
         gtk_text_buffer_get_bounds(g.input, &start, &end);
         gtk_text_buffer_select_range(g.input, &start, &end);
         return TRUE;
     }
-    if (!release && (state & GDK_CONTROL_MASK) &&
-        (keyval == GDK_KEY_c || keyval == GDK_KEY_C)) {
+    if (!release && (state & GDK_CONTROL_MASK) && (keyval == GDK_KEY_c || keyval == GDK_KEY_C)) {
         return FALSE; /* let GTK copy the selection */
     }
-    if (!release && (state & GDK_CONTROL_MASK) &&
-        (keyval == GDK_KEY_x || keyval == GDK_KEY_X)) {
+    if (!release && (state & GDK_CONTROL_MASK) && (keyval == GDK_KEY_x || keyval == GDK_KEY_X)) {
         g_string_assign(g.committed, "");
         sync_input_view("");
         return TRUE;
@@ -221,9 +216,9 @@ static gboolean compose_key(guint keyval, guint keycode, GdkModifierType state,
 
     char *insert = NULL;
     char *marked = NULL;
-    const bool composed = ttime_host_compose_dictionary_key(
-        g.host, (unsigned)keyval, (unsigned)keycode, gdk_to_ttime_mods(state, release), &insert,
-        &marked);
+    const bool composed =
+        ttime_host_compose_dictionary_key(g.host, (unsigned)keyval, (unsigned)keycode,
+                                          gdk_to_ttime_mods(state, release), &insert, &marked);
     if (composed) {
         apply_compose(insert, marked);
         g_free(insert);

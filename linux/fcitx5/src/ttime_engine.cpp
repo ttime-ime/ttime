@@ -600,8 +600,7 @@ void TTimeEngine::convertSelectionInPlace(TTimeState *state) {
         const std::string &prog = state->ic->program();
         const auto frontend = state->ic->frontendName();
         const bool sandboxed = prog.find("/app/") != std::string::npos ||
-                               prog.find("flatpak") != std::string::npos ||
-                               frontend == "dbus";
+                               prog.find("flatpak") != std::string::npos || frontend == "dbus";
         if (sandboxed) {
             uiOpenConvert(state, selection);
         } else {
@@ -878,8 +877,8 @@ void TTimeEngine::flushPendingRelease() {
     processKeyNow(ic, keyval, keycode, modifiers, nullptr);
 }
 
-void TTimeEngine::schedulePendingRelease(fcitx::InputContext *ic, uint32_t keyval,
-                                         uint32_t keycode, uint32_t modifiers) {
+void TTimeEngine::schedulePendingRelease(fcitx::InputContext *ic, uint32_t keyval, uint32_t keycode,
+                                         uint32_t modifiers) {
     pendingReleaseIc_ = ic;
     pendingReleaseKeyval_ = keyval;
     pendingReleaseKeycode_ = keycode;
