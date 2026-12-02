@@ -1,5 +1,6 @@
 #include "SymbolsPanel.h"
 
+#include "I18n.h"
 #include "Json.h"
 #include "PanelChrome.h"
 
@@ -177,7 +178,7 @@ void SymbolsPanel::ReloadState() {
 
     selected_ = state.Int("selected", 0);
     const std::string cat = state.String("category");
-    categoryLabel_ = cat.empty() ? std::wstring(L"all") : Utf8ToWide(cat.c_str());
+    categoryLabel_ = cat.empty() ? ttime_i18n::Tr("symbols.category.all") : Utf8ToWide(cat.c_str());
     const std::string hint = state.String("hint");
     if (!hint.empty()) hint_ = Utf8ToWide(hint.c_str());
 

@@ -41,6 +41,9 @@ msgstr "A vast marble hall with red banners, a giant stone vessel on a stepped p
 msgid "about.credits.font_link"
 msgstr "Font licence"
 
+msgid "about.credits.fonts_combined"
+msgstr "Noto Serif Tibetan and Nunito, SIL Open Font License 1.1."
+
 msgid "about.credits.noto"
 msgstr "Noto Serif Tibetan, SIL Open Font License 1.1."
 
@@ -80,6 +83,9 @@ msgstr "{os}, Apple silicon"
 msgid "about.platform.intel"
 msgstr "{os}, Intel"
 
+msgid "about.platform.windows"
+msgstr "Windows"
+
 msgid "about.source"
 msgstr "Source code: {address}"
 
@@ -112,6 +118,10 @@ msgstr "To uninstall, use the button below (it asks for your password), then log
 msgid "about.uninstall.help.linux"
 msgstr "To uninstall, remove T-Time under Settings › Keyboard › Input Sources, then run sudo apt remove ibus-ttime (Debian, Ubuntu) or sudo pacman -R ibus-ttime (Arch), and log out and back in. A copy in ~/.local is removed by deleting ~/.local/libexec/ibus-engine-ttime, ttime-settings and ~/.local/share/ibus/component/ttime.xml. For Fcitx5, remove ttime.so from ~/.local/lib/fcitx5 and ttime.conf from the addon and inputmethod folders under ~/.local/share/fcitx5."
 
+#. Windows wording of about.uninstall.help.
+msgid "about.uninstall.help.windows"
+msgstr "To uninstall, use Settings > Apps > Installed apps > T-Time (or run msiexec /x). Unregister the input method first if you used the MSIX."
+
 msgid "about.version"
 msgstr "Version {version}"
 
@@ -131,6 +141,9 @@ msgstr "T-Time. Anywhere feels like home."
 
 msgid "common.cancel"
 msgstr "Cancel"
+
+msgid "common.close"
+msgstr "Close"
 
 # --- converter ---------------------------------------------------
 
@@ -178,11 +191,29 @@ msgstr "Dictionary: Christian Steinert, dictionary.christian-steinert.de"
 msgid "dictionary.status.hint"
 msgstr "Click the search box to type. Select Tibetan text, or put the caret after a syllable, to look it up from the document."
 
+msgid "dictionary.status.hint.windows"
+msgstr "Click the search box to type.\nSelect Tibetan text, or put the caret after a syllable, to look it up."
+
+msgid "dictionary.status.loading"
+msgstr "Loading dictionary…"
+
 msgid "dictionary.status.offline"
 msgstr "The dictionary website could not be reached. It needs an internet connection."
 
+msgid "dictionary.status.page_failed"
+msgstr "The dictionary page could not be created (0x{code})."
+
+msgid "dictionary.status.page_failed_plain"
+msgstr "The dictionary page could not be created."
+
 msgid "dictionary.status.reloading"
 msgstr "The page stopped; reloading…"
+
+msgid "dictionary.status.stopped"
+msgstr "The page stopped; reopen the dictionary to reload."
+
+msgid "dictionary.status.webview_missing"
+msgstr "WebView2 is not available (0x{code}). Install the Evergreen Runtime from https://developer.microsoft.com/microsoft-edge/webview2/"
 
 # --- menu --------------------------------------------------------
 
@@ -253,6 +284,9 @@ msgstr "Settings file: {path}"
 msgid "settings.heading.dictionary"
 msgstr "Dictionary"
 
+msgid "settings.heading.input_method"
+msgstr "Input method (admin once)"
+
 msgid "settings.heading.other"
 msgstr "Other"
 
@@ -265,6 +299,9 @@ msgstr "Updates"
 msgid "settings.label.keyboard"
 msgstr "Keyboard:"
 
+msgid "settings.label.latin_layout"
+msgstr "Latin keyboard:"
+
 msgid "settings.label.look"
 msgstr "Look of the toolbar and panels:"
 
@@ -273,6 +310,9 @@ msgstr "Output form:"
 
 msgid "settings.label.start_in"
 msgstr "T-Time starts in:"
+
+msgid "settings.layout.auto"
+msgstr "Auto (first Latin layout in language list)"
 
 msgid "settings.other.debug"
 msgstr "Record a key log (for troubleshooting)"
@@ -291,6 +331,21 @@ msgstr "Normalised (recommended)"
 
 msgid "settings.output.precomposed"
 msgstr "Precomposed compatibility characters"
+
+msgid "settings.register.button"
+msgstr "Register input method…"
+
+msgid "settings.register.done"
+msgstr "Registered. T-Time is on your input list (this tip only). Choose it with Win+Space."
+
+msgid "settings.register.done_unregistered"
+msgstr "Unregistered. T-Time removed from your input list."
+
+msgid "settings.register.failed"
+msgstr "Registration cancelled or failed (need admin)."
+
+msgid "settings.register.missing_dll"
+msgstr "The T-Time text service DLL is not next to this app."
 
 msgid "settings.scheme.dzongkha"
 msgstr "Dzongkha"
@@ -325,6 +380,9 @@ msgstr "Hold a letter for accented variants in Latin mode"
 msgid "settings.typing.sanskrit"
 msgstr "Suggest Sanskrit (IAST) words in Latin mode"
 
+msgid "settings.unregister.button"
+msgstr "Unregister…"
+
 msgid "settings.updates.auto"
 msgstr "Check for updates automatically"
 
@@ -340,11 +398,20 @@ msgstr "Check Now"
 msgid "settings.updates.checking"
 msgstr "Checking…"
 
+msgid "settings.updates.installing"
+msgstr "Installing the update…"
+
+msgid "settings.updates.not_started"
+msgstr "The update was not started."
+
 msgid "settings.updates.open_login_items"
 msgstr "Open Login Items…"
 
 msgid "settings.updates.prereleases"
 msgstr "Include release candidates (pre-releases)"
+
+msgid "settings.updates.start_failed"
+msgstr "Could not start the check."
 
 msgid "settings.updates.status_ask"
 msgstr "You will be asked before an update is installed."
@@ -413,6 +480,9 @@ msgstr "Click letters below, or type them: top to bottom."
 msgid "stacker.empty_hint_short"
 msgstr "Add letters top to bottom: the first goes on top."
 
+msgid "stacker.empty_layers"
+msgstr "(empty)"
+
 msgid "stacker.error.generic"
 msgstr "Cannot build this stack."
 
@@ -421,6 +491,9 @@ msgstr "Type a letter · Space adds · Return inserts · Esc closes"
 
 msgid "stacker.hint.default"
 msgstr "Type a letter, Space adds it, Return inserts, Esc closes."
+
+msgid "stacker.hint.windows"
+msgstr "Click letters or type EWTS · Space confirms · Enter inserts · Esc closes"
 
 msgid "stacker.insert"
 msgstr "Insert"
@@ -636,6 +709,9 @@ msgstr "Download & Install"
 msgid "update.alert.install_prompt"
 msgstr "Install it now? You’ll be asked for your password once. Typing is not interrupted and nothing needs restarting."
 
+msgid "update.alert.install_prompt.windows"
+msgstr "Install it now? Windows will ask for permission once. Typing is not interrupted; applications pick up the new version the next time they start."
+
 msgid "update.alert.later"
 msgstr "Later"
 
@@ -668,3 +744,30 @@ msgstr "You can try again from the T-Time menu, Settings."
 
 msgid "update.error.title"
 msgstr "Update failed"
+
+msgid "update.title"
+msgstr "T-Time update"
+
+msgid "update.windows.digest_mismatch"
+msgstr "The download did not match the release; nothing was installed."
+
+msgid "update.windows.download_failed"
+msgstr "The update could not be downloaded."
+
+msgid "update.windows.in_progress"
+msgstr "An update is already being installed."
+
+msgid "update.windows.installed"
+msgstr "T-Time {tag} is installed. Applications pick it up the next time they start."
+
+msgid "update.windows.installer_failed"
+msgstr "The installer did not finish (error {code})."
+
+msgid "update.windows.no_installer"
+msgstr "Version {tag} has no installer for this PC yet."
+
+msgid "update.windows.prepare_failed"
+msgstr "Could not prepare {dir}."
+
+msgid "update.windows.unsigned"
+msgstr "Version {tag} is not signed yet. Try again later."

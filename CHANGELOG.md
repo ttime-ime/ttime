@@ -14,6 +14,11 @@
   `ttime_tr`, `ttime_trf`): the Symbols, Stacker and Dictionary panels, the toolbar, the Converter,
   Settings with its About column, and the IBus input menu. Where Linux and macOS say the same
   thing they share one key; the few Linux-only texts have `.linux` keys. Nothing visible changes.
+- The Windows programs read their interface text from the same catalogue too
+  (`windows/common/I18n.h`: `TT`, `ttime_i18n::Tr`, `ttime_i18n::Trf`): Settings and About, the
+  updater's messages, the Symbols, Stacker and Dictionary panels and the Converter. Windows-only
+  texts have `.windows` keys. One wording is now shared with macOS (the dictionary note in
+  Settings says "in the Dictionary tab").
 
 ## 0.1.0-rc.12
 

@@ -1,5 +1,6 @@
 #include "StackerPanel.h"
 
+#include "I18n.h"
 #include "Json.h"
 #include "PanelChrome.h"
 #include "Settings.h"
@@ -223,7 +224,7 @@ void StackerPanel::ReloadState() {
     }
 
     if (hint_.empty()) {
-        hint_ = L"Click letters or type EWTS · Space confirms · Enter inserts · Esc closes";
+        hint_ = TT("stacker.hint.windows");
     }
 }
 
@@ -591,10 +592,10 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             }
             switch (h.kind) {
             case HitKind::Insert:
-                paintChip(h.rc, L"Insert", true);
+                paintChip(h.rc, TT("stacker.insert"), true);
                 break;
             case HitKind::Clear:
-                paintChip(h.rc, L"Clear", false);
+                paintChip(h.rc, TT("stacker.clear"), false);
                 break;
             case HitKind::Preset: {
                 const wchar_t *lab = L"?";
@@ -681,7 +682,8 @@ LRESULT CALLBACK StackerPanel::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         SetTextColor(hdc, th.secondaryText.Ref());
         RECT layerRc = {prevLeft, composeTop + previewH - ttime_panel::ScalePx(28, self->dpi_),
                         rc.right - ttime_panel::ScalePx(200, self->dpi_), composeTop + previewH};
-        std::wstring layerText = self->layersLine_.empty() ? L"(empty)" : self->layersLine_;
+        std::wstring layerText =
+            self->layersLine_.empty() ? ttime_i18n::Tr("stacker.empty_layers") : self->layersLine_;
         if (!self->shortest_.empty()) {
             layerText += L"  ·  ";
             layerText += self->shortest_;
