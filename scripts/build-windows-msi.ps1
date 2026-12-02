@@ -22,7 +22,8 @@ $needed = @("TTimeTSF.dll", "TTimeTSF32.dll", "TTime.exe", "WebView2Loader.dll",
     "assets\symbols-art.png", "assets\stacker-art.png", "assets\symbols-brutal.png",
     "assets\stacker-art-brutal.png", "assets\symbols-greentea.png", "assets\stacker-art-greentea.png",
     "assets\toolbar-logo-greentea.png", "assets\toolbar-logo-greentea-dark.png",
-    "assets\symbols-vessel.png", "assets\stacker-art-vessel.png", "assets\toolbar-logo-vessel.png", "assets\toolbar-logo-vessel-dark.png", "assets\fonts\Nunito-Regular.ttf", "assets\fonts\NotoSerifTibetan.ttf",
+    "assets\symbols-vessel.png", "assets\stacker-art-vessel.png", "assets\toolbar-logo-vessel.png", "assets\toolbar-logo-vessel-dark.png",
+    "assets\symbols-killme.png", "assets\stacker-art-killme.png", "assets\toolbar-logo-killme.png", "assets\toolbar-logo-killme-dark.png", "assets\fonts\Nunito-Regular.ttf", "assets\fonts\NotoSerifTibetan.ttf",
     "assets\dictionary.html")
 if ($msiArch -eq "arm64") { $needed += @("TTimeTSFArm64.dll", "TTimeTSF64X.dll") }
 foreach ($f in $needed) {

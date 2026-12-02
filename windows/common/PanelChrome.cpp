@@ -103,7 +103,8 @@ PanelTab TabFromIndex(int index) {
     return static_cast<PanelTab>(index);
 }
 
-bool IsBrutalStyle() { return ttime_settings::Style() == ttime_settings::kStyleBrutal; }
+bool IsBrutalStyle() { return ttime_settings::IsBrutalFamily(); }
+bool IsKillmeStyle() { return ttime_settings::Style() == ttime_settings::kStyleKillme; }
 bool IsVesselStyle() { return ttime_settings::Style() == ttime_settings::kStyleVessel; }
 bool IsGreenTeaStyle() {
     const std::wstring s = ttime_settings::Style();

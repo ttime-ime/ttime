@@ -25,10 +25,11 @@ constexpr UINT kMsgHide = WM_USER + 60;
 
 ttime_panel::ImageBits g_banner;
 int g_bannerStyle =
-    -1;  // 0 bubblegum, 1 brutal, 2 greentea, 3 vessel; reloaded when the style changes
+    -1;  // 0 bubblegum, 1 brutal, 2 greentea, 3 vessel, 4 killme; reloaded when the style changes
 
 void EnsureBanner() {
-    const int style = ttime_panel::IsBrutalStyle()     ? 1
+    const int style = ttime_panel::IsKillmeStyle()     ? 4
+                      : ttime_panel::IsBrutalStyle()   ? 1
                       : ttime_panel::IsVesselStyle()   ? 3
                       : ttime_panel::IsGreenTeaStyle() ? 2
                                                        : 0;
@@ -38,7 +39,8 @@ void EnsureBanner() {
     const std::wstring dir = ttime_panel::FindAssetsDir();
     if (dir.empty()) return;
     // PNG first: WIC has no WebP decoder on a stock Windows 10.
-    const wchar_t *stem = style == 3   ? L"\\symbols-vessel"
+    const wchar_t *stem = style == 4   ? L"\\symbols-killme"
+                          : style == 3 ? L"\\symbols-vessel"
                           : style == 2 ? L"\\symbols-greentea"
                           : style == 1 ? L"\\symbols-brutal"
                                        : L"\\symbols-art";

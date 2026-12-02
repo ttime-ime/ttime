@@ -285,7 +285,8 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
     required init?(coder: NSCoder) { fatalError("not used") }
 
     private func loadPage() {
-        let style = Theme.current.id.rawValue
+        // killme borrows the Brutalist page styling.
+        let style = Theme.current.brutal ? StyleID.brutal.rawValue : Theme.current.id.rawValue
         let dark = Theme.systemIsDark ? "1" : "0"
         guard let base = Bundle.main.resourceURL?.appendingPathComponent("dictionary", isDirectory: true)
         else { return }

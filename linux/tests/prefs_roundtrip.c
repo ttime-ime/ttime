@@ -56,6 +56,11 @@ int main(void) {
 
     if (!ttime_prefs_set_text("style", "pink")) return fail("pink was refused");
     if (ttime_prefs_style() != 0) return fail("pink did not become bubblegum");
+    if (!ttime_prefs_set_text("style", "killme")) return fail("killme was refused");
+    if (ttime_prefs_style() != 4 || !ttime_prefs_killme())
+        return fail("killme did not read back as style 4");
+    if (!ttime_prefs_brutal() || ttime_prefs_consumer())
+        return fail("killme must be brutal in colours and layout, not the flat family");
     if (!ttime_prefs_set_text("scheme", "tibetan-prc-ascii")) return fail("scheme alias refused");
     if (ttime_prefs_scheme() != 5) return fail("scheme id");
     if (ttime_prefs_set_text("scheme", "sambhota")) return fail("unknown scheme was stored");

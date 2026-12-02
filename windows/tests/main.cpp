@@ -213,6 +213,9 @@ static void TestSettings() {
 
     Check(ttime_settings::SetSettingText(L"Style", L"brutalist"), "style alias");
     Check(ttime_settings::Style() == L"brutal", "style stored as brutal");
+    Check(ttime_settings::SetSettingText(L"Style", L"KillMe"), "killme style");
+    Check(ttime_settings::Style() == L"killme", "style stored as killme");
+    Check(ttime_settings::IsBrutalFamily(), "killme is brutal in colours and layout");
     Check(ttime_settings::SetSettingText(L"Scheme", L"tibetan-otani"), "scheme alias");
     Check(ttime_settings::SchemeId() == 2, "scheme id from the core");
     Check(!ttime_settings::SetSettingText(L"Scheme", L"sambhota"), "reject unknown scheme");

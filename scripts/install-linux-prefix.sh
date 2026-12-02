@@ -37,7 +37,8 @@ fi
 for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.png \
            symbols-art.png symbols-brutal.png stacker-art.png stacker-art-brutal.png \
            toolbar-logo-greentea.png toolbar-logo-greentea-dark.png symbols-greentea.png stacker-art-greentea.png \
-           toolbar-logo-vessel.png toolbar-logo-vessel-dark.png symbols-vessel.png stacker-art-vessel.png; do
+           toolbar-logo-vessel.png toolbar-logo-vessel-dark.png symbols-vessel.png stacker-art-vessel.png \
+           toolbar-logo-killme.png toolbar-logo-killme-dark.png symbols-killme.png stacker-art-killme.png; do
   if [ -f "build/linux/$logo" ]; then
     install -m 644 "build/linux/$logo" "$SHARE/$logo"
   elif [ -f "macos/Resources/$logo" ]; then

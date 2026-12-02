@@ -112,14 +112,15 @@ struct AboutPresentation {
                     "A cat-maid hugging a yak that carries a stack of books, under cherry blossom, with a Tibetan palace behind",
                 background: t.paper, heading: t.ink, text: t.ink, muted: t.secondaryText,
                 headlineFont: BubblegumFonts.ui(20, weight: .bold))
-        case .brutal:
+        case .brutal, .killme:
             return AboutPresentation(
                 wordmark: Bundle.main.image(
-                    forResource: Theme.systemIsDark ? "toolbar-logo-brutal-dark" : "toolbar-logo-brutal"),
+                    forResource: "toolbar-logo-\(t.brutalStem)" + (Theme.systemIsDark ? "-dark" : "")),
                 wordmarkMaxWidth: 180,
-                illustration: art("about-brutal"),
-                illustrationLabel:
-                    "A lone figure sitting on a concrete bench in a vast brutalist courtyard under a cloudy sky",
+                illustration: art("about-\(t.brutalStem)"),
+                illustrationLabel: t.killme
+                    ? "Flat blocks of colour and photographs beside the words AESTHETIC OBJECT"
+                    : "A lone figure sitting on a concrete bench in a vast brutalist courtyard under a cloudy sky",
                 background: t.tile, heading: t.ink, text: t.ink, muted: t.secondaryText,
                 headlineFont: t.serif(22))
         }

@@ -267,7 +267,8 @@ final class SymbolsPanel: NSObject, NavigatorPage {
         if t0.brutal || t0.consumer {
             // Landscape banner: the whole picture, scaled to the width, never cropped.
             if let url = Bundle.main.url(
-                forResource: t0.consumer ? "symbols-\(t0.assetStem)" : "symbols-brutal", withExtension: "png")
+                forResource: t0.consumer ? "symbols-\(t0.assetStem)" : "symbols-\(t0.brutalStem)",
+                withExtension: "png")
             {
                 art = NSImage(contentsOf: url)
             }
@@ -281,7 +282,9 @@ final class SymbolsPanel: NSObject, NavigatorPage {
                 ? "A crowd marching under red banners with the vessel, a woman at the front raising a fist"
                 : t0.consumer
                     ? "Express yourself. Smiling figures holding up hearts, speech bubbles and smileys beside a phone"
-                    : "A stencil of a Tibetan vessel on weathered concrete panels"
+                    : t0.killme
+                        ? "Blocks of colour, monks, a palace, leopard print and brickwork beside the words AESTHETIC OBJECT"
+                        : "A stencil of a Tibetan vessel on weathered concrete panels"
         } else {
             if let url = Bundle.main.url(forResource: "symbols-art", withExtension: "webp") {
                 art = NSImage(contentsOf: url)

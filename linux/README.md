@@ -260,7 +260,7 @@ precomposed=false
 
 [ui]
 show_toolbar=true
-style=bubblegum     ; or brutal, greentea or vessel
+style=bubblegum     ; or brutal, greentea, vessel or killme
 toolbar_x=0         ; written when you drag the bar (screen pixels)
 toolbar_y=0
 

@@ -4,9 +4,10 @@ import Cocoa
 /// layouts are shared. Pink is the original; brutalist is black and white, set in
 /// Didot with tracked capitals and hairlines; GreenTea is a polished corporate
 /// product in white and one institutional green, set in the system face; Vessel is
-/// the brand cream with near-black ink and one red. All follow light and dark mode.
+/// the brand cream with near-black ink and one red; killme is Brutalist in every respect
+/// but its logo and pictures. All follow light and dark mode.
 enum StyleID: String, CaseIterable {
-    case bubblegum, brutal, greentea, vessel
+    case bubblegum, brutal, greentea, vessel, killme
 
     var title: String {
         switch self {
@@ -14,6 +15,7 @@ enum StyleID: String, CaseIterable {
         case .brutal: return "Brutalist (black and white)"
         case .greentea: return "GreenTea (white and green)"
         case .vessel: return "Vessel (cream and red)"
+        case .killme: return "killme (Brutalist, its own art)"
         }
     }
 }
@@ -40,7 +42,11 @@ extension Prefs {
 
 struct Theme {
     let id: StyleID
-    var brutal: Bool { id == .brutal }
+    /// killme is Brutalist in colours, shapes, type and layout; only its art differs.
+    var brutal: Bool { id == .brutal || id == .killme }
+    var killme: Bool { id == .killme }
+    /// The name of the brutalist family's artwork files: `symbols-<stem>`, `about-<stem>`, …
+    var brutalStem: String { killme ? "killme" : "brutal" }
     var bubblegum: Bool { id == .bubblegum }
     var greenTea: Bool { id == .greentea }
     var vessel: Bool { id == .vessel }
@@ -157,6 +163,7 @@ struct Theme {
         switch Prefs.style {
         case .bubblegum: return bubblegumTheme
         case .brutal: return brutalTheme
+        case .killme: return killmeTheme
         case .greentea: return greenTeaTheme
         case .vessel: return vesselTheme
         }
@@ -210,8 +217,13 @@ struct Theme {
         glyphCaption: dynamic(light: srgb(0xA65A72), dark: srgb(0xD5A5B6)),
         appearance: nil)
 
-    private static let brutalTheme = Theme(
-        id: .brutal,
+    private static let brutalTheme = makeBrutalTheme(.brutal)
+    /// killme: Brutalist exactly, under its own name so the art can differ.
+    private static let killmeTheme = makeBrutalTheme(.killme)
+
+    private static func makeBrutalTheme(_ id: StyleID) -> Theme {
+        Theme(
+        id: id,
         paper: dynamic(light: srgb(0xFFFFFF), dark: srgb(0x0E0E0E)),
         ink: dynamic(light: srgb(0x0E0E0E), dark: srgb(0xF2F2F2)),
         secondaryText: dynamic(light: srgb(0x595959), dark: srgb(0xA3A3A3)),
@@ -241,6 +253,7 @@ struct Theme {
         hoverFill: dynamic(light: srgb(0xF4F4F4), dark: srgb(0x1A1A1A)),
         glyphCaption: dynamic(light: srgb(0x666666), dark: srgb(0xA3A3A3)),
         appearance: nil)
+    }
 
     /// GreenTea: white surfaces, soft-mint tiles, one institutional green (sampled from
     /// the T-TIME logo, #006341) for selection; a separate dark palette, not an inversion.
@@ -362,7 +375,7 @@ struct Theme {
     func displayFont(_ size: CGFloat) -> NSFont {
         switch id {
         case .bubblegum: return BubblegumFonts.ui(size, weight: .bold)
-        case .brutal: return serif(size)
+        case .brutal, .killme: return serif(size)
         case .greentea, .vessel: return NSFont.systemFont(ofSize: size, weight: .medium)
         }
     }

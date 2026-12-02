@@ -919,6 +919,7 @@ do {
 
     // Validation comes from the shared schema.
     t(Prefs.canonical("style", "Brutalist") == "brutal", "prefs: a style alias becomes its name")
+    t(Prefs.canonical("style", "KillMe") == "killme", "prefs: killme is a style")
     t(Prefs.canonical("style", "nope") == nil, "prefs: an unknown style is refused")
     t(Prefs.canonical("scheme", "tibetan-qwerty") == "qwerty", "prefs: a scheme alias becomes its name")
     t(Prefs.canonical("scheme", "sambhota") == nil, "prefs: an unknown scheme is refused")

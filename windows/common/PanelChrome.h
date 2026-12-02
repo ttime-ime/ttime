@@ -22,7 +22,9 @@ const wchar_t *TabTitle(PanelTab tab);
 PanelTab NextTab(PanelTab tab);
 PanelTab TabFromIndex(int index);
 
+// Brutalist or killme (killme looks the same; only its logo and pictures differ).
 bool IsBrutalStyle();
+bool IsKillmeStyle();
 // GreenTea or Vessel: the two looks that share one flat layout.
 bool IsGreenTeaStyle();
 bool IsVesselStyle();

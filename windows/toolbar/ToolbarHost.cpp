@@ -55,6 +55,7 @@ struct Host {
     bool brutal = false;
     bool greentea = false;  // read from settings; flat like brutal: GreenTea or Vessel
     bool vessel = false;    // Vessel (cream and red); greentea is also set
+    bool killme = false;    // killme: brutal is also set; only the logo differs
     bool placed = false;
     int originX = 0;
     int originY = 0;
@@ -70,6 +71,8 @@ struct Host {
     PngBits logoGreenTeaDark;
     PngBits logoVessel;
     PngBits logoVesselDark;
+    PngBits logoKillme;
+    PngBits logoKillmeDark;
     bool logosTried = false;
     ULONGLONG showGraceUntil = 0;  // ignore Hide until this tick (GetTickCount64)
 };
@@ -217,14 +220,23 @@ void EnsureLogos() {
             LoadPngFile(base + L"toolbar-logo-vessel.png", &g.logoVessel);
         if (g.logoVesselDark.bgra.empty())
             LoadPngFile(base + L"toolbar-logo-vessel-dark.png", &g.logoVesselDark);
+        if (g.logoKillme.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-killme.png", &g.logoKillme);
+        if (g.logoKillmeDark.bgra.empty())
+            LoadPngFile(base + L"toolbar-logo-killme-dark.png", &g.logoKillmeDark);
         if (!g.logoBubble.bgra.empty() && !g.logoBrutal.bgra.empty() &&
-            !g.logoGreenTea.bgra.empty() && !g.logoVessel.bgra.empty())
+            !g.logoGreenTea.bgra.empty() && !g.logoVessel.bgra.empty() &&
+            !g.logoKillme.bgra.empty())
             break;
     }
 }
 
 const PngBits *CurrentLogo() {
     EnsureLogos();
+    if (g.killme) {
+        if (SystemDark() && !g.logoKillmeDark.bgra.empty()) return &g.logoKillmeDark;
+        if (!g.logoKillme.bgra.empty()) return &g.logoKillme;
+    }
     if (g.vessel) {
         if (SystemDark() && !g.logoVesselDark.bgra.empty()) return &g.logoVesselDark;
         if (!g.logoVessel.bgra.empty()) return &g.logoVessel;
@@ -761,6 +773,7 @@ void ApplyState(WPARAM w, HWND callback) {
     g.latin = latin;
     g.locked = locked;
     g.vessel = ttime_settings::Style() == ttime_settings::kStyleVessel;
+    g.killme = ttime_settings::Style() == ttime_settings::kStyleKillme;
     g.greentea = g.vessel || ttime_settings::Style() == ttime_settings::kStyleGreenTea;
     g.brutal = brutal && !g.greentea;
     if (IsWindowVisible(g.hwnd)) LayoutAndPaint();
@@ -807,8 +820,9 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     if (msg == MsgRestyle()) {
         // Settings wrote a new Style; keep latin/lock, refresh look from HKCU.
         g.vessel = (ttime_settings::Style() == ttime_settings::kStyleVessel);
+        g.killme = (ttime_settings::Style() == ttime_settings::kStyleKillme);
         g.greentea = g.vessel || (ttime_settings::Style() == ttime_settings::kStyleGreenTea);
-        g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal) && !g.greentea;
+        g.brutal = ttime_settings::IsBrutalFamily() && !g.greentea;
         if (IsWindowVisible(g.hwnd)) LayoutAndPaint();
         return 0;
     }
@@ -932,7 +946,8 @@ int RunToolbarHost(HINSTANCE instance) {
 
     g = {};
     g.dpi = USER_DEFAULT_SCREEN_DPI;
-    g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
+    g.brutal = ttime_settings::IsBrutalFamily();
+    g.killme = (ttime_settings::Style() == ttime_settings::kStyleKillme);
     g.vessel = (ttime_settings::Style() == ttime_settings::kStyleVessel);
     g.greentea = g.vessel || (ttime_settings::Style() == ttime_settings::kStyleGreenTea);
 

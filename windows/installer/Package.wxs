@@ -211,6 +211,22 @@
       <Component Id="Panel_stacker_art_vessel_png" Directory="ToolbarAssetsDir">
         <File Id="panel_stacker_art_vessel_png" Source="$(var.TTimePayloadDir)\assets\stacker-art-vessel.png" KeyPath="yes" />
       </Component>
+      <Component Id="ToolbarLogoKillme" Directory="ToolbarAssetsDir">
+        <File Id="toolbar_logo_killme_png"
+              Source="$(var.TTimePayloadDir)\assets\toolbar-logo-killme.png"
+              KeyPath="yes" />
+      </Component>
+      <Component Id="ToolbarLogoKillmeDark" Directory="ToolbarAssetsDir">
+        <File Id="toolbar_logo_killme_dark_png"
+              Source="$(var.TTimePayloadDir)\assets\toolbar-logo-killme-dark.png"
+              KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_symbols_killme_png" Directory="ToolbarAssetsDir">
+        <File Id="panel_symbols_killme_png" Source="$(var.TTimePayloadDir)\assets\symbols-killme.png" KeyPath="yes" />
+      </Component>
+      <Component Id="Panel_stacker_art_killme_png" Directory="ToolbarAssetsDir">
+        <File Id="panel_stacker_art_killme_png" Source="$(var.TTimePayloadDir)\assets\stacker-art-killme.png" KeyPath="yes" />
+      </Component>
       <!-- Panel art and fonts: PanelChrome::FindAssetsDir / EnsurePanelFonts read these. -->
       <Component Id="Panel_symbols_art_png" Directory="ToolbarAssetsDir">
         <File Id="panel_symbols_art_png" Source="$(var.TTimePayloadDir)\assets\symbols-art.png" KeyPath="yes" />

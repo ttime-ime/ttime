@@ -58,7 +58,8 @@ int main(void) {
     if (ttime_settings_canonical("style", "nope", canon, (int)sizeof canon) != 0) {
         return fail("unknown style was accepted");
     }
-    if (ttime_settings_index("style", "vessel") != 3) {
+    if (ttime_settings_index("style", "vessel") != 3 ||
+        ttime_settings_index("style", "killme") != 4) {
         return fail("style index");
     }
     printf("ttime_settings=%d\n", ttime_settings_count());

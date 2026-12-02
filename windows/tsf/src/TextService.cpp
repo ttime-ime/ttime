@@ -934,7 +934,7 @@ void TextService::SyncToolbar() {
         toolbar_.Hide();
         return;
     }
-    const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
+    const bool brutal = ttime_settings::IsBrutalFamily();
     toolbar_.Sync(ttime_settings::ShowToolbar(), host_.IsLatin(), host_.IsLocked(), brutal);
 }
 
@@ -1122,7 +1122,7 @@ void TextService::ShowNavigatorTab(ttime_panel::PanelTab tab, ITfContext *pic) {
     const ttime_dictionary::Request request = tab == ttime_panel::PanelTab::Dictionary
                                                   ? DictionaryRequest(pic)
                                                   : ttime_dictionary::Request{};
-    const bool brutal = ttime_settings::Style() == ttime_settings::kStyleBrutal;
+    const bool brutal = ttime_settings::IsBrutalFamily();
     navigator_.Show(tab, request, brutal);
     // Symbols and Stacker take their keys from the document: give it the keyboard back.
     if (fromNavigator && tab != ttime_panel::PanelTab::Dictionary) RestoreHostFocus(true);

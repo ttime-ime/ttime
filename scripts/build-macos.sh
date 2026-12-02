@@ -92,6 +92,8 @@ cp macos/Resources/icon-colour.tiff macos/Resources/icon-mono.tiff macos/Resourc
    macos/Resources/toolbar-logo-vessel.pdf macos/Resources/toolbar-logo-vessel-dark.pdf macos/Resources/vessel-wordmark.pdf macos/Resources/vessel-wordmark-dark.pdf \
    macos/Resources/vessel-tile.pdf macos/Resources/about-vessel.webp macos/Resources/stacker-art-vessel.png \
    macos/Resources/symbols-vessel.png macos/Resources/icon-vessel.tiff \
+   macos/Resources/toolbar-logo-killme.png macos/Resources/toolbar-logo-killme-dark.png macos/Resources/about-killme.webp \
+   macos/Resources/stacker-art-killme.png macos/Resources/symbols-killme.png macos/Resources/icon-killme.tiff \
    macos/Resources/NotoSerifTibetan.ttf macos/Resources/OFL-NotoSerifTibetan.txt "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/Fonts"
 cp macos/Resources/Fonts/Nunito-*.ttf macos/Resources/Fonts/OFL-Nunito.txt "$APP/Contents/Resources/Fonts/"

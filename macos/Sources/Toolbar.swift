@@ -176,7 +176,8 @@ final class Toolbar: NSObject {
         let logoName: String
         switch t.id {
         case .bubblegum: logoName = "toolbar-logo"
-        case .brutal: logoName = Theme.systemIsDark ? "toolbar-logo-brutal-dark" : "toolbar-logo-brutal"
+        case .brutal, .killme:
+            logoName = "toolbar-logo-\(t.brutalStem)" + (Theme.systemIsDark ? "-dark" : "")
         case .greentea: logoName = Theme.systemIsDark ? "toolbar-logo-greentea-dark" : "toolbar-logo-greentea"
         case .vessel: logoName = Theme.systemIsDark ? "toolbar-logo-vessel-dark" : "toolbar-logo-vessel"
         }
@@ -205,7 +206,7 @@ final class Toolbar: NSObject {
         case .bubblegum:
             pillBox.layer?.borderColor = Self.plum.withAlphaComponent(0.4).cgColor
             pillBox.layer?.backgroundColor = Self.cream.withAlphaComponent(0.55).cgColor
-        case .brutal:
+        case .brutal, .killme:
             pillBox.layer?.borderColor = pillBox.resolved(t.controlBorder)
             pillBox.layer?.backgroundColor = NSColor.clear.cgColor
         case .greentea, .vessel:
@@ -349,7 +350,7 @@ final class Toolbar: NSObject {
     private static func tint(_ t: Theme) -> NSColor {
         switch t.id {
         case .bubblegum: return plum
-        case .brutal: return t.ink
+        case .brutal, .killme: return t.ink
         case .greentea, .vessel: return t.selection
         }
     }

@@ -46,7 +46,7 @@ const char *ttime_settings_default(const char *name);
 /* Writes the canonical value into buf. Returns 1 on success, 0 if the name or
  * the value is not allowed, or buf is too small. */
 int ttime_settings_canonical(const char *name, const char *value, char *buf, int cap);
-/* Index of a canonical choice ("vessel" is 3). -1 if it is not a choice. */
+/* Index of a canonical choice ("vessel" is 3, "killme" is 4). -1 if it is not a choice. */
 int ttime_settings_index(const char *name, const char *canonical);
 /* Canonical name at that index, or NULL. */
 const char *ttime_settings_value(const char *name, int index);

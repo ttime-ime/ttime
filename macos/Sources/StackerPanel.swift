@@ -663,8 +663,9 @@ final class StackerPanel: NSObject, NavigatorPage {
         art = NSImageView()
         if Theme.current.brutal {
             // Prefer the dedicated 4:3 PNG; fall back to the older webp.
-            if let url = Bundle.main.url(forResource: "stacker-art-brutal", withExtension: "png")
-                ?? Bundle.main.url(forResource: "stacker-art-brutal", withExtension: "webp")
+            let stem = Theme.current.brutalStem
+            if let url = Bundle.main.url(forResource: "stacker-art-\(stem)", withExtension: "png")
+                ?? Bundle.main.url(forResource: "stacker-art-\(stem)", withExtension: "webp")
             {
                 art.image = NSImage(contentsOf: url)
             }
@@ -672,7 +673,10 @@ final class StackerPanel: NSObject, NavigatorPage {
             art.wantsLayer = true
             art.layer?.cornerRadius = Theme.current.artRadius
             art.layer?.masksToBounds = true
-            art.setAccessibilityLabel("A stencil of a Tibetan vessel on weathered concrete panels")
+            art.setAccessibilityLabel(
+                Theme.current.killme
+                    ? "Blocks of colour and a photograph of a worker reading plans, beside the words AESTHETIC OBJECT"
+                    : "A stencil of a Tibetan vessel on weathered concrete panels")
         } else if Theme.current.consumer {
             // The picture carries its own words.
             if let url = Bundle.main.url(forResource: "stacker-art-\(Theme.current.assetStem)", withExtension: "png") {

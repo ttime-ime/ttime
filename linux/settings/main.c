@@ -190,6 +190,16 @@ static AboutLook about_look(int style) {
                            "Beyond the self.",
                            NULL,
                            NULL};
+    case 4:
+        return (AboutLook){
+            "toolbar-logo-killme.png",
+            "toolbar-logo-killme-dark.png",
+            180,
+            "about-killme.jpg",
+            "Flat blocks of colour and photographs beside the words AESTHETIC OBJECT",
+            NULL,
+            NULL,
+            NULL};
     case 1:
         return (AboutLook){"toolbar-logo-brutal.png",
                            "toolbar-logo-brutal-dark.png",
@@ -217,7 +227,7 @@ static AboutLook about_look(int style) {
 static const char *about_background(int style, gboolean dark, const Palette *p) {
     if (style == 2) return dark ? "#1D2A23" : "#EAF2ED";
     if (style == 3) return dark ? "#221C1B" : "#E6DDCB";
-    if (style == 1) return p->tile;
+    if (style == 1 || style == 4) return p->tile;
     return p->paper;
 }
 
@@ -616,8 +626,9 @@ static GtkWidget *settings_column_new(App *a) {
     g_signal_connect(start, "notify::selected", G_CALLBACK(on_start_changed), NULL);
     gtk_box_append(GTK_BOX(outer), labelled("T-Time starts in:", start));
 
-    const char *style_items[] = {"Bubblegum (pink)", "Brutalist (black and white)",
-                                 "GreenTea (white and green)", "Vessel (cream and red)", NULL};
+    const char *style_items[] = {
+        "Bubblegum (pink)",       "Brutalist (black and white)",     "GreenTea (white and green)",
+        "Vessel (cream and red)", "killme (Brutalist, its own art)", NULL};
     GtkWidget *style = gtk_drop_down_new_from_strings(style_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(style), (guint)ttime_prefs_style());
     g_signal_connect(style, "notify::selected", G_CALLBACK(on_style_changed), a);
@@ -729,7 +740,7 @@ static void print_usage(void) {
         "\n"
         "Names: start, precomposed, show_toolbar, style, accents, sanskrit, debug_keys, scheme\n"
         "start: tibetan|latin|0|1\n"
-        "style: bubblegum|brutal|greentea|vessel\n"
+        "style: bubblegum|brutal|greentea|vessel|killme\n"
         "Bools: 0/1, true/false, on/off\n");
 }
 

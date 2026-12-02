@@ -105,7 +105,8 @@ for logo in toolbar-logo.png toolbar-logo-brutal.png toolbar-logo-brutal-dark.pn
            symbols-art.png symbols-brutal.png stacker-art.png stacker-art-brutal.png \
            toolbar-logo-greentea.png toolbar-logo-greentea-dark.png symbols-greentea.png \
            stacker-art-greentea.png toolbar-logo-vessel.png toolbar-logo-vessel-dark.png \
-           symbols-vessel.png stacker-art-vessel.png; do
+           symbols-vessel.png stacker-art-vessel.png toolbar-logo-killme.png \
+           toolbar-logo-killme-dark.png symbols-killme.png stacker-art-killme.png; do
   if [ -f "$SRC/$logo" ]; then
     install -m 644 "$SRC/$logo" "$SHARE/$logo"
   elif [ -f "macos/Resources/$logo" ]; then

@@ -19,6 +19,10 @@ gboolean panel_theme_brutal(void);
 /* True for GreenTea and Vessel alike (they share one layout). */
 gboolean panel_theme_greentea(void);
 gboolean panel_theme_vessel(void);
+/* killme: brutalist in every respect; only the pictures differ. */
+gboolean panel_theme_killme(void);
+/* "killme" or "brutal", for the brutalist family's artwork names. */
+const char *panel_theme_brutal_stem(void);
 /* "vessel" or "greentea", for artwork names such as symbols-<stem>.png. */
 const char *panel_theme_stem(void);
 gboolean panel_theme_dark(void);

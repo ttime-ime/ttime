@@ -377,6 +377,7 @@ static void place_banner(void) {
     /* Shares the row with the result, half and half. Height follows the picture. */
     g.banner = panel_theme_banner_flex(panel_theme_vessel()     ? "stacker-art-vessel.png"
                                        : panel_theme_greentea() ? "stacker-art-greentea.png"
+                                       : panel_theme_killme()   ? "stacker-art-killme.png"
                                        : brutal                 ? "stacker-art-brutal.png"
                                                                 : "stacker-art.png",
                                        !brutal);

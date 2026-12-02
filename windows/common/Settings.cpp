@@ -138,6 +138,11 @@ std::wstring Style() {
     return fallback;
 }
 
+bool IsBrutalFamily() {
+    const std::wstring s = Style();
+    return s == kStyleBrutal || s == kStyleKillme;
+}
+
 int SchemeId() {
     std::wstring s = GetString(kScheme, L"");
     char buf[32];

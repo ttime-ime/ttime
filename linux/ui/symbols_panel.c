@@ -241,10 +241,11 @@ static void place_banner(void) {
     const gboolean brutal = panel_theme_brutal();
     /* Full width of the page. Height follows the picture, so it is not stretched. */
     const gboolean greentea = panel_theme_greentea();
-    g.banner = panel_theme_banner_flex(panel_theme_vessel() ? "symbols-vessel.png"
-                                       : greentea           ? "symbols-greentea.png"
-                                       : brutal             ? "symbols-brutal.png"
-                                                            : "symbols-art.png",
+    g.banner = panel_theme_banner_flex(panel_theme_vessel()   ? "symbols-vessel.png"
+                                       : greentea             ? "symbols-greentea.png"
+                                       : panel_theme_killme() ? "symbols-killme.png"
+                                       : brutal               ? "symbols-brutal.png"
+                                                              : "symbols-art.png",
                                        !brutal);
     if (!g.banner) return;
     /* Sit under the category title, above the grid. */

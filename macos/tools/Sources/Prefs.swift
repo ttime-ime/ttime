@@ -24,7 +24,7 @@ enum Prefs {
         set { d.set(newValue, forKey: "Style") }
     }
 
-    static var brutal: Bool { styleName == "brutal" }
+    static var brutal: Bool { styleName == "brutal" || styleName == "killme" }
     static var greenTea: Bool { styleName == "greentea" }
     static var vessel: Bool { styleName == "vessel" }
 }

@@ -37,6 +37,7 @@ constexpr wchar_t kStyleBubblegum[] = L"bubblegum";
 constexpr wchar_t kStyleBrutal[] = L"brutal";
 constexpr wchar_t kStyleGreenTea[] = L"greentea";
 constexpr wchar_t kStyleVessel[] = L"vessel";
+constexpr wchar_t kStyleKillme[] = L"killme";
 constexpr wchar_t kLatinLayoutAuto[] = L"auto";
 
 // DWORD helpers. Missing values return `defaultValue`.
@@ -67,7 +68,9 @@ bool UpdateAutoCheck();      // default true
 bool UpdatePrereleases();    // default false
 // The Dictionary tab shows the website instead of drawing entries from its API.
 bool DictionaryWebsite();  // default false
-std::wstring Style();      // "bubblegum", "brutal", "greentea" or "vessel"
+std::wstring Style();      // "bubblegum", "brutal", "greentea", "vessel" or "killme"
+// Brutalist, or killme, which looks the same and differs only in its logo and pictures.
+bool IsBrutalFamily();
 // 0 EWTS … 5 PRC with ASCII digits. Unknown or missing text is EWTS.
 int SchemeId();
 // Empty or "auto" means pick from the language list; otherwise an 8-digit KLID.

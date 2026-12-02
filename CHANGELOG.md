@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A fifth look, **killme**, on macOS, Windows and Linux: Brutalist in every respect
+  (colours, shapes, type, layout, light and dark) with its own toolbar logo, About
+  picture, Stacker picture and Symbols banner, and its own installer choice and
+  menu-bar icon on macOS. The `style` setting accepts `killme` (index 4). The
+  artwork is regenerated from `visual_design/` by `scripts/export-killme-assets.sh`.
+  The supplied logo still carries its template words ("APP NAME"), which show in the
+  toolbar and About column.
+
 - macOS Dictionary settings: a gear button beside the search box lists the
   dictionaries that have the current word (and any you have arranged), with a
   checkbox to turn each on or off and drag handles or arrows to reorder them. The

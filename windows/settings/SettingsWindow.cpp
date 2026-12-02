@@ -219,6 +219,19 @@ void DrawCheckbox(const DRAWITEMSTRUCT *di) {
     }
 }
 
+// The Look drop-down lists the styles in this order, as the core's list does.
+const wchar_t *const kStyleChoices[] = {
+    ttime_settings::kStyleBubblegum, ttime_settings::kStyleBrutal, ttime_settings::kStyleGreenTea,
+    ttime_settings::kStyleVessel, ttime_settings::kStyleKillme};
+
+int StyleComboIndex() {
+    const std::wstring s = ttime_settings::Style();
+    for (int i = 0; i < 5; ++i) {
+        if (s == kStyleChoices[i]) return i;
+    }
+    return 0;
+}
+
 bool IsConsumer() {
     const auto s = ttime_settings::Style();
     return s == ttime_settings::kStyleGreenTea || s == ttime_settings::kStyleVessel;
@@ -295,6 +308,10 @@ void LoadAboutAssets() {
         LoadAsset(dark ? L"vessel-wordmark-dark.png" : L"vessel-wordmark.png", &g.wordmark);
         LoadAsset(L"about-vessel.jpg", &g.art);
         g.headline = L"Beyond the self.";
+    } else if (style == ttime_settings::kStyleKillme) {
+        g.wordmarkMaxW = 180;
+        LoadAsset(dark ? L"toolbar-logo-killme-dark.png" : L"toolbar-logo-killme.png", &g.wordmark);
+        LoadAsset(L"about-killme.jpg", &g.art);
     } else if (style == ttime_settings::kStyleBrutal) {
         g.wordmarkMaxW = 180;
         LoadAsset(dark ? L"toolbar-logo-brutal-dark.png" : L"toolbar-logo-brutal.png", &g.wordmark);
@@ -398,13 +415,7 @@ void LoadIntoUi() {
         }
     }
     SendMessageW(g.layout, CB_SETCURSEL, layoutSel, 0);
-    SendMessageW(g.style, CB_SETCURSEL,
-                 ttime_settings::Style() == ttime_settings::kStyleBrutal
-                     ? 1
-                     : (ttime_settings::Style() == ttime_settings::kStyleGreenTea
-                            ? 2
-                            : (ttime_settings::Style() == ttime_settings::kStyleVessel ? 3 : 0)),
-                 0);
+    SendMessageW(g.style, CB_SETCURSEL, StyleComboIndex(), 0);
     SetChecked(g.sanskrit, ttime_settings::SanskritSuggestions());
     SetChecked(g.accents, ttime_settings::AccentPalette());
     SetChecked(g.toolbar, ttime_settings::ShowToolbar());
@@ -430,10 +441,7 @@ void SaveFromUi(bool restyleIfNeeded) {
         ttime_settings::SetLatinLayout(g.layouts[static_cast<size_t>(layoutSel - 1)].klid.c_str());
     }
     const LRESULT sel = SendMessageW(g.style, CB_GETCURSEL, 0, 0);
-    ttime_settings::SetStyle(sel == 1   ? ttime_settings::kStyleBrutal
-                             : sel == 2 ? ttime_settings::kStyleGreenTea
-                             : sel == 3 ? ttime_settings::kStyleVessel
-                                        : ttime_settings::kStyleBubblegum);
+    ttime_settings::SetStyle(kStyleChoices[sel >= 0 && sel < 5 ? sel : 0]);
     ttime_settings::SetSanskritSuggestions(Checked(g.sanskrit));
     ttime_settings::SetAccentPalette(Checked(g.accents));
     ttime_settings::SetShowToolbar(Checked(g.toolbar));
@@ -1035,6 +1043,8 @@ void BuildLeftControls(HINSTANCE inst) {
                  reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
     SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
     SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
+    SendMessageW(g.style, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(L"killme (Brutalist, its own art)"));
 
     g.sanskrit = AddButton(p, inst, L"Suggest Sanskrit (IAST) words in Latin mode", x, yNext(y),
                            inner, S(kRow), IDC_SANSKRIT, BS_OWNERDRAW);

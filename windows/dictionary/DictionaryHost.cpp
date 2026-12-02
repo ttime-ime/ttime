@@ -1022,7 +1022,7 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     if (msg == MsgRestyle()) {
         // Settings wrote a new Style: redraw the open tab with the new palette/art.
-        g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
+        g.brutal = ttime_settings::IsBrutalFamily();
         if (g_symbols && g_symbols->IsVisible()) g_symbols->Show();
         if (g_stacker && g_stacker->IsVisible()) g_stacker->Show();
         InjectTheme();
@@ -1232,7 +1232,7 @@ int RunDictionaryHost(HINSTANCE instance) {
 
     g = {};
     g.dpi = USER_DEFAULT_SCREEN_DPI;
-    g.brutal = (ttime_settings::Style() == ttime_settings::kStyleBrutal);
+    g.brutal = ttime_settings::IsBrutalFamily();
     OpenUserLexicon();
 
     g.hwnd = CreateWindowExW(

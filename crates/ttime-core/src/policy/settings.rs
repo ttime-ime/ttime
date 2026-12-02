@@ -76,7 +76,7 @@ pub static SETTINGS: &[Setting] = &[
 /// this existed; those files still load.
 pub const VERSION: i32 = 1;
 
-const STYLES: &[&str] = &["bubblegum", "brutal", "greentea", "vessel"];
+const STYLES: &[&str] = &["bubblegum", "brutal", "greentea", "vessel", "killme"];
 
 /// The setting with this name, if it is one of the shared ones.
 pub fn find(name: &str) -> Option<&'static Setting> {
@@ -110,7 +110,7 @@ pub fn canonical(name: &str, value: &str) -> Option<&'static str> {
 }
 
 /// Where `canonical` sits in the setting's list. `bubblegum` is 0, `vessel` is
-/// 3. `ewts` is 0. `None` when the name is not a choice, or the value is not one
+/// 3, `killme` is 4. `ewts` is 0. `None` when the name is not a choice, or the value is not one
 /// of its names.
 pub fn index(name: &str, canonical_value: &str) -> Option<i32> {
     match name {
@@ -185,6 +185,8 @@ fn canonical_style(value: &str) -> Option<&'static str> {
         Some("greentea")
     } else if eq(value, "vessel") {
         Some("vessel")
+    } else if eq(value, "killme") {
+        Some("killme")
     } else {
         None
     }
@@ -226,6 +228,8 @@ mod tests {
     #[test]
     fn choice_indexes_match_the_ids_the_shells_store() {
         assert_eq!(index("style", "vessel"), Some(3));
+        assert_eq!(index("style", "killme"), Some(4));
+        assert_eq!(canonical("style", "KillMe"), Some("killme"));
         assert_eq!(value_at("style", 2), Some("greentea"));
         assert_eq!(index("scheme", "dzongkha"), Some(3));
         assert_eq!(value_at("scheme", 5), Some("prc-ascii"));

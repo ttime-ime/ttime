@@ -24,6 +24,10 @@ gboolean panel_theme_greentea(void) { return ttime_prefs_consumer(); }
 
 gboolean panel_theme_vessel(void) { return ttime_prefs_vessel(); }
 
+gboolean panel_theme_killme(void) { return ttime_prefs_killme(); }
+
+const char *panel_theme_brutal_stem(void) { return ttime_prefs_killme() ? "killme" : "brutal"; }
+
 /* "vessel" or "greentea": the artwork file stem for the flat family. */
 const char *panel_theme_stem(void) { return ttime_prefs_vessel() ? "vessel" : "greentea"; }
 

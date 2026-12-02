@@ -18,17 +18,19 @@ char *ttime_prefs_path(void);
 bool ttime_prefs_start_latin(void);
 bool ttime_prefs_precomposed(void);
 bool ttime_prefs_show_toolbar(void);
-/* False is bubblegum (the default), true is brutalist. Same names as macOS. */
+/* False is bubblegum (the default), true is brutalist or killme, which looks the same. */
 bool ttime_prefs_brutal(void);
 /* GreenTea (white and green). Brutal and GreenTea are never both true. */
 bool ttime_prefs_greentea(void);
 /* Vessel (cream, near-black and red). */
 bool ttime_prefs_vessel(void);
+/* killme: Brutalist, with its own logo and pictures. ttime_prefs_brutal() is also true. */
+bool ttime_prefs_killme(void);
 /* GreenTea or Vessel: the two looks that share one flat layout. */
 bool ttime_prefs_consumer(void);
-/* "bubblegum", "brutal", "greentea" or "vessel" for 0..3. */
+/* "bubblegum", "brutal", "greentea", "vessel" or "killme" for 0..4. */
 const char *ttime_prefs_style_name(int style);
-/* 0 bubblegum, 1 brutal, 2 greentea, 3 vessel. */
+/* 0 bubblegum, 1 brutal, 2 greentea, 3 vessel, 4 killme. */
 int ttime_prefs_style(void);
 void ttime_prefs_set_style(int style);
 bool ttime_prefs_accents(void);
@@ -62,7 +64,7 @@ typedef void (*TTimePrefsChangedFn)(void);
 void ttime_prefs_watch(TTimePrefsChangedFn fn);
 
 /* CLI helpers. Names: start, precomposed, show_toolbar, style, accents, sanskrit,
- * debug_keys. start values: tibetan|latin|0|1. style: bubblegum|brutal|greentea|vessel.
+ * debug_keys. start values: tibetan|latin|0|1. style: bubblegum|brutal|greentea|vessel|killme.
  * Bools: 0/1, true/false, on/off.
  * get: writes value + newline to stdout; returns false if unknown.
  * set: returns false if unknown name or bad value. */

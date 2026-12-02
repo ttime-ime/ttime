@@ -32,7 +32,7 @@ enum PanelTabs {
         // GreenTea: 9×40 + 8×3 + 88 + 8 + 44 insets = 524.
         switch Theme.current.id {
         case .bubblegum: return 550
-        case .brutal: return 520
+        case .brutal, .killme: return 520
         case .greentea, .vessel: return 524
         }
     }

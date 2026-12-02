@@ -27,12 +27,13 @@ if [ -z "$USER_NAME" ] || [ "$USER_NAME" = root ] || [ -z "$USER_ID" ]; then
 fi
 
 # The menu-bar icon: the app ships the colour one as Resources/icon.tiff; the Brutalist,
-# GreenTea and Vessel choices in the installer replace it with their own. (Changing the style
+# GreenTea, Vessel and killme choices in the installer replace it with their own. (Changing the style
 # later in Settings does not change this icon.)
 case "$(/bin/cat "/Library/Application Support/T-Time/default-style" 2>/dev/null)" in
   brutal) /bin/cp "$APP/Contents/Resources/icon-mono.tiff" "$APP/Contents/Resources/icon.tiff" ;;
   greentea) /bin/cp "$APP/Contents/Resources/icon-greentea.tiff" "$APP/Contents/Resources/icon.tiff" ;;
   vessel) /bin/cp "$APP/Contents/Resources/icon-vessel.tiff" "$APP/Contents/Resources/icon.tiff" ;;
+  killme) /bin/cp "$APP/Contents/Resources/icon-killme.tiff" "$APP/Contents/Resources/icon.tiff" ;;
 esac
 
 # Stop the old copy. The system starts the new one the next time the input source is

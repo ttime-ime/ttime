@@ -189,11 +189,17 @@ int ttime_prefs_style(void) {
     return result;
 }
 
-bool ttime_prefs_brutal(void) { return ttime_prefs_style() == 1; }
+/* killme (4) is Brutalist in every respect but its logo and pictures. */
+bool ttime_prefs_brutal(void) {
+    const int style = ttime_prefs_style();
+    return style == 1 || style == 4;
+}
 
 bool ttime_prefs_greentea(void) { return ttime_prefs_style() == 2; }
 
 bool ttime_prefs_vessel(void) { return ttime_prefs_style() == 3; }
+
+bool ttime_prefs_killme(void) { return ttime_prefs_style() == 4; }
 
 bool ttime_prefs_consumer(void) {
     const int style = ttime_prefs_style();

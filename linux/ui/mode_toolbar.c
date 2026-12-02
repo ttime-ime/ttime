@@ -72,7 +72,8 @@ static struct {
     gboolean brutal;   /* the flat, outlined bar: Brutalist and GreenTea both */
     gboolean greentea; /* GreenTea or Vessel: the flat consumer layout */
     gboolean vessel;
-    /* Which logo is on the bar: "bubble", "brutal", "brutal-dark", "green" or "green-dark". */
+    /* Which logo is on the bar: "bubble", "brutal", "brutal-dark", "killme", "killme-dark", "green"
+     * or "green-dark". */
     char *logo_key;
     /* X11 drag: pointer and window origin (root coordinates) when it began. */
     gboolean dragging;
@@ -933,7 +934,9 @@ static void install_logo(const char *key) {
     const gboolean vessel = g_str_has_prefix(key, "vessel");
     const gboolean green = vessel || g_str_has_prefix(key, "green");
     const gboolean brutal = g_strcmp0(key, "bubble") != 0;
-    const char *file = g_strcmp0(key, "vessel-dark") == 0   ? "toolbar-logo-vessel-dark.png"
+    const char *file = g_strcmp0(key, "killme-dark") == 0   ? "toolbar-logo-killme-dark.png"
+                       : g_strcmp0(key, "killme") == 0      ? "toolbar-logo-killme.png"
+                       : g_strcmp0(key, "vessel-dark") == 0 ? "toolbar-logo-vessel-dark.png"
                        : vessel                             ? "toolbar-logo-vessel.png"
                        : g_strcmp0(key, "green-dark") == 0  ? "toolbar-logo-greentea-dark.png"
                        : green                              ? "toolbar-logo-greentea.png"
@@ -965,10 +968,11 @@ static void refresh_appearance(void) {
     const gboolean greentea = ttime_prefs_consumer();
     const gboolean brutal = ttime_prefs_brutal() || greentea;
     const gboolean dark = prefer_dark();
-    const char *key = vessel     ? (dark ? "vessel-dark" : "vessel")
-                      : greentea ? (dark ? "green-dark" : "green")
-                      : brutal   ? (dark ? "brutal-dark" : "brutal")
-                                 : "bubble";
+    const char *key = ttime_prefs_killme() ? (dark ? "killme-dark" : "killme")
+                      : vessel             ? (dark ? "vessel-dark" : "vessel")
+                      : greentea           ? (dark ? "green-dark" : "green")
+                      : brutal             ? (dark ? "brutal-dark" : "brutal")
+                                           : "bubble";
     g.brutal = brutal;
     g.greentea = greentea;
     g.vessel = vessel;
