@@ -68,8 +68,8 @@ Provides:       bundled(sqlite) = 3.46.0
 %description
 T-Time is a Tibetan input method that types Tibetan script from EWTS (Extended
 Wylie Transliteration Scheme). This package is the IBus engine, with the Symbols
-and Stacker palettes, the dictionary window and the Preferences program. The Rust
-core is linked statically into the engine.
+and Stacker palettes, the dictionary window and the Preferences program.
+The Rust core is linked statically into the engine.
 
 %package -n ibus-ttime-data-sanskrit
 Summary:        Sanskrit (IAST) word list for T-Time suggestions (IBus)
@@ -83,7 +83,7 @@ Sanskrit transliteration suggestions. Derived from the Cologne Digital Sanskrit
 Lexicon and the Digital Corpus of Sanskrit.
 
 LICENSE NOTICE: licensed CC BY-NC-SA 3.0, which forbids commercial use. It is
-separate from the MIT OR Apache-2.0 licence of T-Time's code.
+separate from the MIT OR Apache-2.0 license of T-Time's code.
 
 %prep
 %autosetup -n ttime-%{upstream_version} -a1
@@ -100,7 +100,7 @@ test -f "$FFI_LIB"
 # The upstream script compiles the engine and Preferences; it takes the Rust library
 # from here instead of running cargo itself (offline build).
 TTIME_FFI_LIB="$FFI_LIB" TTIME_NATIVE_LIBS="$NATIVE" \
-    TTIME_CFLAGS="-g -Wl,--build-id=sha1" ./scripts/build-linux-ibus.sh
+    TTIME_CFLAGS="-g -fPIE -pie -Wl,--build-id=sha1" ./scripts/build-linux-ibus.sh
 
 %install
 # The upstream install script owns the file list.
