@@ -26,6 +26,34 @@ Description: Tibetan EWTS input method for Fcitx5 (T-Time)
  Conflicts with ibus-ttime (both ship /usr/share/ttime). Install one system
  package; the other frontend can still be built under ~/.local.
 
+Package: fcitx5-ttime
+Version: 0.1.0~rc.12-1
+Architecture: arm64
+Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Installed-Size: 30092
+Depends: fcitx5 (>= 5.1.12), libgtk-4-1, libjson-glib-1.0-0, libsoup-3.0-0, libwebkitgtk-6.0-4, libglib2.0-0, libx11-6, libc6 (>= 2.39)
+Conflicts: ibus-ttime
+Filename: pool/main/fcitx5-ttime_0.1.0-rc.12_arm64.deb
+Size: 17183920
+MD5sum: e7f1502694e35dabc0f12c246d7e4e7a
+SHA1: 916f63622201024bea21624e4b427a0fe70c2532
+SHA256: 6ed26a4d2e9039d057ae0bb9dbe1e49344afe4aaffc0c78e123aae68e533c3a8
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Tibetan EWTS input method for Fcitx5 (T-Time)
+ T-Time is a Tibetan EWTS input method. This package provides the Fcitx5
+ addon (ttime.so), the out-of-process GTK helper (ttime-ui) for the floating
+ toolbar / Symbols / Stacker / Dictionary, Preferences (ttime-settings),
+ Latin accents and Sanskrit suggestions on Fcitx5's candidate panel, and the
+ bundled IAST lexicon.
+ .
+ The engine code is MIT OR Apache-2.0. The IAST lexicon is CC BY-NC-SA 3.0
+ (non-commercial); see /usr/share/doc/fcitx5-ttime/copyright.
+ .
+ Conflicts with ibus-ttime (both ship /usr/share/ttime). Install one system
+ package; the other frontend can still be built under ~/.local.
+
 Package: ibus-ttime
 Version: 0.1.0~rc.10-1
 Architecture: arm64
@@ -61,6 +89,30 @@ Size: 16924292
 MD5sum: f1171050948966f90db20561a6975a23
 SHA1: 2815cf22aeec37660565cc975720fe13f94644e9
 SHA256: 9c3d61247f776d8a83ce7bb6464cf84562b3c9add6f7b84b36b3c058eba22a87
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Tibetan EWTS input method for IBus (T-Time)
+ T-Time is a Tibetan EWTS input method. This package provides the IBus
+ engine, Preferences (ttime-settings), Symbols and Stacker palettes, Latin
+ accents and Sanskrit suggestions via the native IBus candidate panel,
+ and the bundled IAST lexicon.
+ .
+ The engine code is MIT OR Apache-2.0. The IAST lexicon is CC BY-NC-SA 3.0
+ (non-commercial); see /usr/share/doc/ibus-ttime/copyright.
+
+Package: ibus-ttime
+Version: 0.1.0~rc.12-1
+Architecture: arm64
+Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Installed-Size: 26276
+Depends: ibus, libgtk-4-1, libjson-glib-1.0-0, libsoup-3.0-0, libwebkitgtk-6.0-4, libglib2.0-0, libx11-6, libc6 (>= 2.39)
+Conflicts: fcitx5-ttime
+Filename: pool/main/ibus-ttime_0.1.0-rc.12_arm64.deb
+Size: 16926604
+MD5sum: 2f9c4c64188257a94979a76ae5b27ee5
+SHA1: 643b77e2545a298d147afc7e79459d634361c6fc
+SHA256: 24d67b8f9037bb7c07956f01761ccd9780554d9b6cdfb43056d8cfac5893a578
 Section: utils
 Priority: optional
 Homepage: https://github.com/ttime-ime/ttime

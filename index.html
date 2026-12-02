@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>T-Time apt repository (unstable)</title>
+  <title>T-Time package repositories</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.45; }
     code, pre { background: #f4f4f4; border-radius: 4px; }
@@ -11,7 +11,7 @@
   </style>
 </head>
 <body>
-  <h1>T-Time apt repository</h1>
+  <h1>T-Time package repositories</h1>
   <p>Suite <strong>unstable</strong> — <code>ibus-ttime</code> (IBus) and
   <code>fcitx5-ttime</code> (Fcitx5) packages for amd64 and arm64 from GitHub
   releases. The two conflict on <code>/usr/share/ttime</code>; install the one
@@ -29,6 +29,26 @@ sudo apt install ibus-ttime
 # or: sudo apt install fcitx5-ttime</pre>
   <p>If <code>gpg.key</code> is missing, the repo was published unsigned; use a
   local <code>.deb</code> from the GitHub release instead.</p>
+  <h2>Fedora (dnf)</h2>
+  <p>The <code>fcitx5-ttime</code> and <code>ibus-ttime</code> RPMs (x86_64 and aarch64), signed
+  with the same key. They conflict, as the Debian packages do; the Sanskrit word list is the separate
+  <code>-data-sanskrit</code> package.</p>
+  <pre>sudo curl -fsSL -o /etc/yum.repos.d/ttime.repo https://ttime-ime.github.io/ttime/rpm/ttime.repo
+sudo dnf install ibus-ttime
+# or: sudo dnf install fcitx5-ttime</pre>
+  <h2>Arch (pacman)</h2>
+  <p>x86_64 only. Trust the key once, then add the repository:</p>
+  <pre>curl -fsSLO https://ttime-ime.github.io/ttime/gpg.key
+sudo pacman-key --add gpg.key
+sudo pacman-key --lsign-key "$(gpg --show-keys --with-colons gpg.key | awk -F: '/^fpr/ {print $10; exit}')"
+
+# append to /etc/pacman.conf:
+[ttime]
+SigLevel = Required
+Server = https://ttime-ime.github.io/ttime/arch/$arch
+
+sudo pacman -Sy ibus-ttime
+# or: sudo pacman -Sy fcitx5-ttime</pre>
   <p><a href="https://github.com/ttime-ime/ttime">Source</a> ·
   <a href="https://github.com/ttime-ime/ttime/blob/main/packaging/README.md">Packaging notes</a></p>
 </body>
