@@ -24,8 +24,10 @@ Code is licensed under either of
 
 at your option. Third-party attributions are in `NOTICE`.
 
-The illustrations and logos (`macos/Resources`, `design/`) were made for T-Time by
-the project and are **not** covered by this grant: they are not licensed for
-reuse unless a licence says so.
+The illustrations and logos (`macos/Resources`, `design/` and the other `assets`
+folders) were made for T-Time by Daniel Morgan together with ChatGPT. They are **not**
+covered by the grant above: they are licensed under
+[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
+(CC BY 4.0). Who made what, and how, is in `docs/reference/asset-provenance.tsv`.
 
 Contributions are accepted under the same dual licence unless stated otherwise.

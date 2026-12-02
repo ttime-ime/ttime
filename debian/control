@@ -96,7 +96,7 @@ Description: Illustrations and logos for the T-Time themes
  Preferences artwork of T-Time's themes. Without this package T-Time shows a
  plain theme.
  .
- The licence of these images has not been decided yet; see
+ The images are licensed CC BY 4.0; see
  /usr/share/doc/ttime-themes-art/copyright.
 
 Package: ttime-data-sanskrit

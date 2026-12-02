@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates the killme style's artwork from the sources in visual_design/:
+# Regenerates the killme style's artwork from the sources in design/:
 #
 #   logos/logo-killme.svg     tile, wordmark and slogan
 #   app/settings-killme.png   the About picture
@@ -19,10 +19,10 @@
 #
 # The slogan is left out of the toolbar logo, as it is for the other styles. The dark
 # logo has a lighter green wordmark. Needs Inkscape and Pillow.
-# Usage: scripts/export-killme-assets.sh [path/to/visual_design]
+# Usage: scripts/export-killme-assets.sh [path/to/design]
 set -eu
 cd "$(dirname "$0")/.."
-VD="${1:-../visual_design}"
+VD="${1:-design}"
 INK=/Applications/Inkscape.app/Contents/MacOS/inkscape
 MAC=macos/Resources
 WIN=windows
