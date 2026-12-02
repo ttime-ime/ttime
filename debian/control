@@ -88,7 +88,6 @@ Description: Shared data for the T-Time Tibetan input method
 
 Package: ttime-themes-art
 Architecture: all
-Build-Profiles: <!pkg.ttime.freeonly>
 Depends:
  ${misc:Depends},
 Description: Illustrations and logos for the T-Time themes

@@ -8,7 +8,7 @@ name: Debian source package QA
 #
 # Two variants: "full" is the upstream channel (all six packages); "free" is what a
 # Debian upload would be (the tarball without the Sanskrit list, profile
-# pkg.ttime.freeonly: four packages, no artwork, no list).
+# pkg.ttime.freeonly: five packages, no list).
 #
 # Not blocking yet. The hand-built .deb files have their own job, debian-qa.yml.
 # Still to add: piuparts (upgrade paths) and reprotest.

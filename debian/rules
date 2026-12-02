@@ -9,9 +9,9 @@
 # offline Rust from Debian's crates, system SQLite, dpkg-buildflags, and the
 # split of one staged tree into binary packages.
 #
-# A build with no non-free or unlicensed material, for a repacked orig tarball:
+# A build with no non-free material, for a repacked orig tarball:
 #   DEB_BUILD_PROFILES=pkg.ttime.freeonly dpkg-buildpackage -b
-# drops ttime-themes-art and ttime-data-sanskrit (and what they would install).
+# drops ttime-data-sanskrit (and what it would install).
 # See debian/README.source.
 
 include /usr/share/dpkg/architecture.mk
@@ -90,7 +90,6 @@ override_dh_auto_install:
 	rm -rf $(STAGE)/usr/share/doc
 ifneq (,$(FREEONLY))
 	rm -f $(STAGE)/usr/share/ttime/iast-lexicon.tsv
-	rm -f $(STAGE)/usr/share/ttime/*.png $(STAGE)/usr/share/ttime/*.jpg
 endif
 
 override_dh_installchangelogs:

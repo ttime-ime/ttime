@@ -41,8 +41,8 @@ debian/copyright has Files-Excluded for data/sanskrit/iast-lexicon.tsv
  1. Free: repack the tarball (uscan does it from Files-Excluded, with
     "repacksuffix=+ds" in debian/watch once the package is real), then
         DEB_BUILD_PROFILES=pkg.ttime.freeonly dpkg-buildpackage -b
-    This builds neither ttime-themes-art nor ttime-data-sanskrit, and drops
-    what they would install.
+    This does not build ttime-data-sanskrit, and drops what it would install.
+    The artwork (ttime-themes-art, CC BY 4.0) is in both.
  2. Upstream channel (all six packages): the unmodified tarball, no profile.
 
 Naming
@@ -63,7 +63,7 @@ dependencies installed from debian/control, by dpkg-buildpackage -b:
    tests pass; SQLite is the system one. This was run before patch 0004 and the
    watch and lintian-override changes, and not rerun after them.
  * free variant (repacked orig without the Sanskrit list, -Ppkg.ttime.freeonly):
-   builds four packages with no artwork and no list in any of them; the tests pass.
+   builds five packages (no Sanskrit list in any of them; artwork included, CC BY 4.0); the tests pass.
  * lintian: binary packages, no errors or warnings except initial-upload-closes-no-bugs;
    source package, one warning (incomplete-creative-commons-license: the CC BY-NC-SA
    stanza points at the legal code instead of quoting it; moot once the list leaves

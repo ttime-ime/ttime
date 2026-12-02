@@ -18,7 +18,7 @@
 #   full  the upstream channel: the tarball as released, all six packages.
 #   free  what a Debian upload would be: the tarball repacked without the Sanskrit list
 #         (Files-Excluded in debian/copyright, version +ds), built with the profile
-#         pkg.ttime.freeonly: four packages, no artwork and no list in any of them.
+#         pkg.ttime.freeonly: five packages, no Sanskrit list in any of them.
 #
 # Meant for a clean Debian container as root (.github/workflows/debian-source-qa.yml),
 # with devscripts, equivs, build-essential, fakeroot, lintian, git, and optionally
@@ -64,7 +64,7 @@ FULLVER=$(dpkg-parsechangelog -l debian/changelog -SVersion)   # 0.1.0~rc.12-1
 UPSTREAM=${FULLVER%-*}                                         # 0.1.0~rc.12
 if [ "$VARIANT" = free ]; then
   ORIGVER="${UPSTREAM}+ds"
-  EXPECTED="ibus-ttime fcitx5-ttime ttime-tools ttime-common"
+  EXPECTED="ibus-ttime fcitx5-ttime ttime-tools ttime-common ttime-themes-art"
   PROFILE="-Ppkg.ttime.freeonly"
 else
   ORIGVER=$UPSTREAM
@@ -146,17 +146,19 @@ for deb in "$WORK"/*.deb; do
   case "$name" in *-dbgsym | *-build-deps) continue ;; esac
   built="$built $name"
 done
+# shellcheck disable=SC2086  # the package lists are space-separated on purpose
 built=$(printf '%s\n' $built | sort | tr '\n' ' ')
+# shellcheck disable=SC2086
 want=$(printf '%s\n' $EXPECTED | sort | tr '\n' ' ')
 echo "built:    $built"
 echo "expected: $want"
 [ "$built" = "$want" ] || fail "the built packages are not the expected set"
 
 if [ "$VARIANT" = free ]; then
-  # The free build must carry no artwork and no Sanskrit list, whatever the tarball held.
+  # The free build must carry no Sanskrit list, whatever the tarball held.
   for deb in "$WORK"/*.deb; do
-    if dpkg-deb -c "$deb" | grep -Eq '\.(png|jpg)$|iast-lexicon'; then
-      fail "$(dpkg-deb -f "$deb" Package) contains artwork or the Sanskrit list"
+    if dpkg-deb -c "$deb" | grep -q 'iast-lexicon'; then
+      fail "$(dpkg-deb -f "$deb" Package) contains the Sanskrit list"
     fi
   done
 fi
