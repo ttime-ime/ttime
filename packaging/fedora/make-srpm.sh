@@ -53,7 +53,7 @@ tar -C "$WORK/ttime-${VERSION}" $TAR_OPTS -cf - vendor |
 # rpmbuild --define is not stored in the SRPM, so a rebuild (mock, COPR) would fall
 # back to the spec's default version. Bake the real version into the default.
 sed "s|^\(%{!?upstream_version: %global upstream_version \)[^}]*}|\1${VERSION}}|" \
-  packaging/fedora/$PKG.spec > "$TOPDIR/SPECS/$PKG.spec"
+  "packaging/fedora/$PKG.spec" > "$TOPDIR/SPECS/$PKG.spec"
 grep -q "upstream_version ${VERSION}}" "$TOPDIR/SPECS/$PKG.spec" || {
   echo "make-srpm.sh: could not set the default upstream_version in the spec" >&2; exit 1; }
 rpmbuild "-$MODE" "$@" \

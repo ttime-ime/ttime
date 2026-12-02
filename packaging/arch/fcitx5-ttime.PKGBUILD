@@ -14,6 +14,9 @@ makedepends=('rust' 'cargo' 'cmake' 'pkgconf' 'fcitx5>=5.1.12' 'gtk4' 'json-glib
 conflicts=('ibus-ttime')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/ttime-ime/ttime/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
+# makepkg's default LTO turns the bundled SQLite (built by the cc crate) into GCC LTO objects
+# that a plain link of the Rust static library cannot resolve.
+options=('!lto')
 install=$pkgname.install
 
 prepare() {

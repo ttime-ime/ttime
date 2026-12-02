@@ -234,12 +234,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pkg: [fcitx5-ttime, ibus-ttime]
         include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
+          - {pkg: fcitx5-ttime, arch: x86_64, runner: ubuntu-24.04}
+          - {pkg: fcitx5-ttime, arch: arm64, runner: ubuntu-24.04-arm}
+          - {pkg: ibus-ttime, arch: x86_64, runner: ubuntu-24.04}
+          - {pkg: ibus-ttime, arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
     container: fedora:latest
     steps:
