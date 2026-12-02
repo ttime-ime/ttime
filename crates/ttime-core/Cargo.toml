@@ -6,9 +6,14 @@ license = "MIT OR Apache-2.0"
 description = "Platform-independent Tibetan input engine for T-Time"
 
 [features]
-default = ["user-lexicon"]
+default = ["user-lexicon", "bundled-sqlite"]
 # Local SQLite personal dictionary (native IMEs). Off for wasm builds.
 user-lexicon = ["dep:rusqlite"]
+# Compile SQLite into the binary (upstream releases). A distribution build uses the
+# system library instead: --no-default-features --features user-lexicon (issue #54).
+bundled-sqlite = ["user-lexicon", "rusqlite/bundled"]
 
 [dependencies]
-rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+# The range is what Debian ships (0.29 in stable, 0.40 in unstable); the code builds and
+# its tests pass on both (docs/audits/debian-crates.md). Cargo.lock pins one for releases.
+rusqlite = { version = ">=0.29, <0.41", optional = true }

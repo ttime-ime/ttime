@@ -31,8 +31,8 @@ Three separate goals (see `linux_packaging_and_debian.md`):
 | Nunito (OFL 1.1) | Verify | `macos/Resources/Fonts/OFL-Nunito.txt` | Same; Linux path uses which font? check |
 | Dictionary: Steinert site | **Modify** | Network access at runtime; nothing bundled. Policy allows optional network, but defaults should be off in Debian | Make the Dictionary tab opt-in; document privacy |
 | Dictionary data planned (botok-data, BoCorpus, Wiktionary) | Unknown | Not yet bundled. botok-data has a CC BY 4.0 file and a public-domain base; Wiktionary is share-alike | Per-file licence table before bundling; keep in separate package |
-| `rusqlite` with `bundled` (compiles SQLite) | **Modify** | Debian prefers the system SQLite and Debian's Rust packages | Build with the system library (`libsqlite3-sys` without `bundled`) in the Debian profile |
-| Other Rust crates (≈38 in lock) | Verify | Mostly `syn`, `proc-macro2`, `wasm-bindgen*` (playground) | Drop `ttime-wasm` from the Debian build; check each remaining crate exists as `librust-*-dev` |
+| `rusqlite` with `bundled` (compiles SQLite) | **Modify** | Debian prefers the system SQLite and Debian's Rust packages | Build with the system library: `--no-default-features` drops the `bundled-sqlite` feature (done, #54; see `debian-crates.md`) |
+| Other Rust crates (≈38 in lock) | Verify | Mostly `syn`, `proc-macro2`, `wasm-bindgen*` (playground) | Drop `ttime-wasm` from the Debian build; the remaining crates all exist as `librust-*-dev` (checked, #54: `debian-crates.md`) |
 | Network-free build | Verify | `cargo build` currently resolves from the registry (`scripts/build-linux-*.sh`) | Add `--offline` with vendored or Debian-provided crates |
 | Reproducible build | Unknown | Not tested | `reprotest`; fix embedded dates and paths |
 | Hardening flags | Unknown | `rules` is hand-rolled; Rust and CMake flags not audited | Use `dpkg-buildflags` for the C/C++ side; check `hardening-check` |

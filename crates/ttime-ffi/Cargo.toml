@@ -9,5 +9,11 @@ publish = false
 [lib]
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = ["bundled-sqlite"]
+# Compile SQLite in (upstream releases). A distribution build passes --no-default-features
+# and links the system SQLite instead (issue #54).
+bundled-sqlite = ["ttime-core/bundled-sqlite"]
+
 [dependencies]
-ttime-core = { path = "../ttime-core" }
+ttime-core = { path = "../ttime-core", default-features = false, features = ["user-lexicon"] }
