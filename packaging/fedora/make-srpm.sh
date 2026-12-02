@@ -4,6 +4,7 @@
 # build/rpm/ (already git-ignored via build/).
 #
 #   packaging/fedora/make-srpm.sh        # source RPM only  (what COPR wants)
+#   PKG=ibus-ttime packaging/fedora/make-srpm.sh   # the IBus package instead
 #   packaging/fedora/make-srpm.sh ba     # source + binary RPMs (needs the BuildRequires
 #                                        # installed: `sudo dnf builddep` on the SRPM)
 #   packaging/fedora/make-srpm.sh ba --nodeps   # skip the BuildRequires check
@@ -13,6 +14,9 @@
 set -eu
 cd "$(dirname "$0")/../.."
 ROOT=$(pwd)
+# Which package: fcitx5-ttime (default) or ibus-ttime (PKG=ibus-ttime).
+PKG=${PKG:-fcitx5-ttime}
+[ -f "packaging/fedora/$PKG.spec" ] || { echo "no packaging/fedora/$PKG.spec" >&2; exit 2; }
 
 MODE=${1:-bs}
 [ $# -gt 0 ] && shift
@@ -49,13 +53,13 @@ tar -C "$WORK/ttime-${VERSION}" $TAR_OPTS -cf - vendor |
 # rpmbuild --define is not stored in the SRPM, so a rebuild (mock, COPR) would fall
 # back to the spec's default version. Bake the real version into the default.
 sed "s|^\(%{!?upstream_version: %global upstream_version \)[^}]*}|\1${VERSION}}|" \
-  packaging/fedora/fcitx5-ttime.spec > "$TOPDIR/SPECS/fcitx5-ttime.spec"
-grep -q "upstream_version ${VERSION}}" "$TOPDIR/SPECS/fcitx5-ttime.spec" || {
+  packaging/fedora/$PKG.spec > "$TOPDIR/SPECS/$PKG.spec"
+grep -q "upstream_version ${VERSION}}" "$TOPDIR/SPECS/$PKG.spec" || {
   echo "make-srpm.sh: could not set the default upstream_version in the spec" >&2; exit 1; }
 rpmbuild "-$MODE" "$@" \
   --define "_topdir $TOPDIR" \
   --define "upstream_version $VERSION" \
-  "$TOPDIR/SPECS/fcitx5-ttime.spec"
+  "$TOPDIR/SPECS/$PKG.spec"
 
 echo
 echo "Output under $TOPDIR:"

@@ -11,14 +11,24 @@ export PATH="${HOME}/.cargo/bin:${PATH}"
 TARGET_DIR=${CARGO_TARGET_DIR:-target}
 
 mkdir -p build/linux
-cargo build --release -p ttime-ffi
+if [ -n "${TTIME_FFI_LIB:-}" ]; then
+  # A package build (packaging/fedora/ibus-ttime.spec) has already built the Rust
+  # library offline and read the system libraries it needs.
+  LIB=$TTIME_FFI_LIB
+  NATIVE=${TTIME_NATIVE_LIBS:?TTIME_NATIVE_LIBS must go with TTIME_FFI_LIB}
+else
+  cargo build --release -p ttime-ffi
 
-NATIVE=$(cargo rustc --color never -p ttime-ffi --release -- --print=native-static-libs 2>&1 \
-  | sed -n 's/^note: native-static-libs: //p' | tail -n 1)
-if [ -z "$NATIVE" ]; then
-  echo "could not read the native libraries ttime-ffi needs" >&2
-  exit 1
+  NATIVE=$(cargo rustc --color never -p ttime-ffi --release -- --print=native-static-libs 2>&1 \
+    | sed -n 's/^note: native-static-libs: //p' | tail -n 1)
+  if [ -z "$NATIVE" ]; then
+    echo "could not read the native libraries ttime-ffi needs" >&2
+    exit 1
+  fi
+  LIB="$TARGET_DIR/release/libttime_ffi.a"
 fi
+# Extra compiler and linker flags from a package build (debug info, build-id).
+EXTRA=${TTIME_CFLAGS:-}
 
 if ! pkg-config --exists ibus-1.0; then
   echo "ibus-1.0 not found; install libibus-1.0-dev (Debian/Ubuntu) or ibus-devel" >&2
@@ -41,7 +51,6 @@ if ! pkg-config --exists webkitgtk-6.0; then
   exit 1
 fi
 
-LIB="$TARGET_DIR/release/libttime_ffi.a"
 INC=crates/ttime-ffi/include
 OUT=build/linux/ibus-engine-ttime
 SETTINGS=build/linux/ttime-settings
@@ -67,7 +76,7 @@ fi
 
 # Engine: IBus + GTK4 (toolbar, and the Symbols / Stacker / Dictionary navigator) + json-glib + libsoup + prefs
 # shellcheck disable=SC2086
-cc -std=c11 -Wall -Wextra -O2 $HARDEN -o "$OUT" \
+cc -std=c11 -Wall -Wextra -O2 $HARDEN $EXTRA -o "$OUT" \
   linux/ibus/src/main.c \
   linux/ibus/src/engine.c \
   linux/common/composer_host.c \
@@ -88,7 +97,7 @@ cc -std=c11 -Wall -Wextra -O2 $HARDEN -o "$OUT" \
 # Preferences window (GTK4 + shared prefs.c). Also supports --get / --set / --list.
 # prefs.c asks the shared settings schema, so this links ttime-ffi too.
 # shellcheck disable=SC2086
-cc -std=c11 -Wall -Wextra -O2 $HARDEN -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
+cc -std=c11 -Wall -Wextra -O2 $HARDEN $EXTRA -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
   linux/settings/main.c \
   linux/common/prefs.c \
   linux/common/convert_cli.c \

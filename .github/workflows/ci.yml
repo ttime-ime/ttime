@@ -229,6 +229,45 @@ jobs:
             build/linux/fcitx5-ttime_*_${{ matrix.deb_arch }}.deb
           retention-days: 7
 
+  linux-rpm:
+    name: Linux RPM ${{ matrix.pkg }} (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [fcitx5-ttime, ibus-ttime]
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: fedora:latest
+    steps:
+      - name: Install packaging tools
+        run: dnf install -y --setopt=install_weak_deps=False rpm-build rpmdevtools rpmlint git tar gzip sed cargo rust cargo-rpm-macros dnf-plugins-core
+      - uses: actions/checkout@v7
+      - name: Source RPM (what COPR would build from)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          PKG=${{ matrix.pkg }} packaging/fedora/make-srpm.sh bs
+      - name: Install build dependencies
+        run: dnf builddep -y build/rpm/SRPMS/${{ matrix.pkg }}-*.src.rpm
+      - name: Rebuild the binary RPMs from the source RPM
+        run: rpmbuild --rebuild --define "_topdir $PWD/build/rpm" build/rpm/SRPMS/${{ matrix.pkg }}-*.src.rpm
+      - name: rpmlint (informational)
+        continue-on-error: true
+        run: rpmlint build/rpm/RPMS/*/*.rpm
+      - name: Install the RPM and check the files
+        run: |
+          dnf install -y build/rpm/RPMS/*/${{ matrix.pkg }}-0*.rpm
+          rpm -ql ${{ matrix.pkg }}
+          rpm -q --requires ${{ matrix.pkg }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.pkg }}-rpm-${{ matrix.arch }}-ci
+          path: build/rpm/RPMS/*/*.rpm
+          retention-days: 7
+
   ffi-windows:
     name: FFI smoke (Windows)
     runs-on: windows-latest
