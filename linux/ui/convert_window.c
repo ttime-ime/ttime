@@ -1,5 +1,6 @@
 #include "convert_window.h"
 
+#include "i18n.h"
 #include "keynorm.h"
 #include "panel_palette.h"
 #include "panel_theme.h"
@@ -33,8 +34,12 @@ static int direction_from_combo(void) {
 
 static void set_used_label(int used) {
     if (!g.used_label) return;
-    const char *text = (used == DIR_TO_WYLIE) ? "Used: Tibetan → Wylie" : "Used: Wylie → Tibetan";
+    char *text = ttime_trf("converter.used", "direction",
+                           ttime_tr(used == DIR_TO_WYLIE ? "converter.direction.to_wylie"
+                                                         : "converter.direction.to_tibetan"),
+                           NULL);
     gtk_label_set_text(GTK_LABEL(g.used_label), text);
+    g_free(text);
 }
 
 static void run_convert(void) {
@@ -311,7 +316,7 @@ static void ensure(void) {
     g.committed = g_string_new(NULL);
 
     g.win = gtk_window_new();
-    gtk_window_set_title(GTK_WINDOW(g.win), "T-Time Converter");
+    gtk_window_set_title(GTK_WINDOW(g.win), ttime_tr("converter.window_title"));
     gtk_window_set_default_size(GTK_WINDOW(g.win), 560, 420);
     gtk_widget_add_css_class(g.win, "ttime-convert-window");
     g_signal_connect(g.win, "close-request", G_CALLBACK(on_close_request), NULL);
@@ -326,32 +331,31 @@ static void ensure(void) {
     gtk_widget_set_margin_end(root, 16);
     gtk_window_set_child(GTK_WINDOW(g.win), root);
 
-    GtkWidget *title = gtk_label_new("Converter");
+    GtkWidget *title = gtk_label_new(ttime_tr("converter.heading"));
     gtk_widget_add_css_class(title, "ttime-convert-title");
     gtk_widget_set_halign(title, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(root), title);
 
-    GtkWidget *blurb = gtk_label_new(
-        "Type with T-Time (Left Shift taps Latin ↔ Tibetan), or paste Wylie / Tibetan. "
-        "Auto picks a direction from the script. When a host app cannot replace a "
-        "selection, copy from here.");
+    GtkWidget *blurb = gtk_label_new(ttime_tr("converter.blurb"));
     gtk_label_set_wrap(GTK_LABEL(blurb), TRUE);
     gtk_widget_add_css_class(blurb, "ttime-convert-blurb");
     gtk_widget_set_halign(blurb, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(root), blurb);
 
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    const char *dirs[] = {"Auto", "Wylie → Tibetan", "Tibetan → Wylie", NULL};
+    const char *dirs[] = {ttime_tr("converter.direction.auto"),
+                          ttime_tr("converter.direction.to_tibetan"),
+                          ttime_tr("converter.direction.to_wylie"), NULL};
     g.direction = gtk_drop_down_new_from_strings(dirs);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(g.direction), DIR_AUTO);
     g_signal_connect(g.direction, "notify::selected", G_CALLBACK(on_direction_changed), NULL);
     gtk_box_append(GTK_BOX(row), g.direction);
 
-    GtkWidget *convert_btn = gtk_button_new_with_label("Convert");
+    GtkWidget *convert_btn = gtk_button_new_with_label(ttime_tr("converter.convert"));
     g_signal_connect_swapped(convert_btn, "clicked", G_CALLBACK(run_convert), NULL);
     gtk_box_append(GTK_BOX(row), convert_btn);
 
-    GtkWidget *copy_btn = gtk_button_new_with_label("Copy result");
+    GtkWidget *copy_btn = gtk_button_new_with_label(ttime_tr("converter.copy"));
     g_signal_connect(copy_btn, "clicked", G_CALLBACK(on_copy), NULL);
     gtk_box_append(GTK_BOX(row), copy_btn);
 
@@ -361,7 +365,7 @@ static void ensure(void) {
     gtk_box_append(GTK_BOX(row), g.used_label);
     gtk_box_append(GTK_BOX(root), row);
 
-    GtkWidget *in_label = gtk_label_new("Input");
+    GtkWidget *in_label = gtk_label_new(ttime_tr("converter.input"));
     gtk_widget_set_halign(in_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(root), in_label);
     GtkWidget *in_scroll = make_scrolled_view(&g.input, &g.input_view, TRUE);
@@ -373,7 +377,7 @@ static void ensure(void) {
     gtk_widget_add_controller(g.input_view, in_keys);
     gtk_box_append(GTK_BOX(root), in_scroll);
 
-    GtkWidget *out_label = gtk_label_new("Result");
+    GtkWidget *out_label = gtk_label_new(ttime_tr("converter.result"));
     gtk_widget_set_halign(out_label, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(root), out_label);
     GtkWidget *out_scroll = make_scrolled_view(&g.output, &g.output_view, FALSE);

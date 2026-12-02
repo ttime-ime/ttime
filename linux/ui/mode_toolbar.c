@@ -1,5 +1,6 @@
 #include "mode_toolbar.h"
 
+#include "i18n.h"
 #include "navigator.h"
 #include "prefs.h"
 
@@ -560,11 +561,8 @@ static void refresh_chrome(bool latin, bool locked) {
         gtk_widget_queue_draw(g.lock_icon);
     }
     if (g.lock) {
-        gtk_widget_set_tooltip_text(
-            g.lock,
-            locked
-                ? "Locked: Shift taps do not switch. The mode buttons still work. Click to unlock."
-                : "Lock this mode across fields and apps (or double-tap left Shift)");
+        gtk_widget_set_tooltip_text(g.lock, locked ? ttime_tr("toolbar.lock.tip_locked_plain")
+                                                   : ttime_tr("toolbar.lock.tip_unlocked"));
     }
 }
 
@@ -947,14 +945,14 @@ static void install_logo(const char *key) {
     const int height = green ? kGreenLogoH : (brutal ? kBrutalLogoH : kLogoHeight);
     GtkWidget *logo = load_logo(file, width, height);
     if (!logo) {
-        logo = gtk_label_new("T-Time");
+        logo = gtk_label_new(ttime_tr("panel.logo.alt"));
         gtk_widget_add_css_class(logo, "ttime-wordmark");
         gtk_widget_set_size_request(logo, width, height);
     }
     never_focus(logo);
-    gtk_widget_set_tooltip_text(logo, "T-Time");
+    gtk_widget_set_tooltip_text(logo, ttime_tr("panel.logo.alt"));
     gtk_accessible_update_property(GTK_ACCESSIBLE(logo), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                   "T-Time, Tibetan input method", -1);
+                                   ttime_tr("toolbar.logo.alt"), -1);
     /* Chrome's size_allocate places the logo; bubblegum paw hangs below the bar. */
     gtk_widget_set_parent(logo, g.chrome);
     g.logo = logo;
@@ -1175,9 +1173,9 @@ void mode_toolbar_ensure(void) {
     gtk_window_handle_set_child(GTK_WINDOW_HANDLE(handle), g.chrome);
 
     g.tibetan = make_button("བོད", "ttime-mode", kModeWidth, G_CALLBACK(on_tibetan),
-                            "Tibetan (EWTS)", TRUE, 12);
+                            ttime_tr("toolbar.mode.tibetan.tip"), TRUE, 12);
     g.latin = make_button("A", "ttime-mode", kModeWidth, G_CALLBACK(on_latin),
-                          "Latin: typed text passes through unchanged", FALSE, 13);
+                          ttime_tr("toolbar.mode.latin.tip"), FALSE, 13);
 
     g.pill = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
     gtk_widget_add_css_class(g.pill, "ttime-pill");
@@ -1187,7 +1185,7 @@ void mode_toolbar_ensure(void) {
     gtk_box_append(GTK_BOX(g.pill), g.tibetan);
     gtk_box_append(GTK_BOX(g.pill), g.latin);
     gtk_accessible_update_property(GTK_ACCESSIBLE(g.pill), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                   "Input mode", -1);
+                                   ttime_tr("toolbar.mode.label"), -1);
 
     g.lock_icon = g_object_new(ttime_lock_icon_get_type(), NULL);
     g.lock = gtk_button_new();
@@ -1200,15 +1198,15 @@ void mode_toolbar_ensure(void) {
     never_focus(g.lock);
     g_signal_connect(g.lock, "clicked", G_CALLBACK(on_lock), NULL);
 
-    g.symbols =
-        make_button("༄", "ttime-tool", kToolWidth, G_CALLBACK(on_symbols), "Symbols", TRUE, 13);
-    g.stacker =
-        make_button("ཀྵ", "ttime-tool", kToolWidth, G_CALLBACK(on_stacker), "Stacker", TRUE, 12);
+    g.symbols = make_button("༄", "ttime-tool", kToolWidth, G_CALLBACK(on_symbols),
+                            ttime_tr("toolbar.symbols.tip"), TRUE, 13);
+    g.stacker = make_button("ཀྵ", "ttime-tool", kToolWidth, G_CALLBACK(on_stacker),
+                            ttime_tr("toolbar.stacker.tip"), TRUE, 12);
     g.dictionary = make_button("ཚིག", "ttime-tool", kToolWidth, G_CALLBACK(on_dictionary),
-                               "Dictionary", TRUE, 11);
+                               ttime_tr("toolbar.dictionary"), TRUE, 11);
     /* Same label as Windows ToolbarHost Convert (A + tsheg). */
-    g.convert =
-        make_button("A་", "ttime-tool", kToolWidth, G_CALLBACK(on_convert), "Convert", TRUE, 11);
+    g.convert = make_button("A་", "ttime-tool", kToolWidth, G_CALLBACK(on_convert),
+                            ttime_tr("toolbar.convert"), TRUE, 11);
 
     g.controls = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, kGap);
     gtk_widget_set_valign(g.controls, GTK_ALIGN_CENTER);

@@ -71,6 +71,9 @@ msgstr "About T-Time"
 msgid "about.licence"
 msgstr "T-Time’s code is licensed under MIT or Apache-2.0, at your option. Its illustrations and logos were made for T-Time and are not covered by that licence."
 
+msgid "about.platform"
+msgstr "{os}, {arch}"
+
 msgid "about.platform.apple_silicon"
 msgstr "{os}, Apple silicon"
 
@@ -105,6 +108,10 @@ msgstr "T-Time was removed. Log out and back in to finish."
 msgid "about.uninstall.help"
 msgstr "To uninstall, use the button below (it asks for your password), then log out and back in. Or remove T-Time under System Settings › Keyboard › Input Sources and delete T-Time.app from /Library/Input Methods (and T-Time Tools from Applications)."
 
+#. Linux wording of about.uninstall.help; mentions package managers and file locations.
+msgid "about.uninstall.help.linux"
+msgstr "To uninstall, remove T-Time under Settings › Keyboard › Input Sources, then run sudo apt remove ibus-ttime (Debian, Ubuntu) or sudo pacman -R ibus-ttime (Arch), and log out and back in. A copy in ~/.local is removed by deleting ~/.local/libexec/ibus-engine-ttime, ttime-settings and ~/.local/share/ibus/component/ttime.xml. For Fcitx5, remove ttime.so from ~/.local/lib/fcitx5 and ttime.conf from the addon and inputmethod folders under ~/.local/share/fcitx5."
+
 msgid "about.version"
 msgstr "Version {version}"
 
@@ -125,7 +132,45 @@ msgstr "T-Time. Anywhere feels like home."
 msgid "common.cancel"
 msgstr "Cancel"
 
+# --- converter ---------------------------------------------------
+
+msgid "converter.blurb"
+msgstr "Type with T-Time (Left Shift taps Latin ↔ Tibetan), or paste Wylie / Tibetan. Auto picks a direction from the script. When a host app cannot replace a selection, copy from here."
+
+msgid "converter.convert"
+msgstr "Convert"
+
+msgid "converter.copy"
+msgstr "Copy result"
+
+msgid "converter.direction.auto"
+msgstr "Auto"
+
+msgid "converter.direction.to_tibetan"
+msgstr "Wylie → Tibetan"
+
+msgid "converter.direction.to_wylie"
+msgstr "Tibetan → Wylie"
+
+msgid "converter.heading"
+msgstr "Converter"
+
+msgid "converter.input"
+msgstr "Input"
+
+msgid "converter.result"
+msgstr "Result"
+
+msgid "converter.used"
+msgstr "Used: {direction}"
+
+msgid "converter.window_title"
+msgstr "T-Time Converter"
+
 # --- dictionary --------------------------------------------------
+
+msgid "dictionary.page_missing"
+msgstr "Dictionary page missing. Install T-Time’s dictionary assets under share/ttime/dictionary/."
 
 msgid "dictionary.status.credit"
 msgstr "Dictionary: Christian Steinert, dictionary.christian-steinert.de"
@@ -143,6 +188,9 @@ msgstr "The page stopped; reloading…"
 
 msgid "menu.converter"
 msgstr "Open Converter…"
+
+msgid "menu.preferences"
+msgstr "Preferences"
 
 msgid "menu.settings"
 msgstr "Settings…"
@@ -193,8 +241,14 @@ msgstr "Settings"
 msgid "settings.dictionary.note"
 msgstr "Entries come from Christian Steinert’s Tibetan–English dictionary, read through its API (dictionary.christian-steinert.de). Turning on the website view shows Steinert’s website itself in the Dictionary tab instead, and hides the personal lexicon."
 
+msgid "settings.dictionary.note.linux"
+msgstr "Entries come from Christian Steinert’s Tibetan–English dictionary, read through its API (dictionary.christian-steinert.de). Your own entries and notes stay in a personal lexicon on this computer."
+
 msgid "settings.dictionary.website"
 msgstr "Show the dictionary website instead of T-Time’s own pages"
+
+msgid "settings.file_path"
+msgstr "Settings file: {path}"
 
 msgid "settings.heading.dictionary"
 msgstr "Dictionary"
@@ -211,6 +265,9 @@ msgstr "Updates"
 msgid "settings.label.keyboard"
 msgstr "Keyboard:"
 
+msgid "settings.label.look"
+msgstr "Look of the toolbar and panels:"
+
 msgid "settings.label.output_form"
 msgstr "Output form:"
 
@@ -219,6 +276,9 @@ msgstr "T-Time starts in:"
 
 msgid "settings.other.debug"
 msgstr "Record a key log (for troubleshooting)"
+
+msgid "settings.other.debug.linux"
+msgstr "Log keys to the system journal (for troubleshooting)"
 
 msgid "settings.other.show_log"
 msgstr "Show Log"
@@ -420,6 +480,15 @@ msgstr "Remove {key}, position {n}"
 msgid "stacker.remove.tip"
 msgstr "Remove {key}"
 
+msgid "stacker.section.consonants"
+msgstr "Consonants"
+
+msgid "stacker.section.marks"
+msgstr "Marks"
+
+msgid "stacker.section.vowels"
+msgstr "Vowels"
+
 msgid "stacker.start_from"
 msgstr "Start from"
 
@@ -474,8 +543,17 @@ msgstr "Blocks of colour, monks, a palace, leopard print and brickwork beside th
 msgid "symbols.art.vessel.alt"
 msgstr "A crowd marching under red banners with the vessel, a woman at the front raising a fist"
 
+msgid "symbols.category"
+msgstr "Category: {name}"
+
+msgid "symbols.category.all"
+msgstr "all"
+
 msgid "symbols.hint"
 msgstr "Click or Return inserts · arrows move · Tab: next panel · Esc closes"
+
+msgid "symbols.hint.linux"
+msgstr "←→↑↓ move · Page Down: category · Enter / click insert · Tab: next tab · Esc close"
 
 msgid "symbols.inserted"
 msgstr "Inserted {what}."
@@ -493,6 +571,9 @@ msgstr "Symbols"
 
 # --- toolbar -----------------------------------------------------
 
+msgid "toolbar.convert"
+msgstr "Convert"
+
 msgid "toolbar.dictionary"
 msgstr "Dictionary"
 
@@ -504,6 +585,9 @@ msgstr "Lock the input mode"
 
 msgid "toolbar.lock.tip_locked"
 msgstr "Locked: Shift taps do not switch, and {mode} stays across fields and apps. The mode buttons still work. Click to unlock."
+
+msgid "toolbar.lock.tip_locked_plain"
+msgstr "Locked: Shift taps do not switch. The mode buttons still work. Click to unlock."
 
 msgid "toolbar.lock.tip_unlocked"
 msgstr "Lock this mode across fields and apps (or double-tap left Shift)"

@@ -4,6 +4,7 @@
 #include "convert_window.h"
 #include "dictionary_panel.h"
 #include "host.h"
+#include "i18n.h"
 #include "keynorm.h"
 #include "lexicon_host.h"
 #include "mode_toolbar.h"
@@ -821,11 +822,11 @@ static void ttime_engine_init(TTimeEngine *self) {
     self->props = g_object_ref_sink(ibus_prop_list_new());
     /* GNOME's input menu shows engine properties; <setup> alone is easy to miss. */
     self->preferences = g_object_ref_sink(ibus_property_new(
-        kPropPreferences, PROP_TYPE_NORMAL, ibus_text_new_from_static_string("Preferences"), NULL,
-        NULL, TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
+        kPropPreferences, PROP_TYPE_NORMAL, ibus_text_new_from_string(ttime_tr("menu.preferences")),
+        NULL, NULL, TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
     self->show_toolbar = g_object_ref_sink(ibus_property_new(
-        kPropToolbar, PROP_TYPE_TOGGLE, ibus_text_new_from_static_string("Show Toolbar"), NULL,
-        NULL, TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
+        kPropToolbar, PROP_TYPE_TOGGLE, ibus_text_new_from_string(ttime_tr("menu.toolbar.show")),
+        NULL, NULL, TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
     ibus_property_set_visible(self->show_toolbar, ui_available);
     ibus_prop_list_append(self->props, self->preferences);
     ibus_prop_list_append(self->props, self->show_toolbar);

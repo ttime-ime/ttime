@@ -1,5 +1,6 @@
 #include "stacker_panel.h"
 
+#include "i18n.h"
 #include "navigator.h"
 #include "panel_theme.h"
 #include "prefs.h"
@@ -192,9 +193,9 @@ static void reload_ui(void) {
             gtk_widget_set_visible(g.preview, FALSE);
             gtk_widget_remove_css_class(g.preview_meta, "ttime-preview-meta");
             gtk_widget_add_css_class(g.preview_meta, "ttime-preview-error");
-            gtk_label_set_text(
-                GTK_LABEL(g.preview_meta),
-                json_object_get_string_member_with_default(res, "error", "(invalid)"));
+            gtk_label_set_text(GTK_LABEL(g.preview_meta),
+                               json_object_get_string_member_with_default(
+                                   res, "error", ttime_tr("stacker.error.generic")));
             gtk_widget_set_visible(g.preview_meta, TRUE);
         } else {
             gtk_label_set_text(GTK_LABEL(g.preview), "—");
@@ -393,12 +394,19 @@ static GtkWidget *section_label(const char *plain) {
     return label;
 }
 
+/* Brutalist shows section names in capitals. */
+static void set_section_text(GtkWidget *label, const char *key, gboolean upper) {
+    const char *text = ttime_tr(key);
+    char *shown = upper ? g_utf8_strup(text, -1) : g_strdup(text);
+    gtk_label_set_text(GTK_LABEL(label), shown);
+    g_free(shown);
+}
+
 static void retitle_sections(void) {
     const gboolean brutal = panel_theme_brutal();
-    if (g.cons_label)
-        gtk_label_set_text(GTK_LABEL(g.cons_label), brutal ? "CONSONANTS" : "Consonants");
-    if (g.vowel_label) gtk_label_set_text(GTK_LABEL(g.vowel_label), brutal ? "VOWELS" : "Vowels");
-    if (g.mark_label) gtk_label_set_text(GTK_LABEL(g.mark_label), brutal ? "MARKS" : "Marks");
+    if (g.cons_label) set_section_text(g.cons_label, "stacker.section.consonants", brutal);
+    if (g.vowel_label) set_section_text(g.vowel_label, "stacker.section.vowels", brutal);
+    if (g.mark_label) set_section_text(g.mark_label, "stacker.section.marks", brutal);
 }
 
 static void reflow_stacker(void) {
@@ -493,12 +501,12 @@ void stacker_panel_ensure(void) {
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_halign(actions, GTK_ALIGN_CENTER);
-    GtkWidget *ins = gtk_button_new_with_label("Insert");
+    GtkWidget *ins = gtk_button_new_with_label(ttime_tr("stacker.insert"));
     gtk_button_set_has_frame(GTK_BUTTON(ins), FALSE);
     gtk_widget_add_css_class(ins, "ttime-go");
     gtk_widget_set_can_focus(ins, FALSE);
     g_signal_connect(ins, "clicked", G_CALLBACK(on_insert_clicked), NULL);
-    GtkWidget *clr = gtk_button_new_with_label("Clear");
+    GtkWidget *clr = gtk_button_new_with_label(ttime_tr("stacker.clear"));
     gtk_button_set_has_frame(GTK_BUTTON(clr), FALSE);
     gtk_widget_add_css_class(clr, "ttime-action");
     gtk_widget_set_can_focus(clr, FALSE);
@@ -513,19 +521,19 @@ void stacker_panel_ensure(void) {
     gtk_widget_set_halign(g.hint, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(g.compose), g.hint);
 
-    g.cons_label = section_label("Consonants");
+    g.cons_label = section_label(ttime_tr("stacker.section.consonants"));
     gtk_box_append(GTK_BOX(outer), g.cons_label);
     g.cons_grid = gtk_grid_new();
     gtk_widget_set_halign(g.cons_grid, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(outer), g.cons_grid);
 
-    g.vowel_label = section_label("Vowels");
+    g.vowel_label = section_label(ttime_tr("stacker.section.vowels"));
     gtk_box_append(GTK_BOX(outer), g.vowel_label);
     g.vowel_box = gtk_grid_new();
     gtk_widget_set_halign(g.vowel_box, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(outer), g.vowel_box);
 
-    g.mark_label = section_label("Marks");
+    g.mark_label = section_label(ttime_tr("stacker.section.marks"));
     gtk_box_append(GTK_BOX(outer), g.mark_label);
     g.mark_box = gtk_grid_new();
     gtk_widget_set_halign(g.mark_box, GTK_ALIGN_START);

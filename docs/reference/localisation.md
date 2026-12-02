@@ -5,8 +5,9 @@ All interface text that T-Time itself draws lives in one catalogue,
 string by key; no sentence is written in a Swift, C or C++ source file. A translation is one more
 file of the same shape. The English file is the reference and is always complete.
 
-This is the foundation for issue #49. This pass builds the mechanism and moves the macOS
-interface onto it. Linux and Windows follow (see "Not yet migrated").
+This is the foundation for issue #49. The mechanism came with the macOS interface; the Linux
+programs (IBus engine, Fcitx5 helper, Settings, Converter) now use it too. Windows follows (see
+"Not yet migrated").
 
 ## How it works
 
@@ -30,14 +31,22 @@ interface onto it. Linux and Windows follow (see "Not yet migrated").
   (declared in `ttime.h`; strings are released with `ttime_string_free`). Additive, so the ABI
   version is unchanged.
 - **macOS.** `L("key")` and `L("key", ["name": value])` in `macos/Sources/Localisation.swift`.
+- **Linux.** `ttime_tr("key")` returns text that stays valid for the life of the process, so it
+  goes straight into a GTK call; `ttime_trf("key", "name", value, NULL)` replaces placeholders and
+  returns a string to `g_free` (`linux/common/i18n.c`). The first call picks the language from
+  `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; with no other catalogue it is English.
+- **Shared first, platform second.** Text that is the same on every platform has one key. Where
+  the platforms genuinely differ, the key says so (`about.uninstall.help` for macOS,
+  `about.uninstall.help.linux`), so a translator sees both and can keep them apart.
 
 ## Adding or changing text
 
 1. Add the entry to `en.po` (keep the file grouped and sorted by key; add a `#.` note when the
    context is not obvious, for example "Accessibility description of the illustration").
 2. Use `L("the.key")` in code.
-3. Run `scripts/check-i18n.sh`. It fails when code uses a key that is not in `en.po`, and when a
-   key in `en.po` is not used. CI runs it in the lint job. `L("prefix." + x)` counts as using
+3. Run `scripts/check-i18n.sh`. It reads the macOS (`L("…")`) and Linux (`ttime_tr("…")`,
+   `ttime_trf("…")`) sources. It fails when code uses a key that is not in `en.po`, and when a
+   key in `en.po` is not used (a key written as a string literal in a table counts as used). CI runs it in the lint job. `L("prefix." + x)` counts as using
    every key that starts with `prefix.`.
 
 ## Stays native on purpose
@@ -54,9 +63,10 @@ These need their own per-platform translation files when a language is added.
 
 ## Not yet migrated
 
-- **Linux** (IBus and Fcitx5 panels, C) and **Windows** (toolbar and settings, C++): they should call
-  `ttime_i18n_get` the same way; only CI compiles them, so they are left for a pass with a build
-  and a screenshot to check.
+- **Windows** (toolbar and settings, C++): should call `ttime_i18n_get` the same way; only CI
+  compiles it, so it waits for a pass with a build and a screenshot to check.
+- **Linux leftovers:** the Fcitx5 addon itself shows no text of its own yet; the Dictionary page
+  and text that arrives from the core are listed below.
 - **T-Time Tools** (`macos/tools`, the Converter window and its App Intents): separate binary with
   its own compile list. App Intents titles use `LocalizedStringResource`, which wants a string
   table of its own; decide that with the Linux and Windows work.

@@ -1,6 +1,7 @@
 #include "dictionary_panel.h"
 
 #include "host.h"
+#include "i18n.h"
 #include "keynorm.h"
 #include "navigator.h"
 #include "panel_theme.h"
@@ -822,11 +823,11 @@ static void ensure(void) {
     if (g.html_path) {
         load_styled_page();
     } else {
-        webkit_web_view_load_html(
-            g.web,
-            "<p style='font:14px sans-serif;padding:12px'>Dictionary page missing. "
-            "Install T-Time’s dictionary assets under share/ttime/dictionary/.</p>",
-            NULL);
+        char *missing =
+            g_markup_printf_escaped("<p style='font:14px sans-serif;padding:12px'>%s</p>",
+                                    ttime_tr("dictionary.page_missing"));
+        webkit_web_view_load_html(g.web, missing, NULL);
+        g_free(missing);
     }
 
     navigator_add_page(NAV_DICTIONARY, g.page, key, NULL);

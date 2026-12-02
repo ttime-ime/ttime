@@ -82,6 +82,7 @@ cc -std=c11 -Wall -Wextra -O2 $HARDEN $EXTRA -o "$OUT" \
   linux/common/composer_host.c \
   linux/common/lexicon_host.c \
   linux/common/prefs.c \
+  linux/common/i18n.c \
   linux/ui/mode_toolbar.c \
   linux/ui/symbols_panel.c \
   linux/ui/stacker_panel.c \
@@ -100,6 +101,7 @@ cc -std=c11 -Wall -Wextra -O2 $HARDEN $EXTRA -o "$OUT" \
 cc -std=c11 -Wall -Wextra -O2 $HARDEN $EXTRA -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
   linux/settings/main.c \
   linux/common/prefs.c \
+  linux/common/i18n.c \
   linux/common/convert_cli.c \
   linux/ui/panel_palette.c \
   -I "$INC" -I linux/common -I linux/ui \

@@ -6,6 +6,7 @@
  * illustration, words, then version, links, licences and acknowledgements). Narrower
  * than 760 px the About column moves to a window of its own. */
 #include "convert_cli.h"
+#include "i18n.h"
 #include "panel_palette.h"
 #include "prefs.h"
 
@@ -169,44 +170,38 @@ typedef struct {
 static AboutLook about_look(int style) {
     switch (style) {
     case 2:
-        return (AboutLook){
-            "greentea-wordmark.png",
-            "greentea-wordmark-dark.png",
-            280,
-            "about-greentea.jpg",
-            "Two large hands in green suit sleeves cupped around five small people working "
-            "with laptops, coffee, books and plants",
-            "You\xe2\x80\x99re in good hands.",
-            "Connecting people through language.",
-            "T-Time brings Tibetan and Sanskrit typing together in one seamless experience, "
-            "wherever life takes you."};
+        return (AboutLook){"greentea-wordmark.png",
+                           "greentea-wordmark-dark.png",
+                           280,
+                           "about-greentea.jpg",
+                           ttime_tr("about.art.greentea.alt"),
+                           ttime_tr("about.greentea.headline"),
+                           ttime_tr("about.greentea.subheadline"),
+                           ttime_tr("about.greentea.body")};
     case 3:
         return (AboutLook){"vessel-wordmark.png",
                            "vessel-wordmark-dark.png",
                            280,
                            "about-vessel.jpg",
-                           "A vast marble hall with red banners, a giant stone vessel on a "
-                           "stepped plinth, and people climbing the stairs",
-                           "Beyond the self.",
+                           ttime_tr("about.art.vessel.alt"),
+                           ttime_tr("about.vessel.headline"),
                            NULL,
                            NULL};
     case 4:
-        return (AboutLook){
-            "toolbar-logo-killme.png",
-            "toolbar-logo-killme-dark.png",
-            180,
-            "about-killme.jpg",
-            "Flat blocks of colour and photographs beside the words AESTHETIC OBJECT",
-            NULL,
-            NULL,
-            NULL};
+        return (AboutLook){"toolbar-logo-killme.png",
+                           "toolbar-logo-killme-dark.png",
+                           180,
+                           "about-killme.jpg",
+                           ttime_tr("about.art.killme.alt"),
+                           NULL,
+                           NULL,
+                           NULL};
     case 1:
         return (AboutLook){"toolbar-logo-brutal.png",
                            "toolbar-logo-brutal-dark.png",
                            180,
                            "about-brutal.jpg",
-                           "A lone figure sitting on a concrete bench in a vast brutalist "
-                           "courtyard under a cloudy sky",
+                           ttime_tr("about.art.brutal.alt"),
                            NULL,
                            NULL,
                            NULL};
@@ -215,8 +210,7 @@ static AboutLook about_look(int style) {
                            "toolbar-logo.png",
                            180,
                            "about-bubblegum.jpg",
-                           "A cat-maid hugging a yak that carries a stack of books, under cherry "
-                           "blossom, with a Tibetan palace behind",
+                           ttime_tr("about.art.bubblegum.alt"),
                            NULL,
                            NULL,
                            NULL};
@@ -291,13 +285,14 @@ static char *platform_text(void) {
                : strcmp(u.machine, "x86_64") == 0                                   ? "x86-64"
                                                                                     : u.machine;
     }
-    char *out = g_strdup_printf("%s, %s", pretty ? pretty : "Linux", arch);
+    char *out = ttime_trf("about.platform", "os", pretty ? pretty : "Linux", "arch", arch, NULL);
     g_free(pretty);
     return out;
 }
 
 typedef struct {
-    const char *text;
+    const char *text_key;
+    const char *title_key; /* NULL: show title as written (a web address) */
     const char *title;
     const char *url;
 } Credit;
@@ -305,17 +300,13 @@ typedef struct {
 #define REPO_BLOB "https://github.com/ttime-ime/ttime/blob/main/"
 
 static const Credit credits[] = {
-    {"Dictionary entries from Christian Steinert\xe2\x80\x99s Tibetan\xe2\x80\x93"
-     "English "
-     "dictionary.",
-     "dictionary.christian-steinert.de", "https://dictionary.christian-steinert.de"},
-    {"Sanskrit word list: headwords from Monier-Williams and Edgerton as digitised by the "
-     "Cologne Digital Sanskrit Lexicon (CC BY-NC-SA 3.0), with counts from the Digital Corpus "
-     "of Sanskrit (CC BY 4.0).",
-     "Terms of the word list", REPO_BLOB "data/sanskrit/README.md"},
-    {"Noto Serif Tibetan, SIL Open Font License 1.1.", "Font licence",
+    {"about.credits.steinert", NULL, "dictionary.christian-steinert.de",
+     "https://dictionary.christian-steinert.de"},
+    {"about.credits.sanskrit", "about.credits.sanskrit_link", NULL,
+     REPO_BLOB "data/sanskrit/README.md"},
+    {"about.credits.noto", "about.credits.font_link", NULL,
      REPO_BLOB "macos/Resources/OFL-NotoSerifTibetan.txt"},
-    {"Nunito, SIL Open Font License 1.1.", "Font licence",
+    {"about.credits.nunito", "about.credits.font_link", NULL,
      REPO_BLOB "macos/Resources/Fonts/OFL-Nunito.txt"},
 };
 
@@ -367,11 +358,11 @@ static GtkWidget *build_about_content(int art_width, GtkWidget **art_out) {
     gtk_widget_set_vexpand(box, TRUE);
 
     GtkWidget *mark = picture_new(dark ? look.wordmark_dark : look.wordmark, look.wordmark_width,
-                                  "T-Time. Anywhere feels like home.");
+                                  ttime_tr("about.wordmark.alt"));
     if (mark) {
         add_spaced(box, mark, 20);
     } else {
-        add_spaced(box, text_label("T-Time", "ttime-heading", 1.6), 20);
+        add_spaced(box, text_label(ttime_tr("panel.logo.alt"), "ttime-heading", 1.6), 20);
     }
 
     GtkWidget *art = picture_new(look.art, art_width, look.art_label);
@@ -399,7 +390,7 @@ static GtkWidget *build_about_content(int art_width, GtkWidget **art_out) {
         add_spaced(box, r, 18);
     }
 
-    GtkWidget *about = text_label("About T-Time", "ttime-heading", 1.15);
+    GtkWidget *about = text_label(ttime_tr("about.heading"), "ttime-heading", 1.15);
     PangoAttrList *bold = pango_attr_list_new();
     pango_attr_list_insert(bold, pango_attr_scale_new(1.15));
     pango_attr_list_insert(bold, pango_attr_weight_new(PANGO_WEIGHT_SEMIBOLD));
@@ -407,40 +398,23 @@ static GtkWidget *build_about_content(int art_width, GtkWidget **art_out) {
     pango_attr_list_unref(bold);
     add_spaced(box, about, 8);
 
-    char *version = g_strdup_printf("Version %s", TTIME_VERSION);
+    char *version = ttime_trf("about.version", "version", TTIME_VERSION, NULL);
     add_spaced(box, text_label(version, NULL, 0.92), 3);
     g_free(version);
     char *platform = platform_text();
     add_spaced(box, text_label(platform, NULL, 0.92), 3);
     g_free(platform);
-    add_spaced(
-        box, text_label("An input method for Tibetan (EWTS) and Sanskrit (IAST).", NULL, 0.92), 6);
-    add_spaced(
-        box,
-        link_new("Source code: github.com/ttime-ime/ttime", "https://github.com/ttime-ime/ttime"),
-        2);
-    add_spaced(
-        box, link_new("Website: ttime-ime.github.io/site", "https://ttime-ime.github.io/site/"), 8);
-    add_spaced(box,
-               text_label("T-Time\xe2\x80\x99s code is licensed under MIT or Apache-2.0, at "
-                          "your option. Its illustrations and logos were made for T-Time and "
-                          "are not covered by that licence.",
-                          "ttime-muted", 0.85),
-               8);
-    add_spaced(box,
-               text_label("To uninstall, remove T-Time under Settings \xe2\x80\xba Keyboard "
-                          "\xe2\x80\xba Input Sources, then run sudo apt remove ibus-ttime "
-                          "(Debian, Ubuntu) or sudo pacman -R ibus-ttime (Arch), and log out and "
-                          "back in. A copy in ~/.local is removed by deleting "
-                          "~/.local/libexec/ibus-engine-ttime, ttime-settings and "
-                          "~/.local/share/ibus/component/ttime.xml. For Fcitx5, remove "
-                          "ttime.so from ~/.local/lib/fcitx5 and "
-                          "ttime.conf from the addon and inputmethod folders under "
-                          "~/.local/share/fcitx5.",
-                          "ttime-muted", 0.85),
-               16);
+    add_spaced(box, text_label(ttime_tr("about.summary"), NULL, 0.92), 6);
+    char *source_text = ttime_trf("about.source", "address", "github.com/ttime-ime/ttime", NULL);
+    add_spaced(box, link_new(source_text, "https://github.com/ttime-ime/ttime"), 2);
+    g_free(source_text);
+    char *website_text = ttime_trf("about.website", "address", "ttime-ime.github.io/site", NULL);
+    add_spaced(box, link_new(website_text, "https://ttime-ime.github.io/site/"), 8);
+    g_free(website_text);
+    add_spaced(box, text_label(ttime_tr("about.licence"), "ttime-muted", 0.85), 8);
+    add_spaced(box, text_label(ttime_tr("about.uninstall.help.linux"), "ttime-muted", 0.85), 16);
 
-    GtkWidget *ack = text_label("Acknowledgements", NULL, 0.92);
+    GtkWidget *ack = text_label(ttime_tr("about.acknowledgements"), NULL, 0.92);
     PangoAttrList *ab = pango_attr_list_new();
     pango_attr_list_insert(ab, pango_attr_scale_new(0.92));
     pango_attr_list_insert(ab, pango_attr_weight_new(PANGO_WEIGHT_SEMIBOLD));
@@ -448,8 +422,12 @@ static GtkWidget *build_about_content(int art_width, GtkWidget **art_out) {
     pango_attr_list_unref(ab);
     add_spaced(box, ack, 6);
     for (size_t i = 0; i < G_N_ELEMENTS(credits); i++) {
-        add_spaced(box, text_label(credits[i].text, "ttime-muted", 0.85), 2);
-        add_spaced(box, link_new(credits[i].title, credits[i].url), 9);
+        add_spaced(box, text_label(ttime_tr(credits[i].text_key), "ttime-muted", 0.85), 2);
+        add_spaced(
+            box,
+            link_new(credits[i].title_key ? ttime_tr(credits[i].title_key) : credits[i].title,
+                     credits[i].url),
+            9);
     }
     return box;
 }
@@ -462,7 +440,7 @@ static GtkWidget *about_scroller_new(App *a) {
                                   build_about_content(a->art_width, &a->art));
     gtk_widget_add_css_class(scroll, "ttime-about");
     gtk_accessible_update_property(GTK_ACCESSIBLE(scroll), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                   "About T-Time", -1);
+                                   ttime_tr("about.window_label"), -1);
     return scroll;
 }
 
@@ -536,7 +514,7 @@ static void on_about_clicked(GtkButton *btn, gpointer user_data) {
     App *a = user_data;
     if (!a->about_win) {
         GtkWidget *w = gtk_window_new();
-        gtk_window_set_title(GTK_WINDOW(w), "About T-Time");
+        gtk_window_set_title(GTK_WINDOW(w), ttime_tr("about.title"));
         gtk_window_set_default_size(GTK_WINDOW(w), 380, 720);
         gtk_window_set_transient_for(GTK_WINDOW(w), GTK_WINDOW(a->win));
         GtkWidget *scroll = gtk_scrolled_window_new();
@@ -592,7 +570,7 @@ static GtkWidget *settings_column_new(App *a) {
                                    GTK_POLICY_AUTOMATIC);
     gtk_widget_set_hexpand(scroll, TRUE);
     gtk_accessible_update_property(GTK_ACCESSIBLE(scroll), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                   "Settings", -1);
+                                   ttime_tr("settings.accessibility.label"), -1);
 
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 9);
     gtk_widget_add_css_class(outer, "ttime-settings");
@@ -603,76 +581,74 @@ static GtkWidget *settings_column_new(App *a) {
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), outer);
 
     /* --- Typing --- */
-    gtk_box_append(GTK_BOX(outer), heading("Typing"));
+    gtk_box_append(GTK_BOX(outer), heading(ttime_tr("settings.heading.typing")));
 
-    const char *output_items[] = {"Normalised (recommended)",
-                                  "Precomposed compatibility characters", NULL};
+    const char *output_items[] = {ttime_tr("settings.output.normalised"),
+                                  ttime_tr("settings.output.precomposed"), NULL};
     GtkWidget *output = gtk_drop_down_new_from_strings(output_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(output), ttime_prefs_precomposed() ? 1 : 0);
     g_signal_connect(output, "notify::selected", G_CALLBACK(on_output_changed), NULL);
-    gtk_box_append(GTK_BOX(outer), labelled("Output form:", output));
+    gtk_box_append(GTK_BOX(outer), labelled(ttime_tr("settings.label.output_form"), output));
 
-    const char *scheme_items[] = {"EWTS",     "Tibetan – QWERTY", "Tibetan – Otani",
-                                  "Dzongkha", "Tibetan – PRC",    "Tibetan – PRC (ASCII numbers)",
+    const char *scheme_items[] = {ttime_tr("settings.scheme.ewts"),
+                                  ttime_tr("settings.scheme.qwerty"),
+                                  ttime_tr("settings.scheme.otani"),
+                                  ttime_tr("settings.scheme.dzongkha"),
+                                  ttime_tr("settings.scheme.prc"),
+                                  ttime_tr("settings.scheme.prc_ascii"),
                                   NULL};
     GtkWidget *scheme = gtk_drop_down_new_from_strings(scheme_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(scheme), (guint)ttime_prefs_scheme());
     g_signal_connect(scheme, "notify::selected", G_CALLBACK(on_scheme_changed), NULL);
-    gtk_box_append(GTK_BOX(outer), labelled("Keyboard:", scheme));
+    gtk_box_append(GTK_BOX(outer), labelled(ttime_tr("settings.label.keyboard"), scheme));
 
-    const char *start_items[] = {"Tibetan", "Latin", NULL};
+    const char *start_items[] = {ttime_tr("settings.start.tibetan"),
+                                 ttime_tr("settings.start.latin"), NULL};
     GtkWidget *start = gtk_drop_down_new_from_strings(start_items);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(start), ttime_prefs_start_latin() ? 1 : 0);
     g_signal_connect(start, "notify::selected", G_CALLBACK(on_start_changed), NULL);
-    gtk_box_append(GTK_BOX(outer), labelled("T-Time starts in:", start));
+    gtk_box_append(GTK_BOX(outer), labelled(ttime_tr("settings.label.start_in"), start));
 
     /* The Look picker is unplugged: killme is the only look for now. To bring it back,
      * set this to TRUE and add the names back to ENABLED_STYLES in the core. */
     const gboolean look_picker_plugged = FALSE;
     if (look_picker_plugged) {
-        const char *style_items[] = {"Bubblegum (pink)",
-                                     "Brutalist (black and white)",
-                                     "GreenTea (white and green)",
-                                     "Vessel (cream and red)",
-                                     "killme (Brutalist, its own art)",
-                                     NULL};
+        const char *style_items[] = {ttime_tr("style.bubblegum"), ttime_tr("style.brutal"),
+                                     ttime_tr("style.greentea"),  ttime_tr("style.vessel"),
+                                     ttime_tr("style.killme"),    NULL};
         GtkWidget *style = gtk_drop_down_new_from_strings(style_items);
         gtk_drop_down_set_selected(GTK_DROP_DOWN(style), (guint)ttime_prefs_style());
         g_signal_connect(style, "notify::selected", G_CALLBACK(on_style_changed), a);
-        gtk_box_append(GTK_BOX(outer), labelled("Look of the toolbar and panels:", style));
+        gtk_box_append(GTK_BOX(outer), labelled(ttime_tr("settings.label.look"), style));
     }
 
-    gtk_box_append(GTK_BOX(outer), check("Suggest Sanskrit (IAST) words in Latin mode",
+    gtk_box_append(GTK_BOX(outer), check(ttime_tr("settings.typing.sanskrit"),
                                          ttime_prefs_sanskrit(), G_CALLBACK(on_sanskrit_toggled)));
-    gtk_box_append(GTK_BOX(outer), check("Hold a letter for accented variants in Latin mode",
-                                         ttime_prefs_accents(), G_CALLBACK(on_accents_toggled)));
+    gtk_box_append(GTK_BOX(outer), check(ttime_tr("settings.typing.accents"), ttime_prefs_accents(),
+                                         G_CALLBACK(on_accents_toggled)));
 
     /* --- Dictionary --- */
     gtk_box_append(GTK_BOX(outer), rule_new());
-    gtk_box_append(GTK_BOX(outer), heading("Dictionary"));
-    gtk_box_append(GTK_BOX(outer),
-                   note("Entries come from Christian Steinert\xe2\x80\x99s "
-                        "Tibetan\xe2\x80\x93"
-                        "English dictionary, read through its API "
-                        "(dictionary.christian-steinert.de). Your own entries and notes stay in "
-                        "a personal lexicon on this computer."));
+    gtk_box_append(GTK_BOX(outer), heading(ttime_tr("settings.heading.dictionary")));
+    gtk_box_append(GTK_BOX(outer), note(ttime_tr("settings.dictionary.note.linux")));
 
     /* --- Other --- */
     gtk_box_append(GTK_BOX(outer), rule_new());
-    gtk_box_append(GTK_BOX(outer), heading("Other"));
-    gtk_box_append(GTK_BOX(outer), check("Show the floating toolbar", ttime_prefs_show_toolbar(),
-                                         G_CALLBACK(on_toolbar_toggled)));
-    gtk_box_append(GTK_BOX(outer), check("Log keys to the system journal (for troubleshooting)",
+    gtk_box_append(GTK_BOX(outer), heading(ttime_tr("settings.heading.other")));
+    gtk_box_append(GTK_BOX(outer),
+                   check(ttime_tr("settings.other.toolbar"), ttime_prefs_show_toolbar(),
+                         G_CALLBACK(on_toolbar_toggled)));
+    gtk_box_append(GTK_BOX(outer), check(ttime_tr("settings.other.debug.linux"),
                                          ttime_prefs_debug_keys(), G_CALLBACK(on_debug_toggled)));
 
     char *path = ttime_prefs_path();
     char *path_note =
-        g_strdup_printf("Settings file: %s", path ? path : "~/.config/t-time/ibus.ini");
+        ttime_trf("settings.file_path", "path", path ? path : "~/.config/t-time/ibus.ini", NULL);
     g_free(path);
     gtk_box_append(GTK_BOX(outer), note(path_note));
     g_free(path_note);
 
-    a->about_button = gtk_button_new_with_label("About T-Time\xe2\x80\xa6");
+    a->about_button = gtk_button_new_with_label(ttime_tr("settings.about.button"));
     gtk_widget_set_halign(a->about_button, GTK_ALIGN_START);
     gtk_widget_set_visible(a->about_button, FALSE);
     g_signal_connect(a->about_button, "clicked", G_CALLBACK(on_about_clicked), a);
@@ -711,7 +687,7 @@ static void activate(GtkApplication *app, gpointer user_data) {
 
     GtkWidget *win = gtk_application_window_new(app);
     a->win = win;
-    gtk_window_set_title(GTK_WINDOW(win), "T-Time Settings");
+    gtk_window_set_title(GTK_WINDOW(win), ttime_tr("settings.window.title"));
     gtk_window_set_default_size(GTK_WINDOW(win), 940, 760);
     gtk_widget_set_size_request(win, 560, 420);
     gtk_widget_add_css_class(win, "ttime-prefs");
