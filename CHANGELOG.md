@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.1.0-rc.11
+
+
 - A fifth look, **killme**, on macOS, Windows and Linux: Brutalist in every respect
   (colours, shapes, type, layout, light and dark) with its own toolbar logo, About
   picture, Stacker picture and Symbols banner, and its own installer choice and
@@ -121,7 +124,24 @@
 - macOS: Settings > About has an **Uninstall T-Time…** button. The app carries
   `uninstall.sh` in its Resources and runs it after a password prompt, only for the
   installed copy under `/Library/Input Methods`. `sudo sh macos/installer/uninstall.sh`
-  still works. Untested on a Mac with the installed package.
+- Linux packages: the Debian QA workflow now installs, removes and purges both `.deb`s,
+  runs `lintian` against a short list of recorded tags (`packaging/debian/lintian-known.txt`)
+  and starts the IBus engine and the Fcitx5 addon headless as a smoke test, on Debian stable
+  and unstable, amd64 and arm64. Binaries are stripped of `.comment`/`.note`, built with
+  stack protector, fortify and relro/now, and the `.so` files are mode 644
+  (`scripts/deb-finish-root.sh`).
+- Distribution builds (issue #54): `ttime-core` has a `bundled-sqlite` feature (on by
+  default, as in the releases); `--no-default-features --features user-lexicon` links the
+  system SQLite instead, and accepts `rusqlite` 0.29 to 0.40 (what Debian stable and
+  unstable ship). See `docs/audits/debian-crates.md`.
+- CI: the Fcitx5 job builds in a Debian stable container (it needs Fcitx5 5.1.12 or
+  newer); `cargo fmt`, `clippy -D warnings` and `swift-format` fixes.
+- Temporary: the installer and menu-bar/Settings icons are the killme logo; the earlier
+  pictures are kept as `*-bubblegum.*` and come back with the other looks.
+
+
+## 0.1.0-rc.8 to rc.10
+
 - Windows Settings: sizes now follow the display scale (the window was laid out in raw
   pixels while its fonts scaled, so it was cramped at 125-150%), and rebuild when the scale
   changes. Pictures are shrunk with an averaging filter and blended in premultiplied
