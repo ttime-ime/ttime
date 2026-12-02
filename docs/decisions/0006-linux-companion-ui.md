@@ -1,7 +1,11 @@
 # 0006: Linux engine and companion UI
 
-**Status:** Proposed, 30 November 2026. Describes the existing Fcitx5 design and
-proposes extending it to IBus.
+**Status:** Accepted with amendments, 2 December 2026 (proposed 30 November
+2026). Describes the existing Fcitx5 design.
+
+**Amendment to decision 1:** IBus stays in-process, as it is. The split is
+adopted only if the spike (issue #34) finds real crashes or lifecycle
+problems in the in-process chrome. Decisions 2 to 6 are accepted as written.
 
 ## Context
 

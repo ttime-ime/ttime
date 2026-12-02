@@ -1,6 +1,9 @@
 # 0007: Free core, optional data and art packages
 
-**Status:** Proposed, 30 November 2026. Nothing changed in the shipped packages.
+**Status:** Accepted with amendments, 2 December 2026 (proposed 30 November
+2026). The structure (decisions 1 to 3 and 5 to 6, and the Sanskrit packaging
+boundary) is accepted. Decision 4 (artwork licence) is deliberately not decided
+yet; see the amendment there. Nothing changed in the shipped packages.
 
 ## Context
 
@@ -23,7 +26,11 @@ already says the IAST list should not go into `main` (`packaging/README.md`).
 4. **Artwork:** all images and logos were made by the maintainer, alone or with ChatGPT (maintainer statement, 30 November 2026), so no third-party rights holder needs clearing, and OpenAI's EU terms (updated 16 January 2026) assign its rights in Output to the user, subject to the caveats in the Debian audit; which files used ChatGPT is not yet recorded. The maintainer chooses one of (a) license it under a free
    licence and record provenance for each file; (b) keep it proprietary and
    exclude it from Debian; (c) replace with free-licensed art. This ADR does not
-   choose. Whatever is chosen, record author, method, tool and terms for each
+   choose yet. The maintainer is the sole author of all art and will remain so,
+   so one licence for the whole art tree is possible (a free licence such as
+   CC BY or CC BY-SA); choose it when the art settles, because it must hold for
+   everything later added. Until then, issue #53 keeps the inventory, and CI
+   checks that every asset appears in it. Whatever is chosen, record author, method, tool and terms for each
    asset.
 5. **Data directories** each carry a README and `copyright` stanza stating
    source, licence and what was changed.

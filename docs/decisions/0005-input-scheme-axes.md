@@ -1,8 +1,14 @@
 # 0005: Language, input scheme and writing profile as separate axes
 
-**Status:** Proposed, 30 November 2026. Partial: direct layouts and the
-physical-key seam are in the core (issue #16 / #41); language and writing
-profile axes are not.
+**Status:** Accepted with amendments, 2 December 2026 (proposed 30 November 2026).
+
+- **Accepted, and built:** the input-scheme axis and the physical-key seam.
+  EWTS, Tibetan QWERTY, Otani, Dzongkha and PRC sit side by side as schemes in
+  the core (issues #16, #41, #43).
+- **Accepted as the direction, deferred and not scheduled:** the language and
+  writing-profile axes. Today's Sanskrit and diplomatic options stay as they
+  are until a feature needs the axes. The rule that no feature is wired to one
+  scheme still applies.
 
 ## Context
 
