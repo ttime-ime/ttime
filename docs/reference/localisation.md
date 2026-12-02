@@ -85,6 +85,21 @@ system's. A change applies the next time a T-Time program starts (the text on sc
 the old language); the Settings window says so. Adding a language to `LANGUAGES` adds it to every
 list.
 
+## The dictionary page
+
+`assets/dictionary/dictionary.html` is a web page shown in a WKWebView, WebKitGTK and WebView2, so
+it cannot call the platform wrappers. Its text is in the catalogue under `dictionary.ui.*`
+(`dictionary.section.user` is shared with the core). Each host asks the core for
+`ttime_i18n_page_script("dictionary.")`, a JavaScript statement `window.TTIME_STRINGS={...};` in the
+current language, and runs it as a user script at document start (`WKUserScript`,
+`webkit_user_script_new`, `AddScriptToExecuteOnDocumentCreated`), so it is set before the page's
+own script and is not blocked by the page's Content-Security-Policy. The page reads text with
+`t("dictionary.ui.…")`, with `{name}` placeholders in `t(key, {name: value})`; a missing key shows
+the key. Singular and plural are separate keys (`more_one`, `more_other`) because the catalogue
+has no plural forms. `check-i18n.sh` reads these `t()` calls. The macOS copy under
+`macos/Resources/dictionary/` is the same file; the older copy under `windows/panel/assets/` is
+migrated in the same way, but still lacks the dictionary-settings feature of the canonical page.
+
 ## Trying a language before it exists
 
 `x-pseudo` is a built-in test language: English with accents, a third longer, in brackets, with
@@ -111,8 +126,7 @@ These need their own per-platform translation files when a language is added.
   service's profile name, the MSI and MSIX text and the scheduled-task description stay native.
   The Windows pass was checked with a MinGW syntax-only compile and the Python checker, not with
   MSVC or a screenshot; CI builds it.
-- **Linux leftovers:** the Fcitx5 addon itself shows no text of its own yet; the Dictionary page
-  and text that arrives from the core are listed below.
+- **Linux leftovers:** the Fcitx5 addon itself shows no text of its own yet.
 - **T-Time Tools App Intents** (`macos/tools/Sources/ConvertIntents.swift`): titles, descriptions,
   parameter summaries and Siri phrases must be literals the build can read, so they cannot call
   `L()`. They need a string table of their own (`Localizable.xcstrings`), like the Services menu
@@ -121,6 +135,6 @@ These need their own per-platform translation files when a language is added.
   from data files (`data/`), not from code. They need their own translation files and a decision
   on who writes them; the catalogue is for interface text. The dictionary's local (user lexicon)
   error texts and the keyboard-layout table errors are developer-facing and stay English.
-- **`assets/dictionary/dictionary.html`**, the shared dictionary page.
-- Right-to-left layout, number and date formatting, and a language picker in Settings are not
-  designed yet. Until there is a second catalogue the language is English.
+- **Windows dictionary page copy:** `windows/panel/assets/dictionary.html` has drifted from the
+  canonical page (no dictionary-settings feature). Replacing it needs a Windows test.
+- Right-to-left layout and number and date formatting are not designed yet.

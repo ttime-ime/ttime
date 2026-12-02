@@ -289,6 +289,114 @@ msgstr "The page stopped; reopen the dictionary to reload."
 msgid "dictionary.status.webview_missing"
 msgstr "WebView2 is not available (0x{code}). Install the Evergreen Runtime from https://developer.microsoft.com/microsoft-edge/webview2/"
 
+msgid "dictionary.ui.add_entry"
+msgstr "Add your dictionary entry"
+
+msgid "dictionary.ui.add_entry_tip"
+msgstr "Add your entry"
+
+msgid "dictionary.ui.add_note"
+msgstr "Add note"
+
+msgid "dictionary.ui.click_to_edit"
+msgstr "Click to edit"
+
+msgid "dictionary.ui.credit"
+msgstr "From Christian Steinert’s Tibetan–English dictionary; each dictionary’s text belongs to its author. Your entries and notes stay on this device."
+
+msgid "dictionary.ui.done"
+msgstr "Done"
+
+msgid "dictionary.ui.drag_tip"
+msgstr "Drag to reorder"
+
+msgid "dictionary.ui.edit_note"
+msgstr "Edit note"
+
+#. Keep {wylie} and the Markdown marks (** and *) as they are.
+msgid "dictionary.ui.editor_hint"
+msgstr "Markdown: **bold**, *italic*, lists, links. Use {wylie} for Tibetan. Click outside to save."
+
+msgid "dictionary.ui.empty"
+msgstr "Select Tibetan text, or put the caret in a word, then open the dictionary. Or type a word above and press Enter."
+
+msgid "dictionary.ui.kind.english"
+msgstr "English"
+
+msgid "dictionary.ui.kind.sanskrit"
+msgstr "Sanskrit"
+
+msgid "dictionary.ui.kind.scan"
+msgstr "Scan"
+
+msgid "dictionary.ui.kind.tibetan"
+msgstr "Tibetan"
+
+msgid "dictionary.ui.kind.user"
+msgstr "Yours"
+
+#. Singular form; {n} is the number. Shown after the first few dictionaries.
+msgid "dictionary.ui.more_one"
+msgstr "{n} more dictionary"
+
+#. Plural form; {n} is the number.
+msgid "dictionary.ui.more_other"
+msgstr "{n} more dictionaries"
+
+msgid "dictionary.ui.move_down"
+msgstr "Move down"
+
+msgid "dictionary.ui.move_up"
+msgstr "Move up"
+
+msgid "dictionary.ui.not_found"
+msgstr "No entry in the dictionary for this word."
+
+msgid "dictionary.ui.not_in_word"
+msgstr "Not in the word you looked up"
+
+msgid "dictionary.ui.offline"
+msgstr "The dictionary could not be reached. It needs an internet connection."
+
+msgid "dictionary.ui.open_on_website"
+msgstr "Open this entry on the website"
+
+msgid "dictionary.ui.reset_order"
+msgstr "Reset to the default order"
+
+msgid "dictionary.ui.scanned_page"
+msgstr "A scanned page."
+
+msgid "dictionary.ui.search_placeholder"
+msgstr "Type Wylie (EWTS) or Tibetan, then Enter"
+
+msgid "dictionary.ui.search_website"
+msgstr "Search the dictionary website"
+
+msgid "dictionary.ui.see_on_website"
+msgstr "See it on the website"
+
+msgid "dictionary.ui.settings_empty"
+msgstr "Look up a word first; its dictionaries will appear here."
+
+msgid "dictionary.ui.settings_heading"
+msgstr "Dictionaries"
+
+msgid "dictionary.ui.settings_hint"
+msgstr "Tick the dictionaries you want, and drag them by the dots (or use the arrows) to set their order. Your own dictionary is in the list too. It shows the dictionaries that have the word you looked up, and any you have already arranged."
+
+msgid "dictionary.ui.settings_label"
+msgstr "Dictionary settings"
+
+msgid "dictionary.ui.settings_tip"
+msgstr "Dictionary settings: choose and order dictionaries"
+
+msgid "dictionary.ui.your_entry"
+msgstr "Your dictionary entry"
+
+msgid "dictionary.ui.your_note"
+msgstr "Your note"
+
 # --- menu --------------------------------------------------------
 
 msgid "menu.converter"

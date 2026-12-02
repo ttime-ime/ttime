@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Dictionary tab's page (`dictionary.html`) reads its text from the catalogue too, so it is
+  French in French. Each platform hands the page its strings through the new
+  `ttime_i18n_page_script`. The page keeps its English wording otherwise.
 - French interface: `crates/ttime-core/data/i18n/fr.po` translates every interface string, and
   macOS, Linux and Windows show it when the system language is French (macOS now reads its
   language list; the others already read the locale). Other languages show English. A test

@@ -74,6 +74,17 @@ pub extern "C" fn ttime_i18n_language() -> *mut c_char {
     to_c(ttime_core::i18n::language())
 }
 
+/// A JavaScript statement `window.TTIME_STRINGS={...};` holding the texts of every key that starts
+/// with `prefix` in the current language, for a web page the host shows (the shared dictionary
+/// page); run it before the page's own script. Release with `ttime_string_free`.
+///
+/// # Safety
+/// `prefix` must be null or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ttime_i18n_page_script(prefix: *const c_char) -> *mut c_char {
+    to_c(ttime_core::i18n::page_script(&cstr(prefix)))
+}
+
 /// The name of a listed language written in that language ("Français" for "fr"), or null when the
 /// tag is not listed. The pointer stays valid for the life of the process; do not free it.
 ///

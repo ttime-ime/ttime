@@ -264,6 +264,13 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
 
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(self, name: "ttime")
+        // The page's interface text, in the current language, before its own script runs.
+        if let p = ttime_i18n_page_script("dictionary.") {
+            cfg.userContentController.addUserScript(
+                WKUserScript(
+                    source: String(cString: p), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            ttime_string_free(p)
+        }
         if #available(macOS 11.0, *) {
             cfg.defaultWebpagePreferences.allowsContentJavaScript = true
         }

@@ -281,6 +281,111 @@ msgstr "La page s’est arrêtée ; rouvrez le dictionnaire pour la recharger."
 msgid "dictionary.status.webview_missing"
 msgstr "WebView2 n’est pas disponible (0x{code}). Installez le runtime Evergreen depuis https://developer.microsoft.com/microsoft-edge/webview2/"
 
+msgid "dictionary.ui.add_entry"
+msgstr "Ajouter votre entrée de dictionnaire"
+
+msgid "dictionary.ui.add_entry_tip"
+msgstr "Ajouter votre entrée"
+
+msgid "dictionary.ui.add_note"
+msgstr "Ajouter une note"
+
+msgid "dictionary.ui.click_to_edit"
+msgstr "Cliquer pour modifier"
+
+msgid "dictionary.ui.credit"
+msgstr "Extrait du dictionnaire tibétain–anglais de Christian Steinert ; le texte de chaque dictionnaire appartient à son auteur. Vos entrées et vos notes restent sur cet appareil."
+
+msgid "dictionary.ui.done"
+msgstr "Terminé"
+
+msgid "dictionary.ui.drag_tip"
+msgstr "Faites glisser pour réordonner"
+
+msgid "dictionary.ui.edit_note"
+msgstr "Modifier la note"
+
+msgid "dictionary.ui.editor_hint"
+msgstr "Markdown : **gras**, *italique*, listes, liens. Utilisez {wylie} pour le tibétain. Cliquez à l’extérieur pour enregistrer."
+
+msgid "dictionary.ui.empty"
+msgstr "Sélectionnez du texte tibétain, ou placez le curseur dans un mot, puis ouvrez le dictionnaire. Ou tapez un mot ci-dessus et appuyez sur Entrée."
+
+msgid "dictionary.ui.kind.english"
+msgstr "Anglais"
+
+msgid "dictionary.ui.kind.sanskrit"
+msgstr "Sanskrit"
+
+msgid "dictionary.ui.kind.scan"
+msgstr "Scan"
+
+msgid "dictionary.ui.kind.tibetan"
+msgstr "Tibétain"
+
+msgid "dictionary.ui.kind.user"
+msgstr "Le vôtre"
+
+msgid "dictionary.ui.more_one"
+msgstr "{n} autre dictionnaire"
+
+msgid "dictionary.ui.more_other"
+msgstr "{n} autres dictionnaires"
+
+msgid "dictionary.ui.move_down"
+msgstr "Descendre"
+
+msgid "dictionary.ui.move_up"
+msgstr "Monter"
+
+msgid "dictionary.ui.not_found"
+msgstr "Aucune entrée du dictionnaire pour ce mot."
+
+msgid "dictionary.ui.not_in_word"
+msgstr "Absent du mot recherché"
+
+msgid "dictionary.ui.offline"
+msgstr "Le dictionnaire est inaccessible. Il nécessite une connexion à Internet."
+
+msgid "dictionary.ui.open_on_website"
+msgstr "Ouvrir cette entrée sur le site web"
+
+msgid "dictionary.ui.reset_order"
+msgstr "Rétablir l’ordre par défaut"
+
+msgid "dictionary.ui.scanned_page"
+msgstr "Une page numérisée."
+
+msgid "dictionary.ui.search_placeholder"
+msgstr "Tapez du Wylie (EWTS) ou du tibétain, puis Entrée"
+
+msgid "dictionary.ui.search_website"
+msgstr "Rechercher sur le site du dictionnaire"
+
+msgid "dictionary.ui.see_on_website"
+msgstr "La voir sur le site web"
+
+msgid "dictionary.ui.settings_empty"
+msgstr "Cherchez d’abord un mot ; ses dictionnaires apparaîtront ici."
+
+msgid "dictionary.ui.settings_heading"
+msgstr "Dictionnaires"
+
+msgid "dictionary.ui.settings_hint"
+msgstr "Cochez les dictionnaires que vous voulez, et faites-les glisser par les points (ou utilisez les flèches) pour fixer leur ordre. Votre propre dictionnaire figure aussi dans la liste. Elle montre les dictionnaires qui contiennent le mot recherché, et ceux que vous avez déjà classés."
+
+msgid "dictionary.ui.settings_label"
+msgstr "Réglages du dictionnaire"
+
+msgid "dictionary.ui.settings_tip"
+msgstr "Réglages du dictionnaire : choisir et ordonner les dictionnaires"
+
+msgid "dictionary.ui.your_entry"
+msgstr "Votre entrée de dictionnaire"
+
+msgid "dictionary.ui.your_note"
+msgstr "Votre note"
+
 # --- menu --------------------------------------------------------
 
 msgid "menu.converter"

@@ -402,6 +402,44 @@ pub fn english_args(key: &str, args: &[(&str, &str)]) -> String {
     s
 }
 
+/// A JavaScript statement that sets `window.TTIME_STRINGS` to the texts of every key that starts
+/// with `prefix`, in the current language, for a web page a host shows (the shared dictionary
+/// page). The host runs it before the page's own script. The JSON is also valid JavaScript:
+/// the characters that are not (U+2028, U+2029) and `<` are written as escapes.
+pub fn page_script(prefix: &str) -> String {
+    let mut out = String::from("window.TTIME_STRINGS=");
+    out.push('{');
+    let mut first = true;
+    for key in keys().into_iter().filter(|k| k.starts_with(prefix)) {
+        if !first {
+            out.push(',');
+        }
+        first = false;
+        json_string(&mut out, key);
+        out.push(':');
+        json_string(&mut out, &tr(key));
+    }
+    out.push_str("};");
+    out
+}
+
+fn json_string(out: &mut String, s: &str) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '<' | '\u{2028}' | '\u{2029}' => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
 /// Every key of the English catalogue, sorted (for tools and tests).
 pub fn keys() -> Vec<&'static str> {
     let mut k: Vec<&str> = english().keys().map(String::as_str).collect();
@@ -572,6 +610,20 @@ msgstr ""
         assert_eq!(tr_in("fr", "common.cancel"), "Annuler");
         assert_eq!(tr_in("fr-CA", "common.cancel"), "Annuler");
         assert_eq!(tr_in("de", "common.cancel"), "Cancel");
+    }
+
+    #[test]
+    fn page_script_is_a_javascript_assignment_in_the_current_language() {
+        let s = page_script("common.");
+        assert!(s.starts_with("window.TTIME_STRINGS={"));
+        assert!(s.ends_with("};"));
+        assert!(s.contains("\"common.cancel\":\"Cancel\""));
+        assert!(!s.contains("settings."));
+        // Quotes and line breaks are escaped; `<` cannot end a script block.
+        let all = page_script("dictionary.");
+        assert!(all.contains("\\n"), "the Windows hint has a line break");
+        assert!(!all.contains('\n'));
+        assert!(!all.contains("</"));
     }
 
     #[test]

@@ -804,6 +804,16 @@ static void ensure(void) {
     WebKitUserContentManager *mgr = webkit_user_content_manager_new();
     webkit_user_content_manager_register_script_message_handler(mgr, "ttime", NULL);
     g_signal_connect(mgr, "script-message-received::ttime", G_CALLBACK(on_script_message), NULL);
+    /* The page's interface text, in the current language, before its own script runs. */
+    char *strings_js = ttime_i18n_page_script("dictionary.");
+    if (strings_js) {
+        WebKitUserScript *strings =
+            webkit_user_script_new(strings_js, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+                                   WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
+        webkit_user_content_manager_add_script(mgr, strings);
+        webkit_user_script_unref(strings);
+        ttime_string_free(strings_js);
+    }
 
     g.web = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "user-content-manager", mgr, NULL));
     g_object_unref(mgr);

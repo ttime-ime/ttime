@@ -46,6 +46,10 @@ char *ttime_i18n_get(const char *key);
 bool ttime_i18n_set_language(const char *tag);
 /* The current language, e.g. "en". */
 char *ttime_i18n_language(void);
+/* A JavaScript statement window.TTIME_STRINGS={...}; with the texts of every key that starts with
+ * prefix ("dictionary."), in the current language, for a web page the host shows. Run it before the
+ * page's own script. Release with ttime_string_free. */
+char *ttime_i18n_page_script(const char *prefix);
 /* The name of a listed language written in that language ("Français" for "fr"), or NULL. Do not
  * free. The "language" setting (ttime_settings_*) lists the tags: index 0 is "system", then one per
  * language. */
