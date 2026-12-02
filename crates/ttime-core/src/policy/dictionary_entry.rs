@@ -213,7 +213,7 @@ pub fn arrange(
     });
     let mut items: Vec<String> = Vec::new();
     let mut listed: Vec<&str> = Vec::new();
-    let mut add = |items: &mut Vec<String>, id: &str, title: &str, kind: Kind, here: bool| {
+    let add = |items: &mut Vec<String>, id: &str, title: &str, kind: Kind, here: bool| {
         items.push(format!(
             "{{\"id\":{},\"title\":{},\"kind\":{},\"on\":{},\"here\":{}}}",
             json::string(id),
@@ -239,7 +239,7 @@ pub fn arrange(
             listed.push(id);
         }
     }
-    sections.retain(|s| !prefs.off.iter().any(|o| *o == s.id) && (s.id != USER_ID || user_present));
+    sections.retain(|s| !prefs.off.contains(&s.id) && (s.id != USER_ID || user_present));
     (sections, format!("[{}]", items.join(",")))
 }
 
