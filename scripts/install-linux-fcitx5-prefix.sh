@@ -140,7 +140,7 @@ fi
 
 DOC="${ROOT}/share/doc/fcitx5-ttime"
 mkdir -p "$DOC"
-install -m 644 packaging/debian/copyright "$DOC/copyright"
+install -m 644 debian/copyright "$DOC/copyright"
 if [ -f packaging/debian/README.fcitx5 ]; then
   install -m 644 packaging/debian/README.fcitx5 "$DOC/README.Debian"
 fi

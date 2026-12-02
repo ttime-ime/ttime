@@ -85,7 +85,7 @@ sed "s|@SETTINGS_PATH@|$SETTINGS_PATH|g" \
 # Doc + licence hygiene (system packages and user installs).
 DOC="${ROOT}/share/doc/ibus-ttime"
 mkdir -p "$DOC"
-install -m 644 packaging/debian/copyright "$DOC/copyright"
+install -m 644 debian/copyright "$DOC/copyright"
 install -m 644 packaging/debian/README.Debian "$DOC/README.Debian"
 install -m 644 LICENSE-MIT LICENSE-APACHE "$DOC/"
 install -m 644 data/sanskrit/README.md "$DOC/README.sanskrit"

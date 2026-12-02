@@ -1,0 +1,166 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: ttime
+Upstream-Contact: T-Time contributors
+Source: https://github.com/ttime-ime/ttime
+Files-Excluded:
+ data/sanskrit/iast-lexicon.tsv
+Comment:
+ DRAFT for a Policy-shaped source package (issue #50); not for upload.
+ .
+ Files-Excluded removes the Sanskrit list, which is CC BY-NC-SA 3.0
+ (non-commercial) and so must not be in a free source package (ADR 0007).
+ Build a free source package from the repacked tarball with the build profile
+ pkg.ttime.freeonly (see debian/README.source). The upstream channel keeps the
+ list in the tarball and ships it as the separate package ttime-data-sanskrit.
+ .
+ Entries marked TODO are undecided or unverified. Each one must be resolved
+ before any upload or ITP: artwork (#53, ADR 0007 decision 4), the Sanskrit
+ list (#45, #3), and the fixtures and layout tables listed below.
+
+Files: *
+Copyright: 2026 The T-Time contributors
+License: MIT or Apache-2.0
+
+Files: crates/ttime-core/data/layouts/*.tsv
+ crates/ttime-core/tests/fixtures/layouts/*.tsv
+Copyright: 2026 The T-Time contributors
+License: MIT or Apache-2.0
+Comment:
+ The direct keyboard tables are transcribed from Unicode CLDR 43
+ (qwerty.tsv, otani.tsv) and written from xkeyboard-config symbols/bt and
+ symbols/cn (dzongkha.tsv, prc.tsv, prc-ascii.tsv); see NOTICE.
+ TODO: the Unicode licence version and xkeyboard-config's licence are
+ unverified (NOTICE says so). Add the third-party copyright holders and
+ licence paragraphs once checked.
+
+Files: crates/ttime-core/tests/fixtures/sanskrit.tsv
+Copyright: 2026 The T-Time contributors
+License: MIT or Apache-2.0
+Comment:
+ TODO: confirm that this fixture contains no text from GRETIL or from the
+ Cologne dictionaries (CC BY-NC-SA). ADR 0007 requires tests in the free
+ source package to use only free fixtures.
+
+Files: macos/Resources/NotoSerifTibetan.ttf
+ macos/Resources/dictionary/fonts/NotoSerifTibetan.ttf
+ windows/panel/assets/fonts/NotoSerifTibetan.ttf
+Copyright: 2022 The Noto Project Authors (https://github.com/notofonts/tibetan)
+License: OFL-1.1
+Comment:
+ Bundled by the Dictionary window. Debian packages this font
+ (fonts-noto-*); TODO: depend on the Debian package and drop the bundled copy.
+
+Files: macos/Resources/Fonts/Nunito-*.ttf
+ macos/Resources/dictionary/fonts/Nunito-*.ttf
+ windows/panel/assets/fonts/Nunito-*.ttf
+Copyright: 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+License: OFL-1.1
+Comment:
+ Bundled by the Dictionary window. TODO: depend on fonts-nunito and drop the
+ bundled copy.
+
+Files: data/sanskrit/README.md
+Copyright: 2026 The T-Time contributors
+License: MIT or Apache-2.0
+Comment:
+ Documentation about the list, not the list itself.
+
+Files: data/sanskrit/iast-lexicon.tsv
+Copyright: 2014 The Sanskrit Library and Thomas Malten
+ 2010-2024 Oliver Hellwig (Digital Corpus of Sanskrit lemmas)
+ 2026 The T-Time contributors (compilation / IAST conversion)
+License: CC-BY-NC-SA-3.0
+Comment:
+ Derived word list (headwords and counts only). Not in the free source
+ package (Files-Excluded above); shipped upstream as ttime-data-sanskrit.
+ Provenance and the stricter Cologne dictionary terms are in
+ data/sanskrit/README.md. TODO (#45, #3): Cologne has not yet answered whether
+ a headword list is bound by their terms. The Digital Corpus of Sanskrit's
+ author has agreed by email to reuse of the DCS data; that is not a licence
+ text and does not cover headwords derived from Monier-Williams.
+
+# TODO(#53): the artwork. All images and logos were made by Daniel Morgan, alone
+# or with ChatGPT (maintainer statement, 30 November 2026); which files used
+# ChatGPT is not recorded. The licence is not chosen. Until it is, these files
+# are listed here as "undecided" and ship only in ttime-themes-art, which the
+# pkg.ttime.freeonly profile leaves out. When #53 settles, this stanza becomes
+# one or more ordinary stanzas, and the per-file record (author, tool, terms
+# version, date) goes in docs/.
+Files: macos/Resources/*.png
+ macos/Resources/*.webp
+ macos/Resources/*.pdf
+ macos/Resources/*.tiff
+ macos/Resources/*.icns
+ macos/installer/*.png
+ windows/panel/assets/*.png
+ windows/settings/assets/*
+ windows/toolbar/assets/*
+ linux/settings/assets/*
+Copyright: Daniel Morgan
+License: LicenseRef-T-Time-artwork-undecided
+Comment:
+ TODO(#53): licence undecided; see ADR 0007 decision 4. README: "not covered
+ by that grant" (the MIT or Apache-2.0 grant on the code).
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a
+ copy of this software and associated documentation files (the "Software"),
+ to deal in the Software without restriction, including without limitation
+ the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ and/or sell copies of the Software, and to permit persons to whom the
+ Software is furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included
+ in all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+ THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ DEALINGS IN THE SOFTWARE.
+ .
+ On Debian systems, the full text of the MIT license can also be found in
+ `/usr/share/common-licenses/MIT` when that file is present. The
+ authoritative project text is LICENSE-MIT in the source tree.
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0 (the "License"); you may
+ not use this file except in compliance with the License. You may obtain
+ a copy of the License at
+ .
+     http://www.apache.org/licenses/LICENSE-2.0
+ .
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ License for the specific language governing permissions and limitations
+ under the License.
+ .
+ On Debian systems, the complete text of the Apache-2.0 license can be
+ found in `/usr/share/common-licenses/Apache-2.0`. The authoritative
+ project text is LICENSE-APACHE in the source tree.
+
+License: CC-BY-NC-SA-3.0
+ Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported.
+ .
+ You are free to share and adapt the licensed material under the following
+ terms: Attribution, NonCommercial, and ShareAlike. See
+ https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode for the full
+ legal code.
+ .
+ This licence applies to the bundled IAST lexicon only, not to the T-Time
+ engine source code.
+
+License: OFL-1.1
+ This Font Software is licensed under the SIL Open Font License, Version 1.1.
+ The full text is in macos/Resources/OFL-NotoSerifTibetan.txt and
+ macos/Resources/Fonts/OFL-Nunito.txt, and at https://openfontlicense.org/.
+ .
+ TODO: replace this pointer with the licence text, or point to a text that
+ Debian ships, before upload.
+
+License: LicenseRef-T-Time-artwork-undecided
+ No licence has been granted for these files yet (issue #53). They are not
+ covered by the MIT or Apache-2.0 grant on T-Time's code.

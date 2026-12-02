@@ -1,0 +1,85 @@
+ttime for Debian: how the source package is built
+=================================================
+
+STATUS: DRAFT (issue #50). Not for upload to Debian, and no ITP, until the
+artwork licence (#53), the Sanskrit list licence (#45) and the application
+name are settled. debian/copyright marks every open point with TODO.
+
+Layout
+------
+
+ * Source package ttime, format 3.0 (quilt), upstream tarball
+   ttime-<version>.tar.gz from scripts/make-source-tarball.sh (see debian/watch).
+ * Binaries: ibus-ttime, fcitx5-ttime, ttime-tools (Preferences) as arch: any;
+   ttime-common, ttime-themes-art, ttime-data-sanskrit as arch: all. The two
+   frontends no longer conflict: they share ttime-common and ttime-tools.
+ * The upstream scripts own the build recipes and file lists
+   (scripts/build-linux-ibus.sh, scripts/install-linux-*-prefix.sh). debian/rules
+   adds only what a Debian build must change, then splits one staged tree
+   (debian/tmp) into the packages with the *.install files.
+
+What a Debian build changes
+---------------------------
+
+ * Rust: offline, from Debian's crates in /usr/share/cargo/registry, with the
+   system SQLite (--no-default-features). docs/audits/debian-crates.md has the
+   details. Patches:
+     0001  drop the ttime-wasm crate (needs a wasm-bindgen Debian lacks)
+     0002  drop the upstream Cargo.lock (it pins crates.io versions)
+     0003  make the bundled-sqlite feature empty (Debian's rusqlite has no
+           "bundled" feature, and Cargo resolves every workspace feature)
+     0004  skip the one test that reads the Sanskrit list when it is absent
+ * C: dpkg-buildflags are passed to the upstream scripts, which add their own
+   hardening flags first.
+
+The free source package and the upstream channel
+------------------------------------------------
+
+debian/copyright has Files-Excluded for data/sanskrit/iast-lexicon.tsv
+(CC BY-NC-SA 3.0, ADR 0007). Two ways to build:
+
+ 1. Free: repack the tarball (uscan does it from Files-Excluded, with
+    "repacksuffix=+ds" in debian/watch once the package is real), then
+        DEB_BUILD_PROFILES=pkg.ttime.freeonly dpkg-buildpackage -b
+    This builds neither ttime-themes-art nor ttime-data-sanskrit, and drops
+    what they would install.
+ 2. Upstream channel (all six packages): the unmodified tarball, no profile.
+
+Naming
+------
+
+The application name and icons are still placeholders. The source and binary
+package names are the only places the name appears in debian/; renaming is a
+change to debian/control, the *.install and *.README.Debian file names, and
+debian/changelog.
+
+Verified, and not
+-----------------
+
+Run on 2 December 2026 in a clean Debian stable container (arm64), with the build
+dependencies installed from debian/control, by dpkg-buildpackage -b:
+
+ * upstream-channel variant (all six packages): builds offline; the ttime-core
+   tests pass; SQLite is the system one. This was run before patch 0004 and the
+   watch and lintian-override changes, and not rerun after them.
+ * free variant (repacked orig without the Sanskrit list, -Ppkg.ttime.freeonly):
+   builds four packages with no artwork and no list in any of them; the tests pass.
+ * lintian: binary packages, no errors or warnings except initial-upload-closes-no-bugs;
+   source package, one warning (incomplete-creative-commons-license: the CC BY-NC-SA
+   stanza points at the legal code instead of quoting it; moot once the list leaves
+   the source) and an out-of-date Standards-Version (4.7.0; not bumped, because
+   the changes since were not checked).
+ * dpkg-source builds the source package and applies all patches.
+
+Not done:
+
+ * sbuild or pbuilder, amd64, other architectures; the IBus and Fcitx5 smoke tests
+   (scripts/smoke-*.sh) against these packages; uscan against a real release.
+ * autopkgtest, piuparts and reprotest (docs/linux_packaging_and_debian.md section 5).
+ * Depending on Debian's fonts instead of bundling them; AppStream metadata;
+   translations.
+ * That the engines run without the art package (the "plain theme" the package
+   descriptions promise), and that the Dictionary makes no network request by
+   default: neither is verified in the code.
+ * Upgrade path from the hand-built upstream .deb files, which have the same
+   package names and a different layout (Replaces/Breaks).

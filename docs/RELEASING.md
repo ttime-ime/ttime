@@ -17,7 +17,7 @@ pre-release with the `.pkg`, the app as a `.zip`, the two MSIs, the four `.deb`s
 the Fedora RPMs (Fcitx5 and IBus, x86_64 and aarch64, with the `.src.rpm` and the
 non-commercial Sanskrit subpackage), the Arch `.pkg.tar.zst` packages (x86_64), a clean source tarball `ttime-<version>.tar.gz` (from
 `scripts/make-source-tarball.sh`, no `target/` or build trees), and a
-`SHA256SUMS` covering them all. `packaging/debian/watch` points uscan at that
+`SHA256SUMS` covering them all. `debian/watch` points uscan at that
 tarball on the release. A tag without a `-` suffix (`v0.1.0`) is a full release.
 Tags are made by hand; CI never tags. The release is published only if all
 platforms build.

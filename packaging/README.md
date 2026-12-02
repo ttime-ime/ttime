@@ -7,7 +7,8 @@ Debian upload yet.
 |---|---|
 | `packaging/arch/` | Arch `PKGBUILD` + `.install` (IBus and Fcitx5) |
 | `packaging/fedora/` | RPM specs for `fcitx5-ttime` and `ibus-ttime`, `make-srpm.sh` (see its README) |
-| `packaging/debian/` | Policy-shaped metadata (`copyright`, `changelog`, `control`, …) |
+| `debian/` | The Policy-shaped source package `ttime` (3.0 (quilt)): `control`, `rules`, `copyright`, `patches/`, `watch`. A draft, see `debian/README.source` |
+| `packaging/debian/` | Metadata for the hand-built upstream `.deb` files (`control.*.in`, maintainer scripts, `changelog`, `lintian-known.txt`) |
 | `scripts/install-linux-prefix.sh` | IBus `PREFIX` / `DESTDIR` install layout |
 | `scripts/install-linux-fcitx5-prefix.sh` | Fcitx5 `PREFIX` / `DESTDIR` install layout |
 | `scripts/package-linux-arch.sh` | Build `build/linux/ibus-ttime-*.pkg.tar.zst` |
@@ -44,7 +45,7 @@ frontend that matches your session; you can still build the other under
 
 - **Code:** MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
 - **IAST lexicon:** CC BY-NC-SA 3.0 (`data/sanskrit/README.md`). Declared in
-  `packaging/debian/copyright` and Arch `license=`.
+  `debian/copyright` and Arch `license=`.
 
 Non-commercial data is why this should not go into Debian **main** until there
 is a free lexicon plan (subset, optional download, or a separate non-free data
@@ -154,7 +155,7 @@ scripts/build-apt-repo.sh /tmp/ttime-apt build/linux
 
 Each GitHub release includes `ttime-<version>.tar.gz` (from
 `scripts/make-source-tarball.sh`) and lists it in `SHA256SUMS`.
-`packaging/debian/watch` is written for uscan against that asset.
+`debian/watch` is written for uscan against that asset.
 
 ```sh
 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) scripts/make-source-tarball.sh
@@ -163,8 +164,16 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) scripts/make-source-tarball.sh
 
 ## Toward Debian
 
-`packaging/debian/rules` can drive `dpkg-buildpackage` once you place or symlink
-this metadata as top-level `debian/` on a release tarball (today it only builds
-the IBus binary; Fcitx5 uses `scripts/package-linux-fcitx5-deb.sh`). Still
-required before an ITP for main: resolve the lexicon licence, and expect
-Rust-team crate packaging work beyond this staging `.deb`.
+`debian/` at the top of the tree is a Policy-shaped source package, `ttime`, format
+`3.0 (quilt)`, that builds `ibus-ttime`, `fcitx5-ttime`, `ttime-tools` (Preferences),
+`ttime-common`, `ttime-themes-art` and `ttime-data-sanskrit` with `dpkg-buildpackage`,
+offline, from Debian's Rust crates and the system SQLite (issue #50). It is a **draft**:
+nothing is uploaded and no ITP is filed until the artwork licence (#53), the Sanskrit
+list licence (#45) and the application name are settled. `debian/README.source` says how
+it is built, how the free and the upstream variants differ, and what is not done.
+
+The hand-built `.deb` files above (`scripts/package-linux-*-deb.sh`) stay the way users
+get the packages today. They use the old layout (one package per frontend, each with
+`/usr/share/ttime`, which is why the two conflict), so the two layouts must not be mixed
+in one apt repository: the split packages would need `Replaces`/`Breaks` against the old
+ones first.

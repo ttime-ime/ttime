@@ -1,0 +1,9 @@
+# Upstream release asset (not GitHub's auto tag archive): ttime-<version>.tar.gz
+# built by scripts/make-source-tarball.sh and published from release.yml.
+# Upstream spells a pre-release 0.1.0-rc.12; Debian spells it 0.1.0~rc.12.
+# "repack" with Files-Excluded (debian/copyright) drops the non-free Sanskrit list,
+# and the repacked version gets +ds, which dversionmangle strips for comparison.
+version=4
+opts="searchmode=plain,filenamemangle=s%.*/ttime-@ANY_VERSION@\.tar\.gz%ttime-$1.tar.gz%,uversionmangle=s/-rc\./~rc./,dversionmangle=s/\+ds\d*$//,repack,compression=xz,repacksuffix=+ds" \
+  https://api.github.com/repos/ttime-ime/ttime/releases?per_page=100 \
+  https://github.com/ttime-ime/ttime/releases/download/v@ANY_VERSION@/ttime-@ANY_VERSION@\.tar\.gz

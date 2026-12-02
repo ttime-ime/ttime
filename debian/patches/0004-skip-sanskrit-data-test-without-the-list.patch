@@ -1,0 +1,25 @@
+Description: Skip the word-list data test when the list is not installed
+ The Sanskrit list is CC BY-NC-SA 3.0 and not part of the free source package
+ (debian/copyright, Files-Excluded). This test checks the data, not the code, so
+ it has nothing to check without the file. ADR 0007: tests in the free package
+ must not depend on the NC list. Upstream still has the file and runs the test.
+Author: T-Time contributors <noreply@ttime-ime.github.io>
+Forwarded: no (upstream always has the list)
+Last-Update: 2026-12-02
+---
+--- a/crates/ttime-core/src/policy/sanskrit.rs
++++ b/crates/ttime-core/src/policy/sanskrit.rs
+@@ -393,7 +393,12 @@
+             env!("CARGO_MANIFEST_DIR"),
+             "/../../data/sanskrit/iast-lexicon.tsv"
+         );
+-        let data = std::fs::read(path).expect("bundled lexicon");
++        // The word list is optional data (a separate package in Debian): nothing to
++        // check when it is not there.
++        let Ok(data) = std::fs::read(path) else {
++            eprintln!("skipped: {path} is not present");
++            return;
++        };
+         let lex = SanskritLexicon::from_bytes(&data);
+         assert!(lex.len() > 100_000);
+         let bad: Vec<&str> = lex
