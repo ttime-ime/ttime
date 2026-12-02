@@ -75,6 +75,32 @@ because `makepkg` refuses root) are built in CI too, and attached to each releas
 also install the package and run the headless smoke test against it
 (`TTIME_SMOKE_INSTALLED=1`).
 
+## dnf and pacman repositories
+
+The release workflow also calls `.github/workflows/rpm-pacman-repo.yml` (after the apt job; one
+`gh-pages-repo` concurrency group keeps the three jobs from pushing at once). It adds the release's
+RPMs to `rpm/<arch>/` (built by `scripts/build-rpm-repo.sh`: `createrepo_c`, packages signed with
+`rpmsign`, `repomd.xml` signed for `repo_gpgcheck`) and the Arch packages to `arch/x86_64/`
+(`scripts/build-pacman-repo.sh`: `repo-add`, a detached `.sig` per package and for the database).
+They use the apt repository's key (`APT_GPG_PRIVATE_KEY`, `APT_GPG_PASSPHRASE`) and its public
+half, `gpg.key`. CI tests both scripts on every push with a throwaway key: a Fedora container
+installs the package from the dnf repository with `gpgcheck` and `repo_gpgcheck` on, and an Arch
+container does the same with `SigLevel = Required`, then both run the headless smoke test.
+
+Users (also on the landing page, <https://ttime-ime.github.io/ttime/>):
+
+```sh
+# Fedora
+sudo curl -fsSL -o /etc/yum.repos.d/ttime.repo https://ttime-ime.github.io/ttime/rpm/ttime.repo
+sudo dnf install ibus-ttime            # or fcitx5-ttime
+
+# Arch: trust the key, add [ttime] to /etc/pacman.conf, then pacman -Sy
+curl -fsSLO https://ttime-ime.github.io/ttime/gpg.key
+sudo pacman-key --add gpg.key
+sudo pacman-key --lsign-key "$(gpg --show-keys --with-colons gpg.key | awk -F: '/^fpr/ {print $10; exit}')"
+# [ttime]  SigLevel = Required  Server = https://ttime-ime.github.io/ttime/arch/$arch
+```
+
 ## Apt repository (unstable)
 
 After each GitHub release, the release workflow calls

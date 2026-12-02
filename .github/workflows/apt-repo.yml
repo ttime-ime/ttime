@@ -22,6 +22,11 @@ on:
 permissions:
   contents: write
 
+# One writer at a time: the dnf and pacman repository jobs push the same branch.
+concurrency:
+  group: gh-pages-repo
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Publish unstable apt repo

@@ -8,6 +8,10 @@
   in Fedora and Arch containers, installs the RPMs and runs the headless smoke test against them.
   There is a new IBus spec, `packaging/fedora/ibus-ttime.spec`. Arch builds without LTO, which
   broke linking the bundled SQLite. The RPM specs build only the static library of `ttime-ffi`.
+- Signed dnf and pacman repositories next to the apt one on GitHub Pages, filled from each release
+  with the apt key (`scripts/build-rpm-repo.sh`, `scripts/build-pacman-repo.sh`,
+  `.github/workflows/rpm-pacman-repo.yml`); the landing page has the install steps. CI builds both
+  with a throwaway key and installs from them with signature checks on, then runs the smoke tests.
 
 ## 0.1.0-rc.11
 

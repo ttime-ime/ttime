@@ -23,7 +23,7 @@ Tags are made by hand; CI never tags. The release is published only if all
 platforms build.
 
 Then sign the Windows MSIs (next section). Once the release is published, the
-release workflow runs `apt-repo.yml`, which adds the new `.deb`s to the **unstable** apt repo on `gh-pages`
+release workflow runs `apt-repo.yml`, then `rpm-pacman-repo.yml` (the dnf and pacman repositories, same key and branch), which add the new `.deb`s to the **unstable** apt repo on `gh-pages`
 (needs `APT_GPG_PRIVATE_KEY` and Pages enabled from that branch).
 
 Continuous integration (`ci.yml`) runs on every push to `main` and every pull

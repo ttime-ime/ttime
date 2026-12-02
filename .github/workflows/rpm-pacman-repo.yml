@@ -1,0 +1,127 @@
+name: dnf and pacman repositories
+
+# Adds a release's RPMs and Arch packages to the signed dnf and pacman repositories on the
+# gh-pages branch (GitHub Pages), next to the apt repository. The release workflow calls it
+# after the apt job; run it by hand to redo a tag. Uses the same signing key as the apt
+# repository: secret APT_GPG_PRIVATE_KEY (and APT_GPG_PASSPHRASE if it has one).
+# Layout: rpm/<arch>/ (repodata, signed) with rpm/ttime.repo; arch/<arch>/ (ttime.db and
+# packages, signed). The public key is gpg.key at the root, written by the apt job too.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose .rpm and .pkg.tar.zst files to add (e.g. v1.2.0-rc.3)"
+        required: true
+
+permissions:
+  contents: write
+
+# One writer at a time: the apt job and these two all push the same branch.
+concurrency:
+  group: gh-pages-repo
+  cancel-in-progress: false
+
+jobs:
+  rpm:
+    name: dnf repository
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - name: Install tools
+        run: dnf install -y --setopt=install_weak_deps=False createrepo_c rpm-sign rpm gnupg2 git gh
+      - uses: actions/checkout@v7
+      - name: Require signing key
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          [ -n "$APT_GPG_PRIVATE_KEY" ] || { echo "Missing secret APT_GPG_PRIVATE_KEY (see packaging/README.md)"; exit 1; }
+      - name: Fetch or init gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code "$url" refs/heads/gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "$url" site
+          else
+            mkdir site
+            git -C site init
+            git -C site checkout --orphan gh-pages
+            git -C site remote add origin "$url"
+          fi
+      - name: Download the RPMs from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p rpms
+          gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern '*.rpm' --dir rpms
+          ls -l rpms
+      - name: Build and sign the repository
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: scripts/build-rpm-repo.sh site rpms
+      - name: Push gh-pages
+        run: |
+          set -euo pipefail
+          cd site
+          touch .nojekyll
+          git add -A
+          if git diff --staged --quiet; then echo "No dnf repository changes"; exit 0; fi
+          git commit -m "dnf: update for ${{ inputs.tag }}"
+          git push origin HEAD:gh-pages
+
+  arch:
+    name: pacman repository
+    needs: rpm
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git github-cli gnupg
+      - uses: actions/checkout@v7
+      - name: Require signing key
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          [ -n "$APT_GPG_PRIVATE_KEY" ] || { echo "Missing secret APT_GPG_PRIVATE_KEY (see packaging/README.md)"; exit 1; }
+      - name: Fetch gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+      - name: Download the packages from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkgs
+          gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern '*.pkg.tar.zst' --dir pkgs
+          ls -l pkgs
+      - name: Build and sign the repository
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: scripts/build-pacman-repo.sh site pkgs
+      - name: Push gh-pages
+        run: |
+          set -euo pipefail
+          cd site
+          git add -A
+          if git diff --staged --quiet; then echo "No pacman repository changes"; exit 0; fi
+          git commit -m "pacman: update for ${{ inputs.tag }}"
+          git push origin HEAD:gh-pages

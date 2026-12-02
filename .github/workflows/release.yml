@@ -386,3 +386,11 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
     secrets: inherit
+
+  rpm_pacman_repo:
+    # The dnf and pacman repositories, after the apt job (all push gh-pages).
+    needs: apt_repo
+    uses: ./.github/workflows/rpm-pacman-repo.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

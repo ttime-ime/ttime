@@ -262,9 +262,7 @@ jobs:
           rpm -ql ${{ matrix.pkg }}
           rpm -q --requires ${{ matrix.pkg }}
       # The installed package under a real IBus or Fcitx5 (issue #59 smoke tests, issue #51).
-      # Not blocking until it has run reliably for a while.
       - name: Headless smoke test of the installed package
-        continue-on-error: true
         run: |
           dnf install -y --setopt=install_weak_deps=False xorg-x11-server-Xvfb xauth dbus-daemon dbus-x11 python3-gobject glib2 ${{ matrix.pkg == 'ibus-ttime' && 'ibus' || 'fcitx5' }}
           if [ "${{ matrix.pkg }}" = ibus-ttime ]; then
@@ -272,6 +270,22 @@ jobs:
           else
             TTIME_SMOKE_INSTALLED=1 scripts/smoke-fcitx5.sh
           fi
+      # The signed dnf repository (scripts/build-rpm-repo.sh) built with a throwaway key, then the
+      # package installed from it with package and metadata signature checks switched on.
+      - name: Signed dnf repository round trip
+        run: |
+          dnf install -y --setopt=install_weak_deps=False createrepo_c rpm-sign gnupg2
+          export GNUPGHOME=$(mktemp -d); chmod 700 "$GNUPGHOME"
+          gpg --batch --passphrase '' --quick-gen-key 'T-Time CI <ci@example.invalid>' default default never
+          GPG_PRIVATE_KEY=$(gpg --batch --armor --export-secret-keys) \
+            BASE_URL=file:///tmp/site scripts/build-rpm-repo.sh /tmp/site build/rpm/RPMS
+          unset GNUPGHOME
+          dnf remove -y ${{ matrix.pkg }}
+          cp /tmp/site/rpm/ttime.repo /etc/yum.repos.d/ttime-ci.repo
+          cat /etc/yum.repos.d/ttime-ci.repo
+          dnf install -y ${{ matrix.pkg }}
+          rpm -q ${{ matrix.pkg }}
+          rpm -qi ${{ matrix.pkg }} | grep -i signature
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.pkg }}-rpm-${{ matrix.arch }}-ci
@@ -300,6 +314,30 @@ jobs:
           for p in ibus-ttime fcitx5-ttime; do
             pacman -U --noconfirm build/linux/$p-*.pkg.tar.*
             pacman -Ql $p
+            pacman -R --noconfirm $p
+          done
+      # The signed pacman repository (scripts/build-pacman-repo.sh) built with a throwaway key,
+      # trusted the way a user would, then each package installed from it with signatures
+      # required and run under a real IBus or Fcitx5 (headless smoke test).
+      - name: Signed pacman repository round trip and smoke tests
+        run: |
+          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth dbus python-gobject glib2
+          export GNUPGHOME=$(mktemp -d); chmod 700 "$GNUPGHOME"
+          gpg --batch --passphrase '' --quick-gen-key 'T-Time CI <ci@example.invalid>' default default never
+          GPG_PRIVATE_KEY=$(gpg --batch --armor --export-secret-keys) \
+            scripts/build-pacman-repo.sh /tmp/site build/linux
+          FPR=$(gpg --show-keys --with-colons /tmp/site/gpg.key | awk -F: '/^fpr/ {print $10; exit}')
+          unset GNUPGHOME
+          ls -l /tmp/site/arch/x86_64
+          pacman-key --init
+          pacman-key --add /tmp/site/gpg.key
+          pacman-key --lsign-key "$FPR"
+          printf '\n[ttime]\nSigLevel = Required\nServer = file:///tmp/site/arch/$arch\n' >> /etc/pacman.conf
+          pacman -Sy
+          for p in ibus-ttime fcitx5-ttime; do
+            pacman -S --noconfirm $p
+            if [ $p = ibus-ttime ]; then TTIME_SMOKE_INSTALLED=1 scripts/smoke-ibus.sh
+            else TTIME_SMOKE_INSTALLED=1 scripts/smoke-fcitx5.sh; fi
             pacman -R --noconfirm $p
           done
       - uses: actions/upload-artifact@v7
