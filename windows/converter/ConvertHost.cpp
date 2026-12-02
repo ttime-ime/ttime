@@ -1,6 +1,7 @@
 #include "ConvertHost.h"
 
 #include "ConvertLogic.h"
+#include "I18n.h"
 #include "Settings.h"
 #include "ttime.h"
 
@@ -47,13 +48,18 @@ std::wstring GetWindowTextStr(HWND hwnd) {
 }
 
 void SetUsedLabel(ttime_convert_logic::Direction used) {
+    std::wstring usedText;
     const wchar_t *label = L"";
     switch (used) {
     case ttime_convert_logic::Direction::ToTibetan:
-        label = L"Used: Wylie → Tibetan";
+        usedText = ttime_i18n::Trf(
+            "converter.used", {{"direction", ttime_i18n::Tr("converter.direction.to_tibetan")}});
+        label = usedText.c_str();
         break;
     case ttime_convert_logic::Direction::ToWylie:
-        label = L"Used: Tibetan → Wylie";
+        usedText = ttime_i18n::Trf("converter.used",
+                                   {{"direction", ttime_i18n::Tr("converter.direction.to_wylie")}});
+        label = usedText.c_str();
         break;
     default:
         label = L"";
@@ -158,15 +164,19 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL, 0, 0, 0, 0,
             hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdDirection)),
             GetModuleHandleW(nullptr), nullptr);
-        SendMessageW(g.direction, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Auto"));
-        SendMessageW(g.direction, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Wylie → Tibetan"));
-        SendMessageW(g.direction, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Tibetan → Wylie"));
+        SendMessageW(g.direction, CB_ADDSTRING, 0,
+                     reinterpret_cast<LPARAM>(TT("converter.direction.auto")));
+        SendMessageW(g.direction, CB_ADDSTRING, 0,
+                     reinterpret_cast<LPARAM>(TT("converter.direction.to_tibetan")));
+        SendMessageW(g.direction, CB_ADDSTRING, 0,
+                     reinterpret_cast<LPARAM>(TT("converter.direction.to_wylie")));
         SendMessageW(g.direction, CB_SETCURSEL, 0, 0);
 
-        CreateWindowExW(0, L"BUTTON", L"Convert", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 0, 0, 0,
-                        0, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdConvert)),
+        CreateWindowExW(0, L"BUTTON", TT("converter.convert"),
+                        WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 0, 0, 0, 0, hwnd,
+                        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdConvert)),
                         GetModuleHandleW(nullptr), nullptr);
-        CreateWindowExW(0, L"BUTTON", L"Copy result", WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd,
+        CreateWindowExW(0, L"BUTTON", TT("converter.copy"), WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd,
                         reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdCopy)),
                         GetModuleHandleW(nullptr), nullptr);
 
@@ -246,7 +256,7 @@ int RunConvertWindow(HINSTANCE instance, const std::wstring &seedPath) {
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     RegisterClassW(&wc);
 
-    HWND hwnd = CreateWindowExW(0, kClassName, L"T-Time Converter",
+    HWND hwnd = CreateWindowExW(0, kClassName, TT("converter.window_title"),
                                 WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 560,
                                 420, nullptr, nullptr, instance, nullptr);
     if (!hwnd) return 1;

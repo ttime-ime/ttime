@@ -1,5 +1,6 @@
 #include "PanelChrome.h"
 
+#include "I18n.h"
 #include "Settings.h"
 
 #include <dwmapi.h>
@@ -85,13 +86,13 @@ HFONT MakeFace(int px, int weight, const wchar_t *face, int family) {
 const wchar_t *TabTitle(PanelTab tab) {
     switch (tab) {
     case PanelTab::Symbols:
-        return L"Symbols";
+        return TT("tab.symbols");
     case PanelTab::Stacker:
-        return L"Stacker";
+        return TT("tab.stacker");
     case PanelTab::Dictionary:
-        return L"Dictionary";
+        return TT("tab.dictionary");
     }
-    return L"Symbols";
+    return TT("tab.symbols");
 }
 
 PanelTab NextTab(PanelTab tab) {
@@ -606,7 +607,7 @@ void PaintHeader(HDC hdc, int clientW, int dpi, PanelTab selected) {
             HGDIOBJ old = SelectObject(hdc, word);
             SetBkMode(hdc, TRANSPARENT);
             SetTextColor(hdc, th.ink.Ref());
-            DrawTextW(hdc, L"T-Time", -1, &m.wordmarkRc,
+            DrawTextW(hdc, TT("panel.logo.alt"), -1, &m.wordmarkRc,
                       DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(hdc, old);
             DeleteObject(word);

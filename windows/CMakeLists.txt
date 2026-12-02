@@ -29,6 +29,7 @@ add_library(ttime_win_common STATIC
   common/LatinLayouts.cpp
   common/DebugLog.cpp
   common/Json.cpp
+  common/I18n.cpp
   common/UpdateLogic.cpp
   common/PanelChrome.cpp
   common/ConvertLogic.cpp

@@ -1,5 +1,6 @@
 #include "Updater.h"
 
+#include "I18n.h"
 #include "Settings.h"
 #include "UpdateLogic.h"
 #include "ttime_version.h"
@@ -413,7 +414,8 @@ std::wstring XmlEscape(const std::wstring &s) {
 }
 
 void Tell(bool now, const std::wstring &text, UINT icon) {
-    if (now) MessageBoxW(nullptr, text.c_str(), L"T-Time update", MB_OK | icon | MB_SETFOREGROUND);
+    if (now)
+        MessageBoxW(nullptr, text.c_str(), TT("update.title"), MB_OK | icon | MB_SETFOREGROUND);
 }
 
 }  // namespace
@@ -435,7 +437,7 @@ int RunUpdate(bool now, bool prereleasesFlag) {
     HANDLE mutex = CreateMutexW(nullptr, TRUE, L"Global\\TTimeUpdate");
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         if (mutex) CloseHandle(mutex);
-        Tell(now, L"An update is already being installed.", MB_ICONINFORMATION);
+        Tell(now, ttime_i18n::Tr("update.windows.in_progress"), MB_ICONINFORMATION);
         return 0;
     }
     struct MutexHold {
@@ -447,7 +449,8 @@ int RunUpdate(bool now, bool prereleasesFlag) {
     } hold{mutex};
 
     if (!PrepareWorkDir()) {
-        Tell(now, L"Could not prepare " + WorkDir() + L".", MB_ICONERROR);
+        Tell(now, ttime_i18n::Trf("update.windows.prepare_failed", {{"dir", WorkDir()}}),
+             MB_ICONERROR);
         return 1;
     }
     const std::wstring current = TTIME_VERSION_W;
@@ -462,20 +465,21 @@ int RunUpdate(bool now, bool prereleasesFlag) {
     std::wstring err;
     if (!FetchReleases(&releases, &err)) {
         Log(L"FAILED: " + err);
-        Tell(now, L"Could not reach the update server.", MB_ICONERROR);
+        Tell(now, ttime_i18n::Tr("settings.updates.unreachable"), MB_ICONERROR);
         return 1;
     }
     const ttime_update::Release *release = ttime_update::Newest(releases, TTIME_VERSION_A, pre);
     if (!release) {
         Log(L"up to date");
-        Tell(now, L"T-Time is up to date.", MB_ICONINFORMATION);
+        Tell(now, ttime_i18n::Tr("settings.updates.up_to_date"), MB_ICONINFORMATION);
         return 0;
     }
     const std::wstring tag = Widen(release->tag);
     const ttime_update::Asset *asset = ttime_update::Installer(*release, MachineArch());
     if (!asset) {
         Log(tag + L" has no MSI for " + Widen(MachineArch()));
-        Tell(now, L"Version " + tag + L" has no installer for this PC yet.", MB_ICONINFORMATION);
+        Tell(now, ttime_i18n::Trf("update.windows.no_installer", {{"tag", tag}}),
+             MB_ICONINFORMATION);
         return 0;
     }
 
@@ -483,13 +487,13 @@ int RunUpdate(bool now, bool prereleasesFlag) {
     Log(L"downloading " + Widen(asset->name));
     if (!HttpGet(Widen(asset->url), nullptr, msi, kMaxMsiBytes, &err)) {
         Log(L"FAILED: download: " + err);
-        Tell(now, L"The update could not be downloaded.", MB_ICONERROR);
+        Tell(now, ttime_i18n::Tr("update.windows.download_failed"), MB_ICONERROR);
         return 1;
     }
     if (!asset->sha256.empty() && Sha256OfFile(msi) != asset->sha256) {
         DeleteFileW(msi.c_str());
         Log(L"FAILED: SHA-256 does not match GitHub's digest");
-        Tell(now, L"The download did not match the release; nothing was installed.", MB_ICONERROR);
+        Tell(now, ttime_i18n::Tr("update.windows.digest_mismatch"), MB_ICONERROR);
         return 1;
     }
     std::wstring signer;
@@ -497,7 +501,7 @@ int RunUpdate(bool now, bool prereleasesFlag) {
         DeleteFileW(msi.c_str());
         // Expected for a while after each release: the MSIs are signed after publishing.
         Log(tag + L" is not signed by " + kPublisher + L" yet (signer: " + signer + L"); skipped");
-        Tell(now, L"Version " + tag + L" is not signed yet. Try again later.", MB_ICONINFORMATION);
+        Tell(now, ttime_i18n::Trf("update.windows.unsigned", {{"tag", tag}}), MB_ICONINFORMATION);
         return 0;
     }
 
@@ -511,14 +515,14 @@ int RunUpdate(bool now, bool prereleasesFlag) {
     DeleteFileW(msi.c_str());
     if (result != ERROR_SUCCESS && result != ERROR_SUCCESS_REBOOT_REQUIRED) {
         Log(L"FAILED: installer returned " + std::to_wstring(result) + L" (see msi.log)");
-        Tell(now, L"The installer did not finish (error " + std::to_wstring(result) + L").",
-             MB_ICONERROR);
+        Tell(
+            now,
+            ttime_i18n::Trf("update.windows.installer_failed", {{"code", std::to_wstring(result)}}),
+            MB_ICONERROR);
         return 1;
     }
     Log(L"installed " + tag);
-    Tell(now,
-         L"T-Time " + tag + L" is installed. Applications pick it up the next time they start.",
-         MB_ICONINFORMATION);
+    Tell(now, ttime_i18n::Trf("update.windows.installed", {{"tag", tag}}), MB_ICONINFORMATION);
     return 0;
 }
 

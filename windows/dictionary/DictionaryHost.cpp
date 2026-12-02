@@ -2,6 +2,7 @@
 
 #include "DictionaryIpc.h"
 #include "DictionaryLookup.h"
+#include "I18n.h"
 #include "Json.h"
 #include "PanelChrome.h"
 #include "Settings.h"
@@ -446,11 +447,9 @@ void LoadNative(const Request &r);
 // The website view: navigates Steinert's site to the term.
 void LoadWebsite(const std::wstring &url, const std::wstring &term) {
     if (term.empty()) {
-        SetStatus(
-            L"Click the search box to type.\n"
-            L"Select Tibetan text, or put the caret after a syllable, to look it up.");
+        SetStatus(TT("dictionary.status.hint.windows"));
     } else {
-        SetStatus(L"Dictionary: Christian Steinert, dictionary.christian-steinert.de");
+        SetStatus(TT("dictionary.status.credit"));
     }
 
     if (!g.webReady || !g.webview) {
@@ -767,7 +766,7 @@ void ShowTab(ttime_panel::PanelTab tab, const Request &r) {
             g.showedSomething = false;
         }
         LayoutChildren();
-        if (!g.webReady && !g.envFailed) SetStatus(L"Loading dictionary…");
+        if (!g.webReady && !g.envFailed) SetStatus(TT("dictionary.status.loading"));
         EnsureWebView();
         LoadContent(r);
         break;
@@ -800,9 +799,8 @@ void EnsureWebView() {
                 if (FAILED(result) || !env) {
                     g.webStarting = false;
                     g.envFailed = true;
-                    SetStatus((L"WebView2 is not available (0x" + HresultHex(result) +
-                               L"). Install the Evergreen Runtime from "
-                               L"https://developer.microsoft.com/microsoft-edge/webview2/")
+                    SetStatus(ttime_i18n::Trf("dictionary.status.webview_missing",
+                                              {{"code", HresultHex(result)}})
                                   .c_str());
                     return S_OK;
                 }
@@ -813,8 +811,8 @@ void EnsureWebView() {
                             g.webStarting = false;
                             if (FAILED(result) || !controller) {
                                 g.envFailed = true;
-                                SetStatus((L"The dictionary page could not be created (0x" +
-                                           HresultHex(result) + L").")
+                                SetStatus(ttime_i18n::Trf("dictionary.status.page_failed",
+                                                          {{"code", HresultHex(result)}})
                                               .c_str());
                                 return S_OK;
                             }
@@ -828,7 +826,7 @@ void EnsureWebView() {
                             controller->get_CoreWebView2(&g.webview);
                             if (!g.webview) {
                                 g.envFailed = true;
-                                SetStatus(L"The dictionary page could not be created.");
+                                SetStatus(TT("dictionary.status.page_failed_plain"));
                                 return S_OK;
                             }
                             g.webReady = true;
@@ -858,9 +856,7 @@ void EnsureWebView() {
                                         } else {
                                             g.pageReady = false;
                                             g.loadedTerm.clear();
-                                            SetStatus(
-                                                L"The dictionary website could not be "
-                                                L"reached. It needs an internet connection.");
+                                            SetStatus(TT("dictionary.status.offline"));
                                         }
                                         (void)sender;
                                         return S_OK;
@@ -880,9 +876,7 @@ void EnsureWebView() {
                                         g.webStarting = false;
                                         g.webview = nullptr;
                                         g.controller = nullptr;
-                                        SetStatus(
-                                            L"The page stopped; reopen the dictionary to "
-                                            L"reload.");
+                                        SetStatus(TT("dictionary.status.stopped"));
                                         return S_OK;
                                     })
                                     .Get(),
@@ -950,7 +944,7 @@ void EnsureWebView() {
                     g.webStarting = false;
                     g.envFailed = true;
                     SetStatus(
-                        (L"The dictionary page could not be created (0x" + HresultHex(ch) + L").")
+                        ttime_i18n::Trf("dictionary.status.page_failed", {{"code", HresultHex(ch)}})
                             .c_str());
                 }
                 return S_OK;
@@ -960,9 +954,7 @@ void EnsureWebView() {
     if (FAILED(hr)) {
         g.webStarting = false;
         g.envFailed = true;
-        SetStatus((L"WebView2 is not available (0x" + HresultHex(hr) +
-                   L"). Install the Evergreen Runtime from "
-                   L"https://developer.microsoft.com/microsoft-edge/webview2/")
+        SetStatus(ttime_i18n::Trf("dictionary.status.webview_missing", {{"code", HresultHex(hr)}})
                       .c_str());
     }
 }

@@ -2,6 +2,7 @@
 
 #include "DebugLog.h"
 #include "DictionaryIpc.h"
+#include "I18n.h"
 #include "LatinLayouts.h"
 #include "PanelChrome.h"
 #include "Settings.h"
@@ -302,16 +303,14 @@ void LoadAboutAssets() {
         g.wordmarkMaxW = 280;
         LoadAsset(dark ? L"greentea-wordmark-dark.png" : L"greentea-wordmark.png", &g.wordmark);
         LoadAsset(L"about-greentea.jpg", &g.art);
-        g.headline = L"You\u2019re in good hands.";
-        g.subheadline = L"Connecting people through language.";
-        g.body =
-            L"T-Time brings Tibetan and Sanskrit typing together in one seamless experience, "
-            L"wherever life takes you.";
+        g.headline = ttime_i18n::Tr("about.greentea.headline");
+        g.subheadline = ttime_i18n::Tr("about.greentea.subheadline");
+        g.body = ttime_i18n::Tr("about.greentea.body");
     } else if (style == ttime_settings::kStyleVessel) {
         g.wordmarkMaxW = 280;
         LoadAsset(dark ? L"vessel-wordmark-dark.png" : L"vessel-wordmark.png", &g.wordmark);
         LoadAsset(L"about-vessel.jpg", &g.art);
-        g.headline = L"Beyond the self.";
+        g.headline = ttime_i18n::Tr("about.vessel.headline");
     } else if (style == ttime_settings::kStyleKillme) {
         g.wordmarkMaxW = 180;
         LoadAsset(dark ? L"toolbar-logo-killme-dark.png" : L"toolbar-logo-killme.png", &g.wordmark);
@@ -486,7 +485,7 @@ DWORD WINAPI CheckThread(void *param) {
 
 void StartCheck(HWND hwnd) {
     EnableWindow(g.updCheck, FALSE);
-    SetWindowTextW(g.updResult, L"Checking\u2026");
+    SetWindowTextW(g.updResult, TT("settings.updates.checking"));
     auto *job = new CheckJob{hwnd, Checked(g.updPre)};
     HANDLE t = CreateThread(nullptr, 0, CheckThread, job, 0, nullptr);
     if (t) {
@@ -494,7 +493,7 @@ void StartCheck(HWND hwnd) {
     } else {
         delete job;
         EnableWindow(g.updCheck, TRUE);
-        SetWindowTextW(g.updResult, L"Could not start the check.");
+        SetWindowTextW(g.updResult, TT("settings.updates.start_failed"));
     }
 }
 
@@ -507,8 +506,8 @@ void InstallNow(HWND hwnd) {
     sei.lpFile = exe;
     sei.lpParameters = Checked(g.updPre) ? L"--update --now --prereleases" : L"--update --now";
     sei.nShow = SW_SHOWNORMAL;
-    SetWindowTextW(g.updResult, ShellExecuteExW(&sei) ? L"Installing the update\u2026"
-                                                      : L"The update was not started.");
+    SetWindowTextW(g.updResult, ShellExecuteExW(&sei) ? TT("settings.updates.installing")
+                                                      : TT("settings.updates.not_started"));
 }
 
 void OnChecked(HWND hwnd, WPARAM wParam, LPARAM lParam) {
@@ -516,20 +515,20 @@ void OnChecked(HWND hwnd, WPARAM wParam, LPARAM lParam) {
     EnableWindow(g.updCheck, TRUE);
     switch (static_cast<ttime_updater::CheckResult>(wParam)) {
     case ttime_updater::CheckResult::UpToDate:
-        SetWindowTextW(g.updResult, L"T-Time is up to date.");
+        SetWindowTextW(g.updResult, TT("settings.updates.up_to_date"));
         break;
     case ttime_updater::CheckResult::Failed:
-        SetWindowTextW(g.updResult, L"Could not reach the update server.");
+        SetWindowTextW(g.updResult, TT("settings.updates.unreachable"));
         break;
     case ttime_updater::CheckResult::Available: {
-        std::wstring text = L"Version " + *tag + L" is available.";
+        const std::wstring text = ttime_i18n::Trf("settings.updates.available", {{"tag", *tag}});
         SetWindowTextW(g.updResult, text.c_str());
-        std::wstring ask = L"Version " + *tag + L" is available (you have ";
-        ask += TTIME_VERSION_W;
-        ask +=
-            L").\n\nInstall it now? Windows will ask for permission once. Typing is not "
-            L"interrupted; applications pick up the new version the next time they start.";
-        if (MessageBoxW(hwnd, ask.c_str(), L"T-Time update", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+        std::wstring ask =
+            ttime_i18n::Trf("update.alert.body", {{"tag", *tag}, {"current", TTIME_VERSION_W}});
+        ask += L"\n\n";
+        ask += ttime_i18n::Tr("update.alert.install_prompt.windows");
+        if (MessageBoxW(hwnd, ask.c_str(), TT("update.title"), MB_YESNO | MB_ICONQUESTION) ==
+            IDYES) {
             InstallNow(hwnd);
         }
         break;
@@ -570,7 +569,7 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
     wchar_t dll[MAX_PATH] = {};
     if (!TipDllPath(dll, MAX_PATH)) {
         if (g.tipStatus) {
-            SetWindowTextW(g.tipStatus, L"The T-Time text service DLL is not next to this app.");
+            SetWindowTextW(g.tipStatus, TT("settings.register.missing_dll"));
         }
         return;
     }
@@ -600,7 +599,7 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
     sei.nShow = SW_HIDE;
     if (!ShellExecuteExW(&sei)) {
         if (g.tipStatus) {
-            SetWindowTextW(g.tipStatus, L"Registration cancelled or failed (need admin).");
+            SetWindowTextW(g.tipStatus, TT("settings.register.failed"));
         }
         return;
     }
@@ -610,10 +609,8 @@ void RunRegsvrElevated(HWND hwnd, bool unregister) {
     }
     if (!unregister) RunUserTipRundll(hwnd, dll, true);
     if (g.tipStatus) {
-        SetWindowTextW(g.tipStatus,
-                       unregister ? L"Unregistered. T-Time removed from your input list."
-                                  : L"Registered. T-Time is on your input list (this tip only). "
-                                    L"Choose it with Win+Space.");
+        SetWindowTextW(g.tipStatus, unregister ? TT("settings.register.done_unregistered")
+                                               : TT("settings.register.done"));
     }
 }
 
@@ -803,41 +800,28 @@ void PaintAbout(HWND hwnd) {
     }
     DeleteObject(headlineF);
 
-    y += DrawWrapped(hdc, L"About T-Time", x, y, maxW, head, g.headingFont) + 8;
-    std::wstring ver = L"Version ";
-    ver += TTIME_VERSION_W;
+    y += DrawWrapped(hdc, TT("about.heading"), x, y, maxW, head, g.headingFont) + 8;
+    const std::wstring ver = ttime_i18n::Trf("about.version", {{"version", TTIME_VERSION_W}});
     y += DrawWrapped(hdc, ver.c_str(), x, y, maxW, ink, g.noteFont) + 3;
-    y += DrawWrapped(hdc, L"Windows", x, y, maxW, ink, g.noteFont) + 3;
-    y += DrawWrapped(hdc, L"An input method for Tibetan (EWTS) and Sanskrit (IAST).", x, y, maxW,
-                     ink, g.noteFont) +
-         6;
+    y += DrawWrapped(hdc, TT("about.platform.windows"), x, y, maxW, ink, g.noteFont) + 3;
+    y += DrawWrapped(hdc, TT("about.summary"), x, y, maxW, ink, g.noteFont) + 6;
     auto link = [&](const wchar_t *text, const wchar_t *url) {
         const int h = DrawWrapped(hdc, text, x, y, maxW, head, g.linkFont);
         g.links.push_back({RECT{x, y, x + maxW, y + h}, url});
         y += h + S(3);
     };
-    link(L"Website: https://ttime-ime.github.io/site/", L"https://ttime-ime.github.io/site/");
-    link(L"Source code: https://github.com/ttime-ime/ttime", L"https://github.com/ttime-ime/ttime");
+    link(ttime_i18n::Trf("about.website", {{"address", L"https://ttime-ime.github.io/site/"}})
+             .c_str(),
+         L"https://ttime-ime.github.io/site/");
+    link(ttime_i18n::Trf("about.source", {{"address", L"https://github.com/ttime-ime/ttime"}})
+             .c_str(),
+         L"https://github.com/ttime-ime/ttime");
     y += S(5);
-    y += DrawWrapped(hdc,
-                     L"T-Time\u2019s code is licensed under MIT or Apache-2.0, at your option. Its "
-                     L"illustrations and logos were made for T-Time and are not covered by that "
-                     L"licence.",
-                     x, y, maxW, muted, g.noteFont) +
-         8;
-    y += DrawWrapped(hdc,
-                     L"To uninstall, use Settings > Apps > Installed apps > T-Time (or run "
-                     L"msiexec /x). Unregister the input method first if you used the MSIX.",
-                     x, y, maxW, muted, g.noteFont) +
-         16;
-    y += DrawWrapped(hdc, L"Acknowledgements", x, y, maxW, ink, g.headingFont) + 6;
-    y += DrawWrapped(hdc,
-                     L"Dictionary entries from Christian Steinert\u2019s Tibetan\u2013English "
-                     L"dictionary.",
-                     x, y, maxW, muted, g.noteFont) +
-         10;
-    y += DrawWrapped(hdc, L"Noto Serif Tibetan and Nunito, SIL Open Font License 1.1.", x, y, maxW,
-                     muted, g.noteFont);
+    y += DrawWrapped(hdc, TT("about.licence"), x, y, maxW, muted, g.noteFont) + 8;
+    y += DrawWrapped(hdc, TT("about.uninstall.help.windows"), x, y, maxW, muted, g.noteFont) + 16;
+    y += DrawWrapped(hdc, TT("about.acknowledgements"), x, y, maxW, ink, g.headingFont) + 6;
+    y += DrawWrapped(hdc, TT("about.credits.steinert"), x, y, maxW, muted, g.noteFont) + 10;
+    y += DrawWrapped(hdc, TT("about.credits.fonts_combined"), x, y, maxW, muted, g.noteFont);
     y += 24;
     g.aboutContentH = y + g.aboutScrollY;
     UpdateScrollBar(hwnd, g.aboutContentH, g.aboutScrollY);
@@ -922,7 +906,7 @@ LRESULT CALLBACK LeftProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         if (id == IDC_ABOUT_BTN) {
             if (!g.aboutWin) {
                 g.aboutWin = CreateWindowExW(
-                    0, L"TTimeAboutPane", L"About T-Time",
+                    0, L"TTimeAboutPane", TT("about.title"),
                     WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, CW_USEDEFAULT,
                     CW_USEDEFAULT, 380, 720, g.hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
             }
@@ -1021,69 +1005,62 @@ void BuildLeftControls(HINSTANCE inst) {
         return r;
     };
 
-    heading(L"Typing");
-    labelled(L"Output form:", &g.output, IDC_OUTPUT);
-    SendMessageW(g.output, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Normalised (recommended)"));
+    heading(TT("settings.heading.typing"));
+    labelled(TT("settings.label.output_form"), &g.output, IDC_OUTPUT);
     SendMessageW(g.output, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Precomposed compatibility characters"));
-    labelled(L"Keyboard:", &g.scheme, IDC_SCHEME);
-    const wchar_t *schemeLabels[] = {
-        L"EWTS",     L"Tibetan \u2013 QWERTY", L"Tibetan \u2013 Otani",
-        L"Dzongkha", L"Tibetan \u2013 PRC",    L"Tibetan \u2013 PRC (ASCII numbers)"};
+                 reinterpret_cast<LPARAM>(TT("settings.output.normalised")));
+    SendMessageW(g.output, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(TT("settings.output.precomposed")));
+    labelled(TT("settings.label.keyboard"), &g.scheme, IDC_SCHEME);
+    const wchar_t *schemeLabels[] = {TT("settings.scheme.ewts"),  TT("settings.scheme.qwerty"),
+                                     TT("settings.scheme.otani"), TT("settings.scheme.dzongkha"),
+                                     TT("settings.scheme.prc"),   TT("settings.scheme.prc_ascii")};
     for (const wchar_t *label : schemeLabels) {
         SendMessageW(g.scheme, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
     }
-    labelled(L"T-Time starts in:", &g.start, IDC_START);
-    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Tibetan"));
-    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Latin"));
-    labelled(L"Latin keyboard:", &g.layout, IDC_LAYOUT);
-    SendMessageW(g.layout, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Auto (first Latin layout in language list)"));
+    labelled(TT("settings.label.start_in"), &g.start, IDC_START);
+    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("settings.start.tibetan")));
+    SendMessageW(g.start, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("settings.start.latin")));
+    labelled(TT("settings.label.latin_layout"), &g.layout, IDC_LAYOUT);
+    SendMessageW(g.layout, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("settings.layout.auto")));
     g.layouts = ttime_settings::EnumerateLatinLayouts();
     for (const auto &e : g.layouts) {
         std::wstring label = e.label + L" (" + e.klid + L")";
         SendMessageW(g.layout, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
     }
     if (kLookPickerPlugged) {
-        labelled(L"Look of the toolbar and panels:", &g.style, IDC_STYLE);
-        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bubblegum (pink)"));
-        SendMessageW(g.style, CB_ADDSTRING, 0,
-                     reinterpret_cast<LPARAM>(L"Brutalist (black and white)"));
-        SendMessageW(g.style, CB_ADDSTRING, 0,
-                     reinterpret_cast<LPARAM>(L"GreenTea (white and green)"));
-        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Vessel (cream and red)"));
-        SendMessageW(g.style, CB_ADDSTRING, 0,
-                     reinterpret_cast<LPARAM>(L"killme (Brutalist, its own art)"));
+        labelled(TT("settings.label.look"), &g.style, IDC_STYLE);
+        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("style.bubblegum")));
+        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("style.brutal")));
+        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("style.greentea")));
+        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("style.vessel")));
+        SendMessageW(g.style, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("style.killme")));
     }
 
-    g.sanskrit = AddButton(p, inst, L"Suggest Sanskrit (IAST) words in Latin mode", x, yNext(y),
-                           inner, S(kRow), IDC_SANSKRIT, BS_OWNERDRAW);
+    g.sanskrit = AddButton(p, inst, TT("settings.typing.sanskrit"), x, yNext(y), inner, S(kRow),
+                           IDC_SANSKRIT, BS_OWNERDRAW);
     SetChildFont(g.sanskrit, false, false);
-    g.accents = AddButton(p, inst, L"Hold a letter for accented variants in Latin mode", x,
-                          yNext(y), inner, S(kRow), IDC_ACCENTS, BS_OWNERDRAW);
+    g.accents = AddButton(p, inst, TT("settings.typing.accents"), x, yNext(y), inner, S(kRow),
+                          IDC_ACCENTS, BS_OWNERDRAW);
     SetChildFont(g.accents, false, false);
 
     rule();
-    heading(L"Dictionary");
-    g.dictWebsite =
-        AddButton(p, inst, L"Show the dictionary website instead of T-Time\u2019s own pages", x,
-                  yNext(y), inner, S(kRow), IDC_DICT_WEBSITE, BS_OWNERDRAW);
+    heading(TT("settings.heading.dictionary"));
+    g.dictWebsite = AddButton(p, inst, TT("settings.dictionary.website"), x, yNext(y), inner,
+                              S(kRow), IDC_DICT_WEBSITE, BS_OWNERDRAW);
     SetChildFont(g.dictWebsite, false, false);
-    note(
-        L"Entries come from Christian Steinert\u2019s Tibetan\u2013English dictionary, read "
-        L"through its API (dictionary.christian-steinert.de). Turning on the website view shows "
-        L"Steinert\u2019s website itself instead, and hides the personal lexicon.",
-        3);
+    note(TT("settings.dictionary.note"), 3);
 
     rule();
-    heading(L"Updates");
-    g.updBackground = AddButton(p, inst, L"Install updates in the background", x, yNext(y), inner,
+    heading(TT("settings.heading.updates"));
+    g.updBackground = AddButton(p, inst, TT("settings.updates.background"), x, yNext(y), inner,
                                 S(kRow), IDC_UPD_BACKGROUND, BS_OWNERDRAW);
     SetChildFont(g.updBackground, false, false);
-    g.updPre = AddButton(p, inst, L"Include release candidates (pre-releases)", x, yNext(y), inner,
-                         S(kRow), IDC_UPD_PRE, BS_OWNERDRAW);
+    g.updPre = AddButton(p, inst, TT("settings.updates.prereleases"), x, yNext(y), inner, S(kRow),
+                         IDC_UPD_PRE, BS_OWNERDRAW);
     SetChildFont(g.updPre, false, false);
-    g.updCheck = AddButton(p, inst, L"Check Now", x, y, S(110), S(kRow), IDC_UPD_CHECK);
+    g.updCheck =
+        AddButton(p, inst, TT("settings.updates.check_now"), x, y, S(110), S(kRow), IDC_UPD_CHECK);
     SetChildFont(g.updCheck, false, false);
     g.updResult =
         AddStatic(p, inst, L"", x + S(120), y + S(4), inner - S(120), S(kRow), IDC_UPD_RESULT);
@@ -1091,28 +1068,29 @@ void BuildLeftControls(HINSTANCE inst) {
     yNext(y);
 
     rule();
-    heading(L"Other");
-    g.toolbar = AddButton(p, inst, L"Show the floating toolbar", x, yNext(y), inner, kRow,
+    heading(TT("settings.heading.other"));
+    g.toolbar = AddButton(p, inst, TT("settings.other.toolbar"), x, yNext(y), inner, kRow,
                           IDC_TOOLBAR, BS_OWNERDRAW);
     SetChildFont(g.toolbar, false, false);
-    g.debug = AddButton(p, inst, L"Record a key log (for troubleshooting)", x, y, S(300), S(kRow),
-                        IDC_DEBUG, BS_OWNERDRAW);
+    g.debug = AddButton(p, inst, TT("settings.other.debug"), x, y, S(300), S(kRow), IDC_DEBUG,
+                        BS_OWNERDRAW);
     SetChildFont(g.debug, false, false);
-    HWND showLog = AddButton(p, inst, L"Show Log", x + S(310), y, S(90), S(kRow), IDC_SHOW_LOG);
+    HWND showLog = AddButton(p, inst, TT("settings.other.show_log"), x + S(310), y, S(90), S(kRow),
+                             IDC_SHOW_LOG);
     SetChildFont(showLog, false, false);
     yNext(y);
-    g.aboutBtn =
-        AddButton(p, inst, L"About T-Time\u2026", x, yNext(y), S(140), S(kRow), IDC_ABOUT_BTN);
+    g.aboutBtn = AddButton(p, inst, TT("settings.about.button"), x, yNext(y), S(140), S(kRow),
+                           IDC_ABOUT_BTN);
     SetChildFont(g.aboutBtn, false, false);
     ShowWindow(g.aboutBtn, SW_HIDE);
 
     rule();
-    heading(L"Input method (admin once)");
+    heading(TT("settings.heading.input_method"));
     HWND reg =
-        AddButton(p, inst, L"Register input method\u2026", x, y, S(180), S(kRow), IDC_REG_TIP);
+        AddButton(p, inst, TT("settings.register.button"), x, y, S(180), S(kRow), IDC_REG_TIP);
     SetChildFont(reg, false, false);
-    HWND unreg =
-        AddButton(p, inst, L"Unregister\u2026", x + S(190), y, S(110), S(kRow), IDC_UNREG_TIP);
+    HWND unreg = AddButton(p, inst, TT("settings.unregister.button"), x + S(190), y, S(110),
+                           S(kRow), IDC_UNREG_TIP);
     SetChildFont(unreg, false, false);
     yNext(y);
     g.tipStatus =
@@ -1120,7 +1098,7 @@ void BuildLeftControls(HINSTANCE inst) {
     SetChildFont(g.tipStatus, false, true);
 
     y += S(16);
-    HWND close = AddButton(p, inst, L"Close", x, y, S(90), S(kRow + 4), IDC_CLOSE);
+    HWND close = AddButton(p, inst, TT("common.close"), x, y, S(90), S(kRow + 4), IDC_CLOSE);
     SetChildFont(close, false, false);
     // Close is handled on the left; forward by making it post to parent via command id.
     // Remap: use BN_CLICKED IDC_CLOSE in LeftProc → destroy main.
@@ -1307,9 +1285,9 @@ void ShowSettingsWindow(HINSTANCE instance) {
     const int winH = (std::min)(ttime_panel::ScalePx(kDefaultH, static_cast<int>(sysDpi)),
                                 static_cast<int>(work.bottom - work.top) - 40);
 
-    g.hwnd = CreateWindowExW(0, L"TTimeSettingsMain", L"T-Time Settings", WS_OVERLAPPEDWINDOW,
-                             CW_USEDEFAULT, CW_USEDEFAULT, winW, winH, nullptr, nullptr, instance,
-                             nullptr);
+    g.hwnd = CreateWindowExW(0, L"TTimeSettingsMain", TT("settings.window.title"),
+                             WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, winW, winH, nullptr,
+                             nullptr, instance, nullptr);
     if (!g.hwnd) return;
     g.dpi = static_cast<int>(ttime_panel::GetWindowDpiSafe(g.hwnd));
     RecreateFonts();
