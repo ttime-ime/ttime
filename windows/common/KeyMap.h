@@ -23,6 +23,14 @@ int MapKey(WPARAM vkMsg, LPARAM lParam, HKL latinHkl, const BYTE state[256], Mod
 // `lShiftDown` / `rShiftDown` replace GetKeyState for the last-resort branch.
 bool IsLeftShiftKey(WPARAM wParam, LPARAM lParam, bool lShiftDown, bool rShiftDown);
 
+// Right Alt (AltGr position). TSF may report VK_MENU for both sides; bit 24 of
+// lParam is set for the extended right Alt.
+bool IsRightAltKey(WPARAM wParam, LPARAM lParam);
+
+// Any Alt key (VK_MENU / VK_LMENU / VK_RMENU). Direct schemes eat these so the
+// host does not enter menu mode; both sides are the Option layer.
+bool IsAltKey(WPARAM wParam);
+
 // Which modifier keys are down, per side (GetKeyState on VK_LCONTROL etc.).
 struct ModKeys {
     bool lctrl = false, rctrl = false;

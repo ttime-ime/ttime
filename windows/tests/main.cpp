@@ -122,6 +122,23 @@ static void TestShiftSide() {
     Check(ttime_keymap::IsLeftShiftKey(VK_SHIFT, 0, true, false), "fallback L down");
 }
 
+static LPARAM ExtSc(UINT sc) {
+    // Bit 24: extended key (right Alt is E0 38).
+    return (static_cast<LPARAM>(sc) << 16) | (1 << 24);
+}
+
+static void TestRightAltSide() {
+    Check(ttime_keymap::IsRightAltKey(VK_RMENU, 0), "VK_RMENU");
+    Check(!ttime_keymap::IsRightAltKey(VK_LMENU, 0), "VK_LMENU");
+    Check(!ttime_keymap::IsRightAltKey(VK_MENU, Sc(0x38)), "VK_MENU left Alt");
+    Check(ttime_keymap::IsRightAltKey(VK_MENU, ExtSc(0x38)), "VK_MENU right Alt extended");
+    Check(!ttime_keymap::IsRightAltKey(VK_CONTROL, ExtSc(0x1D)), "Ctrl is not right Alt");
+    Check(ttime_keymap::IsAltKey(VK_MENU), "IsAltKey VK_MENU");
+    Check(ttime_keymap::IsAltKey(VK_LMENU), "IsAltKey VK_LMENU");
+    Check(ttime_keymap::IsAltKey(VK_RMENU), "IsAltKey VK_RMENU");
+    Check(!ttime_keymap::IsAltKey(VK_CONTROL), "IsAltKey not Ctrl");
+}
+
 static void TestChordClassification() {
     using ttime_keymap::ClassifyChord;
     using ttime_keymap::ModKeys;
@@ -304,6 +321,7 @@ static void TestConvertLogic() {
 int main() {
     TestKeyMapping();
     TestShiftSide();
+    TestRightAltSide();
     TestChordClassification();
     TestSettings();
     TestShiftTapModeLock();

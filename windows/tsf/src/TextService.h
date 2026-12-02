@@ -65,6 +65,9 @@ public:
 
     TfClientId GetClientId() const { return clientId_; }
     bool IsComposing() const { return composition_ != nullptr; }
+    HHOOK OptionSysKeyHookHandle() const { return optionSysKeyHook_; }
+    // Called from the per-thread WH_KEYBOARD hook (Alt+letter SYSKEY path).
+    bool HandleOptionSysKey(WPARAM wParam, LPARAM lParam, bool isDown);
 
     // Called from edit sessions, with a valid cookie.
     HRESULT CommitAt(TfEditCookie ec, ITfContext *pic, const std::wstring &text,
@@ -106,6 +109,13 @@ private:
 
     bool InitKeyEventSink();
     void UninitKeyEventSink();
+    // Claim Alt for Option under direct schemes (Unpreserve on EWTS / deactivate).
+    void SyncPreservedAltKeys();
+    void ClearPreservedAltKeys();
+    void InstallOptionSysKeyHook();
+    void UninstallOptionSysKeyHook();
+    bool altKeysPreserved_ = false;
+    HHOOK optionSysKeyHook_ = nullptr;
     bool InitThreadMgrEventSink();
     void UninitThreadMgrEventSink();
     bool InitFunctionProvider();

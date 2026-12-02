@@ -264,6 +264,8 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
     held.rctrl = Down(VK_RCONTROL);
     held.lalt = Down(VK_LMENU);
     held.ralt = Down(VK_RMENU);
+    // Some hosts only raise VK_MENU for Alt (not LMENU/RMENU). Still Option.
+    if (!held.lalt && !held.ralt && Down(VK_MENU)) held.ralt = true;
     held.lwin = Down(VK_LWIN);
     held.rwin = Down(VK_RWIN);
     const ttime_keymap::Chord chord = ttime_keymap::ClassifyChord(held);
@@ -294,6 +296,12 @@ bool ComposerHost::HandleKey(WPARAM wParam, LPARAM lParam, bool isKeyDown, ttime
                 else if (shift)
                     layer = TTIME_LAYER_SHIFT;
                 *out = ttime_composer_handle_physical(composer_, hw, layer, repeat);
+                {
+                    char line[96] = {};
+                    wsprintfA(line, "physical hw=%d layer=%d handled=%d ralt=%d lalt=%d", hw, layer,
+                              out->handled ? 1 : 0, held.ralt ? 1 : 0, held.lalt ? 1 : 0);
+                    ttime_settings::DebugLogA(line);
+                }
                 const bool capsLayer = layer == TTIME_LAYER_CAPS || layer == TTIME_LAYER_CAPS_SHIFT;
                 const char *ins = out->insert;
                 const bool letter =

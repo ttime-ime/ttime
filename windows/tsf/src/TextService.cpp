@@ -9,6 +9,7 @@
 #include "Globals.h"
 #include "Guids.h"
 #include "Json.h"
+#include "KeyMap.h"
 #include "Settings.h"
 #include "SuggestionPanel.h"
 
@@ -147,6 +148,7 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClie
     InitDisplayAttributeAtom();
     host_.OnActivate();
     activated_ = true;
+    SyncPreservedAltKeys();
     SyncToolbar();
     return S_OK;
 }
@@ -190,6 +192,7 @@ STDMETHODIMP TextService::Deactivate() {
     }
     host_.Reset();
 
+    ClearPreservedAltKeys();
     UninitFunctionProvider();
     UninitKeyEventSink();
     UninitThreadMgrEventSink();
@@ -201,6 +204,34 @@ STDMETHODIMP TextService::Deactivate() {
     lastTest_ = {};
     return S_OK;
 }
+
+namespace {
+
+// Per-thread: WH_KEYBOARD runs on the host app's UI thread where this TIP lives.
+thread_local TextService *g_optionHookSvc = nullptr;
+
+LRESULT CALLBACK OptionSysKeyHook(int code, WPARAM wParam, LPARAM lParam) {
+    TextService *svc = g_optionHookSvc;
+    HHOOK hook = svc ? svc->OptionSysKeyHookHandle() : nullptr;
+    if (code < 0 || !svc) return CallNextHookEx(hook, code, wParam, lParam);
+    if (ttime_settings::SchemeId() == 0) return CallNextHookEx(hook, code, wParam, lParam);
+
+    const bool keyUp = (lParam & (1u << 31)) != 0;
+    const WPARAM vk = wParam;
+    // Alt itself is handled by PreserveKey; do not re-enter here.
+    if (ttime_keymap::IsAltKey(vk)) return CallNextHookEx(hook, code, wParam, lParam);
+
+    const bool altDown = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    if (!altDown && !keyUp) return CallNextHookEx(hook, code, wParam, lParam);
+    // While Alt is down, letter keys are SYSKEY and skip ITfKeyEventSink. Handle
+    // them here. Also eat matching ups so the app does not see a stray key-up.
+    if (!altDown && keyUp) return CallNextHookEx(hook, code, wParam, lParam);
+
+    if (svc->HandleOptionSysKey(vk, lParam, !keyUp)) return 1;
+    return CallNextHookEx(hook, code, wParam, lParam);
+}
+
+}  // namespace
 
 bool TextService::InitKeyEventSink() {
     ITfKeystrokeMgr *ksm = nullptr;
@@ -217,6 +248,109 @@ void TextService::UninitKeyEventSink() {
         ksm->UnadviseKeyEventSink(clientId_);
         ksm->Release();
     }
+}
+
+void TextService::UninstallOptionSysKeyHook() {
+    if (optionSysKeyHook_) {
+        UnhookWindowsHookEx(optionSysKeyHook_);
+        optionSysKeyHook_ = nullptr;
+        ttime_settings::DebugLogA("syskey-hook: uninstalled");
+    }
+    if (g_optionHookSvc == this) g_optionHookSvc = nullptr;
+}
+
+void TextService::InstallOptionSysKeyHook() {
+    if (optionSysKeyHook_) return;
+    g_optionHookSvc = this;
+    optionSysKeyHook_ =
+        SetWindowsHookExW(WH_KEYBOARD, OptionSysKeyHook, nullptr, GetCurrentThreadId());
+    char line[80] = {};
+    wsprintfA(line, "syskey-hook: installed ok=%d", optionSysKeyHook_ ? 1 : 0);
+    ttime_settings::DebugLogA(line);
+}
+
+void TextService::ClearPreservedAltKeys() {
+    UninstallOptionSysKeyHook();
+    if (!altKeysPreserved_ || !threadMgr_ || clientId_ == TF_CLIENTID_NULL) {
+        altKeysPreserved_ = false;
+        return;
+    }
+    ITfKeystrokeMgr *ksm = nullptr;
+    if (SUCCEEDED(threadMgr_->QueryInterface(IID_ITfKeystrokeMgr, (void **)&ksm)) && ksm) {
+        TF_PRESERVEDKEY keys[] = {
+            {VK_MENU, TF_MOD_IGNORE_ALL_MODIFIER},
+            {VK_LMENU, TF_MOD_IGNORE_ALL_MODIFIER},
+            {VK_RMENU, TF_MOD_IGNORE_ALL_MODIFIER},
+        };
+        const GUID *guids[] = {&GUID_TTimePreservedAlt, &GUID_TTimePreservedLAlt,
+                               &GUID_TTimePreservedRAlt};
+        for (int i = 0; i < 3; i++) ksm->UnpreserveKey(*guids[i], &keys[i]);
+        ksm->Release();
+    }
+    altKeysPreserved_ = false;
+    ttime_settings::DebugLogA("preserved-alt: cleared");
+}
+
+void TextService::SyncPreservedAltKeys() {
+    const bool want = ttime_settings::SchemeId() != 0;
+    if (!want) {
+        ClearPreservedAltKeys();
+        return;
+    }
+    if (!threadMgr_ || clientId_ == TF_CLIENTID_NULL) return;
+    if (!altKeysPreserved_) {
+        ITfKeystrokeMgr *ksm = nullptr;
+        if (FAILED(threadMgr_->QueryInterface(IID_ITfKeystrokeMgr, (void **)&ksm)) || !ksm) return;
+        TF_PRESERVEDKEY keys[] = {
+            {VK_MENU, TF_MOD_IGNORE_ALL_MODIFIER},
+            {VK_LMENU, TF_MOD_IGNORE_ALL_MODIFIER},
+            {VK_RMENU, TF_MOD_IGNORE_ALL_MODIFIER},
+        };
+        const GUID *guids[] = {&GUID_TTimePreservedAlt, &GUID_TTimePreservedLAlt,
+                               &GUID_TTimePreservedRAlt};
+        HRESULT hr = S_OK;
+        for (int i = 0; i < 3; i++) {
+            HRESULT one =
+                ksm->PreserveKey(clientId_, *guids[i], &keys[i], L"T-Time Option", 13);
+            if (FAILED(one)) hr = one;
+        }
+        ksm->Release();
+        altKeysPreserved_ = SUCCEEDED(hr);
+        char line[80] = {};
+        wsprintfA(line, "preserved-alt: sync want=1 ok=%d hr=0x%08X", altKeysPreserved_ ? 1 : 0,
+                  (unsigned)hr);
+        ttime_settings::DebugLogA(line);
+    }
+    InstallOptionSysKeyHook();
+}
+
+bool TextService::HandleOptionSysKey(WPARAM wParam, LPARAM lParam, bool isDown) {
+    if (!activated_ || !threadMgr_) return false;
+    // Skip pure modifiers other than Alt (already filtered): still ignore Win/Ctrl alone.
+    if (wParam == VK_CONTROL || wParam == VK_LCONTROL || wParam == VK_RCONTROL ||
+        wParam == VK_LWIN || wParam == VK_RWIN || wParam == VK_SHIFT || wParam == VK_LSHIFT ||
+        wParam == VK_RSHIFT) {
+        return false;
+    }
+
+    ITfDocumentMgr *doc = nullptr;
+    ITfContext *pic = nullptr;
+    if (FAILED(threadMgr_->GetFocus(&doc)) || !doc) return false;
+    const HRESULT topHr = doc->GetTop(&pic);
+    doc->Release();
+    if (FAILED(topHr) || !pic) return false;
+
+    ttime_outcome outcome = {};
+    const bool eaten = host_.HandleKey(wParam, lParam, isDown, &outcome);
+    char line[96] = {};
+    wsprintfA(line, "syskey-hook: vk=%u down=%d eaten=%d", (unsigned)wParam, isDown ? 1 : 0,
+              eaten ? 1 : 0);
+    ttime_settings::DebugLogA(line);
+    if (isDown && eaten) ApplyOutcome(pic, outcome);
+    ttime_outcome_free(&outcome);
+    pic->Release();
+    // Always swallow Alt+letter so the app menu / SYSKEY path does not also fire.
+    return true;
 }
 
 bool TextService::InitFunctionProvider() {
@@ -283,6 +417,7 @@ STDMETHODIMP TextService::OnSetFocus(BOOL fForeground) {
     // (leaving T-Time) and on document-focus loss below.
     if (fForeground) {
         host_.ReloadPrefs();
+        SyncPreservedAltKeys();
         SyncToolbar();
     }
     return S_OK;
@@ -306,8 +441,16 @@ STDMETHODIMP TextService::OnKeyUp(ITfContext *pic, WPARAM wParam, LPARAM lParam,
     return HandleKey(pic, wParam, lParam, FALSE, pfEaten, false);
 }
 
-STDMETHODIMP TextService::OnPreservedKey(ITfContext * /*pic*/, REFGUID /*rguid*/, BOOL *pfEaten) {
-    if (pfEaten) *pfEaten = FALSE;
+STDMETHODIMP TextService::OnPreservedKey(ITfContext * /*pic*/, REFGUID rguid, BOOL *pfEaten) {
+    if (!pfEaten) return E_INVALIDARG;
+    *pfEaten = FALSE;
+    // Direct-scheme Option: swallow Alt so the host does not enter menu mode.
+    if (ttime_settings::SchemeId() != 0 &&
+        (IsEqualGUID(rguid, GUID_TTimePreservedAlt) || IsEqualGUID(rguid, GUID_TTimePreservedLAlt) ||
+         IsEqualGUID(rguid, GUID_TTimePreservedRAlt))) {
+        *pfEaten = TRUE;
+        ttime_settings::DebugLogA("preserved-alt: eaten");
+    }
     return S_OK;
 }
 
@@ -382,8 +525,33 @@ HRESULT TextService::HandleKey(ITfContext *pic, WPARAM wParam, LPARAM lParam, BO
     // TSF only delivers OnKey* for keys that OnTestKey* marks eaten. Shift taps must
     // see both press and release, so we eat Shift here. Applications still observe
     // Shift via GetKeyState (Shift+click, Shift+arrow); we insert nothing for it.
-    *pfEaten = (eaten || IsShift(wParam)) ? TRUE : FALSE;
+    //
+    // Direct schemes (Dzongkha, PRC, …) use Alt / AltGr as the Option layer
+    // (decision 0004). If we leave Alt to the app, Notepad enters menu mode and
+    // option letters never arrive. Eat every Alt under a direct scheme; EWTS
+    // still leaves Alt+F to the application. GetKeyState still sees the keys.
+    const int schemeId = ttime_settings::SchemeId();
+    const bool eatAlt = schemeId != 0 && ttime_keymap::IsAltKey(wParam);
+    *pfEaten = (eaten || IsShift(wParam) || eatAlt) ? TRUE : FALSE;
     if (fromTest) lastTest_ = {true, wParam, lParam, isDown, *pfEaten};
+
+    // DebugKeys: raw key path (no characters). Log every down (Test and Key): the
+    // first eat-Alt build logged only fromTest, and Notepad never produced those
+    // lines even while physical letters arrived on OnKeyDown.
+    if (isDown) {
+        const unsigned sc = (unsigned)((lParam >> 16) & 0xFF);
+        const int ext = (lParam & (1 << 24)) ? 1 : 0;
+        const int ralt = (GetKeyState(VK_RMENU) & 0x8000) ? 1 : 0;
+        const int lalt = (GetKeyState(VK_LMENU) & 0x8000) ? 1 : 0;
+        const int menu = (GetKeyState(VK_MENU) & 0x8000) ? 1 : 0;
+        char line[192] = {};
+        wsprintfA(line,
+                  "key vk=%u sc=%u ext=%d test=%d scheme=%d eaten=%d eatAlt=%d menu=%d lalt=%d "
+                  "ralt=%d latin=%d",
+                  (unsigned)wParam, sc, ext, fromTest ? 1 : 0, schemeId, *pfEaten ? 1 : 0,
+                  eatAlt ? 1 : 0, menu, lalt, ralt, host_.IsLatin() ? 1 : 0);
+        ttime_settings::DebugLogA(line);
+    }
 
     HRESULT hr = ApplyOutcome(pic, outcome);
     ttime_outcome_free(&outcome);

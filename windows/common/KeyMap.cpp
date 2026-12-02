@@ -65,6 +65,17 @@ bool IsLeftShiftKey(WPARAM wParam, LPARAM lParam, bool lShiftDown, bool rShiftDo
     return true;
 }
 
+bool IsRightAltKey(WPARAM wParam, LPARAM lParam) {
+    if (wParam == VK_RMENU) return true;
+    if (wParam == VK_LMENU) return false;
+    if (wParam == VK_MENU) return (lParam & (1 << 24)) != 0;
+    return false;
+}
+
+bool IsAltKey(WPARAM wParam) {
+    return wParam == VK_MENU || wParam == VK_LMENU || wParam == VK_RMENU;
+}
+
 Chord ClassifyChord(ModKeys k) {
     const bool altGr = k.ralt && k.lctrl && !k.rctrl;
     const bool ctrl = (k.lctrl || k.rctrl) && !altGr;

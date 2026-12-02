@@ -293,6 +293,19 @@ installer's progress shown). Uninstalling T-Time removes the task.
 Word should behave the same for basic composition. Dictionary opens an out-of-process
 panel; if WebView2 is missing, the panel shows an install hint instead of the page.
 
+- **Direct layouts and Latin keyboard (ThinkPad, 2026-12-02 Europe/Paris):** With
+  Settings → Latin keyboard set to **US Dvorak** (`00010409`), positional schemes
+  still follow **physical** keys, not the Dvorak letter labels — same seam as
+  issue #16. Built and registered from `main` (`804d9a5`); `TTimeShellTests` passed.
+  - **Dzongkha:** full E/D/C/B base and shift rows matched the table (including
+    E00 `§`/`±` and Space → tsheg). Left Shift tap toggles Latin. EWTS on the same
+    Dvorak layout and Ctrl shortcuts were fine.
+  - **Option / AltGr:** under a direct scheme the TIP claims Alt (`PreserveKey`)
+    and a per-thread keyboard hook handles Alt+letter (those arrive as SYSKEY
+    and skip the normal TSF key sink). Verified on US Dvorak: option row
+    `1234ྈྉྌྃཊཋཌཎ༓྾༃༏` matched the table. Under EWTS, Alt+F still reaches
+    the application.
+
 ## FFI smoke (no IME)
 
 To exercise only the C ABI without TSF:

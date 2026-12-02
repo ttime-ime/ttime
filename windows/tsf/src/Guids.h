@@ -12,3 +12,8 @@ EXTERN_C const GUID CLSID_TTimeTextService;
 EXTERN_C const GUID GUID_TTimeProfile;
 
 EXTERN_C const GUID GUID_TTimeDisplayAttribute;
+
+// Preserved Alt keys so direct schemes can claim Option before the app menu.
+EXTERN_C const GUID GUID_TTimePreservedAlt;
+EXTERN_C const GUID GUID_TTimePreservedLAlt;
+EXTERN_C const GUID GUID_TTimePreservedRAlt;
