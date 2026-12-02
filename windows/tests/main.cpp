@@ -211,8 +211,8 @@ static void TestSettings() {
 
     Check(!ttime_settings::SetSettingText(L"NotASetting", L"1"), "reject unknown name");
 
-    Check(ttime_settings::SetSettingText(L"Style", L"brutalist"), "style alias");
-    Check(ttime_settings::Style() == L"brutal", "style stored as brutal");
+    // Only killme is plugged in (ENABLED_STYLES in the core): the other looks are refused.
+    Check(!ttime_settings::SetSettingText(L"Style", L"brutalist"), "unplugged style refused");
     Check(ttime_settings::SetSettingText(L"Style", L"KillMe"), "killme style");
     Check(ttime_settings::Style() == L"killme", "style stored as killme");
     Check(ttime_settings::IsBrutalFamily(), "killme is brutal in colours and layout");
