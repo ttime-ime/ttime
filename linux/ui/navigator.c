@@ -1,5 +1,6 @@
 #include "navigator.h"
 
+#include "i18n.h"
 #include "keynorm.h"
 #include "panel_theme.h"
 #include "prefs.h"
@@ -22,7 +23,10 @@ enum {
     kGripSize = 18
 };
 
-static const char *const kTitles[NAV_TAB_COUNT] = {"Symbols", "Stacker", "Dictionary"};
+/* Internal names for the stack pages; what the user reads comes from the catalogue. */
+static const char *const kPageNames[NAV_TAB_COUNT] = {"Symbols", "Stacker", "Dictionary"};
+static const char *const kTitleKeys[NAV_TAB_COUNT] = {"tab.symbols", "tab.stacker",
+                                                      "tab.dictionary"};
 
 static struct {
     gboolean inited;
@@ -168,7 +172,8 @@ void navigator_restyle(void) {
                        : (panel_theme_dark() ? "toolbar-logo-greentea-dark.png"
                                              : "toolbar-logo-greentea.png"),
                 70, FALSE);
-            if (!g.logo) g.logo = gtk_label_new("T-Time"); /* the picture is missing */
+            if (!g.logo)
+                g.logo = gtk_label_new(ttime_tr("panel.logo.alt")); /* the picture is missing */
             gtk_widget_set_valign(g.logo, GTK_ALIGN_CENTER);
             gtk_box_append(GTK_BOX(g.logo_slot), g.logo);
         }
@@ -384,7 +389,7 @@ static void ensure(void) {
     /* One header for every tab: the name (brutalist), the tabs, and close. */
     GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_widget_add_css_class(header, "ttime-sheet");
-    g.brand = gtk_label_new("T-Time");
+    g.brand = gtk_label_new(ttime_tr("panel.logo.alt"));
     gtk_widget_add_css_class(g.brand, "ttime-brand");
     g.rule = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
     gtk_widget_add_css_class(g.rule, "ttime-rule");
@@ -396,7 +401,7 @@ static void ensure(void) {
     gtk_box_append(GTK_BOX(header), g.rule);
     GtkWidget *tabbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     for (int i = 0; i < NAV_TAB_COUNT; i++) {
-        g.tabs[i] = gtk_toggle_button_new_with_label(kTitles[i]);
+        g.tabs[i] = gtk_toggle_button_new_with_label(ttime_tr(kTitleKeys[i]));
         gtk_button_set_has_frame(GTK_BUTTON(g.tabs[i]), FALSE);
         gtk_widget_add_css_class(g.tabs[i], "ttime-tab");
         gtk_widget_set_focusable(g.tabs[i], FALSE);
@@ -416,7 +421,7 @@ static void ensure(void) {
     gtk_widget_set_size_request(g.close, 28, 28);
     gtk_widget_set_focusable(g.close, FALSE);
     gtk_widget_set_focus_on_click(g.close, FALSE);
-    gtk_widget_set_tooltip_text(g.close, "Close (Esc)");
+    gtk_widget_set_tooltip_text(g.close, ttime_tr("panel.close.tip"));
     g_signal_connect(g.close, "clicked", G_CALLBACK(on_close_clicked), NULL);
     gtk_box_append(GTK_BOX(header), g.close);
     navigator_restyle();
@@ -440,7 +445,7 @@ static void ensure(void) {
     gtk_widget_set_size_request(g.grip, kGripSize, kGripSize);
     gtk_widget_set_halign(g.grip, GTK_ALIGN_END);
     gtk_widget_set_valign(g.grip, GTK_ALIGN_END);
-    gtk_widget_set_tooltip_text(g.grip, "Drag to resize");
+    gtk_widget_set_tooltip_text(g.grip, ttime_tr("panel.resize.tip"));
     gtk_widget_set_cursor_from_name(g.grip, "se-resize");
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(g.grip), grip_draw, NULL, NULL);
     GtkGesture *drag = gtk_gesture_drag_new();
@@ -472,7 +477,7 @@ void navigator_add_page(NavTab tab, GtkWidget *page, NavKeyFn keyfn, NavHiddenFn
     gtk_widget_set_hexpand(page, TRUE);
     gtk_widget_set_halign(page, GTK_ALIGN_FILL);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), page);
-    gtk_stack_add_named(GTK_STACK(g.stack), scroll, kTitles[tab]);
+    gtk_stack_add_named(GTK_STACK(g.stack), scroll, kPageNames[tab]);
     g.pages[tab] = scroll;
     g.keys[tab] = keyfn;
     g.hidden[tab] = hidden;

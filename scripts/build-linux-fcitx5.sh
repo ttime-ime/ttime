@@ -115,6 +115,7 @@ SETTINGS=build/linux/ttime-settings
 cc -std=c11 -Wall -Wextra -O2 $HARDEN -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
   linux/settings/main.c \
   linux/common/prefs.c \
+  linux/common/i18n.c \
   linux/common/convert_cli.c \
   linux/ui/panel_palette.c \
   -I "$INC" -I linux/common -I linux/ui \

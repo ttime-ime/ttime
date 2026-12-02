@@ -1,5 +1,6 @@
 #include "symbols_panel.h"
 
+#include "i18n.h"
 #include "navigator.h"
 #include "panel_theme.h"
 #include "ttime.h"
@@ -125,7 +126,8 @@ static void reload_state(void) {
     const char *cat = NULL;
     if (json_object_has_member(obj, "category") && !json_object_get_null_member(obj, "category"))
         cat = json_object_get_string_member(obj, "category");
-    char *title = g_strdup_printf("Category: %s", cat && cat[0] ? cat : "all");
+    char *title = ttime_trf("symbols.category", "name",
+                            cat && cat[0] ? cat : ttime_tr("symbols.category.all"), NULL);
     if (g.title) gtk_label_set_text(GTK_LABEL(g.title), title);
     g_free(title);
 
@@ -286,9 +288,6 @@ void symbols_panel_restyle(void) {
 
 static void page_hidden(void) { clear_host_ref(); }
 
-#define SYMBOLS_HINT \
-    "←→↑↓ move · Page Down: category · Enter / click insert · Tab: next tab · Esc close"
-
 void symbols_panel_ensure(void) {
     if (g.inited) return;
     g.inited = TRUE;
@@ -297,7 +296,10 @@ void symbols_panel_ensure(void) {
     g.page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(g.page, "ttime-sheet");
 
-    g.title = gtk_label_new("Category: all");
+    char *first_title =
+        ttime_trf("symbols.category", "name", ttime_tr("symbols.category.all"), NULL);
+    g.title = gtk_label_new(first_title);
+    g_free(first_title);
     gtk_widget_add_css_class(g.title, "ttime-section");
     gtk_widget_set_halign(g.title, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(g.page), g.title);
@@ -309,7 +311,7 @@ void symbols_panel_ensure(void) {
     gtk_widget_set_halign(g.page, GTK_ALIGN_FILL);
     gtk_widget_add_tick_callback(g.page, watch_page_width, NULL, NULL);
 
-    g.hint = gtk_label_new(SYMBOLS_HINT);
+    g.hint = gtk_label_new(ttime_tr("symbols.hint.linux"));
     gtk_widget_add_css_class(g.hint, "ttime-hint");
     gtk_widget_set_halign(g.hint, GTK_ALIGN_START);
     gtk_widget_set_hexpand(g.hint, TRUE);
@@ -387,7 +389,7 @@ static void show_near(TTimeHost *host, int caret_x, int caret_y) {
     ttime_symbols_model_clear_query(g.model);
     ttime_symbols_model_set_category(g.model, NULL);
     ttime_symbols_model_select(g.model, 0);
-    ttime_symbols_model_set_hint(g.model, SYMBOLS_HINT);
+    ttime_symbols_model_set_hint(g.model, ttime_tr("symbols.hint.linux"));
     reload_state();
     navigator_show(NAV_SYMBOLS, host);
 }

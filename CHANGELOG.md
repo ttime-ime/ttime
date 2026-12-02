@@ -10,6 +10,10 @@
   and runs in CI. This is the foundation for translations (issue #49); see
   `docs/reference/localisation.md` for the format and what is still to move (Linux, Windows,
   T-Time Tools, messages from the core).
+- The Linux programs read their interface text from the same catalogue (`linux/common/i18n.c`:
+  `ttime_tr`, `ttime_trf`): the Symbols, Stacker and Dictionary panels, the toolbar, the Converter,
+  Settings with its About column, and the IBus input menu. Where Linux and macOS say the same
+  thing they share one key; the few Linux-only texts have `.linux` keys. Nothing visible changes.
 
 ## 0.1.0-rc.12
 

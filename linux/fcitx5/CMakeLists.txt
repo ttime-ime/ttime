@@ -79,6 +79,7 @@ add_executable(ttime-ui
   ../ttime-ui/main.c
   "${TTIME_LINUX_COMMON}/ui_ipc.c"
   "${TTIME_LINUX_COMMON}/prefs.c"
+  "${TTIME_LINUX_COMMON}/i18n.c"
   "${TTIME_LINUX_COMMON}/convert_cli.c"
   "${TTIME_LINUX_COMMON}/composer_host.c"
   "${TTIME_LINUX_COMMON}/lexicon_host.c"
