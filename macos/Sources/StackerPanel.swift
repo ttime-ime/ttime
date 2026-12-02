@@ -799,7 +799,8 @@ final class StackerPanel: NSObject, NavigatorPage {
         let rank = { (k: String) in vowelOrder.firstIndex(of: k) ?? vowelOrder.count }
         var vowelRow: [NSView] = []
         let inherent = BubbleButton(
-            glyph: "a", glyphSize: t.stackerGlyphSize, tip: L("stacker.vowel.inherent.tip"), label: L("stacker.vowel", ["key": "a"])
+            glyph: "a", glyphSize: t.stackerGlyphSize, tip: L("stacker.vowel.inherent.tip"),
+            label: L("stacker.vowel", ["key": "a"])
         ) { [weak self] in
             self?.model.setVowel("")
             self?.refresh()
@@ -808,7 +809,8 @@ final class StackerPanel: NSObject, NavigatorPage {
         vowelRow.append(inherent)
         for v in alphabet.vowels.sorted(by: { rank($0.key) < rank($1.key) }) {
             let b = BubbleButton(
-                glyph: v.example, caption: v.key, glyphSize: t.stackerGlyphSize, tip: L("stacker.vowel", ["key": v.key]),
+                glyph: v.example, caption: v.key, glyphSize: t.stackerGlyphSize,
+                tip: L("stacker.vowel", ["key": v.key]),
                 label: L("stacker.vowel", ["key": v.key])
             ) { [weak self] in
                 self?.model.setVowel(v.key)
@@ -978,13 +980,16 @@ final class StackerPanel: NSObject, NavigatorPage {
 
         let actionSize: CGFloat = meta.usesComposeLayout ? (meta.bubblegum ? 12 : (meta.consumer ? 11 : 10)) : 13
         insertButton = BubbleButton(
-            glyph: L("stacker.insert.glyph"), glyphSize: actionSize, tip: L("stacker.insert.tip"), label: L("stacker.insert")
+            glyph: L("stacker.insert.glyph"), glyphSize: actionSize, tip: L("stacker.insert.tip"),
+            label: L("stacker.insert")
         ) { [weak self] in
             self?.insertBuilt()
             self?.refresh()
         }
         insertButton.filled = true
-        copyButton = BubbleButton(glyph: L("stacker.copy"), glyphSize: actionSize, tip: L("stacker.copy.tip"), label: L("stacker.copy")) {
+        copyButton = BubbleButton(
+            glyph: L("stacker.copy"), glyphSize: actionSize, tip: L("stacker.copy.tip"), label: L("stacker.copy")
+        ) {
             [weak self] in
             guard let b = self?.model.built else { return }
             NSPasteboard.general.clearContents()
@@ -992,7 +997,9 @@ final class StackerPanel: NSObject, NavigatorPage {
             self?.model.setHint(L("stacker.copied", ["text": b.text]))
             self?.refresh()
         }
-        clearButton = BubbleButton(glyph: L("stacker.clear"), glyphSize: actionSize, tip: L("stacker.clear.tip"), label: L("stacker.clear")) {
+        clearButton = BubbleButton(
+            glyph: L("stacker.clear"), glyphSize: actionSize, tip: L("stacker.clear.tip"), label: L("stacker.clear")
+        ) {
             [weak self] in
             self?.model.clear()
             self?.refresh()
@@ -1017,7 +1024,8 @@ final class StackerPanel: NSObject, NavigatorPage {
         let presetGlyph: CGFloat = meta.usesComposeLayout ? 11 : 12
         for p in StackerModel.presets {
             let b = BubbleButton(
-                glyph: p.label, glyphSize: presetGlyph, tip: L("stacker.start_from.item", ["label": p.label]), label: L("stacker.start_from.item", ["label": p.label])
+                glyph: p.label, glyphSize: presetGlyph, tip: L("stacker.start_from.item", ["label": p.label]),
+                label: L("stacker.start_from.item", ["label": p.label])
             ) { [weak self] in
                 self?.model.usePreset(p.letters)
                 self?.refresh()
@@ -1509,7 +1517,8 @@ final class StackerPanel: NSObject, NavigatorPage {
         for (i, key) in model.layers.enumerated() {
             let b = BubbleButton(
                 glyph: example[key] ?? key, caption: key, glyphSize: compose ? 12 : (compact ? 15 : 17),
-                tip: L("stacker.remove.tip", ["key": key]), label: L("stacker.remove", ["key": key, "n": String(i + 1)])
+                tip: L("stacker.remove.tip", ["key": key]),
+                label: L("stacker.remove", ["key": key, "n": String(i + 1)])
             ) { [weak self] in
                 self?.model.removeLayer(at: i)
                 self?.refresh()

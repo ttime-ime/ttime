@@ -240,7 +240,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             dictionaryWebsite,
             note(L("settings.dictionary.note")),
         ]
-        let updates: [NSView] = [heading(L("settings.heading.updates")), background, status, approval, auto, pre, check]
+        let updates: [NSView] = [
+            heading(L("settings.heading.updates")), background, status, approval, auto, pre, check,
+        ]
         let other: [NSView] = [heading(L("settings.heading.other")), toolbarBox, logRow, aboutButton]
 
         let stack = NSStackView()

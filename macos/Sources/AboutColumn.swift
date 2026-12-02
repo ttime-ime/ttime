@@ -244,10 +244,12 @@ enum AboutColumn {
             wide(l)
             stack.setCustomSpacing(3, after: l)
         }
-        let repo = link(L("about.source", ["address": "github.com/ttime-ime/ttime"]), AboutFacts.repository, p, target, open)
+        let repo = link(
+            L("about.source", ["address": "github.com/ttime-ime/ttime"]), AboutFacts.repository, p, target, open)
         stack.addArrangedSubview(repo)
         stack.setCustomSpacing(3, after: repo)
-        let site = link(L("about.website", ["address": "ttime-ime.github.io/site"]), AboutFacts.website, p, target, open)
+        let site = link(
+            L("about.website", ["address": "ttime-ime.github.io/site"]), AboutFacts.website, p, target, open)
         stack.addArrangedSubview(site)
         stack.setCustomSpacing(8, after: site)
         let licence = wrapping(AboutFacts.codeLicence, font: .systemFont(ofSize: 11), color: p.muted)
@@ -260,7 +262,8 @@ enum AboutColumn {
         wide(un)
         if Uninstaller.isAvailable {
             stack.setCustomSpacing(6, after: un)
-            let b = NSButton(title: L("about.uninstall.button"), target: Uninstaller.shared, action: #selector(Uninstaller.run))
+            let b = NSButton(
+                title: L("about.uninstall.button"), target: Uninstaller.shared, action: #selector(Uninstaller.run))
             b.bezelStyle = .rounded
             b.controlSize = .small
             stack.addArrangedSubview(b)
