@@ -222,12 +222,22 @@ In-place conversion depends on the app reporting its selection through surroundi
 Apps that report none, or only a caret (no selection range), always open the Converter
 window; so does a click while T-Time still has pending (uncommitted) text, or on Fcitx5
 when the text is only the cached copy. In those cases the selection, when T-Time could
-read it, is placed in the window as input; copy the result back.
+read it, is placed in the window as input; copy the result back. Convert never seeds
+from the clipboard or primary selection on purpose (unlike Dictionary’s optional
+`wl-paste --primary` fallback): an empty selection must open a blank Converter.
 
-Try gedit or LibreOffice. The Dictionary finds the word at the caret from IBus’s
-surrounding text, which GTK and LibreOffice give; in an application that doesn’t
-(Firefox on Wayland often doesn’t), type into the panel search box. Steinert entries
-come from his API (libsoup); personal entries and notes are in
+**Known limit (IBus, GNOME Wayland):** LibreOffice Writer often does not expose the
+highlight as a surrounding-text selection range, so Convert opens empty even when
+text is selected (Debian 13 arm64, Writer 26.8.3.1, 2026-12-02 America/New_York).
+gedit / GNOME Text Editor on the same session can still feed Convert. On X11,
+LibreOffice selection → Convert works. Paste into the Converter or convert on X11
+when you need that path.
+
+Try gedit or LibreOffice (X11) for in-place Convert. The Dictionary finds the word
+at the caret from IBus’s surrounding text when the app gives it; in an application
+that doesn’t (Firefox on Wayland often doesn’t; LibreOffice on Wayland may miss the
+selection), type into the panel search box. Steinert entries come from his API
+(libsoup); personal entries and notes are in
 `~/.local/share/ttime/user-lexicon.sqlite` and are drawn by the shared HTML page in
 WebKitGTK (`linux/ui/dictionary_panel.c`). That WebView has its input method turned
 off on purpose (otherwise focusing the search field would call back into T-Time and
@@ -441,6 +451,16 @@ Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
   lacks diacritics; Chromium, Cursor and GNOME Terminal+nano lack diacritics and
   Sanskrit autosuggest. Unmask the IBus service and remove the Fcitx env file to
   switch back.
+- **GNOME on Wayland (Fcitx5, Debian 13 arm64, 2026-12-02 America/New_York):** same
+  setup (environment.d + masked IBus GNOME service + `fcitx5 -d` autostart;
+  user-local `ttime.so`). Tester reported the session **pass** (everything working;
+  no per-app breakdown).
+- **Plasma X11 (Fcitx5, Debian 13 arm64, 2026-12-02 America/New_York):** partial.
+  Firefox / Chromium / Cursor: no diacritics and Convert can’t see the selection
+  (**known limit**, empty Converter is correct). LibreOffice / Konsole diacritics
+  and Flatpak gedit Convert **pass** after the Fcitx5 25 ms key-release hold
+  (IBus parity) and seeding the Converter for sandboxed/`dbus` clients instead of
+  in-place delete+commit.
 - **Fcitx5**: full typing UI for KDE and other fcitx5 sessions; floating chrome
   runs in `ttime-ui`. On Wayland (GNOME, KDE, etc.) when XWayland (`DISPLAY`) is
   available, the helper prefers the X11/XWayland GDK backend (falling back to
