@@ -121,6 +121,14 @@ scripts/package-linux-arch.sh
 sudo pacman -U build/linux/ibus-ttime-*.pkg.tar.zst
 ```
 
+Releases carry the built `ibus-ttime-*.pkg.tar.zst` and `fcitx5-ttime-*.pkg.tar.zst` (x86_64):
+`sudo pacman -U ./ibus-ttime-….pkg.tar.zst`. Install one frontend; they conflict.
+
+**Fedora** (`packaging/fedora/`): releases carry `ibus-ttime-*.rpm` and `fcitx5-ttime-*.rpm`
+(x86_64 and aarch64) and a `.src.rpm` for COPR or `mock`: `sudo dnf install ./ibus-ttime-….rpm`.
+Install one frontend; they conflict. The non-commercial Sanskrit word list is the separate
+`…-data-sanskrit` RPM and is not installed by default.
+
 **Debian / Ubuntu** (Policy-shaped files in `packaging/debian/`):
 
 ```sh
@@ -369,7 +377,7 @@ app and ini as IBus). This package conflicts with `ibus-ttime` (both ship
 `/usr/share/ttime`); install one system package and, if you need the other
 frontend, build it under `~/.local`.
 
-Arch: `scripts/package-linux-fcitx5-arch.sh` (not built in CI).
+Arch: `scripts/package-linux-fcitx5-arch.sh` (built in CI and attached to releases). Fedora: see above.
 
 ### Test checklist
 

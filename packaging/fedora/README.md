@@ -1,15 +1,21 @@
 # Fedora packaging (DRAFT)
 
-Draft RPM packaging for the Fcitx5 frontend. Not yet published to COPR or Fedora. Files:
+Draft RPM packaging for the Fcitx5 and IBus frontends. Not yet published to COPR or Fedora;
+the RPMs are attached to each GitHub release. Files:
 
 | File | What it is |
 | --- | --- |
 | `fcitx5-ttime.spec` | The spec. Builds `fcitx5-ttime` (addon + `ttime-ui` + `ttime-settings`) and the noarch subpackage `ttime-data-sanskrit` (the CC BY-NC-SA word list). |
+| `ibus-ttime.spec` | The IBus engine and Preferences, and `ibus-ttime-data-sanskrit` (conflicts with `ttime-data-sanskrit`; the two will merge when the packaging is reorganised). Build with `PKG=ibus-ttime packaging/fedora/make-srpm.sh`. |
 | `make-srpm.sh` | Makes the source tarball, the vendored-crates tarball, and runs `rpmbuild` (source RPM by default). |
 
-Status: builds and passes `%check` (cargo tests) on Fedora 45 aarch64 in a
-non-root sandbox; `rpmlint` shows only the licence warnings listed below. Not yet
-tried in `mock`/COPR, and the RPMs were not yet installed and run.
+Status (2 December 2026): CI (`linux-rpm` in `ci.yml`) makes the source RPM, installs the build
+dependencies, rebuilds the binary RPMs from it (the COPR route) and installs them, for both
+packages on x86_64 and arm64, in a `fedora:latest` container; the release workflow does the same
+(`build_rpm`) and attaches the files. A headless smoke test of the installed package runs under
+IBus or Fcitx5 (not blocking yet). `%check` runs the `ttime-core` tests only: the `ttime-ffi`
+cdylib fails to link on x86_64 under Fedora's linker flags, so the specs build just its static
+library (`--crate-type staticlib`). Not yet tried in COPR itself.
 
 ## Build and test on this machine
 

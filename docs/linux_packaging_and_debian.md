@@ -108,8 +108,8 @@ on the source package, `autopkgtest`, `sbuild` or `pbuilder` chroot builds,
 |---|---|---|
 | Debian/Ubuntu `.deb` | Built in CI (amd64, arm64) | Keep; add Policy-shaped source |
 | apt repository | unstable suite on Pages | Keep as the user channel; consider `stable` suite when releases settle |
-| Arch (PKGBUILD) | scripts present, not in CI | Publish to the AUR as `ibus-ttime`, `fcitx5-ttime` when the project agrees |
-| Fedora RPM | none | Write a spec reusing `install-linux-prefix.sh`; Fedora has its own review; do not pursue until Debian structure is settled |
+| Arch (PKGBUILD) | built in CI (Arch container, x86_64) and attached to each release as `.pkg.tar.zst` | Publish to the AUR as `ibus-ttime`, `fcitx5-ttime` when the AUR takes registrations; a pacman repo on Pages is optional |
+| Fedora RPM | `packaging/fedora/` specs for both frontends, built in CI (Fedora container, x86_64 and arm64) from the source RPM and attached to each release with the `.src.rpm` | COPR or a dnf repo on Pages next; official Fedora needs packaged crates, system SQLite and licensed art (see `packaging/fedora/README.md`) |
 | Source tarball | `scripts/make-source-tarball.sh` on each tag (`ttime-<ver>.tar.gz` in the release + `SHA256SUMS`; `packaging/debian/watch` for uscan) | Keep; signing the tarball is still open |
 | Flatpak | none | Companion app only (the engine must stay on the host); see ADR 0006 |
 | AppImage, Snap | none | Not recommended: an IM cannot live in a sandbox without host integration |

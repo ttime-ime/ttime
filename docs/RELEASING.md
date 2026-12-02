@@ -14,7 +14,8 @@ exist, builds the installer package, builds the Windows MSIs for x64 and ARM64
 (on a native ARM64 runner), and builds Linux `ibus-ttime` and `fcitx5-ttime`
 `.deb` packages for amd64 and arm64 (native runners). It then publishes a GitHub
 pre-release with the `.pkg`, the app as a `.zip`, the two MSIs, the four `.deb`s,
-a clean source tarball `ttime-<version>.tar.gz` (from
+the Fedora RPMs (Fcitx5 and IBus, x86_64 and aarch64, with the `.src.rpm` and the
+non-commercial Sanskrit subpackage), the Arch `.pkg.tar.zst` packages (x86_64), a clean source tarball `ttime-<version>.tar.gz` (from
 `scripts/make-source-tarball.sh`, no `target/` or build trees), and a
 `SHA256SUMS` covering them all. `packaging/debian/watch` points uscan at that
 tarball on the release. A tag without a `-` suffix (`v0.1.0`) is a full release.
@@ -29,7 +30,8 @@ Continuous integration (`ci.yml`) runs on every push to `main` and every pull
 request: `cargo fmt`, `clippy -D warnings`, the whole test suite, the Wasm
 build, the macOS build (ad-hoc signed, kept as a 7-day artifact), the Linux
 IBus engine on x86_64 and arm64 (binaries + `.deb` artifacts), and the Linux
-Fcitx5 addon + `ttime-ui` helper (binaries + `.deb` artifacts).
+Fcitx5 addon + `ttime-ui` helper (binaries + `.deb` artifacts), the Fedora RPMs (built from the source
+RPM, installed and smoke-tested in a Fedora container) and the Arch packages.
 
 ## What signing needs
 

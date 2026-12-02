@@ -261,6 +261,17 @@ jobs:
           dnf install -y build/rpm/RPMS/*/${{ matrix.pkg }}-0*.rpm
           rpm -ql ${{ matrix.pkg }}
           rpm -q --requires ${{ matrix.pkg }}
+      # The installed package under a real IBus or Fcitx5 (issue #59 smoke tests, issue #51).
+      # Not blocking until it has run reliably for a while.
+      - name: Headless smoke test of the installed package
+        continue-on-error: true
+        run: |
+          dnf install -y --setopt=install_weak_deps=False xorg-x11-server-Xvfb xauth dbus-daemon dbus-x11 python3-gobject glib2 ${{ matrix.pkg == 'ibus-ttime' && 'ibus' || 'fcitx5' }}
+          if [ "${{ matrix.pkg }}" = ibus-ttime ]; then
+            TTIME_SMOKE_INSTALLED=1 scripts/smoke-ibus.sh
+          else
+            TTIME_SMOKE_INSTALLED=1 scripts/smoke-fcitx5.sh
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.pkg }}-rpm-${{ matrix.arch }}-ci

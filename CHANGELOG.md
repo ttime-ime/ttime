@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fedora and Arch packages (issue #51): releases now carry `ibus-ttime` and `fcitx5-ttime` RPMs
+  (x86_64 and aarch64, plus a `.src.rpm` and the non-commercial Sanskrit word list as a separate
+  opt-in RPM) and Arch `.pkg.tar.zst` packages (x86_64), all listed in `SHA256SUMS`. CI builds them
+  in Fedora and Arch containers, installs the RPMs and runs the headless smoke test against them.
+  There is a new IBus spec, `packaging/fedora/ibus-ttime.spec`. Arch builds without LTO, which
+  broke linking the bundled SQLite. The RPM specs build only the static library of `ttime-ffi`.
+
 ## 0.1.0-rc.11
 
 

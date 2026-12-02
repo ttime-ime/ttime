@@ -8,12 +8,14 @@
 # ibus, python3-gi and gir1.2-ibus-1.0.
 # TTIME_SMOKE_SCHEME=qwerty (or otani, dzongkha, prc, prc-ascii) tries a direct
 # layout instead of EWTS; TTIME_SMOKE_EXPECT_Q is then the text Q should commit.
+# TTIME_SMOKE_INSTALLED=1 tests the installed package (/usr) instead of build/linux.
 # With no arguments the script runs EWTS, QWERTY (Q = ཨ) and Dzongkha (Q = ཀ).
 set -eu
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 
-if [ ! -x build/linux/ibus-engine-ttime ] || [ ! -f build/linux/ttime.xml ]; then
+if [ -z "${TTIME_SMOKE_INSTALLED:-}" ] &&
+  { [ ! -x build/linux/ibus-engine-ttime ] || [ ! -f build/linux/ttime.xml ]; }; then
   echo "smoke-ibus.sh: run scripts/build-linux-ibus.sh first" >&2
   exit 1
 fi
@@ -35,7 +37,9 @@ mkdir -p "$XDG_CONFIG_HOME/t-time"
 if [ -n "${TTIME_SMOKE_SCHEME:-}" ]; then
   printf '[input]\nscheme=%s\n' "$TTIME_SMOKE_SCHEME" >"$XDG_CONFIG_HOME/t-time/ibus.ini"
 fi
-export IBUS_COMPONENT_PATH="$ROOT/build/linux"
+if [ -z "${TTIME_SMOKE_INSTALLED:-}" ]; then
+  export IBUS_COMPONENT_PATH="$ROOT/build/linux"
+fi
 export GSETTINGS_BACKEND=memory
 
 # The inner script is single-quoted on purpose: the inner shell expands it.

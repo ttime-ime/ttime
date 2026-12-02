@@ -5,13 +5,14 @@
 #
 # Needs: scripts/build-linux-fcitx5.sh already run, plus fcitx5, xvfb, dbus-x11
 # and python3-gi. With no arguments it runs EWTS, QWERTY (Q = ཨ) and Dzongkha (Q = ཀ);
-# TTIME_SMOKE_SCHEME / TTIME_SMOKE_EXPECT_Q run one by hand.
+# TTIME_SMOKE_SCHEME / TTIME_SMOKE_EXPECT_Q run one by hand. TTIME_SMOKE_INSTALLED=1
+# tests the installed package (/usr) instead of build/linux.
 set -eu
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 SRC="$ROOT/build/linux/fcitx5"
 
-if [ ! -f "$SRC/ttime.so" ]; then
+if [ -z "${TTIME_SMOKE_INSTALLED:-}" ] && [ ! -f "$SRC/ttime.so" ]; then
   echo "smoke-fcitx5.sh: run scripts/build-linux-fcitx5.sh first" >&2
   exit 1
 fi
@@ -31,15 +32,17 @@ export XDG_CONFIG_HOME="$HOME_DIR/config"
 export XDG_CACHE_HOME="$HOME_DIR/cache"
 export XDG_DATA_HOME="$HOME_DIR/data"
 
-# A throwaway prefix laid out the way Fcitx5 looks for addons and input methods.
-P="$HOME_DIR/prefix"
-mkdir -p "$P/lib/fcitx5" "$P/share/fcitx5/addon" "$P/share/fcitx5/inputmethod"
-cp "$SRC/ttime.so" "$P/lib/fcitx5/ttime.so"
-cp "$SRC/ttime-addon.conf" "$P/share/fcitx5/addon/ttime.conf"
-cp "$SRC/ttime-im.conf" "$P/share/fcitx5/inputmethod/ttime.conf"
-ARCH=$(uname -m)
-export FCITX_ADDON_DIRS="$P/lib/fcitx5:/usr/lib/fcitx5:/usr/lib/$ARCH-linux-gnu/fcitx5"
-export XDG_DATA_DIRS="$P/share:/usr/local/share:/usr/share"
+if [ -z "${TTIME_SMOKE_INSTALLED:-}" ]; then
+  # A throwaway prefix laid out the way Fcitx5 looks for addons and input methods.
+  P="$HOME_DIR/prefix"
+  mkdir -p "$P/lib/fcitx5" "$P/share/fcitx5/addon" "$P/share/fcitx5/inputmethod"
+  cp "$SRC/ttime.so" "$P/lib/fcitx5/ttime.so"
+  cp "$SRC/ttime-addon.conf" "$P/share/fcitx5/addon/ttime.conf"
+  cp "$SRC/ttime-im.conf" "$P/share/fcitx5/inputmethod/ttime.conf"
+  ARCH=$(uname -m)
+  export FCITX_ADDON_DIRS="$P/lib/fcitx5:/usr/lib/fcitx5:/usr/lib64/fcitx5:/usr/lib/$ARCH-linux-gnu/fcitx5"
+  export XDG_DATA_DIRS="$P/share:/usr/local/share:/usr/share"
+fi
 
 # The profile that makes T-Time the only input method.
 mkdir -p "$XDG_CONFIG_HOME/fcitx5" "$XDG_CONFIG_HOME/t-time"

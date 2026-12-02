@@ -6,6 +6,7 @@ Debian upload yet.
 | Path | Role |
 |---|---|
 | `packaging/arch/` | Arch `PKGBUILD` + `.install` (IBus and Fcitx5) |
+| `packaging/fedora/` | RPM specs for `fcitx5-ttime` and `ibus-ttime`, `make-srpm.sh` (see its README) |
 | `packaging/debian/` | Policy-shaped metadata (`copyright`, `changelog`, `control`, …) |
 | `scripts/install-linux-prefix.sh` | IBus `PREFIX` / `DESTDIR` install layout |
 | `scripts/install-linux-fcitx5-prefix.sh` | Fcitx5 `PREFIX` / `DESTDIR` install layout |
@@ -68,8 +69,11 @@ one only for notes worth keeping. The IBus component XML is filled at build time
 ## CI
 
 GitHub Actions builds both engines and `.deb`s on **x86_64** and **arm64** (native
-runners). Arch `.pkg.tar.zst` is not built in CI (`makepkg` is Arch-only); use
-the Arch packaging scripts locally or on CachyOS.
+runners). The Fedora RPMs (`packaging/fedora/`, a Fedora container, x86_64 and arm64)
+and the Arch `.pkg.tar.zst` files (an Arch container, x86_64, built by an ordinary user
+because `makepkg` refuses root) are built in CI too, and attached to each release. The RPM jobs
+also install the package and run the headless smoke test against it
+(`TTIME_SMOKE_INSTALLED=1`).
 
 ## Apt repository (unstable)
 
