@@ -1,7 +1,8 @@
 name: Debian QA
 
 # lintian and an install / purge round trip on the .deb files, in clean Debian
-# stable and unstable containers, on amd64 and arm64 (issue #55). Not blocking
+# stable and unstable containers, on amd64 and arm64 (issue #55), then the headless
+# IBus and Fcitx5 smoke tests (issue #63). Not blocking
 # yet: the known failures are listed in packaging/debian/lintian-known.txt and
 # the job reports tags that are not on that list. Source-package lintian,
 # autopkgtest, piuparts and reprotest wait for the top-level debian/ (issue #50).
@@ -50,7 +51,8 @@ jobs:
             ca-certificates curl git build-essential cmake pkg-config dpkg-dev fakeroot \
             lintian libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
             libglib2.0-dev libjson-glib-dev libgtk-4-dev libsoup-3.0-dev \
-            libwebkitgtk-6.0-dev libx11-dev
+            libwebkitgtk-6.0-dev libx11-dev \
+            xvfb dbus-x11 ibus gir1.2-ibus-1.0 python3-gi fcitx5
       - uses: actions/checkout@v7
       - name: Install Rust
         run: |
@@ -60,6 +62,15 @@ jobs:
       - run: scripts/package-linux-fcitx5-deb.sh
       - name: lintian and install / purge
         run: scripts/debian-qa.sh
+      # The headless smoke tests (issue #59) drive the engines built by the two package
+      # scripts above (the same binaries that went into the .deb files), in a clean
+      # Debian: IBus and Fcitx5, EWTS, QWERTY and Dzongkha. Closes the "Debian stable
+      # amd64, smoke script only" cell of issue #63.
+      - name: Headless smoke tests
+        if: always()
+        run: |
+          scripts/smoke-ibus.sh
+          scripts/smoke-fcitx5.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

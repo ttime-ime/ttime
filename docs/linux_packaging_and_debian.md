@@ -77,7 +77,12 @@ Set up (issue #55, non-blocking): `.github/workflows/debian-qa.yml` builds the
 `scripts/debian-qa.sh` runs `lintian` on each binary package and an install, remove
 and purge round trip with the maintainer scripts. Reports and the `.deb` files are kept
 as artifacts. Known lintian tags are listed in `packaging/debian/lintian-known.txt`;
-the script reports any tag not on that list.
+the script reports any tag not on that list. The packages are stripped, their shared
+objects are not executable, they carry an `md5sums` file (`scripts/deb-finish-root.sh`)
+and the engines are built with the Debian hardening flags (`HARDEN` in the build scripts);
+what remains on the list belongs to #50. The same job then runs the headless IBus and
+Fcitx5 smoke tests (`scripts/smoke-ibus.sh`, `scripts/smoke-fcitx5.sh`) against the
+engines it just built, in every container (the #63 cell for Debian stable amd64).
 
 Not set up, waiting for the policy-shaped top-level `debian/` (issue #50): `lintian`
 on the source package, `autopkgtest`, `sbuild` or `pbuilder` chroot builds,

@@ -54,6 +54,7 @@ MAINT=$(sed -n 's/^Maintainer: //p' packaging/debian/control | head -n1)
 gzip -9fn "$STAGE/root/usr/share/doc/ibus-ttime/changelog.Debian"
 
 mkdir -p "$STAGE/DEBIAN"
+./scripts/deb-finish-root.sh "$STAGE/root" "$STAGE/DEBIAN"
 SIZE=$(du -sk "$STAGE/root" | cut -f1)
 sed -e "s|@VERSION@|$UPSTREAM|g" -e "s|@ARCH@|$ARCH|g" -e "s|@LIBC_MIN@|$LIBC_MIN|g" \
   packaging/debian/control.binary.in >"$STAGE/DEBIAN/control"

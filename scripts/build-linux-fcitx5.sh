@@ -3,6 +3,10 @@
 # Output: build/linux/fcitx5/ttime.so, ttime-ui, confs; build/linux/ttime-settings
 set -eu
 cd "$(dirname "$0")/.."
+
+# Hardening the Debian way (lintian hardening-no-bindnow / hardening-no-fortify-functions,
+# issue #55): stack protector, fortified libc calls, full RELRO with immediate binding.
+HARDEN="-fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now"
 export PATH="${HOME}/.cargo/bin:${PATH}"
 TARGET_DIR=${CARGO_TARGET_DIR:-target}
 case "$TARGET_DIR" in /*) ;; *) TARGET_DIR="$(pwd)/$TARGET_DIR" ;; esac # CMake needs a full path
@@ -36,6 +40,10 @@ PREFIX_HINT="${FCITX5_PREFIX:-/usr}"
 rm -rf "$BUILD_DIR"
 cmake -S linux/fcitx5 -B "$BUILD_DIR" \
   -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_FLAGS="-fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2" \
+  -DCMAKE_CXX_FLAGS="-fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2" \
+  -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,relro,-z,now" \
+  -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,relro,-z,now" \
   -DCMAKE_INSTALL_PREFIX="$PREFIX_HINT" \
   -DTTIME_VERSION="$VERSION_BASE" \
   -DTTIME_FFI_LIB="$LIB" \
@@ -104,7 +112,7 @@ GTK_CFLAGS=$(pkg-config --cflags gtk4)
 GTK_LIBS=$(pkg-config --libs gtk4)
 SETTINGS=build/linux/ttime-settings
 # shellcheck disable=SC2086
-cc -std=c11 -Wall -Wextra -O2 -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
+cc -std=c11 -Wall -Wextra -O2 $HARDEN -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
   linux/settings/main.c \
   linux/common/prefs.c \
   linux/common/convert_cli.c \

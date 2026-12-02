@@ -2,5 +2,30 @@
 # line (E error, W warning, X experimental, P pedantic, I info). Anything not
 # listed here is reported as new by scripts/debian-qa.sh (issue #55).
 #
-# Empty until the first run of .github/workflows/debian-qa.yml: copy its
-# "lintian-*.txt" artifact's tags here, and fix or justify each one.
+# Recorded from the first runs of .github/workflows/debian-qa.yml (Debian stable and
+# unstable, amd64 and arm64: the same tags everywhere). Fixed since, so not listed:
+# shared-library-is-executable, unstripped-binary-or-object, hardening-no-bindnow,
+# hardening-no-fortify-functions, no-md5sums-control-file (see scripts/deb-finish-root.sh
+# and the HARDEN flags in the build scripts). If one of them comes back, the job says so.
+#
+# What is left belongs to the policy-shaped top-level debian/ (issue #50), or is a
+# decision for it:
+
+# Hand-built .deb, not a source-package upload: there is no bug to close yet.
+W initial-upload-closes-no-bugs
+
+# fcitx5-ttime: the postrm only prints a message, so lintian calls it empty; drop it or give
+# it a job with #50.
+W maintainer-script-empty
+
+# About 18 MB under /usr/share (lexicon data and artwork), and the Dictionary's bundled
+# fonts (Noto Serif Tibetan, Nunito) sit under /usr/share/ttime/dictionary/fonts. Splitting
+# data and fonts into their own packages, or depending on Debian's fonts, is part of #50,
+# #44 and #53.
+I arch-dep-package-has-big-usr-share
+I font-in-non-font-package
+I font-outside-font-dir
+
+# A false positive: usr/share/ttime/dictionary/dictionary.html is the Dictionary's page,
+# not documentation. Revisit when the page moves in #50.
+I package-contains-documentation-outside-usr-share-doc

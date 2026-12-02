@@ -3,6 +3,10 @@
 # Output: build/linux/ibus-engine-ttime, ttime-settings, ttime.xml
 set -eu
 cd "$(dirname "$0")/.."
+
+# Hardening the Debian way (lintian hardening-no-bindnow / hardening-no-fortify-functions,
+# issue #55): stack protector, fortified libc calls, full RELRO with immediate binding.
+HARDEN="-fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -Wl,-z,relro,-z,now"
 export PATH="${HOME}/.cargo/bin:${PATH}"
 TARGET_DIR=${CARGO_TARGET_DIR:-target}
 
@@ -63,7 +67,7 @@ fi
 
 # Engine: IBus + GTK4 (toolbar, and the Symbols / Stacker / Dictionary navigator) + json-glib + libsoup + prefs
 # shellcheck disable=SC2086
-cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
+cc -std=c11 -Wall -Wextra -O2 $HARDEN -o "$OUT" \
   linux/ibus/src/main.c \
   linux/ibus/src/engine.c \
   linux/common/composer_host.c \
@@ -84,7 +88,7 @@ cc -std=c11 -Wall -Wextra -O2 -o "$OUT" \
 # Preferences window (GTK4 + shared prefs.c). Also supports --get / --set / --list.
 # prefs.c asks the shared settings schema, so this links ttime-ffi too.
 # shellcheck disable=SC2086
-cc -std=c11 -Wall -Wextra -O2 -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
+cc -std=c11 -Wall -Wextra -O2 $HARDEN -DTTIME_VERSION="\"$(./scripts/version.sh)\"" -o "$SETTINGS" \
   linux/settings/main.c \
   linux/common/prefs.c \
   linux/common/convert_cli.c \
