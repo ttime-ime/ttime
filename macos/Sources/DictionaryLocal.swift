@@ -321,7 +321,9 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
         case 125, 126: return true
         case 36, 76:
             js = """
-                (function(){var e=document.getElementById('q');if(!e)return;
+                (function(){var a=document.activeElement;
+                if(a&&a.tagName==='TEXTAREA'){document.execCommand('insertText',false,'\\n');return;}
+                var e=document.getElementById('q');if(!e)return;
                 ['keydown','keypress','keyup'].forEach(function(t){
                   e.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
                 });})()
@@ -335,7 +337,10 @@ final class DictionaryNativeView: NSView, WKScriptMessageHandler, WKNavigationDe
                 let arr = String(data: data, encoding: .utf8)
             else { return true }
             js = """
-                (function(){var e=document.getElementById('q');if(!e)return;e.focus();
+                (function(){var a=document.activeElement;
+                var editing=a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'||a.isContentEditable);
+                var e=editing?a:document.getElementById('q');if(!e)return;
+                if(!editing)e.focus();
                 document.execCommand('insertText',false,\(arr)[0]);})()
                 """
         }
