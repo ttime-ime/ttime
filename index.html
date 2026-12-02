@@ -12,9 +12,11 @@
 </head>
 <body>
   <h1>T-Time apt repository</h1>
-  <p>Suite <strong>unstable</strong> — IBus <code>ibus-ttime</code> packages
-  (amd64 and arm64) from GitHub releases. Not Debian official; the bundled
-  Sanskrit lexicon is CC BY-NC-SA 3.0.</p>
+  <p>Suite <strong>unstable</strong> — <code>ibus-ttime</code> (IBus) and
+  <code>fcitx5-ttime</code> (Fcitx5) packages for amd64 and arm64 from GitHub
+  releases. The two conflict on <code>/usr/share/ttime</code>; install the one
+  that matches your session. Not Debian official; the bundled Sanskrit lexicon
+  is CC BY-NC-SA 3.0.</p>
   <h2>Install</h2>
   <pre>curl -fsSL https://ttime-ime.github.io/ttime/gpg.key \
   | sudo gpg --dearmor -o /usr/share/keyrings/ttime-archive-keyring.gpg
@@ -23,7 +25,8 @@ echo 'deb [signed-by=/usr/share/keyrings/ttime-archive-keyring.gpg] https://ttim
   | sudo tee /etc/apt/sources.list.d/ttime.list
 
 sudo apt update
-sudo apt install ibus-ttime</pre>
+sudo apt install ibus-ttime
+# or: sudo apt install fcitx5-ttime</pre>
   <p>If <code>gpg.key</code> is missing, the repo was published unsigned; use a
   local <code>.deb</code> from the GitHub release instead.</p>
   <p><a href="https://github.com/ttime-ime/ttime">Source</a> ·

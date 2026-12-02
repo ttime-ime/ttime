@@ -1,3 +1,31 @@
+Package: fcitx5-ttime
+Version: 0.1.0~rc.11-1
+Architecture: amd64
+Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Installed-Size: 30720
+Depends: fcitx5 (>= 5.1.12), libgtk-4-1, libjson-glib-1.0-0, libsoup-3.0-0, libwebkitgtk-6.0-4, libglib2.0-0, libx11-6, libc6 (>= 2.39)
+Conflicts: ibus-ttime
+Filename: pool/main/fcitx5-ttime_0.1.0-rc.11_amd64.deb
+Size: 17403508
+MD5sum: b835f9a72bdfa0778c68aede4e85f99b
+SHA1: 42cfbd0b9be35655dd7079f4c216fb04325033f3
+SHA256: d5f8c9d386133d58e4046f2f3f74a7d743f71e331897effb8c07efd21e4907b0
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Tibetan EWTS input method for Fcitx5 (T-Time)
+ T-Time is a Tibetan EWTS input method. This package provides the Fcitx5
+ addon (ttime.so), the out-of-process GTK helper (ttime-ui) for the floating
+ toolbar / Symbols / Stacker / Dictionary, Preferences (ttime-settings),
+ Latin accents and Sanskrit suggestions on Fcitx5's candidate panel, and the
+ bundled IAST lexicon.
+ .
+ The engine code is MIT OR Apache-2.0. The IAST lexicon is CC BY-NC-SA 3.0
+ (non-commercial); see /usr/share/doc/fcitx5-ttime/copyright.
+ .
+ Conflicts with ibus-ttime (both ship /usr/share/ttime). Install one system
+ package; the other frontend can still be built under ~/.local.
+
 Package: ibus-ttime
 Version: 0.1.0~rc.10-1
 Architecture: amd64
@@ -9,6 +37,30 @@ Size: 16700152
 MD5sum: 598525faeaea175c894a534274715aae
 SHA1: 2d0da4c09d83b82d3c0eb109162113c1a25cbd9b
 SHA256: f48057dad1b1e6f8bd854db5467c2e6974ba874bb667b4aab134a5b0ee33a201
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Tibetan EWTS input method for IBus (T-Time)
+ T-Time is a Tibetan EWTS input method. This package provides the IBus
+ engine, Preferences (ttime-settings), Symbols and Stacker palettes, Latin
+ accents and Sanskrit suggestions via the native IBus candidate panel,
+ and the bundled IAST lexicon.
+ .
+ The engine code is MIT OR Apache-2.0. The IAST lexicon is CC BY-NC-SA 3.0
+ (non-commercial); see /usr/share/doc/ibus-ttime/copyright.
+
+Package: ibus-ttime
+Version: 0.1.0~rc.11-1
+Architecture: amd64
+Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Installed-Size: 26764
+Depends: ibus, libgtk-4-1, libjson-glib-1.0-0, libsoup-3.0-0, libwebkitgtk-6.0-4, libglib2.0-0, libx11-6, libc6 (>= 2.39)
+Conflicts: fcitx5-ttime
+Filename: pool/main/ibus-ttime_0.1.0-rc.11_amd64.deb
+Size: 17135976
+MD5sum: 4f8f2fd6655dce2013b38e60dd403659
+SHA1: dfeb10bc50496ed40253e26a1eaf949b46ad5e51
+SHA256: 79c646b2fbefe2e74ed1a012826a2df367c77c5a690c9ace386bfa0e934cd5ea
 Section: utils
 Priority: optional
 Homepage: https://github.com/ttime-ime/ttime
