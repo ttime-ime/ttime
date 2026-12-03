@@ -1,7 +1,7 @@
 # Native-speaker consultation and usability plan
 
 **Status:** Plan only, 30 November 2026. No one has been contacted. The existing
-kit (`README.md` here, `playground/evaluate.html`) is for Tibetologists. This plan
+kit (`README.md` and `kit.md` here) is for Tibetologists. This plan
 adds a separate track for people who write Tibetan or Dzongkha as their own
 language. Do not assume the two groups want the same things: the scholarly
 requirements (Wylie, Sanskrit, diplomatic output) are a Western academic
