@@ -6,6 +6,7 @@
 
 #include <windows.h>
 
+#include <cwchar>
 #include <mutex>
 #include <unordered_map>
 
@@ -38,15 +39,21 @@ std::string Narrow(const wchar_t *wide) {
 void ChooseLanguage() {
     if (g_languageChosen) return;
     g_languageChosen = true;
-    // A language chosen in Settings wins over the Windows display locale.
+    // A language chosen in Settings wins over the Windows display language.
     const std::string preferred = Narrow(ttime_settings::Language().c_str());
     if (!preferred.empty() && preferred != "system" && ttime_i18n_set_language(preferred.c_str())) {
         return;
     }
-    wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};  // "en-US", "bo-CN", ...
-    if (GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH) > 1) {
-        const std::string tag = Narrow(name);
-        if (!tag.empty()) ttime_i18n_set_language(tag.c_str());
+    // The display languages in the user's order, not the locale used to format dates and
+    // numbers. The first one T-Time has wins; with none, the interface stays English.
+    ULONG count = 0, size = 0;
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &size) || size == 0) {
+        return;
+    }
+    std::wstring list(size, L'\0');  // "fr-FR\0en-US\0\0"
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, list.data(), &size)) return;
+    for (const wchar_t *name = list.c_str(); *name; name += wcslen(name) + 1) {
+        if (ttime_i18n_set_language(Narrow(name).c_str())) return;
     }
 }
 

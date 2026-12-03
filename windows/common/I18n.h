@@ -15,8 +15,8 @@ namespace ttime_i18n {
 // The text for a key as UTF-16, in the current language (English until a translation is
 // added). The reference stays valid for the life of the process, so .c_str() can go
 // straight into a window call. An unknown key returns the key itself. The language is
-// the language chosen in Settings (the Language value), else the user's Windows display
-// locale, picked the first time any function here is called.
+// the language chosen in Settings (the Language value), else the first of the user's Windows
+// display languages that has a catalogue, picked the first time any function here is called.
 const std::wstring &Tr(const char *key);
 
 // Like Tr, with each {name} in the text replaced by its value.

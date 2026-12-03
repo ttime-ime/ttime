@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows picks the interface language from the display languages, not from the locale used to
+  format dates and numbers: an English Windows with French formats now stays in English.
 - A few key hints in the Stacker and Symbols panels were still English in every language; they
   now come from the catalogue.
 - A Tibetan-script layout test language, `x-pseudo-bo` (not a translation), and a guide for
@@ -19,7 +21,7 @@
   has not yet been reviewed by a second French speaker.
 - Settings has a Language list on macOS, Linux and Windows ("System default", English, Français);
   the choice is the new shared `language` setting and applies the next time T-Time starts. On
-  Linux it is also `ttime-settings --set language fr`.
+  Linux it is also `ttime-settings --set language=fr`.
 - The macOS T-Time Tools Converter window and Services error message read their text from the
   shared catalogue. The window's description now matches the Linux one (it mentions the Left Shift
   tap). The Shortcuts actions keep their own wording for now.

@@ -39,8 +39,8 @@ Settings, About, updater, panels, Converter, Dictionary status lines) use it too
   `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`; with no other catalogue it is English.
 - **Windows.** `TT("key")` gives a `const wchar_t *` that stays valid for the life of the process;
   `ttime_i18n::Tr("key")` gives the `std::wstring`, and `ttime_i18n::Trf("key", {{"name", value}})`
-  replaces placeholders (`windows/common/I18n.h`). The language is the user's Windows display
-  locale. Only programs that link `ttime-ffi` can use it.
+  replaces placeholders (`windows/common/I18n.h`). The language is the first of the user's Windows
+  display languages that T-Time has (not the locale used for dates and numbers). Only programs that link `ttime-ffi` can use it.
 - **Shared first, platform second.** Text that is the same on every platform has one key. Where
   the platforms genuinely differ, the key says so (`about.uninstall.help` for macOS,
   `about.uninstall.help.linux`, `about.uninstall.help.windows`), so a translator sees both and can keep them apart.
@@ -92,7 +92,7 @@ before release.
 Settings has a Language list on each platform: "System default", then every language in
 `LANGUAGES` under its own name. The choice is the shared `language` setting (`system` or a tag),
 kept where each platform keeps its other settings: macOS `Language` in the preferences, Linux
-`[ui] language` in `ibus.ini` (also `ttime-settings --set language fr`), Windows the `Language`
+`[ui] language` in `ibus.ini` (also `ttime-settings --set language=fr`), Windows the `Language`
 registry value. Each platform reads it first when it picks its language, then falls back to the
 system's. A change applies the next time a T-Time program starts (the text on screen was built in
 the old language); the Settings window says so. Adding a language to `LANGUAGES` adds it to every
