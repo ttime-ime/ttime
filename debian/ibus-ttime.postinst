@@ -1,6 +1,0 @@
-#!/bin/sh
-set -e
-ibus write-cache >/dev/null 2>&1 || true
-echo "T-Time installed. Add Tibetan / T-Time under Keyboard → Input Sources."
-echo "If ~/.local still has ibus-engine-ttime, remove it so this package is used."
-#DEBHELPER#

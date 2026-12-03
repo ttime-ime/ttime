@@ -10,8 +10,10 @@ name: Debian source package QA
 # Debian upload would be (the tarball without the Sanskrit list, profile
 # pkg.ttime.freeonly: five packages, no list).
 #
+# A second job runs the slower checks (scripts/debian-deep-qa.sh): piuparts, the upgrade
+# from the released hand-built .deb files, and reprotest.
+#
 # Not blocking yet. The hand-built .deb files have their own job, debian-qa.yml.
-# Still to add: piuparts (upgrade paths) and reprotest.
 
 on:
   push:
@@ -21,6 +23,8 @@ on:
       - "debian/**"
       - "packaging/debian/lintian-known-ttime.txt"
       - "scripts/debian-source-qa.sh"
+      - "scripts/debian-deep-qa.sh"
+      - "scripts/debian-upgrade-test.sh"
       - "scripts/build-linux-*.sh"
       - "scripts/install-linux-*prefix.sh"
       - "scripts/smoke-*.sh"
@@ -33,6 +37,8 @@ on:
       - "debian/**"
       - "packaging/debian/lintian-known-ttime.txt"
       - "scripts/debian-source-qa.sh"
+      - "scripts/debian-deep-qa.sh"
+      - "scripts/debian-upgrade-test.sh"
       - "scripts/build-linux-*.sh"
       - "scripts/install-linux-*prefix.sh"
       - "scripts/smoke-*.sh"
@@ -81,3 +87,47 @@ jobs:
             build/qa-src/${{ matrix.variant }}/work/*.dsc
             build/qa-src/${{ matrix.variant }}/work/*.changes
           retention-days: 14
+
+  deep:
+    name: Debian ${{ matrix.suite }} (amd64, piuparts, upgrade, reprotest)
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [stable, unstable]
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:${{ matrix.suite }}
+      # piuparts mounts /proc in its chroot; reprotest's disorderfs needs FUSE.
+      options: --privileged
+    env:
+      # The last release published as hand-built .deb files only.
+      OLD_TAG: v0.1.0-rc.12
+    steps:
+      - name: Install the QA tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git devscripts equivs build-essential fakeroot lintian \
+            piuparts debootstrap reprotest disorderfs faketime locales-all sudo \
+            diffoscope-minimal
+      - uses: actions/checkout@v7
+      - name: Build the packages
+        run: scripts/debian-source-qa.sh full
+      - name: Fetch the released hand-built packages
+        run: |
+          mkdir -p build/old
+          for p in ibus-ttime fcitx5-ttime; do
+            f="${p}_${OLD_TAG#v}_amd64.deb"
+            curl -fsSL -o "build/old/$f" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$OLD_TAG/$f"
+          done
+      - name: piuparts, upgrade, reprotest
+        run: scripts/debian-deep-qa.sh ${{ matrix.suite }} build/old/*.deb
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: debian-deep-qa-${{ matrix.suite }}
+          path: build/qa-src/deep/*.log
+          retention-days: 14
+

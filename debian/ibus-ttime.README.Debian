@@ -1,6 +1,10 @@
 ibus-ttime for Debian
 ---------------------
 
+After installing, restart IBus (ibus restart) or log in again, so that it finds
+the new engine. The package has no maintainer script for this: IBus keeps its
+registry per user and refreshes it by itself.
+
 Add the input source under Settings → Keyboard → Input Sources (Tibetan /
 T-Time), or check with:
 

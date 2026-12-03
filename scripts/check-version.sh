@@ -24,7 +24,9 @@ done
 pattern="(^|[^0-9.])$(printf '%s' "$base" | sed 's/\./\\./g')([^0-9]|\$)"
 hits=$(git grep -n -I -E -e "$pattern" -- . \
     ':!Cargo.toml' ':!**/Cargo.lock' ':!Cargo.lock' ':!*.md' \
-    ':!packaging/debian/changelog' ':!debian/changelog' ':!macos/Tests/' ':!windows/tests/' ':!experiments/' || true)
+    ':!packaging/debian/changelog' ':!debian/changelog' ':!macos/Tests/' ':!windows/tests/' ':!experiments/' |
+    # Fixed boundaries in the past, not copies of the current version.
+    grep -Ev '^debian/control:[0-9]+: .*\(<< |^debian/README\.source:[0-9]+:Releases up to |^scripts/debian-upgrade-test\.sh:[0-9]+:LAST_HANDBUILT=|^\.github/workflows/debian-source-qa\.yml:[0-9]+: +OLD_TAG: ' || true)
 if [ -n "$hits" ]; then
     echo "$hits"
     echo "These lines spell out the version ($base). Read it from Cargo.toml instead"

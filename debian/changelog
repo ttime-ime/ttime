@@ -1,9 +1,12 @@
-ttime (0.1.0~rc.12-1) UNRELEASED; urgency=medium
+ttime (0.1.0~rc.13-1) UNRELEASED; urgency=medium
 
   * Policy-shaped source package ttime (issue #50), replacing the staging
     source package ibus-ttime (3.0 (native), IBus only): one source building
     ibus-ttime, fcitx5-ttime, ttime-tools, ttime-common, ttime-themes-art and
     ttime-data-sanskrit.
+  * ttime-common, ttime-tools, ttime-themes-art and ttime-data-sanskrit take
+    over files from the hand-built .deb files of releases up to rc.12
+    (Breaks and Replaces).
   * Draft only: not for upload. The artwork is CC BY 4.0 (#53); the Sanskrit
     list licence (#45) and the application name are undecided; see
     debian/README.source.

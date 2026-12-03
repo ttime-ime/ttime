@@ -1,4 +1,0 @@
-#!/bin/sh
-set -e
-ibus write-cache >/dev/null 2>&1 || true
-#DEBHELPER#

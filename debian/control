@@ -72,6 +72,12 @@ Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+Breaks:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
+Replaces:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
 Description: Preferences program for the T-Time Tibetan input method
  ttime-settings is the Preferences window shared by the IBus and Fcitx5
  frontends. It also reads and writes single settings from the command line
@@ -82,6 +88,12 @@ Architecture: all
 Depends:
  fonts-noto-core,
  ${misc:Depends},
+Breaks:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
+Replaces:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
 Description: Shared data for the T-Time Tibetan input method
  The Dictionary window's page and its Nunito font, used by both the IBus and
  the Fcitx5 frontend of T-Time. Its Tibetan font, Noto Serif Tibetan, comes
@@ -91,6 +103,12 @@ Package: ttime-themes-art
 Architecture: all
 Depends:
  ${misc:Depends},
+Breaks:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
+Replaces:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
 Description: Illustrations and logos for the T-Time themes
  The toolbar logos, the Symbols and Stacker panel illustrations and the
  Preferences artwork of T-Time's themes. Without this package T-Time shows a
@@ -105,6 +123,12 @@ Architecture: all
 Build-Profiles: <!pkg.ttime.freeonly>
 Depends:
  ${misc:Depends},
+Breaks:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
+Replaces:
+ fcitx5-ttime (<< 0.1.0~rc.13~),
+ ibus-ttime (<< 0.1.0~rc.13~),
 Description: Sanskrit (IAST) word list for T-Time suggestions
  Headwords and frequency counts, no definitions, that T-Time uses to suggest
  Sanskrit words in roman IAST while typing.

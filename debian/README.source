@@ -34,6 +34,15 @@ What a Debian build changes
  * C: dpkg-buildflags are passed to the upstream scripts, which add their own
    hardening flags first.
 
+Upgrading from the hand-built .deb files
+----------------------------------------
+
+Releases up to 0.1.0~rc.12 published one .deb per frontend with everything in
+it. The split packages declare Breaks and Replaces against those (<< rc.13), so
+the first release that ships these packages must be rc.13 or later, and no
+later release may go on publishing the hand-built layout.
+scripts/debian-upgrade-test.sh checks the upgrade.
+
 The free source package and the upstream channel
 ------------------------------------------------
 
