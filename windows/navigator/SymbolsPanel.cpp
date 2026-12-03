@@ -268,8 +268,9 @@ void SymbolsPanel::Show() {
         ttime_symbols_model_clear_query(model_);
         ttime_symbols_model_set_category(model_, nullptr);
         ttime_symbols_model_select(model_, 0);
-        ttime_symbols_model_set_hint(
-            model_, "Click or Enter inserts · Arrows move · Tab cycles panels · Esc closes");
+        char *hint = ttime_i18n_get("symbols.hint.windows");
+        ttime_symbols_model_set_hint(model_, hint);
+        ttime_string_free(hint);
     }
     ReloadState();
     scroll_ = 0;

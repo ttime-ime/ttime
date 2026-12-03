@@ -450,7 +450,8 @@ final class SymbolsPanel: NSObject, NavigatorPage {
         var first = model.hint
         if first.isEmpty, let e = model.selectedEntry {
             let name = e.label.isEmpty ? e.name.capitalized : e.label
-            first = name + (e.ewts.map { "  ·  type \(Self.shown($0))" } ?? "") + "  ·  " + e.codePoints
+            let typing = e.ewts.map { "  ·  " + L("symbols.type_ewts", ["ewts": Self.shown($0)]) }
+            first = name + (typing ?? "") + "  ·  " + e.codePoints
         }
         let titleFont: NSFont =
             t.brutal

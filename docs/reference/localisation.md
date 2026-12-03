@@ -121,6 +121,10 @@ migrated in the same way, but still lacks the dictionary-settings feature of the
 shows up plain, without brackets, is not in the catalogue yet; text that is clipped or wraps badly
 will break the same way in a long translation.
 
+`x-pseudo-bo` is its tall-script partner: each English word becomes a Tibetan syllable with a deep
+stack, joined by tsheg. It is layout stress text, not a translation. The translator and review
+process is in [translating.md](translating.md).
+
 ## Stays native on purpose
 
 Text owned by the operating system or a packager is not in the catalogue:

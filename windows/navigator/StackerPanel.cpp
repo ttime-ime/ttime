@@ -388,9 +388,9 @@ void StackerPanel::Show() {
     if (stacker_) {
         ttime_stacker_set_precomposed(stacker_, ttime_settings::OutputPrecomposed());
         ttime_stacker_clear(stacker_);
-        ttime_stacker_set_hint(stacker_,
-                               "Click letters or type EWTS · Space confirms · Enter inserts · Tab "
-                               "cycles · Esc closes");
+        char *hint = ttime_i18n_get("stacker.hint.open.windows");
+        ttime_stacker_set_hint(stacker_, hint);
+        ttime_string_free(hint);
     }
     ReloadState();
     scroll_ = 0;

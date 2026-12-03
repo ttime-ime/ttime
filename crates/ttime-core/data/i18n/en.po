@@ -695,6 +695,9 @@ msgstr "`{key}` is not a mark"
 msgid "stacker.error.unknown_vowel"
 msgstr "`{key}` is not a vowel"
 
+msgid "stacker.hint.cleared.linux"
+msgstr "Build a stack, then Enter or Insert."
+
 msgid "stacker.hint.compose"
 msgstr "Type a letter · Space adds · Return inserts · Esc closes"
 
@@ -703,6 +706,12 @@ msgstr "Type a letter, Space adds it, Return inserts, Esc closes."
 
 msgid "stacker.hint.inserted"
 msgstr "Inserted {text}. Next time, type {shortest}."
+
+msgid "stacker.hint.open.linux"
+msgstr "Click letters or type EWTS. Enter inserts · Tab: next tab · Esc closes."
+
+msgid "stacker.hint.open.windows"
+msgstr "Click letters or type EWTS · Space confirms · Enter inserts · Tab cycles · Esc closes"
 
 msgid "stacker.hint.subjoined_only"
 msgstr "{key} only exists under another letter. Add a letter first."
@@ -846,10 +855,17 @@ msgstr "Click or Return inserts · arrows move · Tab: next panel · Esc closes"
 msgid "symbols.hint.linux"
 msgstr "←→↑↓ move · Page Down: category · Enter / click insert · Tab: next tab · Esc close"
 
+msgid "symbols.hint.windows"
+msgstr "Click or Enter inserts · Arrows move · Tab cycles panels · Esc closes"
+
 msgid "symbols.inserted"
 msgstr "Inserted {what}."
 
 # --- tab ---------------------------------------------------------
+
+#. After a symbol's name; {ewts} is what to type for it.
+msgid "symbols.type_ewts"
+msgstr "type {ewts}"
 
 msgid "tab.dictionary"
 msgstr "Dictionary"

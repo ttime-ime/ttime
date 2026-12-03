@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A few key hints in the Stacker and Symbols panels were still English in every language; they
+  now come from the catalogue.
+- A Tibetan-script layout test language, `x-pseudo-bo` (not a translation), and a guide for
+  translators and reviewers, `docs/reference/translating.md`. The French is marked as a draft.
 - Symbol labels, notes and category names are translated: the Symbols panel is French in French,
   and search finds the French words as well as the English ones. The English text stays in
   `symbols.tsv`; the French is a draft pending review by a Tibetologist.

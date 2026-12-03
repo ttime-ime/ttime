@@ -331,6 +331,41 @@ pub fn pseudo(text: &str) -> String {
     out
 }
 
+/// A second test language, for tall scripts: every English word becomes a Tibetan syllable with
+/// a deep stack and vowel signs, joined by tsheg. It is layout stress text and means nothing (it
+/// is not a translation). Run a program in it (`LANGUAGE=x-pseudo-bo` on Linux) to see where line
+/// heights clip stacks, and whether lines wrap at the tsheg.
+pub const PSEUDO_TALL: &str = "x-pseudo-bo";
+
+/// Real syllables with stacks above and below the base line.
+const TALL_SYLLABLES: [&str; 5] = ["བསྒྲུབས", "རྒྱུད", "སྦྱོར", "ཧཱུྃ", "སྒྲོལ"];
+
+/// The tall-script form of `text`. `{name}` placeholders are kept as they are; line breaks too.
+pub fn pseudo_tall(text: &str) -> String {
+    let mut next = 0;
+    let lines: Vec<String> = text
+        .split('\n')
+        .map(|line| {
+            let mut out = String::from("⟦");
+            for word in line.split_whitespace() {
+                let kept = placeholders(word);
+                if kept.is_empty() {
+                    out.push_str(TALL_SYLLABLES[next % TALL_SYLLABLES.len()]);
+                    next += 1;
+                } else {
+                    for name in kept {
+                        out.push_str(&format!("{{{name}}}"));
+                    }
+                }
+                out.push('་');
+            }
+            out.push('⟧');
+            out
+        })
+        .collect();
+    lines.join("\n")
+}
+
 /// The name of a listed language, written in that language ("Français" for `fr`).
 pub fn language_name(tag: &str) -> Option<&'static str> {
     let tag = normal(tag);
@@ -340,7 +375,7 @@ pub fn language_name(tag: &str) -> Option<&'static str> {
 /// Whether text is available in this language (English always is).
 pub fn has_language(tag: &str) -> bool {
     let tag = normal(tag);
-    if tag == "en" || tag.starts_with("en-") || tag == PSEUDO {
+    if tag == "en" || tag.starts_with("en-") || tag == PSEUDO || tag == PSEUDO_TALL {
         return true;
     }
     let t = translations();
@@ -387,6 +422,9 @@ pub fn tr(key: &str) -> String {
 pub fn tr_in(tag: &str, key: &str) -> String {
     if tag == PSEUDO {
         return pseudo(&tr_in("en", key));
+    }
+    if tag == PSEUDO_TALL {
+        return pseudo_tall(&tr_in("en", key));
     }
     if tag != "en" {
         if let Some(s) = lookup(tag, key) {
@@ -523,6 +561,27 @@ msgstr ""
             assert!(shown.starts_with('⟦') && shown.ends_with('⟧'), "{key}");
         }
         assert!(has_language("x-pseudo"));
+    }
+
+    #[test]
+    fn tall_pseudo_language_is_tibetan_and_keeps_placeholders_and_line_breaks() {
+        assert_eq!(pseudo_tall("Version {tag} is"), "⟦བསྒྲུབས་{tag}་རྒྱུད་⟧");
+        for key in keys() {
+            let text = tr_in("en", key);
+            let shown = tr_in(PSEUDO_TALL, key);
+            let mut kept = placeholders(&text);
+            // `{wylie}` in the editor hint is wrapped in punctuation but is still kept.
+            let mut got = placeholders(&shown);
+            kept.sort();
+            got.sort();
+            assert_eq!(got, kept, "{key}");
+            assert_eq!(
+                shown.matches('\n').count(),
+                text.matches('\n').count(),
+                "{key}"
+            );
+        }
+        assert!(has_language("x-pseudo-bo"));
     }
 
     #[test]

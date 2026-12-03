@@ -296,7 +296,7 @@ static void on_clear_clicked(GtkButton *btn, gpointer user_data) {
     (void)user_data;
     if (!g.stacker) return;
     ttime_stacker_clear(g.stacker);
-    ttime_stacker_set_hint(g.stacker, "Build a stack, then Enter or Insert.");
+    ttime_stacker_set_hint(g.stacker, ttime_tr("stacker.hint.cleared.linux"));
     reload_ui();
 }
 
@@ -610,8 +610,7 @@ static void show_near(TTimeHost *host, int caret_x, int caret_y) {
 
     ttime_stacker_set_precomposed(g.stacker, ttime_prefs_precomposed());
     ttime_stacker_clear(g.stacker);
-    ttime_stacker_set_hint(
-        g.stacker, "Click letters or type EWTS. Enter inserts · Tab: next tab · Esc closes.");
+    ttime_stacker_set_hint(g.stacker, ttime_tr("stacker.hint.open.linux"));
     reload_ui();
     navigator_show(NAV_STACKER, host);
 }

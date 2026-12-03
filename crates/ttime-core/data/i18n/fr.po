@@ -1,3 +1,5 @@
+# French. DRAFT: written by an AI assistant (December 2026) and not yet reviewed by a French
+# speaker; the Tibetan terms also need a Tibetologist. See docs/reference/translating.md.
 msgid ""
 msgstr ""
 "Project-Id-Version: T-Time\n"
@@ -676,6 +678,9 @@ msgstr "`{key}` n’est pas un signe"
 msgid "stacker.error.unknown_vowel"
 msgstr "`{key}` n’est pas une voyelle"
 
+msgid "stacker.hint.cleared.linux"
+msgstr "Composez une pile, puis Entrée ou Insérer."
+
 msgid "stacker.hint.compose"
 msgstr "Tapez une lettre · Espace ajoute · Entrée insère · Échap ferme"
 
@@ -684,6 +689,12 @@ msgstr "Tapez une lettre, Espace l’ajoute, Entrée insère, Échap ferme."
 
 msgid "stacker.hint.inserted"
 msgstr "{text} inséré. La prochaine fois, tapez {shortest}."
+
+msgid "stacker.hint.open.linux"
+msgstr "Cliquez sur les lettres ou tapez de l’EWTS. Entrée insère · Tab : onglet suivant · Échap ferme."
+
+msgid "stacker.hint.open.windows"
+msgstr "Cliquez sur les lettres ou tapez de l’EWTS · Espace valide · Entrée insère · Tab : suivant · Échap ferme"
 
 msgid "stacker.hint.subjoined_only"
 msgstr "{key} n’existe que sous une autre lettre. Ajoutez d’abord une lettre."
@@ -812,10 +823,16 @@ msgstr "Un clic ou Entrée insère · flèches : déplacer · Tab : panneau su
 msgid "symbols.hint.linux"
 msgstr "←→↑↓ déplacer · Page suivante : catégorie · Entrée / clic insère · Tab : onglet suivant · Échap ferme"
 
+msgid "symbols.hint.windows"
+msgstr "Un clic ou Entrée insère · flèches : déplacer · Tab : panneau suivant · Échap ferme"
+
 msgid "symbols.inserted"
 msgstr "{what} inséré."
 
 # --- tab ---------------------------------------------------------
+
+msgid "symbols.type_ewts"
+msgstr "tapez {ewts}"
 
 msgid "tab.dictionary"
 msgstr "Dictionnaire"
