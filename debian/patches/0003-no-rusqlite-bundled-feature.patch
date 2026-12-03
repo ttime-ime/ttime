@@ -1,0 +1,20 @@
+Description: Do not ask rusqlite for its "bundled" feature
+ Debian's rusqlite has no "bundled" feature: it links the system SQLite. Cargo
+ resolves the features of every workspace crate, so the reference to
+ rusqlite/bundled stops resolution even though a Debian build never enables
+ bundled-sqlite (it builds with --no-default-features). The feature stays, empty.
+Author: T-Time contributors <noreply@ttime-ime.github.io>
+Forwarded: not-needed
+Last-Update: 2026-12-02
+---
+--- a/crates/ttime-core/Cargo.toml
++++ b/crates/ttime-core/Cargo.toml
+@@ -11,7 +11,7 @@
+ user-lexicon = ["dep:rusqlite"]
+ # Compile SQLite into the binary (upstream releases). A distribution build uses the
+ # system library instead: --no-default-features --features user-lexicon (issue #54).
+-bundled-sqlite = ["user-lexicon", "rusqlite/bundled"]
++bundled-sqlite = ["user-lexicon"]
+ 
+ [dependencies]
+ # The range is what Debian ships (0.29 in stable, 0.40 in unstable); the code builds and

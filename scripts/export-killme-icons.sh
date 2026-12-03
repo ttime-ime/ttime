@@ -10,10 +10,10 @@
 #
 # The menu-bar icon needs no swap: build-macos.sh now ships icon-killme.tiff
 # (scripts/export-killme-assets.sh). Needs Inkscape, Pillow and iconutil.
-# Usage: scripts/export-killme-icons.sh [path/to/visual_design]
+# Usage: scripts/export-killme-icons.sh [path/to/design]
 set -eu
 cd "$(dirname "$0")/.."
-VD="${1:-../visual_design}"
+VD="${1:-design}"
 INK=/Applications/Inkscape.app/Contents/MacOS/inkscape
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

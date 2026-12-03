@@ -1,0 +1,2 @@
+#!/bin/sh
+exec env TTIME_SMOKE_INSTALLED=1 scripts/smoke-ibus.sh

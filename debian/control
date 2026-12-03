@@ -1,0 +1,114 @@
+Source: ttime
+Section: utils
+Priority: optional
+Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Build-Depends:
+ debhelper-compat (= 13),
+ cargo:native,
+ cmake,
+ dh-cargo,
+ fcitx5-modules-dev,
+ libfcitx5core-dev,
+ libfcitx5utils-dev,
+ libgtk-4-dev,
+ libibus-1.0-dev,
+ libjson-glib-dev,
+ librust-rusqlite-dev (>= 0.29),
+ libsoup-3.0-dev,
+ libsqlite3-dev,
+ libwebkitgtk-6.0-dev,
+ libx11-dev,
+ pkgconf,
+ rustc:native,
+Standards-Version: 4.7.0
+Homepage: https://github.com/ttime-ime/ttime
+Vcs-Git: https://github.com/ttime-ime/ttime.git
+Vcs-Browser: https://github.com/ttime-ime/ttime
+
+Package: ibus-ttime
+Architecture: any
+Depends:
+ ibus,
+ ttime-common (= ${source:Version}),
+ ttime-tools (= ${binary:Version}),
+ ${misc:Depends},
+ ${shlibs:Depends},
+Recommends:
+ ttime-themes-art,
+Suggests:
+ ttime-data-sanskrit,
+Description: Tibetan EWTS input method for IBus (T-Time)
+ T-Time types Tibetan script from EWTS (Extended Wylie Transliteration
+ Scheme). This package provides the IBus engine, with the Symbols and Stacker
+ palettes, Latin accents, and Sanskrit suggestions on IBus's own candidate
+ panel.
+ .
+ Add the input source under Keyboard, Input Sources, Tibetan / T-Time.
+
+Package: fcitx5-ttime
+Architecture: any
+Depends:
+ fcitx5 (>= 5.1.12),
+ ttime-common (= ${source:Version}),
+ ttime-tools (= ${binary:Version}),
+ ${misc:Depends},
+ ${shlibs:Depends},
+Recommends:
+ ttime-themes-art,
+Suggests:
+ ttime-data-sanskrit,
+Description: Tibetan EWTS input method for Fcitx5 (T-Time)
+ T-Time types Tibetan script from EWTS (Extended Wylie Transliteration
+ Scheme). This package provides the Fcitx5 addon and the out-of-process GTK
+ helper (ttime-ui) that draws the floating toolbar and the Symbols, Stacker
+ and Dictionary panels, with Latin accents and Sanskrit suggestions on
+ Fcitx5's candidate panel.
+ .
+ It can be installed next to ibus-ttime: both share ttime-common and
+ ttime-tools.
+
+Package: ttime-tools
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: Preferences program for the T-Time Tibetan input method
+ ttime-settings is the Preferences window shared by the IBus and Fcitx5
+ frontends. It also reads and writes single settings from the command line
+ (--get, --set, --list). The settings file is the same for both frontends.
+
+Package: ttime-common
+Architecture: all
+Depends:
+ fonts-noto-core,
+ ${misc:Depends},
+Description: Shared data for the T-Time Tibetan input method
+ The Dictionary window's page and its Nunito font, used by both the IBus and
+ the Fcitx5 frontend of T-Time. Its Tibetan font, Noto Serif Tibetan, comes
+ from fonts-noto-core.
+
+Package: ttime-themes-art
+Architecture: all
+Depends:
+ ${misc:Depends},
+Description: Illustrations and logos for the T-Time themes
+ The toolbar logos, the Symbols and Stacker panel illustrations and the
+ Preferences artwork of T-Time's themes. Without this package T-Time shows a
+ plain theme.
+ .
+ The images are licensed CC BY 4.0; see
+ /usr/share/doc/ttime-themes-art/copyright.
+
+Package: ttime-data-sanskrit
+Section: non-free/utils
+Architecture: all
+Build-Profiles: <!pkg.ttime.freeonly>
+Depends:
+ ${misc:Depends},
+Description: Sanskrit (IAST) word list for T-Time suggestions
+ Headwords and frequency counts, no definitions, that T-Time uses to suggest
+ Sanskrit words in roman IAST while typing.
+ .
+ The list is licensed CC BY-NC-SA 3.0, which forbids commercial use, so it is
+ a separate package from the input method (licensed MIT or Apache-2.0).
+ Without it, everything else in T-Time works and Sanskrit suggestions are off.

@@ -1,0 +1,111 @@
+#!/usr/bin/make -f
+# One source package, ttime, building:
+#   ibus-ttime, fcitx5-ttime, ttime-tools  (arch: any, C against the Rust core)
+#   ttime-common, ttime-themes-art, ttime-data-sanskrit  (arch: all)
+#
+# The upstream scripts own the build recipes and the file lists
+# (scripts/build-linux-ibus.sh, scripts/install-linux-*-prefix.sh), so a path
+# change happens once. This file only supplies what a Debian build must change:
+# offline Rust from Debian's crates, system SQLite, dpkg-buildflags, and the
+# split of one staged tree into binary packages.
+#
+# A build with no non-free material, for a repacked orig tarball:
+#   DEB_BUILD_PROFILES=pkg.ttime.freeonly dpkg-buildpackage -b
+# drops ttime-data-sanskrit (and what it would install).
+# See debian/README.source.
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+export CARGO_TARGET_DIR = $(CURDIR)/target
+# Debian's crates only; never the network.
+export CARGO_NET_OFFLINE = true
+
+# The upstream version is read from Cargo.toml by scripts/version.sh, as for every
+# other build.
+STAGE = $(CURDIR)/debian/tmp
+FCITX_LIBDIR = lib/$(DEB_HOST_MULTIARCH)/fcitx5
+
+FREEONLY = $(filter pkg.ttime.freeonly,$(DEB_BUILD_PROFILES))
+
+# Flags dpkg-buildflags chooses (hardening, -g, prefix maps), handed to the C
+# build scripts, which add their own hardening flags before them.
+CFLAGS_D := $(shell dpkg-buildflags --get CPPFLAGS) $(shell dpkg-buildflags --get CFLAGS) $(shell dpkg-buildflags --get LDFLAGS)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	# Upstream's Cargo.lock pins the crates.io versions of its releases, which a
+	# Debian build cannot meet. Set it aside; dh_auto_clean puts it back. (Not a
+	# quilt patch: that would have to be regenerated at every version change.)
+	[ ! -f Cargo.lock ] || mv Cargo.lock debian/Cargo.lock.upstream
+	# Point Cargo at the crates Debian packages (as dh-cargo does).
+	mkdir -p $(CARGO_HOME)
+	printf '%s\n' \
+	  '[source.crates-io]' 'replace-with = "debian"' \
+	  '[source.debian]' 'directory = "/usr/share/cargo/registry"' \
+	  '[net]' 'offline = true' \
+	  > $(CARGO_HOME)/config.toml
+
+override_dh_auto_build:
+	# The Rust core, as a static library, without its bundled SQLite (-> the system one).
+	# The build log names the system libraries the static library needs.
+	cargo rustc --release --offline --no-default-features -p ttime-ffi \
+	  --crate-type staticlib --color never -- --print=native-static-libs 2>&1 \
+	  | tee debian/cargo-ffi.log
+	@test -f $(CARGO_TARGET_DIR)/release/libttime_ffi.a
+	# IBus engine and Preferences (ttime-settings): the upstream script, handed the
+	# library so that it does not run cargo itself.
+	TTIME_FFI_LIB=$(CARGO_TARGET_DIR)/release/libttime_ffi.a \
+	TTIME_NATIVE_LIBS="$$(sed -n 's/^note: native-static-libs: //p' debian/cargo-ffi.log | tail -n 1)" \
+	TTIME_CFLAGS="$(CFLAGS_D)" \
+	  ./scripts/build-linux-ibus.sh
+	# Fcitx5 addon and ttime-ui: CMake, with Debian's flags through debhelper.
+	dh_auto_configure --buildsystem=cmake --sourcedirectory=linux/fcitx5 \
+	  --builddirectory=build/linux/fcitx5-cmake -- \
+	  -DTTIME_VERSION=$$(./scripts/version.sh | sed 's/-.*//') \
+	  -DTTIME_FFI_LIB=$(CARGO_TARGET_DIR)/release/libttime_ffi.a \
+	  -DTTIME_FFI_INCLUDE=$(CURDIR)/crates/ttime-ffi/include \
+	  -DTTIME_LINUX_COMMON=$(CURDIR)/linux/common \
+	  -DTTIME_FFI_NATIVE_LIBS="$$(sed -n 's/^note: native-static-libs: //p' debian/cargo-ffi.log | tail -n 1)"
+	dh_auto_build --buildsystem=cmake --sourcedirectory=linux/fcitx5 \
+	  --builddirectory=build/linux/fcitx5-cmake
+	# Stage the CMake outputs where scripts/install-linux-fcitx5-prefix.sh looks.
+	mkdir -p build/linux/fcitx5
+	cp build/linux/fcitx5-cmake/ttime.so build/linux/fcitx5/ttime.so
+	cp build/linux/fcitx5-cmake/ttime-ui build/linux/fcitx5/ttime-ui
+	cp build/linux/fcitx5-cmake/ttime-addon.conf build/linux/fcitx5/ttime-addon.conf
+	cp build/linux/fcitx5-cmake/ttime.conf build/linux/fcitx5/ttime-im.conf
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cargo test --release --offline -p ttime-core --no-default-features --features user-lexicon
+endif
+
+override_dh_auto_install:
+	DESTDIR=$(STAGE) PREFIX=/usr ./scripts/install-linux-prefix.sh
+	DESTDIR=$(STAGE) PREFIX=/usr FCITX_ADDON_LIBDIR=$(FCITX_LIBDIR) \
+	  ./scripts/install-linux-fcitx5-prefix.sh
+	# The scripts also lay out Debian-style docs for the hand-built upstream .deb
+	# files; debhelper does that here.
+	rm -rf $(STAGE)/usr/share/doc
+	# Noto Serif Tibetan comes from fonts-noto-core, not from a second copy. Nunito
+	# stays bundled: Debian stable has no package of it.
+	ln -sf /usr/share/fonts/truetype/noto/NotoSerifTibetan-Regular.ttf \
+	  $(STAGE)/usr/share/ttime/dictionary/fonts/NotoSerifTibetan.ttf
+ifneq (,$(FREEONLY))
+	rm -f $(STAGE)/usr/share/ttime/iast-lexicon.tsv
+endif
+
+override_dh_installchangelogs:
+	dh_installchangelogs CHANGELOG.md
+
+override_dh_missing:
+	dh_missing --fail-missing
+
+override_dh_auto_clean:
+	[ ! -f debian/Cargo.lock.upstream ] || mv -f debian/Cargo.lock.upstream Cargo.lock
+	rm -rf build target debian/cargo_home debian/cargo-ffi.log

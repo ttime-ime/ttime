@@ -26,6 +26,9 @@ c_files() { git ls-files -z '*.c' '*.cc' '*.cpp' '*.h' '*.hpp'; }
 step "Version (kept only in Cargo.toml)"
 scripts/check-version.sh || fail version
 
+step "Asset provenance table"
+scripts/check-assets.sh || fail assets
+
 step "Rust (cargo fmt, clippy)"
 if have cargo; then
     if [ $fix = 1 ]; then cargo fmt --all; else cargo fmt --all -- --check || fail rustfmt; fi

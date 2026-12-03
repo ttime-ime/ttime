@@ -13,6 +13,7 @@ on:
     paths:
       - ".github/workflows/debian-qa.yml"
       - "packaging/debian/**"
+      - "debian/**"
       - "scripts/debian-qa.sh"
       - "scripts/package-linux-*deb.sh"
       - "scripts/install-linux-prefix.sh"
@@ -20,6 +21,7 @@ on:
     paths:
       - ".github/workflows/debian-qa.yml"
       - "packaging/debian/**"
+      - "debian/**"
       - "scripts/debian-qa.sh"
       - "scripts/package-linux-*deb.sh"
       - "scripts/install-linux-prefix.sh"

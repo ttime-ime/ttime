@@ -1,0 +1,12 @@
+# Headless smoke tests of the installed packages: a real ibus-daemon / fcitx5 under
+# Xvfb and a private D-Bus, driven through the framework's own client interface
+# (EWTS, QWERTY and Dzongkha). Both tests install both frontends (not "@": the free
+# build, profile pkg.ttime.freeonly, does not make every binary package), so the two are
+# also tested side by side.
+Tests: smoke-ibus
+Depends: ibus-ttime, fcitx5-ttime, ibus, gir1.2-ibus-1.0, python3-gi, xvfb, xauth, dbus-x11
+Restrictions: allow-stderr
+
+Tests: smoke-fcitx5
+Depends: ibus-ttime, fcitx5-ttime, fcitx5, python3-gi, xvfb, xauth, dbus-x11, libglib2.0-bin
+Restrictions: allow-stderr

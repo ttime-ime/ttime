@@ -23,7 +23,7 @@ Three separate goals (see `linux_packaging_and_debian.md`):
 
 | Item | Status | Evidence / reason | Action |
 |---|---|---|---|
-| T-Time code, MIT OR Apache-2.0 | Compliant | `LICENSE-*`, `Cargo.toml`, `packaging/debian/copyright` | None |
+| T-Time code, MIT OR Apache-2.0 | Compliant | `LICENSE-*`, `Cargo.toml`, `debian/copyright` | None |
 | Sanskrit word list, CC BY-NC-SA 3.0 | **Blocker** | `data/sanskrit/README.md`; `copyright` says so; NC clause fails DFSG 6 | ADR 0007 + issue #45: free source must omit NC data and NC test fixtures; rebuild Path A from Hellwig CoNLL-U (awaiting licence pin); optional NC only outside `main` |
 | Illustrations and logos | **Blocker** (until licensed) | README: "not licensed for reuse"; DFSG needs a licence to modify and redistribute | Choose licence, or exclude from `main` and ship a plain theme. Record author and method per asset |
 | AI-generated or AI-assisted images | **Verify** (provenance now stated) | Maintainer statement, 30 Nov 2026: all images and logos were created by Daniel Morgan, alone or using ChatGPT; the maintainer holds the copyright as owner of the Output under OpenAI's terms (read, §3). Which files used ChatGPT is not recorded | Record per file and the terms version at creation; read the Sharing and Publication Policy; choose a licence; see §3 |

@@ -84,9 +84,21 @@ what remains on the list belongs to #50. The same job then runs the headless IBu
 Fcitx5 smoke tests (`scripts/smoke-ibus.sh`, `scripts/smoke-fcitx5.sh`) against the
 engines it just built, in every container (the #63 cell for Debian stable amd64).
 
-Not set up, waiting for the policy-shaped top-level `debian/` (issue #50): `lintian`
-on the source package, `autopkgtest`, `sbuild` or `pbuilder` chroot builds,
-`piuparts` (install, upgrade, remove) and `reprotest`.
+The policy-shaped top-level `debian/` (issue #50) has its own job,
+`.github/workflows/debian-source-qa.yml`, which runs `scripts/debian-source-qa.sh` in
+clean Debian stable and unstable containers (amd64 and arm64): `dpkg-source`, an offline
+`dpkg-buildpackage`, `lintian` on the source package and the binaries (known tags in
+`packaging/debian/lintian-known-ttime*.txt`), install and purge round trips against a
+local apt repository (each frontend alone, then both together, so a missing `Depends`
+or a file conflict shows), and `autopkgtest` (`debian/tests`: the same headless IBus and
+Fcitx5 smoke tests, against the installed packages). It runs two variants: `full` (the
+upstream channel, six packages) and `free` (the tarball without the Sanskrit list, profile
+`pkg.ttime.freeonly`: four packages, none containing artwork or the list). Not blocking yet.
+Run by hand in a Debian stable arm64 container on 2 December 2026, both variants passed;
+the workflow itself has not run on GitHub, nor has unstable or amd64.
+
+Not set up: `sbuild` or `pbuilder` chroot builds, `piuparts` (install, upgrade, remove) and
+`reprotest`.
 
 ## 6. Official inclusion process (information only; nothing initiated)
 
@@ -110,7 +122,7 @@ on the source package, `autopkgtest`, `sbuild` or `pbuilder` chroot builds,
 | apt repository | unstable suite on Pages | Keep as the user channel; consider `stable` suite when releases settle |
 | Arch (PKGBUILD) | built in CI (Arch container, x86_64) and attached to each release as `.pkg.tar.zst` | Publish to the AUR as `ibus-ttime`, `fcitx5-ttime` when the AUR takes registrations; a pacman repo on Pages is optional |
 | Fedora RPM | `packaging/fedora/` specs for both frontends, built in CI (Fedora container, x86_64 and arm64) from the source RPM and attached to each release with the `.src.rpm` | COPR or a dnf repo on Pages next; official Fedora needs packaged crates, system SQLite and licensed art (see `packaging/fedora/README.md`) |
-| Source tarball | `scripts/make-source-tarball.sh` on each tag (`ttime-<ver>.tar.gz` in the release + `SHA256SUMS`; `packaging/debian/watch` for uscan) | Keep; signing the tarball is still open |
+| Source tarball | `scripts/make-source-tarball.sh` on each tag (`ttime-<ver>.tar.gz` in the release + `SHA256SUMS`; `debian/watch` for uscan) | Keep; signing the tarball is still open |
 | Flatpak | none | Companion app only (the engine must stay on the host); see ADR 0006 |
 | AppImage, Snap | none | Not recommended: an IM cannot live in a sandbox without host integration |
 

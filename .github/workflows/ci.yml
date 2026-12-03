@@ -47,6 +47,8 @@ jobs:
         run: scripts/check-version.sh
       - name: interface catalogue
         run: scripts/check-i18n.sh
+      - name: asset provenance table
+        run: scripts/check-assets.sh
 
   wasm:
     name: WebAssembly bridge

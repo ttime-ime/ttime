@@ -1,0 +1,4 @@
+usr/libexec/ttime-ui
+usr/lib/*/fcitx5/ttime.so
+usr/share/fcitx5/addon/ttime.conf
+usr/share/fcitx5/inputmethod/ttime.conf

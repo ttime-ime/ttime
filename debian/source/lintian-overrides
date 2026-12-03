@@ -1,0 +1,8 @@
+# ttime-data-sanskrit is CC BY-NC-SA 3.0, so it is non-free, and it sits in a source
+# package whose other binaries are main. That is the layout of the upstream channel
+# (ADR 0007). In a submission to Debian the package moves to its own non-free source
+# or is dropped; the free build (profile pkg.ttime.freeonly) does not contain it.
+ttime source: archive-liberty-mismatch (in section for ttime-data-sanskrit) non-free vs main [debian/control:*]
+# The free tarball no longer has the file this stanza describes (Files-Excluded);
+# the upstream-channel tarball does.
+ttime source: superfluous-file-pattern data/sanskrit/iast-lexicon.tsv [debian/copyright:*]
