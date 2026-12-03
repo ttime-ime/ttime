@@ -64,6 +64,17 @@ larger than a count table. Nothing leaves the machine.
 | hunspell-dz | Dzongkha syllable validity | in Debian; licence to confirm |
 | Cologne Sanskrit lexicon, DCS | Sanskrit | NC for MW/BHS; open question to Cologne (issue #3) |
 
+### Idea: proper nouns from the Grognard database
+
+Not requested or scheduled; formerly issue #9. Names of people, places and texts
+are hard to type and rarely in general dictionaries. Possible uses: opt-in
+suggestions while typing (never a silent replacement), name lookup in the
+Dictionary tab, and seeding personal or project dictionaries.
+
+To find out first: what the database is (URL, maintainer, coverage, scripts),
+its licence and version (licence gate in `tibetan_ewts_ime_plan.md`), and
+whether there is a downloadable dump or only an online API.
+
 ## 5. Order
 
 1. Unicode sequence validation (small, safe, helps all schemes).

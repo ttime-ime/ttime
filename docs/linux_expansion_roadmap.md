@@ -102,28 +102,15 @@ verification and compatibility matrix, (c) licence/asset/packaging hygiene,
 (d) consultation planning and recruitment. Layout implementation waits on (a) and
 (d); Debian packaging waits on (c).
 
-## 5. Epics and milestones
+## 5. Issue tracking
 
-Epics are issues #17 to #30 (each lists its children as a checklist, #31 to #61); milestones M0 to M7 carry no dates. Existing related issues: #3, #6, #9, #15, #16.
+Issues are grouped by two undated milestones: **Next** (small things to act on or
+decide now) and **Later** (everything else). Topic labels such as `linux`,
+`debian` and `linguistics` say what an issue is about; `spike` marks an
+investigation that ends in an answer or decision.
 
-| # | Epic | Milestone (no dates) |
-|---|---|---|
-| 1 | [#17](https://github.com/ttime-ime/ttime/issues/17) Portable core and input-scheme seam | M1 Architectural preparation |
-| 2 | [#18](https://github.com/ttime-ime/ttime/issues/18) Linux IBus integration | M2 Linux verification |
-| 3 | [#19](https://github.com/ttime-ime/ttime/issues/19) Linux Fcitx5 integration | M2 Linux verification |
-| 4 | [#20](https://github.com/ttime-ime/ttime/issues/20) Linux companion interface | M4 Companion UI and localisation |
-| 5 | [#21](https://github.com/ttime-ime/ttime/issues/21) X11 and Wayland compatibility | M2 Linux verification |
-| 6 | [#22](https://github.com/ttime-ime/ttime/issues/22) Native Tibetan keyboard support | M3 Layouts |
-| 7 | [#23](https://github.com/ttime-ime/ttime/issues/23) Bhutanese and Dzongkha keyboard support | M3 Layouts |
-| 8 | [#24](https://github.com/ttime-ime/ttime/issues/24) Linguistic resources and dictionaries | M6 Linguistic assistance |
-| 9 | [#25](https://github.com/ttime-ime/ttime/issues/25) Predictive input and orthographic assistance | M6 Linguistic assistance |
-| 10 | [#26](https://github.com/ttime-ime/ttime/issues/26) Tibetan and Dzongkha localisation | M4 Companion UI and localisation |
-| 11 | [#27](https://github.com/ttime-ime/ttime/issues/27) Linux packaging and distribution | M5 Distribution |
-| 12 | [#28](https://github.com/ttime-ime/ttime/issues/28) Debian compliance and inclusion readiness | M5 Distribution / M7 Institutional |
-| 13 | [#29](https://github.com/ttime-ime/ttime/issues/29) Automated testing and CI | M2 Linux verification |
-| 14 | [#30](https://github.com/ttime-ime/ttime/issues/30) Native-speaker consultation | M0 Research and consultation |
-
-All carry the labels `epic` and `backlog`. Research spikes carry `spike`.
+The original epics (#17 to #30) and milestones M0 to M7 are closed. Other
+documents may still refer to them.
 
 ## 6. Decisions needing a maintainer
 
