@@ -11,8 +11,8 @@
 # The CC BY-NC-SA stanza points at the legal code instead of quoting it. Moot once the
 # Sanskrit list leaves the source package (#45) or gets a free licence.
 W incomplete-creative-commons-license
-# Not bumped to the current version: what changed in Policy since 4.7.0 was not checked.
-I out-of-date-standards-version
+# debian/control declares the current version (4.7.4); stable's lintian does not know it yet.
+W newer-standards-version
 
 # Binary packages
 # A draft, not an upload: there is no bug to close.

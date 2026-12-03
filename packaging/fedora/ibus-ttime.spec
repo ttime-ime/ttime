@@ -44,10 +44,12 @@ BuildRequires:  pkgconfig(glib-2.0)
 Requires:       ibus
 # Both frontends install /usr/share/ttime; install one.
 Conflicts:      fcitx5-ttime
-# The Sanskrit list is CC BY-NC-SA 3.0, so it is a separate package users opt in to
-# (Suggests, not Recommends: dnf installs Recommends by default). It is named for
+# The Sanskrit list is CC BY-NC-SA 3.0, so it is a separate package, installed by
+# default (Recommends) while the licences are cleared up. It is named for the
+# frontend because the Fcitx5 spec builds its own copy; the two conflict.
+Recommends: dnf installs Recommends by default). It is named for
 # the frontend because the Fcitx5 spec builds its own copy; the two conflict.
-Suggests:       ibus-ttime-data-sanskrit = %{version}-%{release}
+Recommends:       ibus-ttime-data-sanskrit = %{version}-%{release}
 
 # Bundled dependency declarations (Fedora requires these for vendored sources).
 # Regenerate with: cargo tree -p ttime-ffi --prefix none -e normal --format '{p}'

@@ -13,7 +13,7 @@ name: Debian source package QA
 # A second job runs the slower checks (scripts/debian-deep-qa.sh): piuparts, the upgrade
 # from the released hand-built .deb files, and reprotest.
 #
-# Not blocking yet. The hand-built .deb files have their own job, debian-qa.yml.
+# The stable jobs block; the unstable ones report only. The hand-built .deb files have their own job, debian-qa.yml.
 
 on:
   push:
@@ -25,6 +25,8 @@ on:
       - "scripts/debian-source-qa.sh"
       - "scripts/debian-deep-qa.sh"
       - "scripts/debian-upgrade-test.sh"
+      - "scripts/package-linux-split-debs.sh"
+      - "scripts/make-source-tarball.sh"
       - "scripts/build-linux-*.sh"
       - "scripts/install-linux-*prefix.sh"
       - "scripts/smoke-*.sh"
@@ -39,6 +41,8 @@ on:
       - "scripts/debian-source-qa.sh"
       - "scripts/debian-deep-qa.sh"
       - "scripts/debian-upgrade-test.sh"
+      - "scripts/package-linux-split-debs.sh"
+      - "scripts/make-source-tarball.sh"
       - "scripts/build-linux-*.sh"
       - "scripts/install-linux-*prefix.sh"
       - "scripts/smoke-*.sh"
@@ -53,8 +57,8 @@ permissions:
 jobs:
   qa:
     name: Debian ${{ matrix.suite }} (${{ matrix.arch }}, ${{ matrix.variant }})
-    # Not blocking until the known list has settled across stable and unstable.
-    continue-on-error: true
+    # Stable blocks. Unstable reports only: it changes under us.
+    continue-on-error: ${{ matrix.suite == 'unstable' }}
     strategy:
       fail-fast: false
       matrix:
@@ -90,7 +94,7 @@ jobs:
 
   deep:
     name: Debian ${{ matrix.suite }} (amd64, piuparts, upgrade, reprotest)
-    continue-on-error: true
+    continue-on-error: ${{ matrix.suite == 'unstable' }}
     strategy:
       fail-fast: false
       matrix:
@@ -124,6 +128,12 @@ jobs:
           done
       - name: piuparts, upgrade, reprotest
         run: scripts/debian-deep-qa.sh ${{ matrix.suite }} build/old/*.deb
+      # What release.yml runs, with a version these packages may be released as.
+      - name: Release build of the .deb files
+        if: matrix.suite == 'stable'
+        run: |
+          scripts/set-version.sh 99.0.0-rc.1
+          scripts/package-linux-split-debs.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -184,17 +184,30 @@ path for the TIP until Microsoft’s IME packaging story is clearer.
 
 ## Linux packages
 
-Release and CI publish:
+The `.deb` files are the packages of the top-level `debian/`, built by
+`scripts/package-linux-split-debs.sh` (amd64 and arm64). They are **not release
+assets**: the release run puts them in the apt repository, which is how users install
+them. The first release that may carry them is rc.13: `debian/control` declares Breaks
+and Replaces against the single-package `.deb` files up to rc.12, and the script refuses
+an older version.
 
-| Package | Front end | Install |
-|---|---|---|
-| `ibus-ttime_…_{amd64,arm64}.deb` | IBus | `sudo apt install ./ibus-ttime_….deb` then Keyboard → Input Sources |
-| `fcitx5-ttime_…_{amd64,arm64}.deb` | Fcitx5 (`ttime.so` + `ttime-ui` + `ttime-settings`) | `sudo apt install ./fcitx5-ttime_….deb`, then `fcitx5 -r` and fcitx5-configtool |
+| Package | What it is |
+|---|---|
+| `ibus-ttime_…_{amd64,arm64}.deb` | IBus engine |
+| `fcitx5-ttime_…_{amd64,arm64}.deb` | Fcitx5 addon and `ttime-ui` |
+| `ttime-tools_…_{amd64,arm64}.deb` | Preferences (`ttime-settings`) |
+| `ttime-common_…_all.deb` | Dictionary page and font |
+| `ttime-themes-art_…_all.deb` | Artwork (recommended) |
+| `ttime-data-sanskrit_…_all.deb` | Sanskrit word list, non-commercial (recommended) |
 
-The two `.deb`s conflict (shared `/usr/share/ttime`). From the apt repo:
-`sudo apt install ibus-ttime` or `sudo apt install fcitx5-ttime` (see
-`packaging/README.md`). Arch: `scripts/package-linux-arch.sh` /
-`scripts/package-linux-fcitx5-arch.sh` (not built in CI).
+Users run `sudo apt install ibus-ttime` or `sudo apt install fcitx5-ttime` (repository
+setup in `packaging/README.md`); apt fetches the rest, the artwork and the Sanskrit list
+included. The two frontends can be installed side by side.
+
+CI (`ci.yml`) still builds the old single-package `.deb` files as artifacts
+(`scripts/package-linux-deb.sh`); releases no longer publish them. Arch:
+`scripts/package-linux-arch.sh` / `scripts/package-linux-fcitx5-arch.sh` (not built in
+CI).
 
 ## Source tarball
 
@@ -209,7 +222,7 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) scripts/make-source-tarball.sh 0.1.
 ## Not covered yet
 
 - Arch Linux packages in CI/release (build with the Arch packaging scripts
-  on an Arch/CachyOS machine; `.deb` is what GitHub Actions publishes).
+  on an Arch/CachyOS machine; GitHub Actions publishes `.deb` files to the apt repository).
 - Signing the source tarball (open question on issue #52).
 - A `stable` apt suite (only **unstable** is published today).
 - A shared `ttime-data` package so IBus and Fcitx5 `.deb`s can coexist.

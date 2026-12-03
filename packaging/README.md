@@ -135,8 +135,9 @@ echo 'deb [signed-by=/usr/share/keyrings/ttime-archive-keyring.gpg] https://ttim
 sudo apt update
 # IBus (GNOME and other IBus sessions):
 sudo apt install ibus-ttime
-# or Fcitx5 (KDE and other Fcitx5 sessions) — conflicts with ibus-ttime:
+# or Fcitx5 (KDE and other Fcitx5 sessions):
 sudo apt install fcitx5-ttime
+# apt also installs the artwork and the (non-commercial) Sanskrit word list.
 ```
 
 Then add the input source (IBus: Keyboard → Input Sources → Tibetan / T-Time;
@@ -167,13 +168,13 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) scripts/make-source-tarball.sh
 `debian/` at the top of the tree is a Policy-shaped source package, `ttime`, format
 `3.0 (quilt)`, that builds `ibus-ttime`, `fcitx5-ttime`, `ttime-tools` (Preferences),
 `ttime-common`, `ttime-themes-art` and `ttime-data-sanskrit` with `dpkg-buildpackage`,
-offline, from Debian's Rust crates and the system SQLite (issue #50). It is a **draft**:
-nothing is uploaded and no ITP is filed until the artwork licence (#53), the Sanskrit
-list licence (#45) and the application name are settled. `debian/README.source` says how
+offline, from Debian's Rust crates and the system SQLite (issue #50). Nothing is
+uploaded to Debian and no ITP is filed until the Sanskrit list licence (#45) and the
+application name are settled. `debian/README.source` says how
 it is built, how the free and the upstream variants differ, and what is not done.
 
-The hand-built `.deb` files above (`scripts/package-linux-*-deb.sh`) stay the way users
-get the packages today. They use the old layout (one package per frontend, each with
-`/usr/share/ttime`, which is why the two conflict), so the two layouts must not be mixed
-in one apt repository: the split packages would need `Replaces`/`Breaks` against the old
-ones first.
+From rc.13 these packages are what releases publish, through the apt repository only
+(`scripts/package-linux-split-debs.sh`, `docs/RELEASING.md`). They declare `Breaks` and
+`Replaces` against the hand-built `.deb` files up to rc.12. CI still builds those old
+files (`scripts/package-linux-*-deb.sh`) as artifacts; do not publish them to the same
+apt repository again.

@@ -82,7 +82,7 @@ scan_arch() {
   for _deb in "$REPO/pool/main"/*.deb; do
     [ -f "$_deb" ] || continue
     case $(basename "$_deb") in
-      *_"${_arch}".deb) ;;
+      *_"${_arch}".deb | *_all.deb) ;;
       *) continue ;;
     esac
     _rel="pool/main/$(basename "$_deb")"
@@ -181,9 +181,9 @@ cat >"$REPO/index.html" <<'EOF'
   <h1>T-Time package repositories</h1>
   <p>Suite <strong>unstable</strong> — <code>ibus-ttime</code> (IBus) and
   <code>fcitx5-ttime</code> (Fcitx5) packages for amd64 and arm64 from GitHub
-  releases. The two conflict on <code>/usr/share/ttime</code>; install the one
-  that matches your session. Not Debian official; the bundled Sanskrit lexicon
-  is CC BY-NC-SA 3.0.</p>
+  releases; install the one that matches your session. Not Debian official.
+  The Sanskrit word list (<code>ttime-data-sanskrit</code>) is CC BY-NC-SA 3.0
+  (non-commercial).</p>
   <h2>Install</h2>
   <pre>curl -fsSL https://ttime-ime.github.io/ttime/gpg.key \
   | sudo gpg --dearmor -o /usr/share/keyrings/ttime-archive-keyring.gpg
@@ -193,9 +193,11 @@ echo 'deb [signed-by=/usr/share/keyrings/ttime-archive-keyring.gpg] https://ttim
 
 sudo apt update
 sudo apt install ibus-ttime
-# or: sudo apt install fcitx5-ttime</pre>
-  <p>If <code>gpg.key</code> is missing, the repo was published unsigned; use a
-  local <code>.deb</code> from the GitHub release instead.</p>
+# or: sudo apt install fcitx5-ttime
+</pre>
+  <p><code>apt</code> fetches the other T-Time packages these need, the artwork and the
+  Sanskrit word list included. If <code>gpg.key</code> is missing, the repo was
+  published unsigned; do not use it.</p>
   <h2>Fedora (dnf)</h2>
   <p>The <code>fcitx5-ttime</code> and <code>ibus-ttime</code> RPMs (x86_64 and aarch64), signed
   with the same key. They conflict, as the Debian packages do; the Sanskrit word list is the separate

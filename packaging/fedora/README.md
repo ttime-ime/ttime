@@ -84,7 +84,7 @@ packaging-only fix is shipped for the same version.
 For COPR (can proceed now, with the caveats):
 
 - **Sanskrit word list is non-commercial** (CC BY-NC-SA 3.0). It is split into
-  `ttime-data-sanskrit` and only *suggested* (dnf installs Recommends by default), so users opt in. COPR is
+  `ttime-data-sanskrit` and *recommended*, so dnf installs it by default. COPR is
   acceptable for this; official Fedora is not.
 - **Not tested end to end:** install the RPM, `fcitx5 -r`, type. Also not yet run in
   `mock` or on x86_64.

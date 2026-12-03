@@ -93,12 +93,12 @@ local apt repository (each frontend alone, then both together, so a missing `Dep
 or a file conflict shows), and `autopkgtest` (`debian/tests`: the same headless IBus and
 Fcitx5 smoke tests, against the installed packages). It runs two variants: `full` (the
 upstream channel, six packages) and `free` (the tarball without the Sanskrit list, profile
-`pkg.ttime.freeonly`: four packages, none containing artwork or the list). Not blocking yet.
-Run by hand in a Debian stable arm64 container on 2 December 2026, both variants passed;
-the workflow itself has not run on GitHub, nor has unstable or amd64.
+`pkg.ttime.freeonly`: five packages, none containing the list). A second job runs
+`scripts/debian-deep-qa.sh` (`piuparts`, the upgrade from the released rc.12 files,
+`reprotest`) and the release build. Stable jobs block; unstable jobs report only.
 
-Not set up: `sbuild` or `pbuilder` chroot builds, `piuparts` (install, upgrade, remove) and
-`reprotest`.
+Not in CI: `sbuild` (run by hand on 3 December 2026, free variant, stable and unstable,
+arm64).
 
 ## 6. Official inclusion process (information only; nothing initiated)
 

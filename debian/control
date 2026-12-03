@@ -1,7 +1,7 @@
 Source: ttime
 Section: utils
 Priority: optional
-Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
+Maintainer: Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>
 Build-Depends:
  debhelper-compat (= 13),
  cargo:native,
@@ -20,7 +20,7 @@ Build-Depends:
  libx11-dev,
  pkgconf,
  rustc:native,
-Standards-Version: 4.7.0
+Standards-Version: 4.7.4
 Homepage: https://github.com/ttime-ime/ttime
 Vcs-Git: https://github.com/ttime-ime/ttime.git
 Vcs-Browser: https://github.com/ttime-ime/ttime
@@ -34,9 +34,8 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
 Recommends:
- ttime-themes-art,
-Suggests:
  ttime-data-sanskrit,
+ ttime-themes-art,
 Description: Tibetan EWTS input method for IBus (T-Time)
  T-Time types Tibetan script from EWTS (Extended Wylie Transliteration
  Scheme). This package provides the IBus engine, with the Symbols and Stacker
@@ -54,9 +53,8 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
 Recommends:
- ttime-themes-art,
-Suggests:
  ttime-data-sanskrit,
+ ttime-themes-art,
 Description: Tibetan EWTS input method for Fcitx5 (T-Time)
  T-Time types Tibetan script from EWTS (Extended Wylie Transliteration
  Scheme). This package provides the Fcitx5 addon and the out-of-process GTK

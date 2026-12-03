@@ -14,11 +14,12 @@ If a previous user-local install exists under ~/.local/libexec/ibus-engine-ttime
 or ~/.local/share/ibus/component/ttime.xml, remove those so this package's
 files under /usr are used.
 
-Optional packages
------------------
+Recommended packages
+--------------------
 
  * ttime-themes-art: the illustrations and logos of the themes. Without it,
    T-Time shows a plain theme.
  * ttime-data-sanskrit: the word list behind Sanskrit (IAST) suggestions. It is
    licensed CC BY-NC-SA 3.0 (non-commercial) and so is a separate package.
-   Without it, Sanskrit suggestions are off; everything else works.
+   apt installs it by default; without it, Sanskrit suggestions are off and
+   everything else works.

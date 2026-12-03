@@ -9,8 +9,10 @@ name: Release
 #
 # The Windows MSIs (x64 and ARM64) are published unsigned; the maintainer then
 # Authenticode-signs them in place with scripts/sign-windows-release.mjs (Certum
-# SimplySign, an interactive step that cannot run in CI). Linux publishes
-# ibus-ttime and fcitx5-ttime .deb for amd64 and arm64, plus a clean source
+# SimplySign, an interactive step that cannot run in CI). The .deb
+# packages of debian/ (amd64 and arm64) are not release assets: they reach users
+# through the apt repository only (apt-repo.yml), which resolves their dependencies.
+# The release has the RPMs, the Arch packages and a clean source
 # tarball (ttime-<version>.tar.gz) for Debian uscan. SHA256SUMS covers every
 # asset and is updated by the Windows signing script for MSIs.
 
@@ -20,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # apt-repo.yml takes the .deb files from this run's artifacts
 
 env:
   CARGO_TERM_COLOR: always
@@ -220,40 +223,37 @@ jobs:
             deb_arch: arm64
     runs-on: ${{ matrix.runner }}
     # Debian stable, not the Ubuntu runner: the Fcitx5 addon needs Fcitx5 >= 5.1.12
-    # (Ubuntu 24.04 has 5.1.7), and the .debs are tested on Debian stable.
+    # (Ubuntu 24.04 has 5.1.7), and the .debs are tested on Debian stable. The packages
+    # come from the top-level debian/, with Rust and its crates from Debian.
     container: debian:stable
     steps:
-      - name: Install build packages
+      - name: Install the packaging tools
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git build-essential cmake pkg-config dpkg-dev fakeroot \
-            libibus-1.0-dev libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev \
-            libglib2.0-dev libgtk-4-dev libjson-glib-dev libsoup-3.0-dev \
-            libwebkitgtk-6.0-dev libx11-dev
+            ca-certificates curl git devscripts equivs build-essential fakeroot
       - uses: actions/checkout@v7
       # The tag is the version: write it into Cargo.toml, which every build reads.
       - name: Set the version from the tag
         shell: bash
         run: scripts/set-version.sh "$GITHUB_REF_NAME"
-      - name: Install Rust
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - name: Build IBus engine and .deb
+      - name: Build the .deb packages
         # 1.2.0-rc.3 becomes Debian's 1.2.0~rc.3-1, so each release candidate
         # upgrades the one before and the release upgrades them all.
-        run: scripts/package-linux-deb.sh
-      - name: Build Fcitx5 addon and .deb
-        run: scripts/package-linux-fcitx5-deb.sh
+        run: scripts/package-linux-split-debs.sh
       - name: Name the .debs after the tag
         run: |
           mkdir -p dist
           ver="${GITHUB_REF_NAME#v}"
-          ibus=$(echo build/linux/ibus-ttime_*_${{ matrix.deb_arch }}.deb)
-          fcitx=$(echo build/linux/fcitx5-ttime_*_${{ matrix.deb_arch }}.deb)
-          cp "$ibus" "dist/ibus-ttime_${ver}_${{ matrix.deb_arch }}.deb"
-          cp "$fcitx" "dist/fcitx5-ttime_${ver}_${{ matrix.deb_arch }}.deb"
+          for deb in build/linux/split/*.deb; do
+            name=$(dpkg-deb -f "$deb" Package)
+            arch=$(dpkg-deb -f "$deb" Architecture)
+            # Both runners build the architecture-independent packages; publish one set.
+            if [ "$arch" = all ] && [ "${{ matrix.deb_arch }}" != amd64 ]; then
+              continue
+            fi
+            cp "$deb" "dist/${name}_${ver}_${arch}.deb"
+          done
           ls -l dist
       - uses: actions/upload-artifact@v7
         with:
@@ -357,12 +357,16 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # The .deb files go to the apt repository only (the apt_repo job).
+      - name: Keep the .deb files out of the release
+        run: rm -f dist/*.deb
+
       - name: SHA256SUMS
         working-directory: dist
         run: |
           set -euo pipefail
           # One combined list: installers, packages, and the upstream source tarball.
-          sha256sum -- *.pkg *.zip *.msi *.deb *.rpm *.pkg.tar.zst *.tar.gz > SHA256SUMS
+          sha256sum -- *.pkg *.zip *.msi *.rpm *.pkg.tar.zst *.tar.gz > SHA256SUMS
           cat SHA256SUMS
 
       - name: Publish the GitHub release
@@ -375,7 +379,7 @@ jobs:
           notes="Experimental alpha. macOS: open the .pkg, follow the installer, log out and back in, then add T-Time under System Settings > Keyboard > Input Sources. The .zip holds only the app, for copying into /Library/Input Methods by hand."
           [ "${{ needs.build_macos.outputs.pkg_signed }}" = true ] || notes="$notes The macOS installer is UNSIGNED: macOS will not open it on other Macs without overriding Gatekeeper."
           notes="$notes Windows: T-Time-…-windows-x64.msi for Intel and AMD PCs, …-windows-arm64.msi for ARM PCs; after installing, add Tibetan (PRC) and the T-Time keyboard in Settings. The MSIs are Authenticode-signed shortly after publication; until then they are unsigned, and SHA256SUMS lists the files as they are now."
-          notes="$notes Linux: ibus-ttime_…_{amd64,arm64}.deb (IBus) and fcitx5-ttime_…_{amd64,arm64}.deb (Fcitx5; includes ttime-ui + Preferences). Both are mirrored to the unstable apt repo at https://ttime-ime.github.io/ttime/ after publication. Or: sudo apt install ./ibus-ttime_….deb or ./fcitx5-ttime_….deb (the two conflict on /usr/share/ttime — install one). IBus: add Tibetan / T-Time under Keyboard → Input Sources. Fcitx5: fcitx5 -r, then add T-Time in fcitx5-configtool; Preferences: ttime-settings. Arch: scripts/package-linux-arch.sh or scripts/package-linux-fcitx5-arch.sh from the tag. Fedora: ibus-ttime-….rpm or fcitx5-ttime-….rpm (x86_64 and aarch64; install one, they conflict; the Sanskrit word list is the separate, non-commercial …-data-sanskrit.rpm), sudo dnf install ./….rpm; the .src.rpm is for COPR or mock. Arch: ibus-ttime-….pkg.tar.zst or fcitx5-ttime-….pkg.tar.zst (x86_64), sudo pacman -U ./….pkg.tar.zst. Source: ttime-<version>.tar.gz (listed in SHA256SUMS; debian/watch for uscan)."
+          notes="$notes Debian and Ubuntu: install from the apt repository, which fetches everything needed; setup at https://ttime-ime.github.io/ttime/ then sudo apt install ibus-ttime (or fcitx5-ttime; Fcitx5 needs 5.1.12 or later). IBus: add Tibetan / T-Time under Keyboard → Input Sources. Fcitx5: fcitx5 -r, then add T-Time in fcitx5-configtool; Preferences: ttime-settings. Arch: scripts/package-linux-arch.sh or scripts/package-linux-fcitx5-arch.sh from the tag. Fedora: ibus-ttime-….rpm or fcitx5-ttime-….rpm (x86_64 and aarch64; install one, they conflict; the Sanskrit word list is the separate, non-commercial …-data-sanskrit.rpm), sudo dnf install ./….rpm; the .src.rpm is for COPR or mock. Arch: ibus-ttime-….pkg.tar.zst or fcitx5-ttime-….pkg.tar.zst (x86_64), sudo pacman -U ./….pkg.tar.zst. Source: ttime-<version>.tar.gz (listed in SHA256SUMS; debian/watch for uscan)."
           gh release create "$GITHUB_REF_NAME" * $flags --repo "$GITHUB_REPOSITORY" --verify-tag --title "T-Time $GITHUB_REF_NAME" --notes "$notes"
 
   apt_repo:
@@ -385,6 +389,7 @@ jobs:
     uses: ./.github/workflows/apt-repo.yml
     with:
       tag: ${{ github.ref_name }}
+      from_this_run: true
     secrets: inherit
 
   rpm_pacman_repo:

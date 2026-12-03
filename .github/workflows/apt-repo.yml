@@ -1,6 +1,9 @@
 name: Apt repository (unstable)
 
-# Rebuilds the GitHub Pages apt repo from a release's .deb assets. The release
+# Adds a release's .deb files to the GitHub Pages apt repo. They come from the release
+# run's artifacts (from rc.13 on they are not release assets); run by hand with that
+# run's id to redo a tag while the artifacts last, or without one for a tag up to rc.12,
+# whose .deb files are on the release. The release
 # workflow calls it once the release is published (a release created with
 # GITHUB_TOKEN does not trigger "release: published"); run it by hand to redo a tag.
 # Requires secret APT_GPG_PRIVATE_KEY (ASCII-armored secret key), and
@@ -13,14 +16,21 @@ on:
       tag:
         type: string
         required: true
+      from_this_run:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag whose .deb files to add (e.g. v1.2.0-rc.3)"
         required: true
+      run_id:
+        description: "Id of that tag's Release run (leave empty up to rc.12)"
+        required: false
 
 permissions:
   contents: write
+  actions: read
 
 # One writer at a time: the dnf and pacman repository jobs push the same branch.
 concurrency:
@@ -69,7 +79,18 @@ jobs:
             git -C apt-repo remote add origin "$url"
           fi
 
-      - name: Download .deb from release
+      - name: Download .deb from the release run
+        if: inputs.from_this_run || inputs.run_id != ''
+        uses: actions/download-artifact@v7
+        with:
+          pattern: release-linux-*
+          path: debs
+          merge-multiple: true
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Download .deb from release (up to rc.12)
+        if: ${{ !inputs.from_this_run && inputs.run_id == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

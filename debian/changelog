@@ -11,4 +11,4 @@ ttime (0.1.0~rc.13-1) UNRELEASED; urgency=medium
     list licence (#45) and the application name are undecided; see
     debian/README.source.
 
- -- T-Time contributors <noreply@ttime-ime.github.io>  Wed, 02 Dec 2026 20:00:00 +0100
+ -- Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>  Wed, 02 Dec 2026 20:00:00 +0100

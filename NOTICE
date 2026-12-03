@@ -19,11 +19,12 @@ honestly; "unverified" means not yet checked.
 
 - Direct keyboard tables (`crates/ttime-core/data/layouts/*.tsv`, built into the core):
   `qwerty.tsv` and `otani.tsv` are transcribed from Unicode CLDR 43
-  `bo-t-k0-osx-qwerty.xml` and `bo-t-k0-osx.xml` (Unicode License; the exact licence
-  version is unverified). They are not Apple's keyboard files. `dzongkha.tsv` (corrected
+  `bo-t-k0-osx-qwerty.xml` and `bo-t-k0-osx.xml` (Unicode, Inc. License Agreement for
+  Data Files and Software, 1991-2023). They are not Apple's keyboard files. `dzongkha.tsv` (corrected
   against a typed Mac chart), `prc.tsv` and `prc-ascii.tsv` are written from
-  xkeyboard-config `symbols/bt` and `symbols/cn` (section `tib`). xkeyboard-config's
-  licence is permissive (MIT-style) but is unverified here.
+  xkeyboard-config `symbols/bt` and `symbols/cn` (section `tib`). The Dzongkha file
+  is Copyright 2004 Gregory Mokhin and the Tibetan section is by Rich Felker;
+  xkeyboard-config's licence is permissive (MIT-style, HPND-sell-variant).
 
 - Noto Serif Tibetan (SIL Open Font License 1.1): bundled in the macOS app
   (`macos/Resources/NotoSerifTibetan.ttf`, a format conversion of the web

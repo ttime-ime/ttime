@@ -18,11 +18,12 @@ If a previous user-local install exists under ~/.local/lib/fcitx5/ttime.so or
 ~/.local/libexec/ttime-ui, remove those (and clear FCITX_ADDON_DIRS overrides)
 so this package is used.
 
-Optional packages
------------------
+Recommended packages
+--------------------
 
  * ttime-themes-art: the illustrations and logos of the themes. Without it,
    T-Time shows a plain theme.
  * ttime-data-sanskrit: the word list behind Sanskrit (IAST) suggestions. It is
    licensed CC BY-NC-SA 3.0 (non-commercial) and so is a separate package.
-   Without it, Sanskrit suggestions are off; everything else works.
+   apt installs it by default; without it, Sanskrit suggestions are off and
+   everything else works.

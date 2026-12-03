@@ -2,10 +2,11 @@ name: Debian QA
 
 # lintian and an install / purge round trip on the .deb files, in clean Debian
 # stable and unstable containers, on amd64 and arm64 (issue #55), then the headless
-# IBus and Fcitx5 smoke tests (issue #63). Not blocking
-# yet: the known failures are listed in packaging/debian/lintian-known.txt and
-# the job reports tags that are not on that list. Source-package lintian,
-# autopkgtest, piuparts and reprotest wait for the top-level debian/ (issue #50).
+# IBus and Fcitx5 smoke tests (issue #63). The stable
+# jobs block and the unstable ones report only; a lintian tag that is not listed in
+# packaging/debian/lintian-known.txt fails the job. These are the old single-package
+# .deb files, which releases no longer publish; the packages of the top-level debian/
+# have debian-source-qa.yml.
 
 on:
   push:
@@ -33,8 +34,8 @@ permissions:
 jobs:
   qa:
     name: Debian ${{ matrix.suite }} (${{ matrix.arch }})
-    # Not blocking until the known list is filled in and the job is stable.
-    continue-on-error: true
+    # Stable blocks. Unstable reports only: it changes under us.
+    continue-on-error: ${{ matrix.suite == 'unstable' }}
     strategy:
       fail-fast: false
       matrix:
