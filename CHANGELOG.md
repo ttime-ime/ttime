@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc.13
 
+- Linux releases publish split Debian packages (`ibus-ttime`, `fcitx5-ttime`, `ttime-tools`,
+  `ttime-common`, `ttime-themes-art`, `ttime-data-sanskrit`) through the apt repository only; the
+  `.deb` files are no longer release downloads. apt installs the artwork and the non-commercial
+  Sanskrit word list as recommended packages, and the new packages replace the hand-built ones of
+  rc.12 and earlier. The IBus and Fcitx5 packages can now be installed side by side. The Fedora
+  packages recommend the Sanskrit list too.
+- The artwork is licensed CC BY 4.0, stated in the app, the macOS installer's licence screen and
+  `NOTICE`.
 - Windows picks the interface language from the display languages, not from the locale used to
   format dates and numbers: an English Windows with French formats now stays in English.
 - A few key hints in the Stacker and Symbols panels were still English in every language; they
