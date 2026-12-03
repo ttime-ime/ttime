@@ -60,8 +60,8 @@ purge_ttime() {
 purge_ttime
 
 # ---- versions -------------------------------------------------------------------
-FULLVER=$(dpkg-parsechangelog -l debian/changelog -SVersion)   # 0.1.0~rc.12-1
-UPSTREAM=${FULLVER%-*}                                         # 0.1.0~rc.12
+FULLVER=$(dpkg-parsechangelog -l debian/changelog -SVersion)   # X.Y.Z~rc.N-1
+UPSTREAM=${FULLVER%-*}                                         # X.Y.Z~rc.N
 if [ "$VARIANT" = free ]; then
   ORIGVER="${UPSTREAM}+ds"
   EXPECTED="ibus-ttime fcitx5-ttime ttime-tools ttime-common ttime-themes-art"
@@ -74,7 +74,7 @@ fi
 echo "== $VARIANT: $UPSTREAM -> source $ORIGVER-1"
 
 # ---- orig tarball and source package --------------------------------------------
-# The release script spells a pre-release 0.1.0-rc.12; Debian spells it 0.1.0~rc.12.
+# The release script spells a pre-release with -rc.N; Debian spells it ~rc.N.
 if ! scripts/make-source-tarball.sh "$(printf '%s' "$UPSTREAM" | tr '~' '-')" >"$OUT/tarball.log" 2>&1; then
   cat "$OUT/tarball.log"
   exit 2
@@ -230,14 +230,11 @@ roundtrip everything $ALL_NAMES
 # ---- autopkgtest ----------------------------------------------------------------
 if command -v autopkgtest >/dev/null 2>&1; then
   echo "== autopkgtest"
-  debs=""
-  for deb in "$WORK"/*.deb; do
-    case "$(dpkg-deb -f "$deb" Package)" in *-dbgsym | *-build-deps) continue ;; esac
-    debs="$debs $deb"
-  done
+  # Not the .deb files on the command line: autopkgtest 6 refuses local binaries on a
+  # testbed that cannot revert, as the null runner cannot. The local apt repository
+  # set up above is still there, so the tests' Depends install our packages from it.
   # 0 = passed, 2 = some tests skipped; anything else is a failure (8 = no tests).
-  # shellcheck disable=SC2086
-  autopkgtest $debs "$SRC" -- null >"$OUT/autopkgtest.log" 2>&1
+  autopkgtest --no-built-binaries "$SRC" -- null >"$OUT/autopkgtest.log" 2>&1
   rc=$?
   tail -12 "$OUT/autopkgtest.log"
   case "$rc" in

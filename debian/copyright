@@ -47,8 +47,8 @@ Files: macos/Resources/NotoSerifTibetan.ttf
 Copyright: 2022 The Noto Project Authors (https://github.com/notofonts/tibetan)
 License: OFL-1.1
 Comment:
- Bundled by the Dictionary window. Debian packages this font
- (fonts-noto-*); TODO: depend on the Debian package and drop the bundled copy.
+ In the source for the other platforms. The Debian packages do not install it:
+ ttime-common depends on fonts-noto-core and links to its copy.
 
 Files: macos/Resources/Fonts/Nunito-*.ttf
  macos/Resources/dictionary/fonts/Nunito-*.ttf
@@ -56,8 +56,9 @@ Files: macos/Resources/Fonts/Nunito-*.ttf
 Copyright: 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 License: OFL-1.1
 Comment:
- Bundled by the Dictionary window. TODO: depend on fonts-nunito and drop the
- bundled copy.
+ Bundled by the Dictionary window. Debian unstable has fonts-nunito, stable does
+ not; TODO: depend on it and drop the bundled copy once stable need not be
+ supported by the same packaging.
 
 Files: data/sanskrit/README.md
 Copyright: 2026 The T-Time contributors

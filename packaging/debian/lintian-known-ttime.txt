@@ -26,3 +26,17 @@ I package-contains-documentation-outside-usr-share-doc
 # Seen only on ttime.so, which is built with -D_FORTIFY_SOURCE=2 -O2 like the rest: the
 # check is a heuristic (also in lintian-known.txt).
 I hardening-no-fortify-functions
+
+# Added for Debian unstable's lintian (2.144), 3 December 2026.
+# Source package
+# Compat 14 and the version 5 watch format are not available (or not tried) on stable,
+# which the same debian/ must build on.
+P package-uses-old-debhelper-compat-version
+I older-debian-watch-file-standard
+# Stable's lintian requires Priority (recommended-field); unstable's calls it redundant.
+P redundant-priority-optional-field
+
+# Binary packages
+# Nunito is bundled because Debian stable has no fonts-nunito (debian/copyright TODO).
+W duplicate-font-file
+W font-in-non-font-package

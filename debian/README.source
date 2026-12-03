@@ -25,10 +25,12 @@ What a Debian build changes
    system SQLite (--no-default-features). docs/audits/debian-crates.md has the
    details. Patches:
      0001  drop the ttime-wasm crate (needs a wasm-bindgen Debian lacks)
-     0002  drop the upstream Cargo.lock (it pins crates.io versions)
      0003  make the bundled-sqlite feature empty (Debian's rusqlite has no
            "bundled" feature, and Cargo resolves every workspace feature)
      0004  skip the one test that reads the Sanskrit list when it is absent
+ * Cargo.lock: set aside by debian/rules for the build and restored by clean.
+ * Fonts: Noto Serif Tibetan comes from fonts-noto-core (a symlink); Nunito
+   stays bundled because Debian stable has no package of it.
  * C: dpkg-buildflags are passed to the upstream scripts, which add their own
    hardening flags first.
 

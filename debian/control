@@ -24,7 +24,6 @@ Standards-Version: 4.7.0
 Homepage: https://github.com/ttime-ime/ttime
 Vcs-Git: https://github.com/ttime-ime/ttime.git
 Vcs-Browser: https://github.com/ttime-ime/ttime
-Rules-Requires-Root: no
 
 Package: ibus-ttime
 Architecture: any
@@ -81,10 +80,12 @@ Description: Preferences program for the T-Time Tibetan input method
 Package: ttime-common
 Architecture: all
 Depends:
+ fonts-noto-core,
  ${misc:Depends},
 Description: Shared data for the T-Time Tibetan input method
- The Dictionary window's page and its fonts (Noto Serif Tibetan and Nunito),
- used by both the IBus and the Fcitx5 frontend of T-Time.
+ The Dictionary window's page and its Nunito font, used by both the IBus and
+ the Fcitx5 frontend of T-Time. Its Tibetan font, Noto Serif Tibetan, comes
+ from fonts-noto-core.
 
 Package: ttime-themes-art
 Architecture: all

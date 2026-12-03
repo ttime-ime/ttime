@@ -38,6 +38,10 @@ CFLAGS_D := $(shell dpkg-buildflags --get CPPFLAGS) $(shell dpkg-buildflags --ge
 	dh $@
 
 override_dh_auto_configure:
+	# Upstream's Cargo.lock pins the crates.io versions of its releases, which a
+	# Debian build cannot meet. Set it aside; dh_auto_clean puts it back. (Not a
+	# quilt patch: that would have to be regenerated at every version change.)
+	[ ! -f Cargo.lock ] || mv Cargo.lock debian/Cargo.lock.upstream
 	# Point Cargo at the crates Debian packages (as dh-cargo does).
 	mkdir -p $(CARGO_HOME)
 	printf '%s\n' \
@@ -88,6 +92,10 @@ override_dh_auto_install:
 	# The scripts also lay out Debian-style docs for the hand-built upstream .deb
 	# files; debhelper does that here.
 	rm -rf $(STAGE)/usr/share/doc
+	# Noto Serif Tibetan comes from fonts-noto-core, not from a second copy. Nunito
+	# stays bundled: Debian stable has no package of it.
+	ln -sf /usr/share/fonts/truetype/noto/NotoSerifTibetan-Regular.ttf \
+	  $(STAGE)/usr/share/ttime/dictionary/fonts/NotoSerifTibetan.ttf
 ifneq (,$(FREEONLY))
 	rm -f $(STAGE)/usr/share/ttime/iast-lexicon.tsv
 endif
@@ -99,4 +107,5 @@ override_dh_missing:
 	dh_missing --fail-missing
 
 override_dh_auto_clean:
+	[ ! -f debian/Cargo.lock.upstream ] || mv -f debian/Cargo.lock.upstream Cargo.lock
 	rm -rf build target debian/cargo_home debian/cargo-ffi.log
