@@ -69,7 +69,7 @@ msgid "about.heading"
 msgstr "À propos de T-Time"
 
 msgid "about.licence"
-msgstr "Le code de T-Time est publié sous licence MIT ou Apache-2.0, à votre choix. Ses illustrations et ses logos ont été créés pour T-Time et ne sont pas couverts par cette licence."
+msgstr "Le code de T-Time est publié sous licence MIT ou Apache-2.0, à votre choix. Ses illustrations et ses logos, de Daniel Morgan, sont publiés sous licence CC BY 4.0."
 
 msgid "about.platform"
 msgstr "{os}, {arch}"

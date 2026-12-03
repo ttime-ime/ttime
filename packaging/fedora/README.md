@@ -83,10 +83,6 @@ packaging-only fix is shipped for the same version.
 
 For COPR (can proceed now, with the caveats):
 
-- **Licence field.** The artwork has no reuse licence; the spec uses the
-  placeholder `LicenseRef-T-Time-artwork`. COPR does not enforce licences, but
-  distributing artwork nobody has licensed is a decision for the maintainer.
-  Resolve by licensing the art (or leaving it out of the RPM).
 - **Sanskrit word list is non-commercial** (CC BY-NC-SA 3.0). It is split into
   `ttime-data-sanskrit` and only *suggested* (dnf installs Recommends by default), so users opt in. COPR is
   acceptable for this; official Fedora is not.
@@ -100,8 +96,8 @@ For official Fedora (later; see the plan in the Project store, `docs/fedora-pack
 - `rusqlite` uses the `bundled` feature, which bundles SQLite. Fedora requires the
   system `sqlite-devel`. `rusqlite` 0.32 is not in Fedora (0.38 and 0.42 are), so
   `ttime-core` must move to a packaged version or make SQLite optional.
-- The Sanskrit word list (NC) and the unlicensed artwork cannot ship. Needs a
-  free lexicon (`docs/reference/sanskrit-free-lexicon-spike.md`) and licensed art.
+- The Sanskrit word list (NC) cannot ship. Needs a free lexicon
+  (`docs/reference/sanskrit-free-lexicon-spike.md`).
 - Fonts: bundled copies of Nunito and Noto Serif Tibetan must become `Requires:`
   on the Fedora font packages (`google-noto-serif-tibetan-fonts`, Nunito).
 - Spec must satisfy the review: valid SPDX `License:`, `%{?dist}`, no bundled libs.

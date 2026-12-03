@@ -72,7 +72,7 @@ msgid "about.heading"
 msgstr "About T-Time"
 
 msgid "about.licence"
-msgstr "T-Time’s code is licensed under MIT or Apache-2.0, at your option. Its illustrations and logos were made for T-Time and are not covered by that licence."
+msgstr "T-Time’s code is licensed under MIT or Apache-2.0, at your option. Its illustrations and logos, by Daniel Morgan, are licensed CC BY 4.0."
 
 msgid "about.platform"
 msgstr "{os}, {arch}"

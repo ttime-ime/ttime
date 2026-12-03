@@ -2,8 +2,9 @@
 
 **Status:** Accepted with amendments, 2 December 2026 (proposed 30 November
 2026). The structure (decisions 1 to 3 and 5 to 6, and the Sanskrit packaging
-boundary) is accepted. Decision 4 (artwork licence) is deliberately not decided
-yet; see the amendment there. Nothing changed in the shipped packages.
+boundary) is accepted. Decision 4 (artwork licence) was left open then.
+**Decided later on 2 December 2026:** the artwork is licensed CC BY 4.0 (option (a)
+of decision 4; `docs/reference/assets.md`). The text below is as it was written.
 
 ## Context
 

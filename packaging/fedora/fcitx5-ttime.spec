@@ -1,7 +1,7 @@
 # DRAFT spec for COPR / local builds. NOT yet suitable for official Fedora:
 # see packaging/fedora/README.md ("Blockers") for the list of what must change
 # (bundled SQLite via the `rusqlite` "bundled" feature, vendored crates, the
-# non-commercial Sanskrit word list, artwork licence).
+# non-commercial Sanskrit word list).
 
 # Pre-release tags: upstream "1.2.0-rc.3" becomes RPM "1.2.0~rc.3" (the "~" sorts
 # BEFORE 1.2.0, just as "-rc" does upstream). packaging/fedora/make-srpm.sh passes
@@ -25,9 +25,8 @@ Summary:        Tibetan (EWTS) input method for Fcitx5
 # Statically linked Rust crates (see `cargo_license_summary` in %%build output):
 #   MIT, MIT OR Apache-2.0, BSD-2-Clause OR Apache-2.0 OR MIT
 # Bundled SQLite (libsqlite3-sys "bundled"): blessing (public domain dedication).
-# Artwork under assets/ and the logos in the main package: no reuse licence has
-# been granted yet, hence the placeholder LicenseRef (DRAFT; see README).
-License:        (MIT OR Apache-2.0) AND OFL-1.1 AND blessing AND LicenseRef-T-Time-artwork
+# Artwork under assets/ and the logos in the main package: CC-BY-4.0.
+License:        (MIT OR Apache-2.0) AND OFL-1.1 AND blessing AND CC-BY-4.0
 URL:            https://github.com/ttime-ime/ttime
 Source0:        %{url}/releases/download/v%{upstream_version}/ttime-%{upstream_version}.tar.gz
 # Output of `cargo vendor --locked` for the tarball above, packed as vendor/ at the

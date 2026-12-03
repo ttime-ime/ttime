@@ -1,7 +1,7 @@
 # DRAFT spec for the IBus frontend (COPR / local builds / release assets). NOT yet suitable for official Fedora:
 # see packaging/fedora/README.md ("Blockers") for the list of what must change
 # (bundled SQLite via the `rusqlite` "bundled" feature, vendored crates, the
-# non-commercial Sanskrit word list, artwork licence).
+# non-commercial Sanskrit word list).
 
 # Pre-release tags: upstream "1.2.0-rc.3" becomes RPM "1.2.0~rc.3" (the "~" sorts
 # BEFORE 1.2.0, just as "-rc" does upstream). packaging/fedora/make-srpm.sh passes
@@ -18,7 +18,7 @@ Release:        1%{?dist}
 Summary:        Tibetan (EWTS) input method for IBus
 
 # Same as fcitx5-ttime: see that spec for the breakdown.
-License:        (MIT OR Apache-2.0) AND OFL-1.1 AND blessing AND LicenseRef-T-Time-artwork
+License:        (MIT OR Apache-2.0) AND OFL-1.1 AND blessing AND CC-BY-4.0
 URL:            https://github.com/ttime-ime/ttime
 Source0:        %{url}/releases/download/v%{upstream_version}/ttime-%{upstream_version}.tar.gz
 # Output of `cargo vendor --locked`, made by packaging/fedora/make-srpm.sh.

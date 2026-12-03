@@ -83,8 +83,9 @@ done
   cat macos/Resources/Fonts/OFL-Nunito.txt
   echo
   echo "=============================== Artwork ==============================="
-  echo "The illustrations and logos were made for T-Time and are not covered by the"
-  echo "licences above."
+  echo "The illustrations and logos, by Daniel Morgan, are licensed under Creative"
+  echo "Commons Attribution 4.0 International (CC BY 4.0):"
+  echo "https://creativecommons.org/licenses/by/4.0/"
 } > "$W/res/license.txt"
 # The installer's web view shows no images in its pages (a linked or embedded one
 # is a "?" placeholder), so the logo is only the background picture, bottom left.
