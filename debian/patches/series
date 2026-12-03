@@ -1,3 +1,2 @@
-0001-build-without-ttime-wasm.patch
 0003-no-rusqlite-bundled-feature.patch
 0004-skip-sanskrit-data-test-without-the-list.patch

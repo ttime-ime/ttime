@@ -7,7 +7,7 @@ description = "Platform-independent Tibetan input engine for T-Time"
 
 [features]
 default = ["user-lexicon", "bundled-sqlite"]
-# Local SQLite personal dictionary (native IMEs). Off for wasm builds.
+# Local SQLite personal dictionary (native IMEs). Optional.
 user-lexicon = ["dep:rusqlite"]
 # Compile SQLite into the binary (upstream releases). A distribution build uses the
 # system library instead: --no-default-features --features user-lexicon (issue #54).

@@ -10,7 +10,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  WASM_BINDGEN_VERSION: "0.2.130" # must equal the pin in crates/ttime-wasm/Cargo.toml
 
 jobs:
   rust:
@@ -49,26 +48,6 @@ jobs:
         run: scripts/check-i18n.sh
       - name: asset provenance table
         run: scripts/check-assets.sh
-
-  wasm:
-    name: WebAssembly bridge
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin/wasm-bindgen
-            target
-          key: wasm-${{ runner.os }}-${{ env.WASM_BINDGEN_VERSION }}-${{ hashFiles('Cargo.lock') }}
-      - run: command -v wasm-bindgen || cargo install --locked wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION"
-      - name: Build the bridge into a scratch playground
-        run: |
-          mkdir -p "$RUNNER_TEMP/playground"
-          scripts/build-web.sh "$RUNNER_TEMP/playground"
 
   macos:
     name: macOS input method and installer (universal, unsigned)

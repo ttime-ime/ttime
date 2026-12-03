@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The web playground is retired: the `ttime-wasm` crate, `scripts/build-web.sh` and the
+  WebAssembly CI job are removed.
+
 ## 0.1.0-rc.13
 
 - Linux releases publish split Debian packages (`ibus-ttime`, `fcitx5-ttime`, `ttime-tools`,

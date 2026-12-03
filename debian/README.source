@@ -24,7 +24,6 @@ What a Debian build changes
  * Rust: offline, from Debian's crates in /usr/share/cargo/registry, with the
    system SQLite (--no-default-features). docs/audits/debian-crates.md has the
    details. Patches:
-     0001  drop the ttime-wasm crate (needs a wasm-bindgen Debian lacks)
      0003  make the bundled-sqlite feature empty (Debian's rusqlite has no
            "bundled" feature, and Cargo resolves every workspace feature)
      0004  skip the one test that reads the Sanskrit list when it is absent

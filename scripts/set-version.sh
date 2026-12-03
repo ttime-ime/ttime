@@ -25,7 +25,7 @@ mv "$tmp" Cargo.toml
 # on Windows ARM64, Rust yet).
 tmp=$(mktemp)
 awk -v v="$v" '
-  /^name = "ttime-(core|cli|wasm|ffi)"$/ { ours = 1; print; next }
+  /^name = "ttime-(core|cli|ffi)"$/ { ours = 1; print; next }
   ours && /^version = / { print "version = \"" v "\""; ours = 0; next }
   /^\[\[package\]\]/ { ours = 0 }
   { print }

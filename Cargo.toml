@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/ttime-core", "crates/ttime-cli", "crates/ttime-wasm", "crates/ttime-ffi"]
+members = ["crates/ttime-core", "crates/ttime-cli", "crates/ttime-ffi"]
 
 # The one version for every platform. Releases set it from the tag
 # (scripts/set-version.sh); between releases it is the next release's version.
