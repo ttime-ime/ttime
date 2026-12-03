@@ -54,6 +54,32 @@ Description: Tibetan EWTS input method for Fcitx5 (T-Time)
  Conflicts with ibus-ttime (both ship /usr/share/ttime). Install one system
  package; the other frontend can still be built under ~/.local.
 
+Package: fcitx5-ttime
+Source: ttime
+Version: 0.1.0~rc.13-1
+Architecture: arm64
+Maintainer: Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>
+Installed-Size: 4105
+Depends: fcitx5 (>= 5.1.12), ttime-common (= 0.1.0~rc.13-1), ttime-tools (= 0.1.0~rc.13-1), libc6 (>= 2.39), libcairo2 (>= 1.2.4), libfcitx5core7 (>= 5.1.12), libfcitx5utils2 (>= 5.1.12), libgcc-s1 (>= 4.2), libgdk-pixbuf-2.0-0 (>= 2.22.0), libglib2.0-0t64 (>= 2.80.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libjavascriptcoregtk-6.0-1, libjson-glib-1.0-0 (>= 1.5.2), libpango-1.0-0 (>= 1.14.0), libsoup-3.0-0 (>= 3.0.3), libsqlite3-0 (>= 3.14.0), libstdc++6 (>= 13.1), libwebkitgtk-6.0-4 (>= 2.39.90), libx11-6
+Recommends: ttime-data-sanskrit, ttime-themes-art
+Filename: pool/main/fcitx5-ttime_0.1.0-rc.13_arm64.deb
+Size: 800532
+MD5sum: de62d5d54d93fc3afbf198a2a43e4223
+SHA1: 655f9caddd1c18dcca32cd8f13cd71486dd564c5
+SHA256: 9cc4445d1f91ee84636d2f5353b45e7a7e8415af45d96a29bb63a5673da67d20
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Tibetan EWTS input method for Fcitx5 (T-Time)
+ T-Time types Tibetan script from EWTS (Extended Wylie Transliteration
+ Scheme). This package provides the Fcitx5 addon and the out-of-process GTK
+ helper (ttime-ui) that draws the floating toolbar and the Symbols, Stacker
+ and Dictionary panels, with Latin accents and Sanskrit suggestions on
+ Fcitx5's candidate panel.
+ .
+ It can be installed next to ibus-ttime: both share ttime-common and
+ ttime-tools.
+
 Package: ibus-ttime
 Version: 0.1.0~rc.10-1
 Architecture: arm64
@@ -126,6 +152,30 @@ Description: Tibetan EWTS input method for IBus (T-Time)
  (non-commercial); see /usr/share/doc/ibus-ttime/copyright.
 
 Package: ibus-ttime
+Source: ttime
+Version: 0.1.0~rc.13-1
+Architecture: arm64
+Maintainer: Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>
+Installed-Size: 1985
+Depends: ibus, ttime-common (= 0.1.0~rc.13-1), ttime-tools (= 0.1.0~rc.13-1), libc6 (>= 2.39), libcairo2 (>= 1.2.4), libgcc-s1 (>= 4.2), libgdk-pixbuf-2.0-0 (>= 2.22.0), libglib2.0-0t64 (>= 2.80.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libibus-1.0-5 (>= 1.5.1), libjavascriptcoregtk-6.0-1, libjson-glib-1.0-0 (>= 1.5.2), libpango-1.0-0 (>= 1.14.0), libsoup-3.0-0 (>= 3.0.3), libsqlite3-0 (>= 3.14.0), libwebkitgtk-6.0-4 (>= 2.39.90), libx11-6
+Recommends: ttime-data-sanskrit, ttime-themes-art
+Filename: pool/main/ibus-ttime_0.1.0-rc.13_arm64.deb
+Size: 603220
+MD5sum: 66ab2e5b36728ee25d85cd097c8f6f77
+SHA1: 008fd8d59e1a302d14531167f794b78d1e7588f1
+SHA256: 97d0c25f852d9ab724371425c27f6beefff79789f237a336b0cdef314698e490
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Tibetan EWTS input method for IBus (T-Time)
+ T-Time types Tibetan script from EWTS (Extended Wylie Transliteration
+ Scheme). This package provides the IBus engine, with the Symbols and Stacker
+ palettes, Latin accents, and Sanskrit suggestions on IBus's own candidate
+ panel.
+ .
+ Add the input source under Keyboard, Input Sources, Tibetan / T-Time.
+
+Package: ibus-ttime
 Version: 0.1.0~rc.8-1
 Architecture: arm64
 Maintainer: T-Time contributors <noreply@ttime-ime.github.io>
@@ -170,4 +220,96 @@ Description: Tibetan EWTS input method for IBus (T-Time)
  .
  The engine code is MIT OR Apache-2.0. The IAST lexicon is CC BY-NC-SA 3.0
  (non-commercial); see /usr/share/doc/ibus-ttime/copyright.
+
+Package: ttime-common
+Source: ttime
+Version: 0.1.0~rc.13-1
+Architecture: all
+Maintainer: Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>
+Installed-Size: 209
+Depends: fonts-noto-core
+Breaks: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Replaces: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Filename: pool/main/ttime-common_0.1.0-rc.13_all.deb
+Size: 79860
+MD5sum: 2ccc4bdd4629998d37c8461f92640526
+SHA1: 3b78c6120c32a7d626f48b5eb27f3f41c3f0cf14
+SHA256: 71ff919347dfa4383ab73ca70bb8443629aad7db4b0ca4d16537ad2b214b23c6
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Shared data for the T-Time Tibetan input method
+ The Dictionary window's page and its Nunito font, used by both the IBus and
+ the Fcitx5 frontend of T-Time. Its Tibetan font, Noto Serif Tibetan, comes
+ from fonts-noto-core.
+
+Package: ttime-data-sanskrit
+Source: ttime
+Version: 0.1.0~rc.13-1
+Architecture: all
+Maintainer: Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>
+Installed-Size: 3520
+Breaks: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Replaces: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Filename: pool/main/ttime-data-sanskrit_0.1.0-rc.13_all.deb
+Size: 696376
+MD5sum: 432cf0f8cd87c11ddcff90c41f983b1d
+SHA1: 4b0e6e64d6fee42c1f8993de8e5ecd6fea1ee24a
+SHA256: f0cb91cd7230333be2b4206846b53a4bb56ae370f881ee8c79b131cd357f8b33
+Section: non-free/utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Sanskrit (IAST) word list for T-Time suggestions
+ Headwords and frequency counts, no definitions, that T-Time uses to suggest
+ Sanskrit words in roman IAST while typing.
+ .
+ The list is licensed CC BY-NC-SA 3.0, which forbids commercial use, so it is
+ a separate package from the input method (licensed MIT or Apache-2.0).
+ Without it, everything else in T-Time works and Sanskrit suggestions are off.
+
+Package: ttime-themes-art
+Source: ttime
+Version: 0.1.0~rc.13-1
+Architecture: all
+Maintainer: Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>
+Installed-Size: 13799
+Breaks: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Replaces: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Filename: pool/main/ttime-themes-art_0.1.0-rc.13_all.deb
+Size: 14070028
+MD5sum: 6fab34579bdd5c300d3214b3147d1597
+SHA1: e8ca1858b24bdb8b24af61757ed7dda135c71bb7
+SHA256: d74b3faea85564d8b2d0e4195faa91c58fa4dacd73afad3d860862e66d72119d
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Illustrations and logos for the T-Time themes
+ The toolbar logos, the Symbols and Stacker panel illustrations and the
+ Preferences artwork of T-Time's themes. Without this package T-Time shows a
+ plain theme.
+ .
+ The images are licensed CC BY 4.0; see
+ /usr/share/doc/ttime-themes-art/copyright.
+
+Package: ttime-tools
+Source: ttime
+Version: 0.1.0~rc.13-1
+Architecture: arm64
+Maintainer: Daniel Patrick Morgan <daniel.morgan@college-de-france.fr>
+Installed-Size: 1854
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.80.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libpango-1.0-0 (>= 1.14.0), libsqlite3-0 (>= 3.14.0)
+Breaks: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Replaces: fcitx5-ttime (<< 0.1.0~rc.13~), ibus-ttime (<< 0.1.0~rc.13~)
+Filename: pool/main/ttime-tools_0.1.0-rc.13_arm64.deb
+Size: 567896
+MD5sum: 3bf626b9dc7efe4ddb19e42b6097ca09
+SHA1: 50302fdce06e0281c8880a96fda99048365f7612
+SHA256: c094bd9349ef3eb05858a5c8a6890fb8a4ad5c22b22992316ab77baf4e59e993
+Section: utils
+Priority: optional
+Homepage: https://github.com/ttime-ime/ttime
+Description: Preferences program for the T-Time Tibetan input method
+ ttime-settings is the Preferences window shared by the IBus and Fcitx5
+ frontends. It also reads and writes single settings from the command line
+ (--get, --set, --list). The settings file is the same for both frontends.
 
